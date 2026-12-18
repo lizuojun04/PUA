@@ -298,11 +298,11 @@ void main() {
       authorization = harness.controller.authorize();
       final authorizationSettled = authSettled(authorization);
       await harness.controller.refresh();
-      expect(harness.state.companionEnabled, isFalse);
+      expect(harness.state.canSubmit('companion'), isFalse);
       release.complete(WorkshopCapabilities.fromJson(workshopCaps()));
       await oldRefresh;
       await expectLater(authorization, authError('workshop_cancelled'));
-      expect(harness.state.companionEnabled, isFalse);
+      expect(harness.state.canSubmit('companion'), isFalse);
       await authorizationSettled;
       await refreshSettled;
     } finally {

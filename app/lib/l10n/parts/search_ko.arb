@@ -64,9 +64,7 @@
   "searchKwPetOutside": "플로팅 창,데스크톱 펫,펫 플로팅,overlay",
   "searchKwPetDisplayWhen": "펫 표시,표시 시점,pet display",
   "searchKwPetFade": "흐려짐,페이드,투명,항상 선명,fade",
-  "searchKwPetOverlayShows": "플로팅 컴패니언,하우스 컴패니언,픽셀 펫,Live2D,overlay",
-  "searchKwPetOverlayFraming": "프레이밍,전신,상반신,framing",
-  "searchKwWorkshop": "워크숍,펫 다운로드,컴패니언 다운로드,펫 공유,게시,workshop",
+  "searchKwWorkshop": "워크숍,펫 다운로드,펫 공유,게시,workshop",
   "searchKwBlur": "블러,유리,흐림,blur,glass",
   "searchKwAnimations": "애니메이션,모션,동작 줄이기,animations",
   "searchKwFluidMotion": "플루이드,탄성,바운스,글로우,부드러움,fluid motion",
@@ -125,7 +123,7 @@
   "searchKwUsageStats": "통계,사용 통계,익명,개인 정보,데이터,개선,분석,usage stats",
   "searchKwQuickPanel": "왼쪽 스와이프,빠른 실행,제스처,스와이프,메뉴,사용자 지정 메뉴,단축키,quick panel",
   "searchNeedsSlimShown": "간편 모드에서 숨겨져 있어요",
-  "searchKwSlimMode": "간편,간단히,숨기기,정리,기능 많음,컴패니언,하우스,태번,데스크톱 펫,펫,고래섬,커뮤니티,포럼,simple mode",
+  "searchKwSlimMode": "간편,간단히,숨기기,정리,기능 많음,데스크톱 펫,펫,커뮤니티,포럼,simple mode",
   "searchKwAgents": "에이전트,Agent,Claude,Codex,Antigravity,agy,외부 에이전트,에이전트 로그인,권한 모드,권한 건너뛰기",
   "searchKwAgentChannels": "사용자 지정 채널,서드파티 채널,릴레이,집계 서비스,API 키,공식 로그인,OAuth,로컬 게이트웨이,채널 전환"
 }

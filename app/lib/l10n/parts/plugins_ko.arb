@@ -380,7 +380,6 @@
   "pluginsWorkshopShareDefaultName": "내 셋업",
   "pluginsWorkshopShareNameHint": "컬렉션 이름 (선택)",
   "pluginsWorkshopKindPet": "픽셀 펫",
-  "pluginsWorkshopKindCompanion": "컴패니언",
   "pluginsWorkshopKindTheme": "테마 팩",
   "pluginsWorkshopInstallFailed": "워크숍에서 설치하지 못했어요",
   "connectorsTitle": "커넥터 및 MCP",

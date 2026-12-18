@@ -17,7 +17,7 @@ import 'runtime_state.dart';
 
 import '../state/chat_state.dart';
 import '../state/hosts_state.dart';
-import '../state/notify_state.dart' show appForegroundProvider, launchNoticeShownProvider;
+import '../state/notify_state.dart' show appForegroundProvider;
 import '../state/sessions_state.dart';
 
 /// The decision, without timers or the platform (unit-tested).
@@ -112,7 +112,6 @@ class BackgroundPauseController extends Notifier<bool> {
       continued: ref.read(localRuntimeProvider).status.continuedRun,
     );
     if (!due) return;
-    ref.read(launchNoticeShownProvider.notifier).set(true);
     state = true;
     _timer = Timer(shownFor, dismiss);
   }

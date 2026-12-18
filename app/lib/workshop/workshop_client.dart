@@ -276,7 +276,7 @@ class WorkshopClient {
     if (cursor != null) _submissionId(cursor);
     final headers = {
       ...await _identity(credential),
-      'X-Workshop-Supported-Kinds': 'pet,companion,theme',
+      'X-Workshop-Supported-Kinds': 'pet,theme',
     };
     final map = workshopMap(await _json('GET', '/api/workshop/v1/submissions', headers: headers,
       maxBytes: 8 * 1024 * 1024, query: {

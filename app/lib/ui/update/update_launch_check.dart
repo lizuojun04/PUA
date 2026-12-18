@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/notify_state.dart' show launchNoticeShownProvider;
 import '../../state/update_state.dart';
 import 'update_sheet.dart';
 
@@ -61,7 +60,6 @@ class _UpdateLaunchCheckState extends ConsumerState<UpdateLaunchCheck> {
       // view insets: a Scaffold on the way may have consumed the keyboard's).
       // The mark in 设置 → 关于 stays either way.
       if (ModalRoute.of(context)?.isCurrent == false || View.of(context).viewInsets.bottom > 0) return;
-      ref.read(launchNoticeShownProvider.notifier).set(true);
       await showUpdateSheet(context);
     } finally {
       _running = false;

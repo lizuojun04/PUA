@@ -75,7 +75,7 @@ class _ChatTextSizeSheetState extends State<_ChatTextSizeSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final draft = _draftScale;
-    final range = l10n.tavernNumberRange('${ChatTextSize.min}', '${ChatTextSize.max}');
+    final range = l10n.chatNumberRange('${ChatTextSize.min}', '${ChatTextSize.max}');
     // Match chat: system scaling can be nonlinear, so apply it to the base size first.
     final systemSize = MediaQuery.textScalerOf(context).scale(ChatTextSize.base);
     return FieldSheetFrame(

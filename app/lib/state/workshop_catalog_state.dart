@@ -9,7 +9,7 @@ import '../workshop/workshop_repository.dart';
 import 'market_stats.dart';
 import 'workshop_dependencies.dart';
 
-enum WorkshopKindFilter { all, pet, companion, theme }
+enum WorkshopKindFilter { all, pet, theme }
 
 const _unchanged = Object();
 
@@ -51,7 +51,7 @@ class WorkshopCatalogState {
     this.loading = false, this.refreshing = false, this.localStateKnown = false,
     this.refreshError, this.localError, this.cacheIssue,
     this.kind = WorkshopKindFilter.all, this.category, this.tag,
-    this.sort = MarketSort.defaultOrder, this.query = ''}) : items = List.unmodifiable(items);
+    this.sort = MarketSort.defaultOrder, this.query = ''}) : items = List.unmodifiable(items.where((item) => item.entry.metadata.kind != 'companion'));
 
   final Uri? origin;
   final WorkshopCatalogSnapshot? snapshot;

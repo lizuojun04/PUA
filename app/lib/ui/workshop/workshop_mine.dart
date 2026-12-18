@@ -80,13 +80,8 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
 
   void _syncCreatorProgress({
     required Object session,
-    required int approvedCount,
-    required int totalDownloads,
-    required int totalLikes,
-    required String? topWorkTitle,
   }) {
-    if (approvedCount <= 0) return;
-    final key = (session, approvedCount, totalDownloads, totalLikes, topWorkTitle);
+    final key = session;
     if (_lastCreatorProgressKey == key) return;
     _lastCreatorProgressKey = key;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -94,20 +89,14 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
       final easterEgg = ref.read(easterEggProvider.notifier);
       await easterEgg.ready;
       if (!mounted) return;
-      easterEgg.recordWorkshopCreatorProgress(
-        hasApprovedWork: true,
-        totalLikes: totalLikes,
-        totalDownloads: totalDownloads,
-        topWorkTitle: topWorkTitle,
-      );
+      easterEgg.recordWorkshopCreator();
     });
   }
 
-  ({int approvedCount, int totalDownloads, int totalLikes, String? topWorkTitle}) _computeCreatorStats(
+  ({int approvedCount, int totalDownloads, int totalLikes}) _computeCreatorStats(
     List<WorkshopSubmission> submissions,
     MarketStatsSnapshot? snapshot,
     MarketEngagementState engagement,
-    String languageCode,
   ) {
     final approvedByIdentity = <String, WorkshopSubmission>{};
     for (final item in submissions) {
@@ -119,13 +108,10 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
       }
     }
     if (approvedByIdentity.isEmpty) {
-      return (approvedCount: 0, totalDownloads: 0, totalLikes: 0, topWorkTitle: null);
+      return (approvedCount: 0, totalDownloads: 0, totalLikes: 0);
     }
     var totalDownloads = 0;
     var totalLikes = 0;
-    String? topTitle;
-    var bestLikes = -1;
-    var bestDownloads = -1;
     for (final sub in approvedByIdentity.values) {
       final target = workshopStatsTarget(sub.metadata.kind, sub.metadata.id);
       final effective = engagement.resolve(
@@ -135,17 +121,11 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
       );
       totalDownloads += effective.downloads;
       totalLikes += effective.likes;
-      if (effective.likes > bestLikes || (effective.likes == bestLikes && effective.downloads > bestDownloads)) {
-        bestLikes = effective.likes;
-        bestDownloads = effective.downloads;
-        topTitle = workshopTitleOf(sub.metadata, languageCode);
-      }
     }
     return (
       approvedCount: approvedByIdentity.length,
       totalDownloads: totalDownloads,
       totalLikes: totalLikes,
-      topWorkTitle: topTitle,
     );
   }
 
@@ -243,15 +223,11 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
     final canComputeCreatorStats =
         subs.hasLoaded && (subs.status == null || subs.status == WorkshopSubmissionStatus.approved);
     final creatorStats = canComputeCreatorStats
-        ? _computeCreatorStats(items, statsSnapshot, engagement, locale)
-        : (approvedCount: 0, totalDownloads: 0, totalLikes: 0, topWorkTitle: null);
+        ? _computeCreatorStats(items, statsSnapshot, engagement)
+        : (approvedCount: 0, totalDownloads: 0, totalLikes: 0);
     if (creatorStats.approvedCount > 0) {
       _syncCreatorProgress(
         session: subs.session,
-        approvedCount: creatorStats.approvedCount,
-        totalDownloads: creatorStats.totalDownloads,
-        totalLikes: creatorStats.totalLikes,
-        topWorkTitle: creatorStats.topWorkTitle,
       );
     }
 

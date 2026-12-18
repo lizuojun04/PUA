@@ -11,7 +11,7 @@
   "workshopMineConsentMessage": "Мастерская проверяет личность по данным входа GitHub. Подтвердите согласие, чтобы просматривать свои публикации.",
   "workshopMineConsentAction": "Подробнее",
   "workshopMineEmptyTitle": "Публикаций пока нет",
-  "workshopMineEmptyMessage": "Сделали питомца или компаньона? Поделитесь работой с другими.",
+  "workshopMineEmptyMessage": "Сделали питомца? Поделитесь работой с другими.",
   "workshopMineEmptyFiltered": "Нет публикаций с таким статусом",
   "workshopMineLoadFailed": "Не удалось загрузить публикации",
   "workshopMineStale": "Не удалось получить свежие данные. Показан прошлый список.",

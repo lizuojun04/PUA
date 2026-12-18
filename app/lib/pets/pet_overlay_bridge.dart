@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../companion/companion_float.dart';
 import '../state/android_features.dart';
 import '../state/live_activity_state.dart';
 import '../state/notify_state.dart';
@@ -26,7 +25,6 @@ final petOverlayPushProvider = Provider<Future<void> Function(PetState state)>(
 /// change (equal states are not pushed twice). Failures are dropped: no
 /// native side in tests, or the overlay is off.
 final petOverlayBridgeProvider = Provider<void>((ref) {
-  ref.watch(companionFloatProvider.notifier);
   ref.watch(petOverlayActionBridgeProvider);
   // The status bar's live activity tells the same state in words.
   ref.watch(liveActivityBridgeProvider);

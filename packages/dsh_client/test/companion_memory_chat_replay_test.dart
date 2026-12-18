@@ -7,9 +7,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// The existing prompt-commit suite uses this same Flutter-free compiler.
-// ignore: avoid_relative_lib_imports
-import '../../../app/lib/companion/companion_context.dart';
 import 'companion_memory_flow_test.dart' as fixture;
 
 MemoryRow _mergeProposal(MemoryMergeBatch batch, MemoryRow target, MemoryRow from) => {
@@ -70,7 +67,7 @@ void main() {
   );
 
   void extract(List<MemoryRow> operations) {
-    final batch = store.nextBatch(forceTail: true, estimateTokens: estimateCompanionMemoryTokens)!;
+    final batch = store.nextBatch(forceTail: true, estimateTokens: fixture.estimate)!;
     expect(store.commitExtraction(batch, fixture.parsed(batch, operations)), isTrue);
   }
 
@@ -86,27 +83,21 @@ void main() {
       explicitTopicIds: explicitMemoryTopics(input, cards),
     );
     final cap = (await client.companionPromptCapability(session))!;
-    const profile = CompanionContextProfile(name: '小露');
-    final plan = companionFullContextPlan(
-      text: input,
-      sessionId: session,
-      requestId: 'chat-${++nextRequest}',
-      profile: profile,
-      acknowledgedProfile: profile.fingerprint,
-      supported: true, // A decoded capability exists only for supported=true.
-      instanceId: cap.instanceId,
-      profileRevision: cap.profileRevision,
-      now: now,
-      memoryMode: cap.memoryMode,
-      phoneMemory: {
+    final requestId = 'chat-${++nextRequest}';
+    final update = <String, Object?>{
+      'sessionId': session,
+      'requestId': requestId,
+      'instanceId': cap.instanceId,
+      'events': const [],
+      'phoneMemory': {
         'archiveId': archive['id'],
         'controlRevision': selected.controlRevision,
         'historyAfterSeq': archive['history_after_seq'],
         'block': selected.block,
       },
-    );
-    await client.prepareCompanionPromptContext(plan.update!);
-    expect(await client.prompt(plan.sessionId, plan.text, requestId: plan.requestId), plan.requestId);
+    };
+    await client.prepareCompanionPromptContext(update);
+    expect(await client.prompt(session, input, requestId: requestId), requestId);
     final sent = calls.sublist(before);
     expect(sent.map((call) => (call.method, call.path)), [
       ('GET', '$dshGoCompanionPath/prompt-context'),
@@ -114,8 +105,8 @@ void main() {
       ('POST', '/api/session/prompt'),
     ]);
     final prepared = jsonDecode(sent[1].body) as MemoryRow;
-    expect(prepared, plan.update);
-    expect(prepared['requestId'], plan.requestId);
+    expect(prepared, update);
+    expect(prepared['requestId'], requestId);
     expect(prepared.containsKey('profile'), isFalse);
     expect(prepared.containsKey('query'), isFalse);
     final phone = prepared['phoneMemory'] as MemoryRow;
@@ -129,7 +120,7 @@ void main() {
     expect(rpc['method'], 'session/prompt');
     final request = ((rpc['payload'] as Map)['args'] as Map)['request'] as Map;
     expect(request['sessionId'], session);
-    expect(request['requestId'], plan.requestId);
+    expect(request['requestId'], requestId);
     expect(request['content'], [
       {'type': 'text', 'text': input},
     ], reason: 'the ordinary user line contains no hidden memory copy');
@@ -206,7 +197,7 @@ void main() {
         'kind': 'preference',
       },
     ]);
-    final batch = store.nextMergeBatch(estimateTokens: estimateCompanionMemoryTokens)!;
+    final batch = store.nextMergeBatch(estimateTokens: fixture.estimate)!;
     final target = batch.rows.singleWhere((row) => row['text'] == '你平常点无糖拿铁。');
     final from = batch.rows.singleWhere((row) => row['text'] == '平时你喝拿铁不加糖。');
     final proposed = _mergeProposal(batch, target, from);
@@ -239,7 +230,7 @@ void main() {
       fixture.create(original, text: '酸奶你只买原味的。', keywords: ['酸奶']),
       fixture.create(lesson, keywords: ['琴课']),
     ]);
-    final batch = store.nextMergeBatch(estimateTokens: estimateCompanionMemoryTokens)!;
+    final batch = store.nextMergeBatch(estimateTokens: fixture.estimate)!;
     final late = parseMergeProposal(jsonEncode(_mergeProposal(batch, batch.rows.first, batch.rows.last)), batch);
     final deletedIds = batch.rows.map((row) => row['id']).toSet();
     store.deleteMessage(id: 'deleted-source', expectedSourceRev: 1);

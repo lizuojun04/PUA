@@ -380,7 +380,6 @@
   "pluginsWorkshopShareDefaultName": "マイセットアップ",
   "pluginsWorkshopShareNameHint": "セットアップ名（任意）",
   "pluginsWorkshopKindPet": "ピクセルペット",
-  "pluginsWorkshopKindCompanion": "コンパニオン",
   "pluginsWorkshopKindTheme": "テーマ",
   "pluginsWorkshopInstallFailed": "ワークショップからインストールできませんでした",
   "connectorsTitle": "コネクタと MCP",

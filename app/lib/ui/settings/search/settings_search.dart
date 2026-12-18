@@ -184,9 +184,7 @@ bool _hiddenOnDesktop(SettingSpot spot) {
       spot.id == Spots.quickPanel.id ||
       spot.id == Spots.petOutsideApp.id ||
       spot.id == Spots.petDisplayWhen.id ||
-      spot.id == Spots.petOverlayFade.id ||
-      spot.id == Spots.petOverlayShows.id ||
-      spot.id == Spots.petOverlayFraming.id;
+      spot.id == Spots.petOverlayFade.id;
 }
 
 /// Resolved, normalized words for one catalog and platform. The page keeps

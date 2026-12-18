@@ -1,6 +1,6 @@
 {
   "workshopInstalledEmptyTitle": "아직 워크숍에서 설치한 항목이 없어요",
-  "workshopInstalledEmptyMessage": "'둘러보기'에서 설치한 펫과 컴패니언이 여기에 표시돼요.",
+  "workshopInstalledEmptyMessage": "'둘러보기'에서 설치한 펫이 여기에 표시돼요.",
   "workshopInstalledEmptyAction": "둘러보기",
   "workshopInstalledLoadFailedTitle": "설치된 항목을 불러오지 못했어요",
   "workshopInstalledLoadStale": "다시 불러오지 못해 이전 결과를 표시하고 있어요.",
@@ -10,7 +10,6 @@
   "workshopInstalledStatusWithdrawn": "이 버전은 철회됐어요",
   "workshopInstalledStatusOtherOrigin": "다른 워크숍 출처",
   "workshopInstalledStatusNotListed": "현재 워크숍에 없음",
-  "workshopInstalledStatusCompanionOff": "컴패니언 작품 일시 중지됨",
   "workshopInstalledStatusRewritten": "워크숍의 같은 버전과 내용 불일치",
   "workshopInstalledStatusRemoving": "제거 중…",
   "workshopInstalledStatusRemoveFailed": "제거 실패",

@@ -64,9 +64,7 @@
   "searchKwPetOutside": "オーバーレイ,デスクトップペット,フローティングペット",
   "searchKwPetDisplayWhen": "ペット表示,表示タイミング",
   "searchKwPetFade": "薄くする,フェード,半透明,常に鮮明",
-  "searchKwPetOverlayShows": "フローティングコンパニオン,コンパニオンルーム,ドットペット,Live2D",
-  "searchKwPetOverlayFraming": "フレーミング,全身,上半身",
-  "searchKwWorkshop": "ワークショップ,ペットダウンロード,コンパニオン取得,共有,投稿",
+  "searchKwWorkshop": "ワークショップ,ペットダウンロード,共有,投稿",
   "searchKwBlur": "ぼかし,ガラス,すりガラス",
   "searchKwAnimations": "アニメーション,モーション,視差効果を減らす",
   "searchKwFluidMotion": "フルイド,スプリング,バウンス,光彩,滑らか",
@@ -125,7 +123,7 @@
   "searchKwUsageStats": "統計,利用統計,匿名,プライバシー,データ,改善,テレメトリ,分析",
   "searchKwQuickPanel": "左スワイプ,クイックアクセス,ジェスチャー,スワイプ,ショートカット,よく使う入口",
   "searchNeedsSlimShown": "シンプルモードで非表示になっています",
-  "searchKwSlimMode": "シンプル,簡潔,非表示,機能が多い,コンパニオン,ルーム,タバーン,デスクトップペット,クジラ島,コミュニティ,フォーラム",
+  "searchKwSlimMode": "シンプル,簡潔,非表示,機能が多い,デスクトップペット,コミュニティ,フォーラム",
   "searchKwAgents": "エージェント,Claude,Codex,Antigravity,agy,外部エージェント,エージェントログイン,権限モード",
   "searchKwAgentChannels": "カスタムチャンネル,サードパーティチャンネル,リレー,APIキー,公式ログイン,OAuth,ローカルゲートウェイ,チャンネル切替"
 }

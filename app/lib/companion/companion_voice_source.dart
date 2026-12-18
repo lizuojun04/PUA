@@ -475,19 +475,6 @@ abstract class VoiceOutputSettingsController extends Notifier<CompanionVoiceSett
   }
 }
 
-/// Her voice: off, and the same as 朗读's, until the person says otherwise.
-class CompanionVoiceSettingsController extends VoiceOutputSettingsController {
-  @override
-  VoiceSettingsKeys get keys => companionVoiceKeys;
-
-  @override
-  CompanionVoiceSettings get defaults => const CompanionVoiceSettings(follow: true);
-}
-
-final companionVoiceSettingsProvider = NotifierProvider<CompanionVoiceSettingsController, CompanionVoiceSettings?>(
-  CompanionVoiceSettingsController.new,
-);
-
 // ── Fetching ───────────────────────────────────────────────────────────────
 
 class CompanionVoiceError implements Exception {

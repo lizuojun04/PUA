@@ -380,7 +380,6 @@
   "pluginsWorkshopShareDefaultName": "Mi configuración",
   "pluginsWorkshopShareNameHint": "Nombre de la colección (opcional)",
   "pluginsWorkshopKindPet": "Mascota pixel",
-  "pluginsWorkshopKindCompanion": "Compañero",
   "pluginsWorkshopKindTheme": "Paquete de tema",
   "pluginsWorkshopInstallFailed": "No se pudo instalar desde el Taller",
   "connectorsTitle": "Conectores y MCP",

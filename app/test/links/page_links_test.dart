@@ -22,6 +22,13 @@ import '../phone/support.dart' show FixedActiveHost;
 
 void main() {
   group('pageLinkId', () {
+    test('retired routes stay unavailable while pets and community still open', () {
+      for (final page in ['companion', 'tavern', 'whale-island', 'porch']) {
+        expect(pageLinkId(Uri.parse('dshgo://open/$page')), isNull);
+      }
+      expect(pageLinkIds, containsAll(['pets', 'community']));
+    });
+
     test('accepts exactly dshgo://open/<known page>', () {
       expect(pageLinkId(Uri.parse('dshgo://open/engine')), 'engine');
       expect(pageLinkId(Uri.parse('dshgo://open/engine/')), 'engine');

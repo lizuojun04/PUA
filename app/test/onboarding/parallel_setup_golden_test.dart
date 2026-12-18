@@ -53,14 +53,14 @@ Future<void> _openSheet(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// 精简, 继续, then 酒馆 and 社区 ticked.
+/// 精简, 继续, then 桌宠 and 社区 ticked.
 Future<void> _pickSlim(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('slim-option-slim')));
   await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(find.byKey(const ValueKey('slim-continue')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
-  for (final feature in ['tavern', 'community']) {
+  for (final feature in ['pets', 'community']) {
     await tester.tap(find.byKey(ValueKey('slim-feature-$feature')));
   }
   // The button turns on: let its colours finish.

@@ -1,10 +1,9 @@
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
-import 'package:dsh_app/state/notify_state.dart' show launchNoticeShownProvider;
 import 'package:dsh_app/state/onboarding_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/state/star_prompt.dart' show starLinkOpenerProvider;
+import 'package:dsh_app/ui/common/project_links.dart' show starLinkOpenerProvider;
 import 'package:dsh_app/ui/onboarding/appearance_step.dart';
 import 'package:dsh_app/ui/onboarding/official_channels_page.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_flow.dart';
@@ -146,7 +145,6 @@ void main() {
       await frames(tester);
       expect(find.text('home'), findsOneWidget);
       expect(rig.prefs.officialChannelsSeen, isTrue);
-      expect(rig.container.read(launchNoticeShownProvider), isTrue);
       expect(rig.runtime.calls, ['start']);
     });
 
@@ -162,7 +160,6 @@ void main() {
       await frames(tester);
       expect(find.text('home'), findsOneWidget);
       expect(rig.prefs.officialChannelsSeen, isTrue);
-      expect(rig.container.read(launchNoticeShownProvider), isTrue);
       expect(rig.runtime.calls, isEmpty);
     });
 

@@ -434,8 +434,6 @@
   "activityTipRemoteHosts": "Connect PCs via Remote or SSH",
   "activityTipAllFeatures": "Use the hub button for all tools",
   "activityTipPetDrag": "Drag the pet, or hold to swap it",
-  "activityTipCompanionPat": "Pat your companion (zero tokens)",
-  "activityTipTavern": "Import character cards in Tavern",
   "activityTipWorkshop": "Grab themes & pets in Workshop",
   "activityTipSchedules": "Use Schedules for recurring runs",
   "activityTipAndroidFloatPet": "Float a pet over apps for alerts",
@@ -447,6 +445,5 @@
   "activityTipIosLinux": "Add Alpine Linux in Local Engine",
   "activityTipIosPhoneControl": "Phone Control uses local dev link",
   "activityTipOhosSystemActions": "System Actions opens apps for you",
-  "activityTipOhosLinux": "Enable Linux in Settings for CLI",
-  "activityTipOhosWidget": "Pin Companion card to home screen"
+  "activityTipOhosLinux": "Enable Linux in Settings for CLI"
 }

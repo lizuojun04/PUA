@@ -17,24 +17,19 @@
 #   -n, --build-number N             use 2..2100000000 instead of the build minute (never lower than installed)
 #   --build-name X.Y.Z               version name instead of app/pubspec.yaml's
 #   --keep-daemon                    leave the Gradle daemon running afterwards
-#   --no-companion                   release without the licensed companion pack
+#   --no-companion                   accepted for older build commands
 #   --beta                           embed the beta channel token (internal builds only)
 #   --side                           test build that installs next to the released app
 #                                    (package ...dsh_app.test, named DSH Go 测试, own data)
 #   --run                            preview track that installs next to DSH Go and updates
 #                                    only from its own feed (package ...dsh_app.run, named DSH Run)
-#   --no-star                        release without the star prompt
 #   --dry-run                        print what would run
 #
 # The version name comes from app/pubspec.yaml; its `+N` is only a placeholder.
-# Public release builds ask GitHub only, and enable the star prompt (DSH_STAR_PROMPT);
-# --beta, --side, --run and --no-star builds don't. `--beta` embeds the beta channel token
+# Public release builds ask GitHub only. `--beta` embeds the beta channel token
 # (lib/update/update_config.dart) for internal builds; the token file is
 # ~/keys/dshgo-beta-channel.token (mode 600), DSH_BETA_TOKEN_FILE points
 # elsewhere. Never printed, never part of a public release.
-# Release builds carry the companion pack, which stays out of the repository:
-# app/assets/companion/whale-girl.zip, else ~/keys/dsh-go/companion-pack-whale-girl.zip
-# (DSH_COMPANION_PACK points elsewhere), credited by tooling/companion_pack.py.
 # This script takes no machine locks; callers add their own.
 set -euo pipefail
 
@@ -45,7 +40,7 @@ OUT="$APP/build/app/outputs/flutter-apk"
 usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die() { echo "build-apk: $*" >&2; exit 1; }
 
-flavor=arm64 mode=release target='' code='' name='' dry=0 keep_daemon=0 want_beta=0 side=0 run=0 companion=1 no_companion=0 star=1
+flavor=arm64 mode=release target='' code='' name='' dry=0 keep_daemon=0 want_beta=0 side=0 run=0
 extra=()
 while (($#)); do
   case "$1" in
@@ -62,8 +57,7 @@ while (($#)); do
     --beta) want_beta=1; shift ;;
     --side) side=1; shift ;;
     --run) run=1; shift ;;
-    --no-star) star=0; shift ;;
-    --no-companion) companion=0 no_companion=1; shift ;;
+    --no-companion) true; shift ;;
     --dry-run) dry=1; shift ;;
     -h | --help) usage; exit 0 ;;
     --) shift; extra=("$@"); break ;;
@@ -127,12 +121,6 @@ if ((want_beta)) && [[ $mode == release && -n $beta_file && -s $beta_file ]]; th
   beta=1
 fi
 
-# The star prompt: on in every public release build. Handed to flutter as a file
-# ahead of the extra flags, so a DSH_STAR_PROMPT among them (inline, or in a later
-# file) still wins: flutter merges files in order, then inline defines over them.
-star_on=0
-((star && !want_beta && !side && !run)) && [[ $mode == release ]] && star_on=1
-
 if ((run)) && ((side || want_beta)); then
   die "--run cannot be combined with --side or --beta"
 fi
@@ -144,7 +132,6 @@ for f in "${flavors[@]}"; do
   [[ -n $target ]] && cmd+=(-t "$target")
   ((run)) && cmd+=("--dart-define=DSH_UPDATE_CHANNEL=run")
   ((beta)) && cmd+=("--dart-define-from-file=$beta_json")
-  ((star_on)) && cmd+=("--dart-define-from-file=../tooling/star-prompt-on.json")
   cmd+=("${extra[@]}")
   commands+=("$(printf '%q ' "${cmd[@]}")")
 done
@@ -162,7 +149,7 @@ elif ((side)); then
 else
   unset DSH_SIDE_BUILD DSH_RUN_BUILD
 fi
-echo "dsh-go $name ($code, $when) · $mode · ${flavors[*]}$( ((beta)) && echo ' · beta channel')$( ((side)) && echo ' · side (dsh_app.test)')$( ((run)) && echo ' · run (dsh_app.run)')$( ((star_on)) && echo ' · star prompt')"
+echo "dsh-go $name ($code, $when) · $mode · ${flavors[*]}$( ((beta)) && echo ' · beta channel')$( ((side)) && echo ' · side (dsh_app.test)')$( ((run)) && echo ' · run (dsh_app.run)')"
 if ((dry)); then
   for c in "${commands[@]}"; do echo "(cd app && ${c% })"; done
   ((keep_daemon)) || echo "(cd app/android && ./gradlew --stop)"
@@ -180,17 +167,6 @@ if ! command -v flutter >/dev/null 2>&1; then
   [[ -f $ROOT/tooling/env.sh ]] && source "$ROOT/tooling/env.sh"
   command -v flutter >/dev/null 2>&1 || die "flutter is not on PATH"
 fi
-# The companion pack (docs/design/companion.md); a fresh checkout has none.
-((companion)) && [[ $mode == release ]] || companion=0
-if ((companion)) && [[ ! -f $APP/assets/companion/whale-girl.zip ]]; then
-  pack=${DSH_COMPANION_PACK-$HOME/keys/dsh-go/companion-pack-whale-girl.zip}
-  # A killed --no-companion build may have left the only copy here.
-  if [[ ! -f $pack && -f $APP/build/.whale-girl.zip.held ]]; then
-    pack="$APP/build/.whale-girl.zip.held"
-  fi
-  [[ -f $pack ]] || die "no companion pack at $pack; set DSH_COMPANION_PACK, or pass --no-companion"
-  python3 -I "$ROOT/tooling/companion_pack.py" place "$pack"
-fi
 # A HarmonyOS build's plugin overrides must never reach an APK.
 [[ ! -e "$ROOT/app/pubspec_overrides.yaml" ]] || die "app/pubspec_overrides.yaml is left over from a HarmonyOS build; remove it"
 
@@ -199,16 +175,7 @@ stop_daemon() {
   (cd "$APP/android" && ./gradlew --stop -q >/dev/null 2>&1) || true
 }
 drop_beta() { [[ -f $beta_json ]] && shred -u "$beta_json" 2>/dev/null || rm -f "$beta_json"; }
-# --no-companion: a pack an earlier build placed waits outside the assets meanwhile.
-pack_asset="$APP/assets/companion/whale-girl.zip" pack_held="$APP/build/.whale-girl.zip.held"
-pack_moved=0 # only this build's own move is put back, never one a killed build left
-put_back_pack() { ((!pack_moved)) || mv -f "$pack_held" "$pack_asset"; }
-trap 'drop_beta; stop_daemon; put_back_pack' EXIT
-if ((no_companion)) && [[ -f $pack_asset ]]; then
-  mkdir -p "$APP/build"
-  mv -f "$pack_asset" "$pack_held"
-  pack_moved=1
-fi
+trap 'drop_beta; stop_daemon' EXIT
 if ((beta)); then
   mkdir -p "$APP/build"
   (umask 077; python3 -c 'import json, sys; print(json.dumps({"DSH_BETA_CHANNEL_TOKEN": open(sys.argv[1]).read().strip()}))' \
@@ -242,7 +209,6 @@ for i in "${!flavors[@]}"; do
   # R8 renaming what ONNX Runtime's JNI looks up by name aborts the app when a call starts.
   if [[ $mode == release ]]; then
     python3 -I "$ROOT/tooling/check_apk_jni.py" "$apk" || die "$f: see proguard-rules.pro"
-    ((companion)) && { python3 -I "$ROOT/tooling/companion_pack.py" check "$apk" || die "$f: companion pack"; }
   fi
   if [[ -n $aapt2 ]]; then
     badge=$("$aapt2" dump badging "$apk" 2>/dev/null | sed -n '/^package:/p' || true)

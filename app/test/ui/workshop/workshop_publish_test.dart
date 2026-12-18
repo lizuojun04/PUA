@@ -31,7 +31,7 @@ import '../../state/workshop_auth_test_support.dart';
 import '../../state/workshop_publish_test_support.dart';
 import '../../workshop/support.dart' show workshopCaps, workshopPng;
 
-const _companion = WorkshopPublishSource(kind: 'companion', localId: 'companion');
+const _themeSource = WorkshopPublishSource(kind: 'theme', localId: 'theme', name: '海岸');
 
 /// The page's world: a signed-in GitHub account that has already agreed to
 /// the disclosure, a workshop that takes uploads, one pet to send.
@@ -66,7 +66,7 @@ class _World {
   void capabilities({bool uploads = true, bool companion = true, List<String>? previews}) =>
       client.value = WorkshopCapabilities.fromJson({
         ...workshopCaps(uploads: uploads, companion: companion, account: authAccount.toString()),
-        'kinds': ['pet', 'companion', 'theme'],
+        'kinds': ['pet', 'theme'],
         if (previews != null)
           'preview': {
             'schema': 1,
@@ -245,10 +245,10 @@ Future<void> _toReview(WidgetTester tester) async {
   await _tapVisible(tester, find.byKey(const ValueKey('workshop-publish-rights')));
 }
 
-/// Picks the companion and fills in everything: it has no defaults.
-Future<void> _fillCompanion(WidgetTester tester) async {
-  await _tapVisible(tester, find.text('现在的伙伴'));
-  await tester.enterText(_field('title-zh'), '小伙伴');
+/// Picks the theme and fills in everything: it has no defaults.
+Future<void> _fillTheme(WidgetTester tester) async {
+  await _tapVisible(tester, find.text('海岸'));
+  await tester.enterText(_field('title-zh'), '暮色');
   await tester.enterText(_field('title-en'), 'Buddy');
   await tester.enterText(_field('id'), 'buddy');
   await tester.enterText(_field('author'), 'Author');
@@ -265,7 +265,7 @@ Future<void> _toUnknown(WidgetTester tester, _World world) async {
   await _settle(tester);
 }
 
-const _bothPreviews = ['pet-idle', 'companion-preview'];
+const _bothPreviews = ['pet-idle', 'theme-preview'];
 final _previewSwitch = find.byKey(const ValueKey('workshop-publish-preview-switch'));
 final _letGo = find.widgetWithText(TextButton, '放下这条记录');
 final _letGoDialog = find.byType(AlertDialog);
@@ -487,7 +487,7 @@ void main() {
       await _open(tester, world);
 
       final chooseFile = find.text('从文件选择');
-      expect(find.text('主题、宠物或伙伴的 ZIP，不用先导入'), findsOneWidget);
+      expect(find.text('主题、宠物的 ZIP，不用先导入'), findsOneWidget);
       await _tapVisible(tester, chooseFile);
       expect(find.text('没能读写手机上的文件。'), findsOneWidget);
       await _tapVisible(tester, chooseFile);
@@ -498,29 +498,12 @@ void main() {
       expect(chooseFile, findsOneWidget);
       await _clearNotice(tester);
     });
-    testWidgets('lists what can be sent, and why something cannot', (tester) async {
-      final world = _World()
-        ..capabilities(companion: false)
-        ..sources = [publishSource, _companion];
+    testWidgets('pets and themes are the local publication choices', (tester) async {
+      final world = _World()..sources = [publishSource, _themeSource];
       await _open(tester, world);
-
       expect(find.text('Cat'), findsOneWidget);
-      expect(find.text('像素宠物'), findsOneWidget);
-      expect(find.text('现在的伙伴'), findsOneWidget);
-      expect(find.text('伙伴类作品暂时关闭了。'), findsOneWidget);
-      _expectWords(tester);
-
-      await tester.tap(find.text('现在的伙伴'));
-      await _settle(tester);
-      expect(find.text('下一步'), findsNothing, reason: 'a source the workshop will not take is not picked');
-    });
-
-    testWidgets('no companion on the phone is a quiet line, not an error', (tester) async {
-      final world = _World()..issues = {'companion': const WorkshopException('workshop_companion_unavailable')};
-      await _open(tester, world);
-
-      expect(find.text('本机还没有伙伴，先到伙伴小屋请一位。'), findsOneWidget);
-      _expectWords(tester);
+      expect(find.text('海岸'), findsOneWidget);
+      expect(find.text('现在的伙伴'), findsNothing);
     });
 
     testWidgets('a refused pick is said and nothing changes', (tester) async {
@@ -775,15 +758,15 @@ void main() {
     });
 
     testWidgets('refused before it was sent: the reason, a locked submission, and one way on', (tester) async {
-      final world = _World()..sources = [publishSource, _companion];
-      world.client.creating = (_) async => throw const WorkshopException('workshop_companion_disabled');
+      final world = _World()..sources = [publishSource, _themeSource];
+      world.client.creating = (_) async => throw const WorkshopException('workshop_upload_disabled');
       await _open(tester, world);
       await _toReview(tester);
       await tester.tap(find.widgetWithText(FilledButton, '投稿'));
       await _settle(tester);
 
       expect(find.text('有一份投稿还没结束'), findsOneWidget);
-      expect(find.text('伙伴类作品暂时关闭了。'), findsOneWidget);
+      expect(find.text('工坊暂时不接收投稿。'), findsOneWidget);
       expect(find.textContaining('暂时不能修改'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '继续投稿'), findsOneWidget);
       expect(find.text('更换'), findsNothing);
@@ -962,7 +945,7 @@ void main() {
     });
 
     testWidgets('a workshop that takes no pictures shows no group and sets nothing', (tester) async {
-      final world = _World()..sources = [publishSource, _companion];
+      final world = _World()..sources = [publishSource, _themeSource];
       await _open(tester, world);
       await _fillForm(tester);
 
@@ -978,9 +961,9 @@ void main() {
     testWidgets('each kind gets its group only when the workshop takes that picture', (tester) async {
       final world = _World()
         ..capabilities(previews: ['pet-idle'])
-        ..sources = [publishSource, _companion];
+        ..sources = [publishSource, _themeSource];
       await _open(tester, world);
-      await _tapVisible(tester, find.text('现在的伙伴'));
+      await _tapVisible(tester, find.text('海岸'));
 
       expect(find.text('封面（选填）'), findsNothing);
       expect(find.text('选一张封面'), findsNothing);
@@ -991,19 +974,19 @@ void main() {
     testWidgets('an automatic cover is reviewed and stays removed once dismissed', (tester) async {
       final world = _World()
         ..capabilities(previews: _bothPreviews)
-        ..sources = [_companion]
+        ..sources = [_themeSource]
         ..generateCover = true;
       await _open(tester, world);
-      await _fillCompanion(tester);
+      await _fillTheme(tester);
       expect(find.text('正在生成封面，也可以自己选。'), findsOneWidget);
 
       final png = workshopPng(48, 24);
       world.finishAutoCover!(png);
       await _settle(tester);
-      expect(_publish(tester).source?.previewSource, 'companion-preview');
+      expect(_publish(tester).source?.previewSource, 'theme-preview');
       expect(find.text('48×24 · ${formatBytes(png.length)}'), findsOneWidget);
       await _tapVisible(tester, find.text('下一步'));
-      expect(_publish(tester).preparedMetadata?.previewSource, 'companion-preview');
+      expect(_publish(tester).preparedMetadata?.previewSource, 'theme-preview');
       expect(tester.widget<WorkshopCoverThumb>(find.byType(WorkshopCoverThumb)).bytes, same(png));
 
       await _tapVisible(tester, find.text('修改资料'));
@@ -1015,11 +998,11 @@ void main() {
     testWidgets('a late generated image cannot replace a manually selected cover', (tester) async {
       final world = _World()
         ..capabilities(previews: _bothPreviews)
-        ..sources = [_companion]
+        ..sources = [_themeSource]
         ..generateCover = true
         ..pickCover = () async => workshopPng(32, 16);
       await _open(tester, world);
-      await _tapVisible(tester, find.text('现在的伙伴'));
+      await _tapVisible(tester, find.text('海岸'));
       final finish = world.finishAutoCover!;
       await _tapVisible(tester, find.text('选一张封面'));
       final chosen = _publish(tester).source!.preview;
@@ -1030,19 +1013,19 @@ void main() {
       expect(_publish(tester).source?.preview, same(chosen));
     });
 
-    testWidgets('a companion cover: the thumbnail, its size, and the packed result carries it', (tester) async {
+    testWidgets('a theme cover: the thumbnail, its size, and the packed result carries it', (tester) async {
       final png = workshopPng(32, 16);
       final world = _World()
         ..capabilities(previews: _bothPreviews)
-        ..sources = [_companion]
+        ..sources = [_themeSource]
         ..pickCover = () async => png;
       await _open(tester, world);
-      await _fillCompanion(tester);
+      await _fillTheme(tester);
 
       expect(find.text('封面（选填）'), findsOneWidget);
       expect(find.text('支持 JPEG、PNG、WebP 等，上传前自动缩小。不选就显示名字的第一个字。'), findsOneWidget);
       expect(find.text('预览图'), findsNothing);
-      expect(_publish(tester).source?.preview, isNull, reason: 'a companion starts without a cover');
+      expect(_publish(tester).source?.preview, isNull, reason: 'a theme starts without a cover');
 
       await _tapVisible(tester, find.text('选一张封面'));
       expect(find.text('32×16 · ${formatBytes(png.length)}'), findsOneWidget);
@@ -1051,14 +1034,14 @@ void main() {
       expect(find.text('移除'), findsOneWidget);
       expect(find.text('选一张封面'), findsNothing);
       expect(find.textContaining('不选就显示'), findsNothing);
-      expect(_publish(tester).source?.previewSource, 'companion-preview');
+      expect(_publish(tester).source?.previewSource, 'theme-preview');
       // The form's own text is not touched by the picture.
       expect(tester.widget<TextField>(_field('id')).controller!.text, 'buddy');
-      expect(tester.widget<TextField>(_field('title-zh')).controller!.text, '小伙伴');
+      expect(tester.widget<TextField>(_field('title-zh')).controller!.text, '暮色');
 
       await tester.tap(find.text('下一步'));
       await _settle(tester);
-      expect(_publish(tester).preparedMetadata?.previewSource, 'companion-preview');
+      expect(_publish(tester).preparedMetadata?.previewSource, 'theme-preview');
       expect(find.text('预览图'), findsOneWidget);
       expect(tester.getSize(find.byType(WorkshopCoverThumb)), const Size(40, 40));
       expect(find.text('不带预览图'), findsNothing);
@@ -1083,10 +1066,10 @@ void main() {
       testWidgets('a cover that is $name is refused in words, and nothing is set', (tester) async {
         final world = _World()
           ..capabilities(previews: _bothPreviews)
-          ..sources = [_companion]
+          ..sources = [_themeSource]
           ..pickCover = pick;
         await _open(tester, world);
-        await _tapVisible(tester, find.text('现在的伙伴'));
+        await _tapVisible(tester, find.text('海岸'));
         await _tapVisible(tester, find.text('选一张封面'));
 
         expect(find.text(words), findsOneWidget);
@@ -1101,9 +1084,9 @@ void main() {
     testWidgets('closing the picker changes nothing', (tester) async {
       final world = _World()
         ..capabilities(previews: _bothPreviews)
-        ..sources = [_companion];
+        ..sources = [_themeSource];
       await _open(tester, world);
-      await _tapVisible(tester, find.text('现在的伙伴'));
+      await _tapVisible(tester, find.text('海岸'));
       await _tapVisible(tester, find.text('选一张封面'));
 
       expect(find.text('选一张封面'), findsOneWidget);
@@ -1115,10 +1098,10 @@ void main() {
       final png = workshopPng(32, 16);
       final world = _World()
         ..capabilities(previews: _bothPreviews)
-        ..sources = [_companion]
+        ..sources = [_themeSource]
         ..pickCover = () async => png;
       await _open(tester, world);
-      await _tapVisible(tester, find.text('现在的伙伴'));
+      await _tapVisible(tester, find.text('海岸'));
       await _tapVisible(tester, find.text('选一张封面'));
       final first = _publish(tester).source!.preview;
 
@@ -1145,10 +1128,10 @@ void main() {
     testWidgets('another source starts with no cover', (tester) async {
       final world = _World()
         ..capabilities(previews: _bothPreviews)
-        ..sources = [publishSource, _companion]
+        ..sources = [publishSource, _themeSource]
         ..pickCover = () async => workshopPng(32, 16);
       await _open(tester, world);
-      await _tapVisible(tester, find.text('现在的伙伴'));
+      await _tapVisible(tester, find.text('海岸'));
       await _tapVisible(tester, find.text('选一张封面'));
       expect(find.byType(WorkshopCoverThumb), findsOneWidget);
 
@@ -1157,9 +1140,9 @@ void main() {
       await _tapVisible(tester, find.text('Cat'));
       expect(_publish(tester).source?.previewSource, 'pet-idle');
       await _tapVisible(tester, find.text('更换'));
-      await _tapVisible(tester, find.text('现在的伙伴').last);
+      await _tapVisible(tester, find.text('海岸').last);
 
-      expect(_publish(tester).source?.kind, 'companion');
+      expect(_publish(tester).source?.kind, 'theme');
       expect(_publish(tester).source?.preview, isNull);
       expect(find.byType(WorkshopCoverThumb), findsNothing);
       expect(find.text('选一张封面'), findsOneWidget);
@@ -1272,12 +1255,12 @@ void main() {
       expect(sentences['workshop_preview_dimensions'], contains('关掉预览图'));
     });
 
-    for (final kind in ['pet', 'companion']) {
+    for (final kind in ['pet', 'theme']) {
       testWidgets('the $kind group fits 360dp at 1.3×', (tester) async {
         var pick = 0;
         final world = _World()
           ..capabilities(previews: _bothPreviews)
-          ..sources = [publishSource, _companion]
+          ..sources = [publishSource, _themeSource]
           ..pickCover = () async {
             if (pick++ == 0) return workshopPng(512, 512);
             throw const WorkshopException('workshop_preview_dimensions');
@@ -1288,7 +1271,7 @@ void main() {
           expect(_previewSwitch, findsOneWidget);
           await _tapVisible(tester, _previewSwitch);
         } else {
-          await _tapVisible(tester, find.text('现在的伙伴'));
+          await _tapVisible(tester, find.text('海岸'));
           expect(find.text('选一张封面'), findsOneWidget);
           await _tapVisible(tester, find.text('选一张封面'));
           expect(find.byType(WorkshopCoverThumb), findsOneWidget);

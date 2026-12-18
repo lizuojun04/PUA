@@ -17,10 +17,11 @@ void _access(WorkshopAccessState state) {
     expect(state.disclosureAccepted, isTrue);
     expect(state.capabilities, isNotNull);
   }
-  if (state.canSubmit('companion')) {
+  if (state.canSubmit('pet')) {
     expect(state.canAuthenticate, isTrue);
     expect(state.accountId, isNotNull);
-    expect(state.uploadsEnabled && state.companionEnabled, isTrue);
+    expect(state.uploadsEnabled, isTrue);
+    expect(state.canSubmit('companion'), isFalse);
   }
   if (state.disclosure != null) {
     expect(state.disclosure!.worker, state.worker);
@@ -74,9 +75,9 @@ void main() {
   _sample('publishPendingKnownUnsent', publishPendingKnownUnsent, (sample) {
     _publisher(sample);
     expect(sample.publish.phase, WorkshopPublishPhase.failed);
-    expect(sample.publish.source!.kind, 'companion');
+    expect(sample.publish.source!.kind, 'pet');
     expect(sample.access.canSubmit('companion'), isFalse);
-    expect(sample.publish.error!.code, 'workshop_companion_disabled');
+    expect(sample.publish.error!.code, 'workshop_upload_disabled');
     expect(sample.publish.error!.mutationNotSent, isTrue);
     expect(sample.publish.error!.resultUnknown, isFalse);
     expect(sample.publish.pendingKnownUnsent, isTrue);
@@ -108,7 +109,7 @@ void main() {
   _sample('publishDiscardUnsentComplete', publishDiscardUnsentComplete, (sample) {
     _publisher(sample);
     expect(sample.publish.phase, WorkshopPublishPhase.idle);
-    expect(sample.publish.source!.kind, 'companion');
+    expect(sample.publish.source!.kind, 'pet');
     expect(sample.publish.input.id, 'moon-cat');
     expect(sample.publish.input.rightsConfirmed, isFalse);
     expect(sample.publish.hasPending, isFalse);

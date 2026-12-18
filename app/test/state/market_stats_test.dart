@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:dsh_app/companion/social/social_identity.dart' show socialIdentityKey;
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/state/market_stats.dart';
 import 'package:dsh_app/state/plugins_state.dart';
@@ -36,6 +35,7 @@ void main() {
 
   group('MarketVoterIdentity & request signing', () {
     test('uses dedicated market.voter.identity.v1 slot without touching companion.social.identity.v1', () async {
+      const socialIdentityKey = 'companion.social.identity.v1';
       const sentinelSocial = '{"ed25519":"sentinel","x25519":"sentinel"}';
       final store = MemorySecretStore({socialIdentityKey: sentinelSocial});
 

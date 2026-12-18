@@ -163,7 +163,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               value: Text(speechVoiceLabel(l10n, ref.watch(speechVoiceSettingsProvider))),
               onTap: () =>
                   Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const CompanionVoicePage(shared: true))),
+                      .push(MaterialPageRoute<void>(builder: (_) => const CompanionVoicePage())),
             ),
           ],
         ),
@@ -231,7 +231,6 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               value: Text(switch (call.backdrop) {
                 CallBackdrop.sea => l10n.speechBackdropSea,
                 CallBackdrop.image => l10n.speechBackdropImage,
-                CallBackdrop.companion => l10n.speechBackdropCompanion,
               }),
               onTap: () => unawaited(showCallBackdropSheet(context)),
             ),

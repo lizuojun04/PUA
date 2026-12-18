@@ -74,7 +74,6 @@
   "updateExportApkMessage": "검증된 설치 파일을 '다운로드/DSH-Go'로 복사해 MT Manager 등으로 재서명해 설치할 수 있게 해요.\n\n참고: 자체 서명은 공식 서명과 달라 이후 앱 내 업데이트마다 '서명 불일치'가 발생해 매번 직접 재서명해야 해요.\n\n단순 시스템 차단(샤오미 등)이라면 재서명이 필요 없는 '설치 경로'의 Shizuku나 로컬 ADB를 먼저 시도해 보세요.",
   "updateExportApkDone": "'다운로드/{path}'에 저장했어요",
   "updateExportApkFailed": "설치 파일을 내보내지 못했어요",
-  "updateStarProject": "Star 누르기",
   "updateCancelDownload": "다운로드 취소",
   "updateDownloadInBackground": "백그라운드 다운로드",
   "updateVerifying": "검증 중…",

@@ -236,8 +236,6 @@ List<String> get universalTipPhrases => [
   appL10n.activityTipRemoteHosts,
   appL10n.activityTipAllFeatures,
   appL10n.activityTipPetDrag,
-  appL10n.activityTipCompanionPat,
-  appL10n.activityTipTavern,
   appL10n.activityTipWorkshop,
   appL10n.activityTipSchedules,
 ];
@@ -262,7 +260,6 @@ List<String> get iosTipPhrases => [
 List<String> get ohosTipPhrases => [
   appL10n.activityTipOhosSystemActions,
   appL10n.activityTipOhosLinux,
-  appL10n.activityTipOhosWidget,
 ];
 
 /// 桌面端实用技巧(右键与快捷键文案,不出现手机专属手势与功能)。

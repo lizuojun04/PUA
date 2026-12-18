@@ -961,20 +961,6 @@ abstract final class Spots {
     keywords: (l) => l.searchKwPetFade,
     androidOnly: true,
   );
-  static final petOverlayShows = SettingSpot(
-    'pet-overlay-shows',
-    page: SettingsPageId.pets,
-    title: (l) => l.botsPetOverlayShows,
-    keywords: (l) => l.searchKwPetOverlayShows,
-    androidOnly: true,
-  );
-  static final petOverlayFraming = SettingSpot(
-    'pet-overlay-framing',
-    page: SettingsPageId.pets,
-    title: (l) => l.botsPetOverlayFraming,
-    keywords: (l) => l.searchKwPetOverlayFraming,
-    androidOnly: true,
-  );
   static final petMake = SettingSpot(
     'pet-make',
     page: SettingsPageId.pets,
@@ -1417,8 +1403,6 @@ final _rows = <SettingSpot>[
   Spots.petOutsideApp,
   Spots.petDisplayWhen,
   Spots.petOverlayFade,
-  Spots.petOverlayShows,
-  Spots.petOverlayFraming,
   Spots.petMake,
   Spots.workshop,
   Spots.slimMode,

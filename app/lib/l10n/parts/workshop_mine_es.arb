@@ -11,7 +11,7 @@
   "workshopMineConsentMessage": "El Taller usa tu inicio de sesión de GitHub para verificar tu identidad; acéptalo para ver tus envíos.",
   "workshopMineConsentAction": "Ver detalles",
   "workshopMineEmptyTitle": "Aún no tienes envíos",
-  "workshopMineEmptyMessage": "¿Creaste una mascota o compañero? Compártelo para que otros lo usen.",
+  "workshopMineEmptyMessage": "¿Creaste una mascota? Compártelo para que otros lo usen.",
   "workshopMineEmptyFiltered": "No hay envíos con este estado",
   "workshopMineLoadFailed": "No se pudieron cargar tus envíos",
   "workshopMineStale": "No se obtuvo lo más reciente. Se muestra lo cargado antes.",

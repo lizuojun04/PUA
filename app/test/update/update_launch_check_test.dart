@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dsh_app/state/notify_state.dart';
-import 'package:dsh_app/state/star_prompt.dart';
 import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/ui/update/update_launch_check.dart';
 import 'package:dsh_app/ui/update/update_sheet.dart';
@@ -67,7 +65,6 @@ Future<ProviderContainer> _mount(WidgetTester tester, FakeHttp http, DateTime Fu
           UpdateSources(feed: Uri.parse(_manifest), useGithubApi: false, mirrors: const []),
         ),
         updateClockProvider.overrideWithValue(clock),
-        starPromptGateProvider.overrideWithValue(false),
       ],
     ),
   );
@@ -153,7 +150,6 @@ void main() {
     expect(container.read(appUpdateProvider).checkFailure, isNull);
     expect(container.read(appUpdateProvider).check, UpdateCheckPhase.available);
     expect(container.read(appUpdateProvider).latest?.version.name, '1.3.0');
-    expect(container.read(launchNoticeShownProvider), isFalse);
 
     _foreground(tester);
     await tester.pumpAndSettle();

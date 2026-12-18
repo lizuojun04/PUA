@@ -850,8 +850,6 @@
   "activityTipRemoteHosts": "能连电脑 DSH Remote 或 SSH",
   "activityTipAllFeatures": "对话列表底部圆键直达全部功能",
   "activityTipPetDrag": "宠物能左右拖动，长按可换宠",
-  "activityTipCompanionPat": "去伙伴小屋摸头互动，不花 token",
-  "activityTipTavern": "酒馆可导入角色卡，直接用 Key 聊",
   "activityTipWorkshop": "创意工坊里可换新主题与宠物",
   "activityTipSchedules": "定时任务能让 AI 按时自动干活",
   "activityTipAndroidFloatPet": "开宠物悬浮窗，切出 App 也提醒",
@@ -863,6 +861,5 @@
   "activityTipIosLinux": "本机引擎可装 Alpine Linux 环境",
   "activityTipIosPhoneControl": "手机操控支持本机开发者连接",
   "activityTipOhosSystemActions": "开启系统操作，可帮开应用设日程",
-  "activityTipOhosLinux": "设置可开 Linux 环境，跑命令行",
-  "activityTipOhosWidget": "加伙伴小屋桌面卡片，一键进小屋"
+  "activityTipOhosLinux": "设置可开 Linux 环境，跑命令行"
 }

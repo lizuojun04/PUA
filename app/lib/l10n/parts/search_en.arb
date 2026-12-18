@@ -8,7 +8,7 @@
   "searchNeedsWorkshop": "This build doesn't include the Workshop",
   "searchNeedsChat": "Available with a chat open",
   "searchKwTheme": "appearance,colors,colours,accent,icons",
-  "searchKwPets": "pet,pets,companion,whale,overlay",
+  "searchKwPets": "pet,pets,whale,overlay",
   "searchKwPerformance": "battery,smooth,lag,lite,full,speed",
   "searchKwVoice": "speech recognition,dictation,microphone,mic,voice,read aloud,voice call,call,TTS,speech",
   "searchKwVoiceReading": "read aloud,reading voice,TTS,voice,Stella,Tide,speech",
@@ -64,9 +64,7 @@
   "searchKwPetOutside": "overlay,floating pet,outside app",
   "searchKwPetDisplayWhen": "pet display,when to show",
   "searchKwPetFade": "fade,dim,transparent,always visible",
-  "searchKwPetOverlayShows": "floating companion,room companion,pixel pet,live2d",
-  "searchKwPetOverlayFraming": "framing,full body,half body",
-  "searchKwWorkshop": "workshop,download pets,download companions,share pets,submit",
+  "searchKwWorkshop": "workshop,download pets,share pets,submit",
   "searchKwBlur": "blur,glass,frosted",
   "searchKwAnimations": "animation,motion,reduce motion",
   "searchKwFluidMotion": "fluid,spring,bounce,glow,smooth",
@@ -132,7 +130,7 @@
   "searchKwUsageStats": "statistics,stats,usage data,analytics,telemetry,anonymous,privacy,data",
   "searchKwQuickPanel": "swipe,left swipe,shortcuts,gesture,quick panel,quick access",
   "searchNeedsSlimShown": "Put away in Simple mode",
-  "searchKwSlimMode": "simple,simplify,hide,declutter,too many features,bloat,companion,room,tavern,pet,whale island,community,forum",
+  "searchKwSlimMode": "simple,simplify,hide,declutter,too many features,bloat,pet,community,forum",
   "searchKwAgents": "agents,Claude,Codex,Antigravity,agy,external agent,agent sign-in,permission mode",
   "searchKwAgentChannels": "custom channel,third-party channel,relay,aggregator,API key,official sign-in,OAuth,local gateway,switch channel"
 }

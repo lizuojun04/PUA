@@ -9,7 +9,7 @@ import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
-import 'package:dsh_app/state/notify_state.dart' show appForegroundProvider, launchNoticeShownProvider;
+import 'package:dsh_app/state/notify_state.dart' show appForegroundProvider;
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/chat/chat_header.dart';
 import 'package:dsh_app/ui/notify/background_net_host.dart';
@@ -149,8 +149,6 @@ void main() {
       expect(c.read(backgroundPauseProvider), isFalse);
       comeBack(c);
       expect(c.read(backgroundPauseProvider), isTrue);
-      // It counts as this launch's unbidden notice, as Android's line does.
-      expect(c.read(launchNoticeShownProvider), isTrue);
     });
 
     group('the long-running task', () {
@@ -223,7 +221,6 @@ void main() {
       leave(c);
       comeBack(c, after: const Duration(seconds: 4));
       expect(c.read(backgroundPauseProvider), isFalse);
-      expect(c.read(launchNoticeShownProvider), isFalse);
     });
 
     test('a remote host: nothing', () {

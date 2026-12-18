@@ -92,7 +92,7 @@
   "harmonyLaunchEmbedded": "Dentro de la app",
   "harmonyLaunchNodeExited": "El motor finalizó",
   "harmonyKwAccent": "color,tema,color de acento,paleta",
-  "harmonyKwPets": "mascota,mascotas,compañero,ballena",
+  "harmonyKwPets": "mascota,mascotas,ballena",
   "harmonyKwVoice": "reconocimiento de voz,dictado,micrófono,hablar,voz",
   "harmonyBackgroundSubtitleLong": "Al salir de la pantalla, los chats en curso intentarán continuar",
   "harmonyBackgroundLocalLong": "Puede solicitar una tarea prolongada del sistema para que el chat siga en segundo plano (se mostrará un aviso en la barra de notificaciones).\n\nSi el sistema la rechaza o la detiene, el chat se pausará e intentará reanudarse al volver a la app",

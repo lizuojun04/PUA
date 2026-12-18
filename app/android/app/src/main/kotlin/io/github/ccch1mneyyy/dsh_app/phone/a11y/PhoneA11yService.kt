@@ -52,21 +52,6 @@ class PhoneA11yService : AccessibilityService() {
     }
     private var overlay: ControlOverlay? = null
     private var driver: MainScreenDriver? = null
-    private var companionScreens: CompanionScreenSampler? = null
-    @Volatile internal var companionActivityAt = Long.MIN_VALUE
-        private set
-
-    internal fun companionScreenSample(control: io.github.ccch1mneyyy.dsh_app.phone.PhoneControl,
-        excluded: Set<String>, current: () -> Boolean, sampleId: String, image: Boolean = false): Map<String, Any?> =
-        companionScreens?.sample(control, excluded, current, sampleId, image) ?: mapOf("status" to "disconnected")
-
-    internal fun companionScreenFinish(sampleId: String) { companionScreens?.finish(sampleId) }
-
-    internal fun companionForegroundPackage(): String? = companionScreens?.foregroundPackage()
-
-    internal fun companionScreenCurrent(control: io.github.ccch1mneyyy.dsh_app.phone.PhoneControl,
-        excluded: Set<String>, packageName: String, requireIdle: Boolean): Boolean =
-        companionScreens?.permitsCurrent(control, excluded, packageName, requireIdle) == true
     private var probe: A11yProbe? = null
     private var receiverRegistered = false
     private var overlayContext: Context? = null
@@ -111,7 +96,6 @@ class PhoneA11yService : AccessibilityService() {
         val d = MainScreenDriver(this, o)
         overlay = o
         driver = d
-        companionScreens = CompanionScreenSampler(this, o)
         instance = this
         PhoneRegistry.mainDriver = d
         PhoneRegistry.overlayGate = o
@@ -128,9 +112,6 @@ class PhoneA11yService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event != null) eventTexts.record(event)
         clock.tick(event?.packageName, event?.eventType)
-        if (event != null && event.eventType in setOf(AccessibilityEvent.TYPE_VIEW_CLICKED,
-                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED,
-                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)) companionActivityAt = android.os.SystemClock.uptimeMillis()
         // A keyboard coming or going moves the control clear of it.
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) overlay?.onWindowsChanged()
         // Readable images need source/local revalidation; unreadable images retire on a window event.
@@ -194,8 +175,6 @@ class PhoneA11yService : AccessibilityService() {
             d?.abort()
             o?.destroy()
             d?.close()
-            companionScreens?.close()
-            companionScreens = null
             probe?.unregister()
             probe = null
             if (receiverRegistered) { runCatching { unregisterReceiver(screenOff) }; receiverRegistered = false }

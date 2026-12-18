@@ -2,7 +2,6 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/locale_state.dart';
 import 'package:dsh_app/ui/settings/language_tile.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
-import 'package:dsh_app/ui/whale_island/whale_island_poster.dart';
 import 'package:dsh_app/ui/workshop/workshop_text.dart';
 import 'package:dsh_app/workshop/workshop_models.dart';
 import 'package:flutter/material.dart';
@@ -114,13 +113,6 @@ void main() {
     expect(AppType.desktopFallback('macos', locale: AppLocale.ko), contains('Apple SD Gothic Neo'));
     expect(AppType.desktopFallback('linux', locale: AppLocale.ja), contains('Noto Sans CJK JP'));
     expect(AppType.desktopFallback('linux', locale: AppLocale.ko), contains('Noto Sans CJK KR'));
-  });
-
-  test('Whale Island serif and italic drop subset fonts when useSubset is false', () {
-    expect(whaleIslandSerif(size: 12, color: Colors.black).fontFamily, 'WhaleIslandSerif');
-    expect(whaleIslandSerif(size: 12, color: Colors.black, useSubset: false).fontFamily, 'serif');
-    expect(whaleIslandItalic(size: 12, color: Colors.black).fontFamily, 'WhaleIslandItalic');
-    expect(whaleIslandItalic(size: 12, color: Colors.black, useSubset: false).fontFamily, 'serif');
   });
 
   test('workshopTitleOf prefers exact locale, then English for non-zh locales', () {

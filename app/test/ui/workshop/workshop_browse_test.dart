@@ -252,7 +252,7 @@ void main() {
   testWidgets('2-column grid cards show title, author, category/install pills, and engagement counts', (tester) async {
     final cat = entry(category: 'animal');
     final fox = entry(id: 'fox', zh: '小狐狸', en: 'Fox', version: '2.0.0', category: 'animal');
-    final whale = entry(kind: 'companion', id: 'whale', zh: '鲸娘', en: 'Whale girl', category: 'dsh');
+    final whale = entry(kind: 'theme', id: 'whale', zh: '鲸娘', en: 'Whale girl', category: 'glass');
     final stats = MarketStatsSnapshot(
       generatedAt: DateTime.utc(2026, 12, 10),
       workshop: const {
@@ -285,10 +285,11 @@ void main() {
       tester,
       catalog([
         WorkshopItemState(entry: entry()),
-        WorkshopItemState(entry: entry(kind: 'companion', id: 'whale', zh: '鲸娘', en: 'Whale girl')),
+        WorkshopItemState(entry: entry(kind: 'theme', id: 'whale', zh: '鲸娘', en: 'Whale girl')),
       ]),
     );
-    await tester.tap(find.widgetWithText(ChoiceChip, '伙伴'));
+    expect(find.text('伙伴'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, '主题包'));
     await tester.pumpAndSettle();
     expect(find.text('小猫'), findsNothing);
     expect(find.text('鲸娘'), findsOneWidget);
@@ -508,8 +509,6 @@ void main() {
     await tester.tap(find.text('小猫'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(WorkshopWhaleIslandMark), findsOneWidget);
-    expect(find.descendant(of: find.byType(WorkshopWhaleIslandMark), matching: find.text('NO. 00042')), findsOneWidget);
     expect(find.byType(EngagementLikeButton), findsOneWidget);
     expect(find.byType(EngagementReactionsSection), findsOneWidget);
     expect(find.text('大家怎么看'), findsOneWidget);

@@ -3,10 +3,6 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-// The compiler has no Flutter dependency; exercise its output with the actual
-// SDK prompt RPC and session/follow decoder on a controlled loopback Host.
-// ignore: avoid_relative_lib_imports
-import '../../../app/lib/companion/companion_context.dart';
 import 'support/fake_dsh.dart';
 
 typedef _Committed = ({SessionLogEvent event, CompanionPromptScope from});
@@ -138,40 +134,22 @@ void main() {
   );
 
   test('RPC acceptance keeps events; only the exact durable commit yields snapshot ids', () async {
-    final now = DateTime.utc(2026, 11, 8, 5);
-    final touch = CompanionContextEvent(id: 'touch', kind: 'pet', at: now);
-    final feed = CompanionContextEvent(id: 'later-feed', kind: 'feed', at: now.add(const Duration(seconds: 1)));
     const raw = '  我自己输入的文字\n 保留换行和空格。  ';
-    final plan = companionFullContextPlan(
-      text: raw,
-      sessionId: 's',
-      requestId: 'chosen-id',
-      profile: const CompanionContextProfile(persona: '记得看天气。', name: '小鲸', callMe: '阿周'),
-      supported: true,
-      instanceId: 'boot',
-      now: now,
-      events: [touch],
-    );
-    final receipt = CompanionPromptCommit(scope: f.scope, requestId: plan.requestId, eventIds: plan.eventIds);
-    expect(await f.client.prompt(plan.sessionId, plan.text, requestId: plan.requestId), 'chosen-id');
+    final receipt = CompanionPromptCommit(scope: f.scope, requestId: 'chosen-id', eventIds: const ['touch']);
+    expect(await f.client.prompt('s', raw, requestId: 'chosen-id'), 'chosen-id');
     final payload = f.host.rpcCalls.last['payload'] as Map;
     final request = (payload['args'] as Map)['request'] as Map;
-    expect(request['requestId'], plan.requestId);
+    expect(request['requestId'], 'chosen-id');
     expect(request['content'], [
       {'type': 'text', 'text': raw},
     ]);
-    expect(plan.update!['profile'], {'persona': '记得看天气。', 'name': '小鲸', 'callMe': '阿周', 'moves': ''});
     expect(f.received, isEmpty, reason: 'A prompt ACK is only inbox acceptance');
-    final pending = [touch, feed];
     final queue = await f.event(type: 'inbox/splice');
     expect(receipt.committedEventIds(queue.event, from: queue.from, current: f.scope), isEmpty);
     // Queue editing changes text while the request and physical touch persist.
     final commit = await f.event(text: '用户主动编辑后的原话');
     final ids = receipt.committedEventIds(commit.event, from: commit.from, current: f.scope);
     expect(ids, ['touch']);
-    expect(companionConsumeEvents(pending, ids).map((e) => e.id), ['later-feed']);
-    // Replay is harmless: consuming the same snapshot ids is idempotent.
-    expect(companionConsumeEvents(companionConsumeEvents(pending, ids), ids).map((e) => e.id), ['later-feed']);
     expect(() => ids.add('later-feed'), throwsUnsupportedError);
   });
 

@@ -103,7 +103,6 @@ void main() {
           hit.spot?.id,
       ];
       expect(ids('桌面宠物'), contains(Spots.petOutsideApp.id));
-      expect(ids('悬浮窗里显示'), isNot(contains(Spots.petOverlayShows.id)));
     });
 
     test('Android system commands find the phone page, not the engine shell', () {

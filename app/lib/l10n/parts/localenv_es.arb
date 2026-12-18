@@ -36,7 +36,5 @@
   "engineCapYes": "Disponible",
   "engineCapNone": "No disponible",
   "marketInstallRefused": "Este motor no puede instalar plugins del mercado",
-  "localEnvChooseUseTitle": "¿Cómo quieres usar dsh-Go?",
-  "localEnvTavernTitle": "Chatear con personajes",
-  "localEnvTavernDetail": "Trae aquí tus chats de DeepSeek · sin instalar nada"
+  "localEnvChooseUseTitle": "¿Cómo quieres usar dsh-Go?"
 }

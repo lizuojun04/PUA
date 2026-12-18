@@ -111,8 +111,8 @@ void main() {
   _sample('browseFilteredByKind', browseFilteredByKind, (state) {
     _catalog(state);
     expect(state.items, hasLength(4));
-    expect(state.kind, WorkshopKindFilter.companion);
-    expect(state.visibleItems.single.entry.metadata.identity, 'companion/cloud-traveller');
+    expect(state.kind, WorkshopKindFilter.theme);
+    expect(state.visibleItems.single.entry.metadata.identity, 'theme/cloud-traveller');
   });
   _sample('browseFilteredByName', browseFilteredByName, (state) {
     _catalog(state);
@@ -247,7 +247,7 @@ void main() {
     ('installNetworkFailed', installNetworkFailed, 'workshop_network'),
     ('installChecksumFailed', installChecksumFailed, 'workshop_sha_mismatch'),
     ('installWithdrawnAfterSelection', installWithdrawnAfterSelection, 'workshop_version_withdrawn'),
-    ('installCompanionDisabledAfterSelection', installCompanionDisabledAfterSelection, 'workshop_companion_disabled'),
+    ('installCompanionDisabledAfterSelection', installCompanionDisabledAfterSelection, 'workshop_unsupported_kind'),
   ];
   for (final (name, factory, code) in installFailures) {
     _sample(name, factory, (sample) {

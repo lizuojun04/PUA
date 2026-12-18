@@ -13,7 +13,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
 /// Supplies a custom backdrop to descendant [AppPage] widgets in place of the
-/// default [AppBackdrop] (e.g. 伙伴小屋's scene or custom image behind subpages).
+/// default [AppBackdrop].
 class AppPageBackdrop extends InheritedWidget {
   const AppPageBackdrop({super.key, required this.token, required this.builder, required super.child});
 

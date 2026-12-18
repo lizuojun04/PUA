@@ -1,6 +1,6 @@
 {
   "workshopInstalledEmptyTitle": "ワークショップから入れた作品はまだありません",
-  "workshopInstalledEmptyMessage": "「見つける」から入手したペットやコンパニオンがここに表示されます。",
+  "workshopInstalledEmptyMessage": "「見つける」から入手したペットがここに表示されます。",
   "workshopInstalledEmptyAction": "見つけるへ",
   "workshopInstalledLoadFailedTitle": "インストール済みの内容を読み込めません",
   "workshopInstalledLoadStale": "端末を再読み込みできなかったため、前回の結果を表示しています。",
@@ -10,7 +10,6 @@
   "workshopInstalledStatusWithdrawn": "このバージョンは取り下げられました",
   "workshopInstalledStatusOtherOrigin": "別のワークショップ由来",
   "workshopInstalledStatusNotListed": "現在ワークショップに見つかりません",
-  "workshopInstalledStatusCompanionOff": "コンパニオン作品は一時停止中",
   "workshopInstalledStatusRewritten": "ワークショップの同一バージョンと内容が異なります",
   "workshopInstalledStatusRemoving": "アンインストール中…",
   "workshopInstalledStatusRemoveFailed": "アンインストールできませんでした",

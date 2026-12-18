@@ -11,17 +11,15 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_info.dart';
 import '../../state/easter_egg_state.dart';
-import '../../state/star_prompt.dart' show starLinkOpenerProvider;
 import '../../state/update_state.dart';
 import '../shell/brand_mark.dart';
 import '../shell/page_frame.dart';
-import '../star/star_prompt_dialog.dart' show openStarProject;
+import '../common/project_links.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../update/update_tiles.dart';
 import 'easter_egg_sheet.dart';
 import 'settings_widgets.dart';
-import 'stargazer_plaque.dart';
 
 /// The installed version as the app shows it: `0.9.6 (10271234)`.
 String installedVersionLabel(WidgetRef ref) {
@@ -42,7 +40,6 @@ class AboutPage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubAbout,
       children: [
-        const StargazerPlaqueCard(),
         SettingsSection(
           children: [
             SettingsTile(
@@ -207,8 +204,7 @@ class _AuthorKnockTileState extends ConsumerState<_AuthorKnockTile> {
       await notifier.ready;
       final signals = await notifier.readAmbientSignals();
       notifier.unlockFromKnocks(
-        hasCompanion: signals.hasCompanion,
-        hasRemoteHost: signals.hasRemoteHost,
+        hasRemoteHost: signals,
       );
       if (mounted) {
         await showEasterEggTicketDialog(context, ref);

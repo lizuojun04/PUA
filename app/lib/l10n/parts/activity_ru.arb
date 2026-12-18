@@ -434,8 +434,6 @@
   "activityTipRemoteHosts": "Подключайте ПК через DSH Remote или SSH",
   "activityTipAllFeatures": "Круглая кнопка внизу списка открывает все функции",
   "activityTipPetDrag": "Питомца можно перетаскивать, а удержание меняет его",
-  "activityTipCompanionPat": "Погладьте компаньона в Комнате (0 токенов)",
-  "activityTipTavern": "В Таверне можно импортировать карты персонажей",
   "activityTipWorkshop": "Новые темы и питомцы ждут в Мастерской",
   "activityTipSchedules": "Расписания позволяют запускать задачи по таймеру",
   "activityTipAndroidFloatPet": "Плавающий питомец уведомит даже поверх других приложений",
@@ -447,6 +445,5 @@
   "activityTipIosLinux": "В локальный движок можно добавить Alpine Linux",
   "activityTipIosPhoneControl": "Управление телефоном работает через локальную связь разработчика",
   "activityTipOhosSystemActions": "Системные действия помогут открыть приложения и дела",
-  "activityTipOhosLinux": "Включите Linux в настройках для работы в CLI",
-  "activityTipOhosWidget": "Добавьте виджет Комнаты компаньона на рабочий стол"
+  "activityTipOhosLinux": "Включите Linux в настройках для работы в CLI"
 }

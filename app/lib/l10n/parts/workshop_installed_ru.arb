@@ -1,6 +1,6 @@
 {
   "workshopInstalledEmptyTitle": "Из Мастерской пока ничего не установлено",
-  "workshopInstalledEmptyMessage": "Питомцы и компаньоны из раздела «Обзор» появятся здесь.",
+  "workshopInstalledEmptyMessage": "Питомцы из раздела «Обзор» появятся здесь.",
   "workshopInstalledEmptyAction": "В обзор",
   "workshopInstalledLoadFailedTitle": "Не удалось прочитать установленное",
   "workshopInstalledLoadStale": "Не удалось повторно проверить устройство. Показаны прошлые данные.",
@@ -10,7 +10,6 @@
   "workshopInstalledStatusWithdrawn": "Эта версия отозвана",
   "workshopInstalledStatusOtherOrigin": "Из другой Мастерской",
   "workshopInstalledStatusNotListed": "Сейчас нет в Мастерской",
-  "workshopInstalledStatusCompanionOff": "Работы с компаньонами временно отключены",
   "workshopInstalledStatusRewritten": "Отличается от той же версии в Мастерской",
   "workshopInstalledStatusRemoving": "Удаление…",
   "workshopInstalledStatusRemoveFailed": "Не удалось удалить",

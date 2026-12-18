@@ -213,7 +213,7 @@ class WorkshopMetadata {
   final String? previewSource;
   String get identity => '$kind/$id';
   String get release => '$identity/$version';
-  bool get supported => kind == 'pet' || kind == 'companion' || kind == 'theme';
+  bool get supported => kind == 'pet' || kind == 'theme';
   String get archivePath => '/market/workshop/$release/$sha256.zip';
   Map<String, Object?> toJson({bool submission = true}) => {
     'kind': kind, 'id': id, 'version': version, 'minApp': minApp, 'title': title,

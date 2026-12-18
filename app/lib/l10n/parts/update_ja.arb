@@ -74,7 +74,6 @@
   "updateExportApkMessage": "検証済みのパッケージを「ダウンロード/DSH-Go」にコピーし、MTマネージャー等で再署名インストールできるようにします。\n\n注意：自己署名は公式署名と異なるため、今後のアプリ内更新はすべて「署名不一致」となり毎回手動での再署名が必要です。\n\n単にシステムにブロックされる場合（Xiaomi端末など）は、先に「インストール経路」のShizukuまたはローカルADBをお試しください（再署名不要）。",
   "updateExportApkDone": "「ダウンロード/{path}」に保存しました",
   "updateExportApkFailed": "パッケージを保存できませんでした",
-  "updateStarProject": "Starを付ける",
   "updateCancelDownload": "ダウンロードをキャンセル",
   "updateDownloadInBackground": "バックグラウンドで続行",
   "updateVerifying": "検証中…",

@@ -882,7 +882,6 @@
   "pluginsWorkshopShareDefaultName": "我的桌搭",
   "pluginsWorkshopShareNameHint": "合集名称（选填）",
   "pluginsWorkshopKindPet": "像素宠物",
-  "pluginsWorkshopKindCompanion": "伙伴",
   "pluginsWorkshopKindTheme": "主题包",
   "pluginsWorkshopInstallFailed": "没能从工坊安装",
   "connectorsTitle": "连接器与 MCP",

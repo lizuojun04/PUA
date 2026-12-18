@@ -10,19 +10,15 @@ import 'dart:collection';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show CharacterRange;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import '../phone/phone_channel.dart';
 import '../speech/deepseek_speech.dart';
 import '../speech/speech_audio.dart';
 import '../speech/speech_out.dart';
-import '../state/android_features.dart';
-import 'companion_agent_phone_tools.dart' show companionPhoneWindow;
 import 'companion_voice_source.dart';
 
 enum CompanionVoiceEventType {
@@ -133,21 +129,6 @@ final companionVoiceProvider = Provider<CompanionVoice>((ref) {
 /// Where fetched requests go out, and where their audio waits to be played; tests answer both.
 final companionVoiceClientProvider = Provider<http.Client Function()>((ref) => http.Client.new);
 final companionVoiceFolderProvider = Provider<Future<Directory> Function()>((ref) => getTemporaryDirectory);
-
-/// Where the recording to clone her voice from is kept (it outlives the cache).
-final companionVoiceSampleFolderProvider = Provider<Future<Directory> Function()>(
-  (ref) =>
-      () async => Directory('${(await getApplicationSupportDirectory()).path}/companion'),
-);
-
-/// Picks a recording: its bytes and, when the system says, its size. Null when cancelled.
-final companionVoicePickerProvider = Provider<Future<(Stream<List<int>>, int?)?> Function()>(
-  (ref) => () async {
-    final picked = await FilePicker.pickFile(type: FileType.audio);
-    if (picked == null) return null;
-    return (picked.readAsByteStream(), picked.lengthSync());
-  },
-);
 
 class _Line {
   _Line(this.id, this.text, this.generation, this.audio);
@@ -561,23 +542,6 @@ class CompanionSpeaker {
   }
 }
 
-final companionSpeakerProvider = Provider<CompanionSpeaker>((ref) {
-  final speaker = CompanionSpeaker(
-    ref.watch(companionVoiceProvider),
-    ref.watch(companionVoiceClientProvider),
-    ref.watch(companionVoiceFolderProvider),
-    ref.watch(deepSeekSpeechProvider),
-    null,
-    null,
-    ref.watch(operatingSystemProvider) == 'ohos',
-  );
-  ref.onDispose(speaker.dispose);
-  return speaker;
-});
-
-/// The same kind of speaker for 朗读 and 语音通话 when their voice isn't
-/// DeepSeek's (that one streams: speech_out.dart). Its own queue: reading a
-/// reply aloud never cuts into her lines' bookkeeping.
 final speechSpeakerProvider = Provider<CompanionSpeaker>((ref) {
   if (Platform.operatingSystem == 'ohos') {
     late final OhosSpeechSpeaker speaker;
@@ -864,27 +828,4 @@ class CompanionPhoneLines {
     final line = words.substring(visiblePrefix == null ? lineStart : min(visiblePrefix, lineStart)).trim();
     return (line: line, say: say);
   }
-}
-
-/// Each time the person stops her phone work from outside her room (the
-/// island, the pill, the notification): a task of hers seen running, now
-/// stopped by them. Her voice stops with it.
-/// A local Full room's native tools retain the Host session ID.
-Stream<void> companionPhoneUserStops(Stream<PhoneStatus> statuses, {String? Function()? fullSessionId}) {
-  final running = <(String, int?)>{};
-  return statuses.expand((status) {
-    var stopped = false;
-    for (final task in status.tasks) {
-      final id = task.sessionId;
-      if (id == null || (companionPhoneWindow(id) == null && id != fullSessionId?.call())) continue;
-      // A stopped old task can remain beside a new one in the same Full session.
-      final key = (id, task.id);
-      if (!task.stopped) {
-        running.add(key);
-      } else if (running.remove(key) && task.stopSource == 'USER') {
-        stopped = true;
-      }
-    }
-    return [if (stopped) null];
-  });
 }

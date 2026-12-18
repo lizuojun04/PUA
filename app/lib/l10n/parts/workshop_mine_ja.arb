@@ -11,7 +11,7 @@
   "workshopMineConsentMessage": "ワークショップでGitHubのログイン情報による本人確認に同意すると、自分の投稿を表示できます。",
   "workshopMineConsentAction": "説明を見る",
   "workshopMineEmptyTitle": "まだ投稿がありません",
-  "workshopMineEmptyMessage": "作ったペットやコンパニオンがあれば、みんなに公開して共有できます。",
+  "workshopMineEmptyMessage": "作ったペットがあれば、みんなに公開して共有できます。",
   "workshopMineEmptyFiltered": "この状態の投稿はありません",
   "workshopMineLoadFailed": "投稿を読み込めませんでした",
   "workshopMineStale": "最新の内容を取得できなかったため、前回読み込んだ状態を表示しています。",

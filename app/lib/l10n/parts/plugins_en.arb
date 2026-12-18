@@ -404,7 +404,6 @@
   "pluginsWorkshopShareDefaultName": "My setup",
   "pluginsWorkshopShareNameHint": "Setup name (optional)",
   "pluginsWorkshopKindPet": "Pixel pet",
-  "pluginsWorkshopKindCompanion": "Companion",
   "pluginsWorkshopKindTheme": "Theme",
   "pluginsWorkshopInstallFailed": "Couldn’t install from Workshop",
   "connectorsTitle": "Connectors & MCP",

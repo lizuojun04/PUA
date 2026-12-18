@@ -24,7 +24,7 @@ import '../common/smooth_size.dart';
 import '../common/pressable.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../star/star_prompt_dialog.dart' show openStarProject;
+import '../common/project_links.dart';
 import 'brand_mark.dart';
 import 'talk_heatmap.dart';
 

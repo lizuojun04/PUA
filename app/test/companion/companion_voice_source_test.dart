@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:dsh_app/companion/companion_state.dart';
 import 'package:dsh_app/companion/companion_voice.dart';
 import 'package:dsh_app/companion/companion_voice_source.dart';
 import 'package:dsh_app/speech/deepseek_speech.dart';
@@ -20,7 +19,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import '../support/companion_notes_peer.dart';
 
 /// Interleaved 16-bit PCM: silence followed by a tone at the given channel gains.
 Uint8List _wav({int quiet = 200, int loud = 200, int rate = 16000, List<int> gains = const [1]}) {
@@ -450,34 +448,6 @@ void main() {
       expect(back.source, CompanionVoiceSource.system);
     });
 
-    test('her persona: the person\'s part first, the app\'s rules always after', () {
-      expect(companionPersona(), companionPersonaCore);
-      expect(companionPersonaCore, startsWith(companionPersonaDefault));
-      final own = companionPersona(custom: '你是一只猫娘。', name: '小蓝', callMe: '阿周');
-      expect(own, startsWith('你的名字是「小蓝」。\n你是一只猫娘。\n称呼对方为「阿周」。'));
-      expect(own, endsWith('你就去做。'));
-      expect(own, contains(companionPersonaRules));
-      expect(companionPersona(custom: '你是一只猫娘。', tools: true), isNot(contains('用不上工具')));
-      expect(companionPersona(custom: '你是一只猫娘。', tools: true), endsWith('不念步骤、编号或工具名。'));
-    });
-
-    test('her persona under the name she was given', () {
-      expect(companionPersona(name: null), companionPersonaCore);
-      expect(companionPersona(name: '  '), companionPersonaCore);
-      expect(companionPersona(name: '小蓝'), startsWith('你是小蓝，一只'));
-    });
-
-    test('tool-enabled chat remembers worthwhile details without waiting to be asked', () {
-      for (final custom in [null, '你是一只猫娘。']) {
-        final prompt = companionLightSystem(persona: companionPersona(custom: custom, tools: true));
-        expect(prompt, contains('主动用 remember'));
-        expect(prompt, contains('不用等对方说「记住」'));
-        expect(prompt, contains('事实、喜好、计划、心情'));
-        expect(prompt, contains('一起看屏'));
-        expect(prompt, contains('不重复建卡'));
-      }
-      expect(companionPersona(), isNot(contains('主动用 remember')));
-    });
   });
 
   group('speaker', () {
@@ -1179,19 +1149,32 @@ void main() {
     });
 
     test('a cancelled speech upload leaves the loopback Host ready for the next complete request', () async {
-      final host = await NotesPeer.open();
+      final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final calls = <String>[];
+      host.listen((request) async {
+        try {
+          final body = jsonDecode(await utf8.decoder.bind(request).join());
+          calls.add(body['text'] as String);
+          request.response.write(jsonEncode({'received': body['text']}));
+        } on HttpException {
+          // The first upload is deliberately interrupted.
+        } finally {
+          await request.response.close();
+        }
+      });
+      final connection = DshConnection(Uri.parse('http://127.0.0.1:${host.port}'), httpClient: _PreviewLoopback().createHttpClient(null));
+      addTearDown(() => connection.close(force: true));
       addTearDown(host.close);
-      host.respond = (request, body) => NotesPeer.json(request, {'received': body?['text']});
       const path = '/dsh-go/v1/speech/tts';
-      final socket = await Socket.connect(InternetAddress.loopbackIPv4, host.server.port);
+      final socket = await Socket.connect(InternetAddress.loopbackIPv4, host.port);
       addTearDown(socket.destroy);
       socket.write('POST $path HTTP/1.1\r\nHost: localhost\r\nContent-Length: 42\r\n\r\n{');
       await socket.flush();
       await socket.close();
       await socket.drain<void>();
-      final next = await host.connection.postJson(path, {'text': '下一句'});
+      final next = await connection.postJson(path, {'text': '下一句'});
       expect(jsonDecode(next.text), {'received': '下一句'});
-      expect(host.calls.map((call) => call.body?['text']), ['下一句']);
+      expect(calls, ['下一句']);
     });
 
     test('a stopped DeepSeek bridge preview ends the owned POST and keeps its Host connection', () async {

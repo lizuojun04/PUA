@@ -167,8 +167,6 @@ internal class BubbleBackground(
 /**
  * The bubble: one line, 「标题 · 做完了」; under it 问一句's reply (its first two lines), or a request
  * with its answers (docs/design/pets.md §2.7). Nothing else from a conversation ever shows here.
- * The resident companion's bubble is what she says, read whole: up to [COMPANION_LINES] lines,
- * the rest in her chat a tap away.
  */
 @SuppressLint("ViewConstructor")
 internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(context) {
@@ -190,7 +188,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
     }
-    private var companion = false
 
     /** The reply's first lines, or what a request asks: under the line. */
     private val detail = TextView(context).apply {
@@ -202,7 +199,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
     }
     private val actions = LinearLayout(context).apply { orientation = VERTICAL; visibility = GONE }
     private var wide = false
-    val showsCompanionLine: Boolean get() = companion && !wide
 
     init {
         orientation = VERTICAL
@@ -218,7 +214,7 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
     }
 
     /** One line fits in 240 dp; a request with its buttons, or her words, get a little more. */
-    val maxBubbleWidth: Int get() = context.dp(if (wide) 272f else if (companion) 264f else 240f)
+    val maxBubbleWidth: Int get() = context.dp(if (wide) 272f else 240f)
 
     /** How far the tail reaches out of the card. */
     val tailPx: Int get() = bg.tailH.toInt()
@@ -227,17 +223,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
     val shadePx: Int get() = bg.shade.toInt()
 
     fun bind(b: PetBubble) {
-        val hers = b.kind == "companion"
-        if (hers != companion) {
-            companion = hers
-            // Her words read as speech, not as a status line.
-            text.typeface = if (hers) Typeface.DEFAULT else Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            text.textSize = if (hers) 14.5f else 14f
-            text.setLineSpacing(0f, if (hers) 1.22f else 1f)
-            text.maxLines = if (hers) COMPANION_LINES else 1
-            padV = context.dp(if (hers) 10f else 8f)
-            setTail(bg.tailAt.toInt(), bg.tail ?: Tail.DOWN)
-        }
         text.text = b.line
         val more = b.ask?.text ?: b.detail
         detail.text = more
@@ -363,9 +348,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
     companion object {
         /** The bubble's shadow falls this far round it. */
         const val SHADE_DP = 8f
-
-        /** Her words: this many lines in the bubble, all of them in her chat. */
-        const val COMPANION_LINES = 8
 
         /** 问一句's reply: its first two lines. */
         private const val DETAIL_LINES = 2

@@ -182,7 +182,6 @@
   "viewTipShareSelect": "Al compartir un chat, mantén pulsado y desliza para elegir varios mensajes a la vez",
   "viewTipChartDrag": "Arrastra sobre un gráfico en una respuesta para ver el valor de cada punto",
   "viewTipCopyPath": "Mantén pulsado un archivo en la tarjeta de cambios para copiar su ruta",
-  "viewTipCompanion": "La Sala del compañero está dentro del panel para cambiar de host",
   "viewTipAnswerInline": "Cuando la IA te haga una pregunta, responde directamente en el cuadro de texto",
   "viewTipWallpaper": "Puedes arrastrar, ampliar, desenfocar y atenuar los fondos de pantalla",
   "viewTipModelHere": "Elige aquí el modelo, el preajuste y los permisos solo para este chat",

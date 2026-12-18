@@ -153,12 +153,12 @@ void main() {
       expect(container.read(workshopCatalogProvider).visibleItems, contains(original));
       controller.setQuery('golden');
       expect(container.read(workshopCatalogProvider).visibleItems, [original]);
-      controller.setKind(WorkshopKindFilter.companion);
+      controller.setKind(WorkshopKindFilter.theme);
       expect(container.read(workshopCatalogProvider).visibleItems, isEmpty);
       controller.setQuery('');
-      expect(container.read(workshopCatalogProvider).visibleItems.single.entry.metadata.kind, 'companion');
+      expect(container.read(workshopCatalogProvider).visibleItems, isEmpty);
       expect(container.read(workshopItemProvider('pet/cat')), same(original));
-      expect(container.read(workshopItemProvider('companion/model'))!.unavailable, 'workshop_companion_disabled');
+      expect(container.read(workshopItemProvider('companion/model')), isNull);
       expect(container.read(workshopItemProvider('pet/new-app'))!.unavailable, 'workshop_min_app');
       expect(container.read(workshopItemProvider('future/unknown'))!.unavailable, 'workshop_unsupported_kind');
       expect(container.read(workshopItemProvider('pet/withdrawn'))!.unavailable, 'workshop_version_withdrawn');
@@ -322,7 +322,7 @@ void main() {
       controller.setQuery('打呼噜');
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['pixel-neko']);
       controller.setQuery('starlight-live2d');
-      expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['starlight-live2d']);
+      expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), isEmpty);
       controller.setQuery('极简');
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['cobalt-codex']);
       controller.setQuery('Animals');
@@ -346,7 +346,7 @@ void main() {
       final byTag = container.read(workshopCatalogProvider);
       expect(byTag.kind, WorkshopKindFilter.all);
       expect(byTag.tag, '治愈');
-      expect(byTag.visibleItems.map((e) => e.entry.metadata.id).toList(), ['pixel-neko', 'starlight-live2d']);
+      expect(byTag.visibleItems.map((e) => e.entry.metadata.id).toList(), ['pixel-neko']);
     } finally {
       container.dispose();
     }
@@ -387,7 +387,7 @@ void main() {
         makeJson(kind: 'theme', id: 'small-beta', size: 2048, publishedAt: '2026-12-05T00:00:00.000Z'),
       ],
       'largeEntries': [
-        makeJson(kind: 'companion', id: 'big-star', size: 32 * 1024 * 1024, publishedAt: '2026-12-09T00:00:00.000Z'),
+        makeJson(kind: 'theme', id: 'big-star', size: 32 * 1024 * 1024, publishedAt: '2026-12-09T00:00:00.000Z'),
       ],
       'withdrawn': <Object?>[],
     };
@@ -401,7 +401,7 @@ void main() {
       workshop: const {
         'pet/small-alpha': ItemEngagementStats(downloads: 500, likes: 10, recentScore: 20),
         'theme/small-beta': ItemEngagementStats(downloads: 100, likes: 80, recentScore: 50),
-        'companion/big-star': ItemEngagementStats(downloads: 300, likes: 120, recentScore: 200),
+        'theme/big-star': ItemEngagementStats(downloads: 300, likes: 120, recentScore: 200),
       },
     );
 
@@ -417,10 +417,9 @@ void main() {
       await controller.ready;
       await container.read(marketStatsProvider.future);
 
-      // Default order already interleaves companion/big-star before pet/small-alpha (not sunk to bottom!).
       expect(
         container.read(workshopVisibleItemsProvider).map((e) => e.entry.metadata.id).toList(),
-        ['big-star', 'small-alpha', 'small-beta'],
+        ['small-alpha', 'big-star', 'small-beta'],
       );
 
       controller.setSort(MarketSort.trending);

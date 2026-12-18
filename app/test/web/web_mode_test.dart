@@ -11,11 +11,9 @@ import 'dart:io';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/notify_state.dart';
-import 'package:dsh_app/state/app_mode_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/ui_mode_state.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
-import 'package:dsh_app/ui/modes/mode_switch.dart';
 import 'package:dsh_app/ui/pets/pet_settings_page.dart';
 import 'package:dsh_app/ui/web/dsh_web_launcher.dart';
 import 'package:dsh_app/ui/web/mode_home.dart';
@@ -596,16 +594,5 @@ void main() {
       expect(find.text('网页首页 {newSession: true}'), findsOneWidget);
     });
 
-    testWidgets('模式 switches to the web', (tester) async {
-      SharedPreferences.setMockInitialValues({UiModeController.key: 'native'});
-      await tester.pumpWidget(
-        testApp(Scaffold(body: SingleChildScrollView(child: ModeSheet(current: AppMode.work, onOpen: (_) {})))),
-      );
-      await tester.pumpAndSettle();
-      final container = ProviderScope.containerOf(tester.element(find.byType(ModeSheet)));
-      await tester.tap(find.byKey(const ValueKey('mode-web')));
-      await tester.pumpAndSettle();
-      expect(container.read(uiModeProvider).mode, UiMode.web);
     });
-  });
 }

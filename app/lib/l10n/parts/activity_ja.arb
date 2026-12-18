@@ -434,8 +434,6 @@
   "activityTipRemoteHosts": "PCのDSH RemoteやSSHホストに接続できます",
   "activityTipAllFeatures": "チャット一覧下の丸ボタンから全機能へすぐアクセス",
   "activityTipPetDrag": "ペットは左右にドラッグ、長押しで交代できます",
-  "activityTipCompanionPat": "コンパニオンルームで頭をなでて交流（トークン消費なし）",
-  "activityTipTavern": "タバーンにキャラカードを入れてAPIキーで会話できます",
   "activityTipWorkshop": "ワークショップで新しいテーマやペットを入手できます",
   "activityTipSchedules": "自動化タスクでAIに決まった時刻に作業させられます",
   "activityTipAndroidFloatPet": "ペットのオーバーレイ表示で他アプリ使用中も通知",
@@ -447,6 +445,5 @@
   "activityTipIosLinux": "ローカルエンジンにAlpine Linux環境を追加できます",
   "activityTipIosPhoneControl": "スマホ操作は端末内の開発者接続に対応しています",
   "activityTipOhosSystemActions": "システム操作をオンにするとアプリ起動や予定登録が可能",
-  "activityTipOhosLinux": "設定からLinux環境をオンにしてCLIを実行できます",
-  "activityTipOhosWidget": "コンパニオンルームカードをホーム画面に追加できます"
+  "activityTipOhosLinux": "設定からLinux環境をオンにしてCLIを実行できます"
 }

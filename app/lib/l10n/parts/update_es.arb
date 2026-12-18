@@ -74,7 +74,6 @@
   "updateExportApkMessage": "Copia el paquete verificado en Descargas/DSH-Go para poder volver a firmarlo e instalarlo (p. ej., con MT Manager).\n\nNota: las compilaciones autofirmadas no coinciden con la firma oficial, por lo que las futuras actualizaciones desde la app mostrarán \"Las firmas no coinciden\" y requerirán firma manual.\n\nSi el sistema simplemente bloquea la instalación (p. ej., Xiaomi), prueba primero Shizuku o ADB local en \"Vía de instalación\" sin volver a firmar.",
   "updateExportApkDone": "Guardado en Descargas/{path}",
   "updateExportApkFailed": "No se pudo exportar el paquete",
-  "updateStarProject": "Dar Star",
   "updateCancelDownload": "Cancelar descarga",
   "updateDownloadInBackground": "Descargar en segundo plano",
   "updateVerifying": "Verificando…",

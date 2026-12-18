@@ -434,8 +434,6 @@
   "activityTipRemoteHosts": "Conecta equipos con DSH Remote o SSH",
   "activityTipAllFeatures": "Usa el botón central para ver todo",
   "activityTipPetDrag": "Arrastra la mascota o mantenla para cambiar",
-  "activityTipCompanionPat": "Acaricia a tu compañero (sin gastar tokens)",
-  "activityTipTavern": "Importa tarjetas de personaje en Taberna",
   "activityTipWorkshop": "Consigue temas y mascotas en el Taller",
   "activityTipSchedules": "Programa tareas automáticas recurrentes",
   "activityTipAndroidFloatPet": "Activa la mascota flotante para ver avisos",
@@ -447,6 +445,5 @@
   "activityTipIosLinux": "Agrega Alpine Linux en el motor local",
   "activityTipIosPhoneControl": "Control del teléfono usa enlace de desarrollo",
   "activityTipOhosSystemActions": "Acciones del sistema abre apps por ti",
-  "activityTipOhosLinux": "Activa Linux en Ajustes para usar CLI",
-  "activityTipOhosWidget": "Fija la tarjeta del compañero en el inicio"
+  "activityTipOhosLinux": "Activa Linux en Ajustes para usar CLI"
 }

@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:dsh_app/companion/companion_pack.dart';
 import 'package:dsh_app/update/update_http.dart';
 import 'package:dsh_app/workshop/workshop_http.dart';
 import 'package:dsh_app/workshop/workshop_models.dart';
@@ -40,7 +39,7 @@ Map<String, Object?> workshopCatalogJson({List<Object?>? entries, List<Object?> 
 
 Map<String, Object?> workshopCaps({bool uploads = true, bool companion = true, String? account,
   String? clientId = 'test-client-id'}) => {
-  'schema': 1, 'features': {'uploads': uploads, 'companion': companion}, 'kinds': ['pet', 'companion'],
+  'schema': 1, 'features': {'uploads': uploads, 'companion': companion}, 'kinds': ['pet', 'companion', 'theme'],
   'licenses': workshopLicenses.toList(), 'account': {'origin': account ?? workshopTestAccount.toString(), 'clientId': clientId},
   'maxMocVersion': 6,
   'limits': {'archiveBytes': workshopArchiveBytes, 'expandedBytes': workshopExpandedBytes, 'companionMemberBytes': 32 * 1024 * 1024, 'companionEntries': 1000, 'petEntries': 256},
@@ -87,7 +86,6 @@ Map<String, List<int>> workshopRuntime() => {
   'runtime/shaders/test.vert': utf8.encode('test shader'),
 };
 
-String workshopRuntimeDigest() => runtimeDigest({for (final e in workshopRuntime().entries) e.key: sha256.convert(e.value).toString()});
 
 Map<String, List<int>> workshopCharacter({String name = 'Private name', int moc = 6}) => {
   'character/character.json': utf8.encode(jsonEncode({'schema': 1, 'name': name, 'persona': 'PRIVATE_PERSONA',

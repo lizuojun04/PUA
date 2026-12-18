@@ -11,7 +11,7 @@
   "workshopMineConsentMessage": "워크숍이 GitHub 로그인 자격 증명으로 본인 여부를 확인해요. 동의하면 내 제출 내역을 볼 수 있어요.",
   "workshopMineConsentAction": "자세히 보기",
   "workshopMineEmptyTitle": "아직 제출한 작품이 없어요",
-  "workshopMineEmptyMessage": "직접 만든 펫이나 컴패니언이 있다면 올려서 모두와 공유해 보세요.",
+  "workshopMineEmptyMessage": "직접 만든 펫이 있다면 올려서 모두와 공유해 보세요.",
   "workshopMineEmptyFiltered": "해당 상태의 제출 내역이 없어요",
   "workshopMineLoadFailed": "제출 내역을 불러오지 못했어요",
   "workshopMineStale": "최신 내용을 불러오지 못해 이전에 불러온 내역을 보여드려요.",

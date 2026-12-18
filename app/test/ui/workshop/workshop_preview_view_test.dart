@@ -59,8 +59,8 @@ void main() {
     expect(tester.getSize(find.byType(WorkshopEntryAvatar)), const Size(64, 64));
   });
 
-  testWidgets('a companion with a cover: smoothed, filling the square, decoded no larger than shown', (tester) async {
-    final entry = workshopSamplePreviewEntry(kind: 'companion');
+  testWidgets('a theme with a cover: smoothed, filling the square, decoded no larger than shown', (tester) async {
+    final entry = workshopSamplePreviewEntry(kind: 'theme');
     await _pump(tester, WorkshopEntryAvatar(entry));
 
     final image = tester.widget<Image>(find.byType(Image));

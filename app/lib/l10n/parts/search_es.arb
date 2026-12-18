@@ -8,7 +8,7 @@
   "searchNeedsWorkshop": "Esta compilación no incluye el Taller",
   "searchNeedsChat": "Disponible con un chat abierto",
   "searchKwTheme": "apariencia,colores,color de acento,tema,iconos",
-  "searchKwPets": "mascota,mascotas,compañero,ballena,ventana flotante,superposición",
+  "searchKwPets": "mascota,mascotas,ballena,ventana flotante,superposición",
   "searchKwPerformance": "batería,ahorro,fluido,lento,ligero,completo,velocidad",
   "searchKwVoice": "reconocimiento de voz,dictado,micrófono,voz,leer en voz alta,llamada de voz,llamada,TTS,habla",
   "searchKwVoiceReading": "leer en voz alta,voz de lectura,TTS,voz,Stella,Tide,habla",
@@ -64,9 +64,7 @@
   "searchKwPetOutside": "ventana flotante,superposición,mascota flotante,fuera de la app",
   "searchKwPetDisplayWhen": "mostrar mascota,cuándo mostrar",
   "searchKwPetFade": "atenuar,desvanecer,transparente,siempre visible",
-  "searchKwPetOverlayShows": "compañero flotante,compañero de sala,mascota pixelada,Live2D",
-  "searchKwPetOverlayFraming": "encuadre,cuerpo completo,medio cuerpo",
-  "searchKwWorkshop": "taller,descargar mascotas,descargar compañeros,compartir mascotas,enviar",
+  "searchKwWorkshop": "taller,descargar mascotas,compartir mascotas,enviar",
   "searchKwBlur": "desenfoque,vidrio,esmerilado",
   "searchKwAnimations": "animación,animaciones,movimiento,reducir movimiento",
   "searchKwFluidMotion": "fluido,resorte,rebote,brillo,suave",
@@ -125,7 +123,7 @@
   "searchKwUsageStats": "estadísticas,datos de uso,analítica,telemetría,anónimo,privacidad,datos",
   "searchKwQuickPanel": "deslizar,deslizar a la izquierda,accesos directos,gesto,panel rápido,acceso rápido",
   "searchNeedsSlimShown": "Oculto en modo simple",
-  "searchKwSlimMode": "simple,simplificar,ocultar,reducir,demasiadas funciones,compañero,sala,taberna,mascota,Isla de la Ballena,comunidad,foro",
+  "searchKwSlimMode": "simple,simplificar,ocultar,reducir,demasiadas funciones,mascota,comunidad,foro",
   "searchKwAgents": "agentes,Claude,Codex,Antigravity,agy,agente externo,inicio de sesión de agente,modo de permisos",
   "searchKwAgentChannels": "canal personalizado,canal de terceros,retransmisor,agregador,clave API,inicio de sesión oficial,OAuth,puerta de enlace local,cambiar canal"
 }

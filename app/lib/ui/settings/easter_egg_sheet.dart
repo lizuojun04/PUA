@@ -18,7 +18,6 @@ import '../common/sheet_title_bar.dart';
 import '../shell/brand_mark.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'stargazer_plaque.dart' show StargazerMedallion, showStargazerSheet;
 
 enum _TicketChoice { openCabinet, keep }
 
@@ -39,7 +38,7 @@ Future<void> showEasterEggTicketDialog(BuildContext context, WidgetRef ref) asyn
 Future<void> showEasterEggCabinetSheet(BuildContext context, WidgetRef ref) async {
   final notifier = ref.read(easterEggProvider.notifier);
   final signals = await notifier.readAmbientSignals();
-  notifier.syncAmbientBadges(hasCompanion: signals.hasCompanion, hasRemoteHost: signals.hasRemoteHost);
+  notifier.syncAmbientBadges(hasRemoteHost: signals);
   if (!context.mounted) return;
   final reopenTicket = await showAppSheet<bool>(
     context,
@@ -491,23 +490,7 @@ class EasterEggCabinetSheet extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
     final egg = ref.watch(easterEggProvider);
-    final total = EasterEggBadgeId.values.length;
-
-    final stargazer = egg.stargazer;
     final specs = [
-      _BadgeSpec(
-        id: EasterEggBadgeId.stargazer,
-        icon: AppIcons.favoriteActive,
-        slot: 2,
-        gilded: true,
-        title: l10n.stargazerBadgeTitle,
-        desc: l10n.stargazerBadgeDesc(stargazer?.login ?? 'github'),
-        hint: l10n.stargazerBadgeHint,
-        onTapUnlit: () async {
-          Navigator.of(context).pop();
-          if (context.mounted) await showStargazerSheet(context);
-        },
-      ),
       _BadgeSpec(
         id: EasterEggBadgeId.chimneyKnocker,
         icon: AppIcons.generating,
@@ -523,14 +506,6 @@ class EasterEggCabinetSheet extends ConsumerWidget {
         title: l10n.easterEggBadgeNightTitle,
         desc: l10n.easterEggBadgeNightDesc,
         hint: l10n.easterEggBadgeNightHint,
-      ),
-      _BadgeSpec(
-        id: EasterEggBadgeId.cabinConfidant,
-        icon: AppIcons.postLikeActive,
-        slot: 3,
-        title: l10n.easterEggBadgeCabinTitle,
-        desc: l10n.easterEggBadgeCabinDesc,
-        hint: l10n.easterEggBadgeCabinHint,
       ),
       _BadgeSpec(
         id: EasterEggBadgeId.horizonVoyager,
@@ -566,7 +541,7 @@ class EasterEggCabinetSheet extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      '${egg.unlockedCount} / $total',
+                      '${egg.unlockedCount} / ${specs.length}',
                       style: AppType.tabular(
                         (theme.textTheme.labelLarge ?? const TextStyle(fontSize: 13)).copyWith(
                           color: scheme.primary,
@@ -628,8 +603,6 @@ class _BadgeSpec {
     required this.title,
     required this.desc,
     required this.hint,
-    this.gilded = false,
-    this.onTapUnlit,
   });
 
   final EasterEggBadgeId id;
@@ -638,8 +611,6 @@ class _BadgeSpec {
   final String title;
   final String desc;
   final String hint;
-  final bool gilded;
-  final VoidCallback? onTapUnlit;
 }
 
 class _BadgeCard extends StatelessWidget {
@@ -657,9 +628,8 @@ class _BadgeCard extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final lit = unlockedAtMs != null;
     final slot = spec.slot % colors.identity.length;
-    final goldFg = dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
     final badgeBg = lit ? colors.identity[slot] : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
-    final badgeFg = lit ? (spec.gilded ? goldFg : colors.onIdentity[slot]) : colors.textTertiary;
+    final badgeFg = lit ? colors.onIdentity[slot] : colors.textTertiary;
     final cardFill = lit
         ? scheme.surfaceContainerLow.withValues(alpha: dark ? 0.72 : 0.88)
         : scheme.surfaceContainerLowest.withValues(alpha: dark ? 0.36 : 0.55);
@@ -677,9 +647,6 @@ class _BadgeCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          if (spec.gilded)
-            StargazerMedallion(size: 50, lit: lit)
-          else
             _BadgeMedallion(
               icon: spec.icon,
               lit: lit,
@@ -735,7 +702,7 @@ class _BadgeCard extends StatelessWidget {
       color: cardFill,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: !lit && spec.onTapUnlit != null ? InkWell(onTap: spec.onTapUnlit, customBorder: shape, child: row) : row,
+      child: row,
     );
   }
 }

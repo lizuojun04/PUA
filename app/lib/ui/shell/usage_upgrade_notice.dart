@@ -15,7 +15,6 @@ import '../../desktop/platform.dart';
 import '../../desktop/ui/desktop_layout_state.dart';
 import '../../l10n/l10n.dart';
 import '../../state/android_features.dart';
-import '../../state/notify_state.dart' show launchNoticeShownProvider;
 import '../../usage/usage_net.dart' show UsageBuild;
 import '../../usage/usage_stats.dart';
 import '../settings/index/settings_pages.dart';
@@ -260,7 +259,6 @@ class _UsageUpgradeNoticeState extends ConsumerState<UsageUpgradeNotice> {
       return;
     }
     _shown = true;
-    ref.read(launchNoticeShownProvider.notifier).set(true);
     final usage = ref.read(usageStatsProvider.notifier);
     messenger.showSnackBar(
       usageNoticeBar(

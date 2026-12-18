@@ -380,7 +380,6 @@
   "pluginsWorkshopShareDefaultName": "Моё оформление",
   "pluginsWorkshopShareNameHint": "Название набора (необязательно)",
   "pluginsWorkshopKindPet": "Пиксельный питомец",
-  "pluginsWorkshopKindCompanion": "Компаньон",
   "pluginsWorkshopKindTheme": "Тема",
   "pluginsWorkshopInstallFailed": "Не удалось установить из Мастерской",
   "connectorsTitle": "Коннекторы и MCP",

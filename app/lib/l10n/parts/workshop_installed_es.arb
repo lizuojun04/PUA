@@ -1,6 +1,6 @@
 {
   "workshopInstalledEmptyTitle": "Aún no has instalado nada del Taller",
-  "workshopInstalledEmptyMessage": "Las mascotas y compañeros que obtengas en «Explorar» aparecerán aquí.",
+  "workshopInstalledEmptyMessage": "Las mascotas que obtengas en «Explorar» aparecerán aquí.",
   "workshopInstalledEmptyAction": "Explorar",
   "workshopInstalledLoadFailedTitle": "No se puede leer lo instalado",
   "workshopInstalledLoadStale": "No se pudo volver a leer este teléfono. Se muestra el resultado anterior.",
@@ -10,7 +10,6 @@
   "workshopInstalledStatusWithdrawn": "Esta versión fue retirada",
   "workshopInstalledStatusOtherOrigin": "De otro Taller",
   "workshopInstalledStatusNotListed": "No aparece en el Taller ahora",
-  "workshopInstalledStatusCompanionOff": "Obras de compañero desactivadas por ahora",
   "workshopInstalledStatusRewritten": "Difiere de la misma versión en el Taller",
   "workshopInstalledStatusRemoving": "Desinstalando…",
   "workshopInstalledStatusRemoveFailed": "No se pudo desinstalar",

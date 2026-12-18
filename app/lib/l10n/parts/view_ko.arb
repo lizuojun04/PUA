@@ -182,7 +182,6 @@
   "viewTipShareSelect": "채팅을 공유할 때 길게 누른 채 드래그하면 여러 메시지를 한 번에 선택할 수 있어요",
   "viewTipChartDrag": "답변 속 차트를 좌우로 드래그하면 각 지점의 값을 볼 수 있어요",
   "viewTipCopyPath": "변경 사항 카드에서 파일을 길게 누르면 경로를 복사할 수 있어요",
-  "viewTipCompanion": "'컴패니언 하우스'는 호스트 전환 패널 안에 있어요",
   "viewTipAnswerInline": "AI가 질문할 때는 입력창에 바로 답을 입력하면 돼요",
   "viewTipWallpaper": "배경화면은 드래그와 확대/축소는 물론 흐림 효과와 밝기도 조절할 수 있어요",
   "viewTipModelHere": "이 채팅에만 적용되는 모델, 프리셋, 권한을 여기서 바로 바꿀 수 있어요",

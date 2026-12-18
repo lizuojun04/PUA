@@ -434,8 +434,6 @@
   "activityTipRemoteHosts": "DSH Remote나 SSH로 내 컴퓨터에 연결할 수 있어요",
   "activityTipAllFeatures": "채팅 목록 하단 둥근 버튼으로 모든 기능에 바로 가요",
   "activityTipPetDrag": "펫을 좌우로 끌어 옮기고, 길게 눌러 바꿀 수 있어요",
-  "activityTipCompanionPat": "컴패니언 하우스에서 머리 쓰다듬기는 토큰이 들지 않아요",
-  "activityTipTavern": "태번에서 캐릭터 카드를 불러와 API 키로 바로 대화해요",
   "activityTipWorkshop": "워크숍에서 새 테마와 펫을 받아 보세요",
   "activityTipSchedules": "자동화 작업으로 AI가 정해진 시간에 알아서 일하게 해요",
   "activityTipAndroidFloatPet": "펫 플로팅 창을 켜면 다른 앱에서도 알림을 받아요",
@@ -447,6 +445,5 @@
   "activityTipIosLinux": "로컬 엔진에 Alpine Linux 환경을 추가할 수 있어요",
   "activityTipIosPhoneControl": "휴대폰 제어는 로컬 개발자 연결을 지원해요",
   "activityTipOhosSystemActions": "시스템 작업을 켜면 앱 열기와 일정 설정을 도와줘요",
-  "activityTipOhosLinux": "설정에서 Linux 환경을 켜고 명령줄을 실행해 보세요",
-  "activityTipOhosWidget": "컴패니언 하우스 홈 화면 카드를 추가해 한 번에 들어가요"
+  "activityTipOhosLinux": "설정에서 Linux 환경을 켜고 명령줄을 실행해 보세요"
 }

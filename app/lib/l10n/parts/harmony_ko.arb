@@ -92,7 +92,7 @@
   "harmonyLaunchEmbedded": "앱 내 실행",
   "harmonyLaunchNodeExited": "엔진이 종료되었어요",
   "harmonyKwAccent": "색상,테마 색상,강조 색상,팔레트",
-  "harmonyKwPets": "펫,데스크톱 펫,고래,컴패니언",
+  "harmonyKwPets": "펫,데스크톱 펫,고래",
   "harmonyKwVoice": "음성 인식,마이크,받아쓰기,말하기,음성",
   "harmonyBackgroundSubtitleLong": "앱이 화면에서 벗어나도 진행 중인 채팅을 가능한 한 계속 실행해요",
   "harmonyBackgroundLocalLong": "시스템 장기 실행 작업을 요청해 채팅이 백그라운드에서 계속 실행되도록 해요(알림창에 표시돼요).\n\n시스템이 거부하거나 회수하면 채팅이 일시 중지되며, 앱으로 돌아오면 가능한 한 이어서 실행해요",

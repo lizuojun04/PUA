@@ -36,7 +36,5 @@
   "engineCapYes": "利用可",
   "engineCapNone": "利用不可",
   "marketInstallRefused": "このエンジンではマーケットプラグインをインストールできません",
-  "localEnvChooseUseTitle": "DSH Goをどのように使いますか？",
-  "localEnvTavernTitle": "キャラクターと話す",
-  "localEnvTavernDetail": "DeepSeekのチャット引き継ぎもこちら · インストール不要"
+  "localEnvChooseUseTitle": "DSH Goをどのように使いますか？"
 }
