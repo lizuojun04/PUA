@@ -17,14 +17,59 @@ import 'support/fake_plugin_host.dart';
 class _Runtime extends MobileRuntime {
   _Runtime() : super(AgentsAddress(uri: Uri.parse('http://localhost'), token: 'fixture'));
   final calls = <String>[];
+  final discovered = <Map<String, Object>>[];
+  final migrated = <String>[];
+  final installed = <String>{};
   @override
   Future<Map<String, dynamic>> request(String action, [Map<String, Object?> args = const {}]) async {
     calls.add(action);
+    if (action == 'mcp-import') {
+      if (args['pick'] case final String id) {
+        migrated.add(id);
+        discovered.removeWhere((row) => row['id'] == id);
+      }
+      return {
+        'found': [...discovered],
+      };
+    }
+    if (action == 'connectors') {
+      if (args['op'] == 'install') installed.add(args['id'] as String);
+      if (args['op'] == 'uninstall') installed.remove(args['id']);
+      return {
+        'installed': [
+          for (final id in installed)
+            {
+              'id': id,
+              'enabled': true,
+              'account': {
+                'key': id,
+                'copy': <String, dynamic>{},
+                'display': <String, dynamic>{'phase': 'disconnected'},
+              },
+            },
+        ],
+      };
+    }
     return {};
   }
 }
 
 void main() {
+  test('directory icons match theme, skip invalid links and use package owner when available', () {
+    final entry = McpListing.fromRegistry({
+      'name': 'io.example/test',
+      'icons': [
+        {'src': 'http://localhost/test'},
+        {'src': 'https://example.org/light.svg', 'theme': 'light'},
+        {'src': 'https://example.org/dark.png', 'theme': 'dark'},
+      ],
+    });
+    expect(entry.icon(dark: true)?.url, 'https://example.org/dark.png');
+    expect(entry.icon(dark: false)?.svg, isTrue);
+    const npm = McpListing('test', 'Example', '', [], repository: 'git+https://github.com/example/repo.git');
+    expect(npm.icon(dark: true)?.url, 'https://github.com/example.png?size=96');
+  });
+
   test('npm package must expose a CLI for this guest OS, architecture and C library', () {
     const cli = {
       'bin': {'run': 'cli.js'},
@@ -151,7 +196,54 @@ void main() {
     expect(merged.map((e) => e.id), ['io.example/mcp', 'npm-new']);
   });
 
-  testWidgets('with DSH running, host-specific actions stay under Add MCP', (tester) async {
+  testWidgets('native MCPs require confirmation and identical definitions offer to merge', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final mobile = _Runtime();
+    addTearDown(mobile.close);
+    mobile.discovered.addAll([
+      {'agent': 'acp:kimi', 'file': '/root/.kimi/mcp.json', 'id': 'first', 'status': 'ready', 'name': 'personal'},
+      {
+        'agent': 'acp:zcode',
+        'file': 'zcode.json',
+        'id': 'second',
+        'status': 'ready',
+        'name': 'shared',
+        'merge': 'hosted',
+      },
+    ]);
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      testApp(
+        const ConnectorsPage(),
+        overrides: [
+          ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
+          mobileRuntimeProvider.overrideWithValue(mobile),
+          agentMcpAccessProvider.overrideWith((ref) async => []),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.text('发现的 MCP'), findsOneWidget);
+    expect(find.text('Kimi Code'), findsOneWidget);
+    expect(find.text('ZCode'), findsOneWidget);
+    await tester.tap(find.text('personal'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('取消'));
+    await pumpFrames(tester);
+    expect(mobile.migrated, isEmpty);
+    await tester.tap(find.text('shared'));
+    await pumpFrames(tester);
+    expect(find.textContaining('→ hosted'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '合并授权'));
+    await pumpFrames(tester);
+    expect(mobile.migrated, ['second']);
+    expect(find.text('shared'), findsNothing);
+    expect(find.text('personal'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('all primary agents see the same catalog', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final mobile = _Runtime();
     addTearDown(mobile.close);
@@ -174,12 +266,106 @@ void main() {
     await tester.tap(find.text('添加 MCP'));
     await pumpFrames(tester);
     expect(find.text('手动添加'), findsOneWidget);
+    expect(find.text('常用模板'), findsNothing);
     expect(find.text('添加 MCP 服务器'), findsNothing);
-    await tester.tap(find.text('MCP 服务器 · DSH'));
+    expect(find.text('MCP 服务器 · DSH'), findsNothing);
+    expect(find.text('官方连接器'), findsOneWidget);
+    expect(find.text('从 Codex / Claude Code 导入'), findsNothing);
+    expect(mobile.calls.toSet(), {'connectors', 'mcp-import'});
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('third-party entries are searchable previews until explicitly saved', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(430, 1460));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final mobile = _Runtime();
+    addTearDown(mobile.close);
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      testApp(
+        const ConnectorsPage(),
+        brightness: Brightness.dark,
+        overrides: [
+          ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
+          mobileRuntimeProvider.overrideWithValue(mobile),
+          agentMcpAccessProvider.overrideWith((ref) async => []),
+          mcpDirectoryProvider.overrideWith((ref, q) async => (entries: <McpListing>[], next: null)),
+        ],
+      ),
+    );
     await pumpFrames(tester);
-    expect(find.text('添加 MCP 服务器'), findsOneWidget);
-    expect(find.text('从 Codex / Claude Code 导入'), findsOneWidget);
-    expect(mobile.calls, isEmpty);
+    await tester.tap(find.text('添加 MCP'));
+    await pumpFrames(tester);
+    final group = tester.getTopLeft(find.text('第三方常用连接器')).dy;
+    expect(group, greaterThan(tester.getTopLeft(find.text('官方连接器')).dy));
+    expect(group, lessThan(tester.getTopLeft(find.text('在线目录')).dy));
+    expect(find.text('xiaohongshu-mcp'), findsOneWidget);
+    expect(find.text('weixin_search_mcp'), findsOneWidget);
+    Future<void> search(String term) async {
+      await tester.enterText(find.byType(TextField), term);
+      await tester.pump(const Duration(milliseconds: 400));
+      await pumpFrames(tester);
+    }
+
+    await search('小红书');
+    expect(find.text('weixin_search_mcp'), findsNothing);
+    await tester.tap(find.text('xiaohongshu-mcp'));
+    await pumpFrames(tester);
+    expect(find.textContaining('18060/mcp'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('mcp-host-url'))).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('mcp-host-name'))).controller!.text, 'xiaohongshu-mcp');
+    await tester.binding.handlePopRoute();
+    await pumpFrames(tester);
+    await search('weixin_search_mcp');
+    expect(find.text('xiaohongshu-mcp'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('connector-weixin_search_mcp')));
+    await pumpFrames(tester);
+    expect(find.text('weixin-search-mcp@0.2.1'), findsOneWidget);
+    expect(find.textContaining('--transport stdio'), findsOneWidget);
+    expect(mobile.installed, isEmpty);
+    expect(mobile.calls.toSet(), {'connectors', 'mcp-import'});
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('installation moves a connector from Add to Manage without launching DSH', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final mobile = _Runtime();
+    addTearDown(mobile.close);
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      testApp(
+        const ConnectorsPage(),
+        overrides: [
+          ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
+          mobileRuntimeProvider.overrideWithValue(mobile),
+          agentMcpAccessProvider.overrideWith((ref) async => []),
+          mcpDirectoryProvider.overrideWith((ref, q) async => (entries: <McpListing>[], next: null)),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    final row = find.byKey(const ValueKey('connector-feishu'));
+    expect(row, findsNothing);
+    await tester.tap(find.text('添加 MCP'));
+    await pumpFrames(tester);
+    await tester.tap(find.descendant(of: row, matching: find.text('安装')));
+    await pumpFrames(tester);
+    expect(mobile.installed, {'feishu'});
+    expect(find.text('卸载'), findsOneWidget);
+    await tester.tap(find.text('卸载'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('取消'));
+    await pumpFrames(tester);
+    await tester.tapAt(const Offset(22, 65));
+    await pumpFrames(tester);
+    expect(row, findsNothing);
+    await tester.tap(find.text('管理'));
+    await pumpFrames(tester);
+    expect(row, findsOneWidget);
+    expect(mobile.calls.toSet(), {'connectors', 'mcp-import'});
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -223,13 +409,12 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    final preset = find.byKey(const ValueKey('mcp-preset-feishu'));
-    expect(preset, findsNothing);
     expect(queries, isEmpty);
     await tester.tap(find.text('添加 MCP'));
     await pumpFrames(tester);
-    expect(preset, findsOneWidget);
+    expect(find.byKey(const ValueKey('connector-feishu')), findsOneWidget);
     expect(find.text('手动添加'), findsOneWidget);
+    expect(find.text('常用模板'), findsNothing);
     expect(find.text('npm'), findsNothing);
     final field = find.byType(TextField);
     await tester.enterText(field, 'github');
@@ -237,7 +422,6 @@ void main() {
     await pumpFrames(tester);
     expect(queries.where((q) => q.search == 'github').map((q) => q.source), containsAll(McpSource.values));
     expect(find.text('First MCP'), findsOneWidget);
-    expect(preset, findsNothing);
     expect(tester.testTextInput.isVisible, isTrue);
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(text: 'xiaohongshu', composing: TextRange(start: 0, end: 11)),
@@ -258,10 +442,10 @@ void main() {
     await tester.tap(find.text('Second MCP'));
     await pumpFrames(tester);
     expect(find.text('https://example.org/mcp'), findsOneWidget);
-    expect(mobile.calls, isEmpty);
+    expect(mobile.calls.toSet(), {'connectors', 'mcp-import'});
     await tester.tap(find.text('保存').last);
     await pumpFrames(tester);
-    expect(mobile.calls, ['mcp']);
+    expect(mobile.calls.where((a) => a != 'connectors' && a != 'mcp-import'), ['mcp']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

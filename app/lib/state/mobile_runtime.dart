@@ -51,6 +51,7 @@ class MobileRuntime {
     req.add(utf8.encode(jsonEncode({'action': action, ...args})));
     final res = await req.close();
     final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode == 409) throw StateError((jsonDecode(body) as Map)['error'] as String);
     if (res.statusCode != 200) throw StateError('agent-runtime-${res.statusCode}');
     return jsonDecode(body) as Map<String, dynamic>;
   }

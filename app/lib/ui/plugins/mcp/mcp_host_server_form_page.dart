@@ -46,10 +46,12 @@ const _httpKeys = ['url', 'headers', 'oauth'];
 enum _F { name, url, command, headers, env, number }
 
 class McpHostServerFormPage extends ConsumerStatefulWidget {
-  const McpHostServerFormPage({super.key, this.existing, this.mobile, this.initial, this.onAdded});
+  const McpHostServerFormPage({super.key, this.existing, this.mobile, this.revision, this.initial, this.setupHint, this.onAdded});
   final McpHostServer? initial;
+  final String? setupHint;
   final ValueChanged<String>? onAdded;
   final MobileRuntime? mobile;
+  final String? revision;
 
   final McpHostServer? existing;
 
@@ -243,17 +245,23 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     if (widget.mobile case final runtime?) {
       setState(() => _saving = true);
       try {
-        await runtime.request('mcp', {'name': name, 'settings': entry..remove('enabled')});
+        await runtime.request('mcp', {
+          'name': name,
+          if (widget.revision != null) 'revision': widget.revision,
+          'settings': entry..remove('enabled'),
+        });
         if (mounted) {
           _clean = _signature();
           widget.onAdded?.call(name);
           Navigator.of(context).pop(true);
         }
-      } catch (_) {
+      } catch (error) {
         if (mounted) {
           setState(() {
             _saving = false;
-            _formError = context.l10n.commonSaveFailedRetry;
+            _formError = error is StateError && error.message == 'mcp-duplicate'
+                ? context.l10n.mcpDuplicateService
+                : context.l10n.commonSaveFailedRetry;
           });
         }
       }
@@ -324,7 +332,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     final busy = _saving || _deleting;
     final existing = widget.existing;
     final writable = widget.mobile != null || ref.watch(mcpHostWritableProvider);
-    final running = existing == null
+    final running = existing == null || widget.mobile != null
         ? null
         : ref.watch(mcpServersProvider).value?.where((s) => s.name == existing.name).firstOrNull;
     final authorizationUrl = running?.authorization?.authorizationUrl;
@@ -349,7 +357,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
 
     final page = AppPage.list(
       title: existing?.name ?? (widget.mobile == null ? l10n.mcpHostAdd : l10n.mcpManualAdd),
-      subtitle: Text(widget.mobile == null ? l10n.mcpHostHint : l10n.localMcpHint),
+      subtitle: Text(widget.setupHint ?? (widget.mobile == null ? l10n.mcpHostHint : l10n.localMcpHint)),
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +445,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
                 ),
               ],
             ),
-            if (widget.mobile == null) ..._advanced.sections(context, busy: busy, choose: _choose),
+            ..._advanced.sections(context, busy: busy, choose: _choose),
             // Signing in to a new OAuth server takes a custom server's account,
             // so only an entry that has OAuth shows its options here.
             if (_http && _entry['oauth'] is Map)
@@ -466,7 +474,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
                     ),
                 ],
               ),
-            if (existing != null) ...[
+            if (existing != null && widget.mobile == null) ...[
               ConnectorAccountSection(
                 title: l10n.mcpSignIn,
                 where: (account) => account.key == mcpAccountKey(existing.name),

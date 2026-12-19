@@ -92,8 +92,8 @@
  			serverInstructions = instructions;
  			record.connectedAt = Date.now();
 +			phoneRuns?.flush();
-+			if (process.env.DSH_GO_MOBILE_CHILD === "1" && next.grant && oauth?.key === "mcp-client/" + config.serverName) {
-+				const live = process[Symbol.for("dsh-go.official.mcp")] ??= new Map();
++			if (ctx.get("mobileLinks") && next.grant && oauth?.key === "mcp-client/" + config.serverName) {
++				const live = ctx.get("mobileLinks")[Symbol.for("dsh-go.official.mcp")];
 +				const link = { wire: record.wire, url: config.url, grant: next.grant.id };
 +				live.set(config.serverName, link);
 +				record.wire.lifetime.signal.addEventListener("abort", () => {

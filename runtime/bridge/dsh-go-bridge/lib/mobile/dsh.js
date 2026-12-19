@@ -123,38 +123,18 @@ export class DshEngine {
 
   catalog() { return this.endpoint ? this.#request({ op: 'catalog' }) : null; }
 
-  activeConnectors = 0;
-  async official(request, signal) {
-    this.activeConnectors++;
-    try {
-      signal.throwIfAborted();
-      const cold = !this.endpoint;
-      await this.start();
-      if (cold) this.onDemand?.();
-      signal.throwIfAborted();
-      return await this.#request({ op: 'official', request }, signal);
-    } finally { this.activeConnectors--; }
-  }
-
-  #request(message, signal) {
+  #request(message) {
     if (!this.#child?.connected) return Promise.reject(new Error('dsh-disconnected'));
     return new Promise((resolve, reject) => {
       const id = randomUUID();
-      const child = this.#child;
-      const cancel = () => {
-        if (child.connected) child.send({ op: 'cancel-official', id }, () => {});
-        done({ error: true });
-      };
       const done = ({ result, error }) => {
-        signal?.removeEventListener('abort', cancel);
         clearTimeout(timer);
         this.#pending.delete(id);
         if (error) reject(new Error('dsh-' + message.op));
         else resolve(result);
       };
-      const timeout = { driver: 65000, official: 65000, catalog: 15000 }[message.op] ?? 5000;
-      const timer = setTimeout(signal ? cancel : () => done({ error: true }), timeout);
-      signal?.addEventListener('abort', cancel, { once: true });
+      const timeout = { driver: 65000, catalog: 15000 }[message.op] ?? 5000;
+      const timer = setTimeout(() => done({ error: true }), timeout);
       this.#pending.set(id, done);
       this.#child.send({ ...message, id }, error => { if (error) done({ error }); });
     });

@@ -115,7 +115,7 @@ class LiveContentTest {
     }
 
     @Test fun acceptsAllSixSupportedLocalesAndRejectsUnknown() {
-        for (lang in listOf("zh", "en", "ja", "ru", "es", "ko")) {
+        for (lang in listOf("zh", "en")) {
             val c = LiveContent.fromMap(running, mapOf("locale" to lang))!!
             assertEquals(lang, c.locale)
         }

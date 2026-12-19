@@ -16,7 +16,7 @@ import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart' show activeConnectionProvider;
 import '../../state/custom_mcp_state.dart';
 import '../../state/mobile_runtime.dart';
-import '../../state/agent_mcp_access.dart';
+import 'mobile_connectors_card.dart';
 import '../../state/mcp_host_servers_state.dart';
 import '../../state/plugins_state.dart' show installedPluginsProvider;
 import '../common/brief_notice.dart';
@@ -30,6 +30,7 @@ import '../theme/theme.dart';
 import 'connector_accounts.dart';
 import 'mcp/agent_mcp_access_card.dart';
 import 'mcp/mcp_directory.dart';
+import 'mcp/mcp_discovery_card.dart';
 import '../common/segmented_pill.dart';
 import 'mcp/custom_mcp_errors.dart';
 import 'mcp/mcp_host_server_form_page.dart';
@@ -213,20 +214,18 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
         title: l10n.connectorsTitle,
         slivers: [
           SliverToBoxAdapter(child: tabs),
-          McpDirectory(mobile: mobile, hostActions: connection?.hasDsh == true ? addActions() : const []),
+          McpDirectory(mobile: mobile),
         ],
       );
     }
     final discovery = [
       if (mobile != null) tabs,
       const AgentMcpAccessCard(),
-      if (mobile != null) OfficialConnectorsCard(mobile: mobile),
+      if (mobile != null) const McpDiscoveryCard(),
+      if (mobile != null) const MobileConnectorsCard(),
     ];
     if (connection?.hasDsh == false && connection?.isLocal == true) {
       return AppPage.list(title: l10n.connectorsTitle, children: discovery);
-    }
-    if (mobile != null) {
-      ref.listen(connectorAccountsProvider, (_, _) => ref.invalidate(agentMcpAccessProvider));
     }
     final accounts = ref.watch(connectorAccountsProvider);
     final servers = ref.watch(mcpServersProvider);
@@ -236,7 +235,8 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     final hostWritable = ref.watch(mcpHostWritableProvider);
     final official = ref.watch(connectorsBundleProvider).value != null;
     final accountList = accounts.value ?? const <ConnectorAccount>[];
-    final serverList = servers.value ?? const <McpManagedServer>[];
+    final serverList = (servers.value ?? const <McpManagedServer>[])
+        .where((s) => mobile == null || s.name != 'dsh_go_mcp');
     final rows = custom != null && custom.available ? custom.servers : const <CustomMcpServer>[];
     final running = {for (final server in serverList) server.name: server};
     final hostedList = hosted ?? const <McpHostServer>[];
@@ -251,7 +251,8 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
       subtitle: mobile == null ? Text(l10n.connectorsHint) : null,
       children: [
         if (mobile != null) ...discovery,
-        if (empty && (accounts.hasError || servers.hasError))
+        if (mobile != null && empty) const SizedBox.shrink()
+        else if (empty && (accounts.hasError || servers.hasError))
           EmptyView(
             icon: AppIcons.plugin,
             title: l10n.connectorsFailed,
@@ -286,7 +287,7 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
             if (mobile == null && (connection?.isLocal == true || rows.isNotEmpty || hostedList.isNotEmpty))
               const AgentMcpAccessCard(),
             ListPageCard(
-              title: mobile == null ? l10n.connectorsServers : '${l10n.connectorsServers} · DSH',
+              title: l10n.connectorsServers,
               children: [
                 ...FadeInList.wrap([
                   for (final row in rows)

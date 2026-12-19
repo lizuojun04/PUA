@@ -3581,6 +3581,65 @@ class L10nEn extends L10n {
   String get peersWorkLook => 'Looked at the room';
 
   @override
+  String get mcpThirdPartyPopular => 'Popular third-party connectors';
+
+  @override
+  String get mcpXiaohongshu => 'Xiaohongshu';
+
+  @override
+  String get mcpWeixin => 'WeChat Official Accounts';
+
+  @override
+  String get mcpConnect => 'Connect';
+
+  @override
+  String get mcpXiaohongshuHint =>
+      'Enter your deployed xpzouying/xiaohongshu-mcp endpoint, such as http://192.168.1.10:18060/mcp. Sign in to Xiaohongshu on the server.';
+
+  @override
+  String get mcpWeixinHint =>
+      'Search WeChat articles through Sogou and retrieve original links and text. Saving installs weixin-search-mcp.';
+
+  @override
+  String get mcpMergeAccess => 'Merge access';
+
+  @override
+  String get mcpMergeHint =>
+      'These configurations match. DSH Go will back up and remove the original entry, grant the source agent access and keep current grants. Reopen affected sessions.';
+
+  @override
+  String get mcpNativeFound => 'Discovered MCP servers';
+
+  @override
+  String get mcpTakeOver => 'Move to DSH Go';
+
+  @override
+  String get mcpMoveHint =>
+      'Move only trusted servers. The original file will be backed up and this entry removed. Only the source agent gets access. Reopen affected sessions to avoid loading twice.';
+
+  @override
+  String get mcpNativeConflict => 'Name already in use. Original unchanged.';
+
+  @override
+  String get mcpNativeUnsupported => 'Cannot migrate safely. Original unchanged.';
+
+  @override
+  String get mcpPackageUpdate => 'Update to latest';
+
+  @override
+  String get mcpPackageUpdateHint =>
+      'If the version changes, the old server will stop. Choose which agents can use the new version.';
+
+  @override
+  String get mcpPackageCurrent => 'Already up to date';
+
+  @override
+  String get mcpDuplicateService => 'This server already exists. Assign access in Manage.';
+
+  @override
+  String get mcpFromAgent => 'Source';
+
+  @override
   String get mcpSearchTool => 'Web search';
 
   @override
@@ -3594,27 +3653,11 @@ class L10nEn extends L10n {
       'Install the community packages zcode-app-cli and zcode-acp-server? They run on this host and can access your selected model and workspace.';
 
   @override
-  String get agentMcpBrowse => 'Quick templates';
-
-  @override
-  String get agentMcpDownload => 'Downloaded via npm on first use. Choose agents after saving.';
-
-  @override
-  String get agentMcpReasoning => 'Sequential thinking';
-
-  @override
-  String get agentMcpMemory => 'Knowledge graph memory';
-
-  @override
-  String get officialMcpGrant => 'After signing in, grant other agents access under MCP access above.';
+  String get officialMcpGrant => 'After signing in, choose agents under Manage → MCP access.';
 
   @override
   String get officialMcpAccount =>
-      'Agents you allow use the signed-in account. The DSH plugin service starts on demand. Disabling the plugin stops access for all agents.';
-
-  @override
-  String get agentMcpPluginHint =>
-      'Opening starts the DSH plugin service. Each connector downloads when you tap Install.';
+      'Authorized agents share this account. Disabling the connector stops access for all agents.';
 
   @override
   String get mcpManageAll => 'Manage';
@@ -3636,7 +3679,7 @@ class L10nEn extends L10n {
 
   @override
   String get mcpCommunityNotice =>
-      'Third-party services may read the workspace or receive data. Check the source and arguments. Grant access after saving. Local packages download on first use.';
+      'Third-party services may read your workspace or receive data. Check the source and arguments. Saving installs local packages. Choose agent access afterwards.';
 
   @override
   String get mcpUnavailableHere => 'Unsupported setup on this host';
@@ -3856,7 +3899,7 @@ class L10nEn extends L10n {
 
   @override
   String get agentMcpHint =>
-      'Choose access for each agent. New grants apply to new sessions. Revocations take effect immediately.';
+      'MCPs installed in chat are private to the requesting agent. New grants apply to new sessions. Revocations take effect immediately.';
 
   @override
   String get agentMcpShared => 'Share server process';
@@ -9471,7 +9514,7 @@ class L10nEn extends L10n {
   String get engineTranslationFollowLanguage => 'Follow interface language';
 
   @override
-  String get engineTranslationLanguageHint => 'Enter auto or a language code, such as zh, en or ja';
+  String get engineTranslationLanguageHint => 'Enter auto or a language code, such as zh or en';
 
   @override
   String get enginePluginIndexSources => 'Index sources';
@@ -14498,18 +14541,6 @@ class L10nEn extends L10n {
 
   @override
   String get localeEn => 'English';
-
-  @override
-  String get localeJa => '日本語';
-
-  @override
-  String get localeRu => 'Русский';
-
-  @override
-  String get localeEs => 'Español';
-
-  @override
-  String get localeKo => '한국어';
 
   @override
   String get localEnvChooseTitle => 'Where should DSH run?';

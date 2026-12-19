@@ -1335,6 +1335,7 @@ export class AgentHub {
         channels.syncGatewayForBackend(backendId, target => this.#ensureGateway(target)));
     }
     const cwd = target.kind === 'create' ? target.cwd : target.cwd ?? process.cwd();
+    this.mcpAccess?.observeWorkspace?.(cwd);
     const mcpKey = this.#mcpKeys.get(requestedKey) ?? randomUUID();
     const own = await this.#mcpServers?.(cwd, mcpKey), lent = await this.#peerServer?.lend(this.mcpAccess, backendId);
     const servers = lent ? [...own ?? [], ...lent.server ? [lent.server] : [], ...lent.servers] : own;

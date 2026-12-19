@@ -1,180 +1,64 @@
-<p align="center">
-  <b>English</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a>
-</p>
+# PUA
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-en-dark.webp">
-    <img src="docs/assets/hero-en-light.webp" alt="DSH Go: Your AI agents, in your pocket" width="100%">
-  </picture>
-</p>
+简体中文 · [English](README.en.md)
 
-<p align="center">
-  A community client for DeepSeek Harness and other coding agents, on <b>Android · iOS · HarmonyOS · Windows</b> (<a href="docs/guide/README.md">user guide</a> · <a href="docs/architecture.md">architecture</a>).
-</p>
+PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动端多 Agent 客户端。本仓库基于 [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go) 继续开发，主要面向 Android 和支持安装 APK 的鸿蒙设备。应用内仍有部分界面和包名沿用 DSH Go 的名称。
 
-<p align="center">
-  <a href="https://github.com/ccch1mneyyy/dsh-go/releases/latest"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-4B67B4?style=flat-square&logo=android&logoColor=white&labelColor=2B3245"></a>
-  <a href="app/ios/README.md"><img alt="iOS 15+" src="https://img.shields.io/badge/iOS-15%2B-4B67B4?style=flat-square&logo=apple&logoColor=white&labelColor=2B3245"></a>
-  <a href="app/ohos/README.md"><img alt="HarmonyOS 7+" src="https://img.shields.io/badge/HarmonyOS-7%2B-4B67B4?style=flat-square&labelColor=2B3245"></a>
-  <a href="docs/design/desktop.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-4B67B4?style=flat-square&logo=windows&logoColor=white&labelColor=2B3245"></a>
-  <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-4B67B4?style=flat-square&labelColor=2B3245"></a>
-  <a href="https://forum.chimneys.ai"><img alt="Forum" src="https://img.shields.io/badge/forum-forum.chimneys.ai-4B67B4?style=flat-square&labelColor=2B3245"></a>
-  <a href="https://qm.qq.com/q/OEy2RqZnqY"><img alt="QQ group 1132118290" src="https://img.shields.io/badge/QQ%20group-1132118290-4B67B4?style=flat-square&logo=tencentqq&logoColor=white&labelColor=2B3245"></a>
-</p>
+**你可以选择谁来处理新对话，也可以决定每个 Agent 能使用哪些工具。** 例如，先用 Codex 修改项目，再把会话摘要交给 Claude Agent 审查。两者可以使用同一个工作区和同一套搜索工具，只有获得授权的一方能通过应用调用你的飞书账号。
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/319451"><img src="https://trendshift.io/api/badge/trendshift/repositories/319451/daily" alt="DSH Go: #1 on Trendshift's all-language daily ranking (2026-10-30)" width="240" height="53"></a>
-</p>
+## 如何使用
 
-<a id="download"></a>
-<p align="center">
-  <a href="https://github.com/ccch1mneyyy/dsh-go/releases/latest"><img alt="Download from GitHub Releases" src="https://img.shields.io/badge/GitHub%20Releases-Download-4B67B4?style=for-the-badge&logo=github&logoColor=white&labelColor=2B3245"></a>&emsp;<a href="https://go.chimneys.ai/download"><img alt="Download from go.chimneys.ai" src="https://img.shields.io/badge/go.chimneys.ai-Download%20page-4B67B4?style=for-the-badge&labelColor=2B3245"></a>&emsp;<a href="https://github.com/ccch1mneyyy/dsh-go/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ccch1mneyyy/dsh-go?style=for-the-badge&logo=github&label=Star&color=4B67B4&labelColor=2B3245"></a>
-</p>
+1. 在「Agent」页安装需要的引擎，按提示登录或配置模型渠道。DSH 随应用提供，是首次使用时的默认主代理。可将 Codex、Claude Agent、Antigravity、Kimi Code、ZCode 等设为新对话的默认主代理，也可以接入自定义 ACP Agent。
+2. 打开「连接器与 MCP → 添加 MCP」，选择官方连接器、第三方常用连接器、MCP Registry 或 npm 中的服务，也可以手动填写配置。小红书需要连接已部署并登录的 `xiaohongshu-mcp` 服务，微信公众号搜索在保存后安装 `weixin-search-mcp`。两者均未预装。
+3. 回到「管理」，按 Agent 分配访问权限。官方连接器需要先登录，再按账号授权。新增授权在新会话生效，撤销后应用会立即拒绝后续调用。
 
-<p align="center">
-  <sub>Android arm64 APK (in-app updates) · iOS unsigned IPA · HarmonyOS unsigned HAP · Windows portable x64 zip.</sub>
-</p>
+## Android 本机架构
 
-<br>
-
-<h3 align="center">DSH and your other agents, in one app</h3>
-
-<p align="center">
-  Chat with DSH natively on your phone, or switch to Claude Code, Codex, Antigravity, Gemini CLI, OpenCode, Qwen Code, Goose, Pi, and custom ACP agents in the same UI.<br>
-  Enter an API key once under <b>Model Channels</b> to share it across compatible agents, or connect over SSH even to machines that do not have DSH installed.
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/f-agents-en-dark.webp">
-    <img src="docs/assets/f-agents-en-light.webp" width="100%" alt="Five native screens fanned out: Pi, Codex, DSH chat, Claude Code, and Antigravity">
-  </picture>
-</p>
-
-<br>
-
-<h3 align="center">Agent Hive</h3>
-
-<p align="center">
-  Put the agents on your phone, Windows PC, Mac, and Linux servers onto one honeycomb map. There is no fixed boss — every agent talks on equal footing.<br>
-  Start a room to <b>Split work</b> on a shared task board or let everyone <b>Think independently</b>, with per-seat permissions and one queue for commands waiting on you.
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/f-hive-en-dark.webp">
-    <img src="docs/assets/f-hive-en-light.webp" width="100%" alt="Cross-device Agent Hive honeycomb map, swarm room with task board, and centralized approvals">
-  </picture>
-</p>
-
-<br>
-
-<h3 align="center">Companion Room, Porch, and Whale Island</h3>
-
-<p align="center">
-  A full-screen Live2D room whose memory stays on your phone. Chat casually, or ask her to open a Hive room on your computer and let you know when it wraps up.<br>
-  Visit friends' companions and trade postcards on the <b>Porch</b>, claim a 3D <b>Whale Island</b> diorama, or hide any extra module anytime in <b>Simple mode</b>.
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/f-companion-en-dark.webp">
-    <img src="docs/assets/f-companion-en-light.webp" width="100%" alt="Porch postcards, Live2D Companion Room with Hive card, and 3D Whale Island diorama">
-  </picture>
-</p>
-
-<br>
-
-<h3 align="center">Themes and pets</h3>
-
-<p align="center">
-  Six color accents, wallpaper tinting, four app icons, and three icon styles. Deepy and Whale girl code, flip, and nap alongside your runs, and can follow you onto the home screen.
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/f-theme-en-dark.webp">
-    <img src="docs/assets/f-theme-en-light.webp" width="100%" alt="Theme settings, accent palettes, and icon styles">
-  </picture>
-</p>
-
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/pet-deepy-typing-en-dark.gif"><img src="docs/assets/pet-deepy-typing-en-light.gif" width="144" alt="Deepy coding"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/pet-deepy-happy-en-dark.gif"><img src="docs/assets/pet-deepy-happy-en-light.gif" width="144" alt="Deepy done"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/pet-girl-typing-en-dark.gif"><img src="docs/assets/pet-girl-typing-en-light.gif" width="144" alt="Whale girl coding"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/pet-girl-happy-en-dark.gif"><img src="docs/assets/pet-girl-happy-en-light.gif" width="144" alt="Whale girl done"></picture>
-  <br><sub>Animations: <a href="https://github.com/wp3171216237">淡定吃糖</a></sub>
-</p>
-
-<br>
-
-## What else is inside
-
-- **Local or remote:** Bundles DSH `0.3.0-rc.2` locally on Android (Ubuntu), iOS (NodeMobile + optional Alpine Linux), HarmonyOS (Node + optional Linux), and portable Windows Desktop with an encrypted LAN gateway. Switch to SSH or [DSHarness Remote](https://github.com/liguobao/ds-harness-remote) anytime.
-- **Native chat:** Steer or queue messages mid-run, flip between the native UI and official Web UI on the same session, render interactive cards and HTML mini-apps, or use voice input and live voice calls.
-- **Plugins and MCP:** Built-in Plugin Market, connectors for Feishu, WeCom, DingTalk, Notion, and Linear, plus native MCP server management (with import from Codex and Claude Code).
-- **Phone control:** Optional on-device automation (Android Accessibility / Shizuku, iOS CoreDevice / XCTest, HarmonyOS system actions). Sensitive steps like passwords and payments stay blocked by default.
-- **Sharing, Tavern, and 6 languages:** Share cards, end-to-end encrypted web replays, a SillyTavern-compatible **Tavern**, and native UI in English, 简体中文, 日本語, Русский, 한국어, and Español.
-
-## Install
-
-- **Android (8.0+):** Get the `arm64` APK from [GitHub Releases](https://github.com/ccch1mneyyy/dsh-go/releases/latest) or [go.chimneys.ai](https://go.chimneys.ai/download) (supports in-app updates).
-- **iOS (15.0+):** Download `*-ios-unsigned.ipa` from Releases and self-sign, or build from source via [app/ios/README.md](app/ios/README.md).
-- **HarmonyOS (7.0 / API 26+):** Download `*-ohos-unsigned.hap` from Releases and sideload ([first-device guide](docs/design/harmonyos/first-device.md) · [app/ohos/README.md](app/ohos/README.md)).
-- **Windows (x64):** Download `dsh-go-windows-x64-*.zip`, unzip, and run (includes Node 22 and the VC++ runtime; scan the QR code from your phone to pair over LAN).
-
-On first launch you can choose **This phone**, **Remote host**, or **Tavern only** — remote-only and Tavern-only setups skip the local runtime.
-
-<details>
-<summary><b>Build from source</b></summary>
-<br>
-
-- **Android** (Linux x86_64; see [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for prerequisites):
-
-```bash
-git clone https://github.com/ccch1mneyyy/dsh-go.git && cd dsh-go
-bash tooling/setup-toolchain.sh && source tooling/env.sh
-bash runtime/build-runtime.sh arm64-v8a
-bash tooling/build-apk.sh -f arm64 --no-companion
+```mermaid
+flowchart TD
+    UI["Flutter 界面与 Dart 客户端"] --> Host["本机应用服务 · Kotlin / PRoot / Node.js"]
+    Host --> DSH["DSH 引擎 · 按需启动"]
+    Host --> Hub["AgentHub"]
+    Hub --> Native["Codex / Claude 原生适配器"]
+    Hub --> ACP["ACP 适配器 · AGY / Kimi Code / ZCode 等"]
+    Host --> MCP["应用级 MCP 管理与授权"]
+    DSH -.-> MCP
+    Hub -.-> MCP
+    MCP --> Connectors["官方连接器与账号"]
+    MCP --> Servers["本机工具包与远程 MCP 服务"]
 ```
 
-- **iOS** (macOS + Xcode): run `tooling/ios/prepare-engine.sh`, then build under `app/` ([app/ios/README.md](app/ios/README.md)).
-- **HarmonyOS**: see [app/ohos/README.md](app/ohos/README.md) and the [first-device guide](docs/design/harmonyos/first-device.md).
-- **Windows Desktop**: see `tooling/build-desktop.ps1` and [docs/design/desktop.md](docs/design/desktop.md).
+| 模块 | 职责 |
+| --- | --- |
+| [Flutter 应用](app/lib) 和 [Dart 客户端](packages/dsh_client) | 管理会话、模型渠道与主代理选择。交接任务时，可将摘要或对话记录带到另一个 Agent 的新会话。 |
+| [本机应用服务](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | 在 Android 的 PRoot 环境中运行，管理 DSH 子进程、AgentHub 和连接器。其他 Agent 和官方连接器可以在 DSH 引擎未启动时运行。 |
+| [AgentHub](runtime/bridge/dsh-go-bridge/lib/agents/hub.js) | 通过原生适配器或 Agent Client Protocol（ACP）接入不同引擎，管理各自的会话。跨 Agent 委托和手机操控分别授权。 |
+| [MCP 管理服务](runtime/bridge/dsh-go-bridge/lib/mobile/mcp-manager.js) | 统一处理界面和会话中的工具安装请求，按包名和版本复用安装文件，按 Agent 和账号检查调用权限。 |
+| [远程主机](runtime/agent-host) | 可选。电脑端单独运行 AgentHub，手机通过 [SSH 连接模块](app/lib/remote/ssh/agent_host_link.dart) 接入。 |
 
-</details>
+### 工具共享与权限边界
 
-<details>
-<summary><b>FAQ</b></summary>
-<br>
+- **在对话中安装**。Agent 通过 `dsh_go_mcp` 安装的工具会出现在「管理」中，默认仅安装者可用。安装者可以更新或卸载自己的私有工具包。共享授权和账号登录由用户在应用里完成。
+- **迁入已有配置**。对于应用能识别的 CLI 配置，可以先查看「发现的 MCP」，再确认迁入。应用会备份原文件并移除迁入的条目，避免重复加载。
+- **共享工作区**。MCP 授权只约束经应用转发的调用。各 Agent 可访问同一工作区及有权限读取的 CLI 文件，方便迁移会话。文件系统没有按 Agent 隔离，请只安装可信的引擎和工具，并在设置中输入密钥。
 
-- **Is this official? Does it cost money?** No. DSH Go is a free, open-source community client built on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Model requests go straight to whatever provider you configure and follow that provider's pricing.
-- **Do I have to install the local engine?** No. You can connect to a computer over SSH, DSH Remote, or the Windows Desktop LAN gateway — even if DSH is not installed on that machine.
-- **Can I hide modules I do not use?** Yes. Go to **Settings › Interface › Simple mode** to hide Companion Room, Tavern, Pets, Whale Island, or Community without deleting any data.
-- **What about privacy and stats?** Model traffic only goes to your configured provider. Anonymous aggregate stats can be turned off anytime under **Settings › Privacy and sharing** (always off on HarmonyOS) and never include prompts, chats, keys, or files. More in [Troubleshooting & FAQ](docs/guide/en/11-faq.md).
+更多实现细节见[架构与源码索引](docs/architecture.md)。[iOS](app/ios/README.md) 和[原生鸿蒙](app/ohos/README.md) 使用各自的运行时，以上架构描述的是 Android APK 的常规启动路径。
 
-</details>
+## 构建 Android APK
 
-## Privacy and risks
+在 Linux x86_64 上准备好[构建依赖](CONTRIBUTING.md)，从仓库根目录运行以下命令。
 
-AI outputs and tool calls can make mistakes or be misled by untrusted pages or files, and commands or phone control affect real data and accounts. Keep default safeguards on sensitive devices ([phone-control guide](docs/guide/en/04-phone-control.md)), check previews before sharing, and back up important files. Provided "as is" under [LICENSE](LICENSE) sections 15–17.
+```bash
+bash tooling/setup-toolchain.sh
+source tooling/env.sh
+bash runtime/build-runtime.sh arm64-v8a
+bash tooling/build-apk.sh --release -f arm64
+```
 
-## Community and contributing
+ARM64 安装包位于 `app/build/app/outputs/flutter-apk/app-arm64-release.apk`。未配置 `app/android/key.properties` 时，本地构建使用调试签名。为 x86_64 模拟器构建时，将后两条命令中的 `arm64-v8a` 和 `arm64` 分别换成 `x86_64` 和 `x64`。
 
-External pull requests are currently closed; bug reports and suggestions are welcome in [Issues](https://github.com/ccch1mneyyy/dsh-go/issues) ([CONTRIBUTING.en.md](CONTRIBUTING.en.md)). Plugin authors can start with the [plugin guides](docs/plugins/en/README.md) and [SDK](sdk/plugin-kit/README.en.md). Please report security issues privately via [SECURITY.en.md](SECURITY.en.md).
+## 授权与致谢
 
-<a id="community"></a>
+感谢 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go)、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)、[DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI) 和 [ds-harness-remote](https://github.com/liguobao/ds-harness-remote) 的贡献者。PUA 是独立维护的社区项目，与 DeepSeek 无隶属关系。
 
-- **Forum:** [forum.chimneys.ai](https://forum.chimneys.ai) · **QQ Group:** `1132118290` ([join](https://qm.qq.com/q/OEy2RqZnqY)) · **WeChat Group:** scan below (refreshed weekly)
-- **Companion project:** **[DSH-TUI](https://tui.chimneys.ai/)** ([GitHub](https://github.com/ccch1mneyyy/dsh-TUI)) — terminal UI for DeepSeek Harness by the same author.
-
-<p align="center">
-  <a href="https://qm.qq.com/q/OEy2RqZnqY"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/qr-qq-en-dark.webp"><img src="docs/assets/qr-qq-en-light.webp" width="260" alt="QQ group DSH-Go!!, number 1132118290"></picture></a>&emsp;&emsp;<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/qr-wechat-en-dark.webp"><img src="docs/assets/qr-wechat-en-light.webp" width="260" alt="WeChat group DSHGo 2群"></picture>
-</p>
-
-## License and credits
-
-- **Code:** Core is licensed under [AGPL-3.0](LICENSE); `sdk/` and `examples/` are **MIT**. Third-party notices live in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **Brand and assets:** The DSH Go name, logo, and mascots (Deepy and Whale girl) are not covered by AGPL-3.0; please use your own name and assets when shipping modified builds ([ASSETS.md](ASSETS.md)).
-- **Derivatives:** Forking to learn or self-host is welcome. Before publishing a derivative product, please message [ccch1mneyyy](https://github.com/ccch1mneyyy) via [Issues](https://github.com/ccch1mneyyy/dsh-go/issues) or the [community](#community) and link back to this repo.
-- **Credits:** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI), and [ds-harness-remote](https://github.com/liguobao/ds-harness-remote).
-
-<p align="center"><sub>DSH Go is an unofficial community client and is not affiliated with or endorsed by DeepSeek.</sub></p>
+核心代码采用 [AGPL-3.0](LICENSE)，`sdk/` 和 `examples/` 采用 MIT。第三方依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。DSH Go 名称、标识和吉祥物另有[素材授权说明](ASSETS.md)。发布衍生版本时请使用自己的名称和素材，注明上游来源，并按原作者的请求提前[联系上游](https://github.com/ccch1mneyyy/dsh-Go/issues)。

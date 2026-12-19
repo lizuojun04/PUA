@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { join } from 'node:path';
 import { AgentError } from './errors.js';
 
@@ -85,7 +86,8 @@ export class McpAccess {
 
   #policy(row) {
     const grant = this.#grants.get(row.name);
-    return row.available && grant?.revision === row.revision ? grant : { agents: [], shared: false };
+    if (row.available && grant?.revision === row.revision) return grant;
+    return { agents: row.available && row.initialAgent ? [row.initialAgent] : [], shared: false };
   }
 
   async list() {
@@ -93,52 +95,95 @@ export class McpAccess {
     return { servers: [...(await this.#read()).values()].map(row => {
       const { name, source, dsh, revision, available } = row;
       const { agents, shared } = this.#policy(row);
-      return { name, source, dsh, revision, available, agents, shared, version: fingerprint([revision, agents, shared]) };
+      return { name, source, dsh, revision, available, agents, shared, ...row.info, version: fingerprint([revision, agents, shared]) };
     }) };
   }
 
-  save({ name, version, agents, shared }) {
-    const save = this.#tail.then(async () => {
+  mutate(fn) {
+    const task = this.#tail.then(async () => {
+      await this.#load();
+      return fn(row => this.#policy(row));
+    });
+    this.#tail = task.catch(() => {});
+    return task;
+  }
+
+  async #store(grants) {
+    await mkdir(this.#dir, { recursive: true, mode: 0o700 });
+    const tmp = this.#file + '.' + randomUUID();
+    await writeFile(tmp, JSON.stringify([...grants]), { mode: 0o600, flag: 'wx' });
+    await rename(tmp, this.#file);
+  }
+
+  save({ name, version, agents, shared }, removeOriginal) {
+    const save = this.mutate(async () => {
       const row = (await this.list()).servers.find(item => item.name === name);
       if (!row?.available || row.version !== version) throw fail('conflict', 'Reload the MCP server before saving');
-      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && (id !== 'dsh' || (this.restrictPeers && ['mobile','builtin'].includes(row.source)))) ||
+      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && (id !== 'dsh' || (this.restrictPeers && ['mobile','builtin','official'].includes(row.source)))) ||
           typeof shared !== 'boolean') throw fail('invalid', 'Invalid MCP access settings');
       if (row.source === 'official' && shared) throw fail('invalid', 'Official connectors own their connection');
       const next = new Map(this.#grants);
-      if (agents.length) next.set(name, { revision: row.revision, agents: [...new Set(agents)], shared });
+      if (agents.length || row.origin) next.set(name, { revision: row.revision, agents: [...new Set(agents)], shared });
       else next.delete(name);
-      await mkdir(this.#dir, { recursive: true, mode: 0o700 });
-      const tmp = this.#file + '.' + randomUUID();
-      await writeFile(tmp, JSON.stringify([...next]), { mode: 0o600, flag: 'wx' });
-      await rename(tmp, this.#file);
+      await this.#store(next);
+      if (removeOriginal) {
+        try { await removeOriginal(); }
+        catch (error) { await this.#store(this.#grants); throw error; }
+      }
       this.#grants = next;
       await this.#release(slot => slot.name === name);
       return this.list();
     });
-    this.#tail = save.catch(() => {});
     return this.onChange ? save.then(async result => {
-      if (result.servers.find(row => row.name === name)?.source !== 'official') await this.onChange();
+      await this.onChange();
       return result;
     }) : save;
+  }
+
+  async #open(row, slot) {
+    const retries = row.settings.reconnect;
+    const signal = slot.abort.signal;
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted();
+      try {
+        const client = await this.#connect(row.settings, row.source);
+        if (row.source === 'mobile') {
+          client.onclose = () => { slot.disconnected = true; };
+        }
+        return client;
+      } catch (error) {
+        if (row.source !== 'mobile' || !retries?.enabled || attempt >= (retries.maxAttempts ?? 10)) throw error;
+        await sleep(Math.min((retries.initialDelayMs ?? 500) * 2 ** attempt, retries.maxDelayMs ?? 30000), undefined, { signal });
+      }
+    }
   }
 
   async lend(backend, lifetime) {
     await this.#load();
     const id = randomUUID();
     const allowed = new Map();
-    if (this.#grants.size) {
+    if (this.#grants.size || this.restrictPeers) {
       for (const row of (await this.#read()).values()) {
         if (this.#policy(row).agents.includes(backend)) allowed.set(row.name, row.revision);
       }
     }
     const servers = [...allowed.keys()];
+    const manager = this.manager?.(backend, (name, revision) => allowed.set(name, revision));
+    if (manager) servers.push('dsh_go_mcp');
     if (servers.length) lifetime.addEventListener('abort', () => {
       void this.#release(slot => slot.owner === id);
     }, { once: true });
-    return { servers, permits: async name => {
+    const loan = { servers, permits: async name => {
       const row = (await this.#read()).get(name);
       return !lifetime.aborted && row && allowed.get(name) === row.revision && this.#policy(row).agents.includes(backend);
     }, request: async (name, method, params, signal) => {
+      if (manager && name === 'dsh_go_mcp') {
+        lifetime.throwIfAborted();
+        return manager(method, params, AbortSignal.any([signal, lifetime]), async (server, op, input) => {
+          if (server === 'dsh_go_mcp' || server === 'peers') throw fail('denied', 'Invalid server');
+          return loan.request(server, op, input, signal);
+        });
+      }
       const row = (await this.#read()).get(name);
       if (lifetime.aborted || !row || allowed.get(name) !== row.revision || !this.#policy(row).agents.includes(backend)) {
         throw fail('denied', 'MCP access revoked');
@@ -146,8 +191,13 @@ export class McpAccess {
       const owner = this.#policy(row).shared ? 'shared' : id;
       const key = owner + '/' + name;
       let slot = this.#clients.get(key);
+      if (slot?.disconnected && row.settings.reconnect?.enabled !== false) {
+        clearTimeout(slot.timer);
+        slot = null;
+      }
       if (!slot) {
-        slot = { name, owner, busy: 0, client: this.#connect(row.settings, row.source) };
+        slot = { name, owner, busy: 0, abort: new AbortController(), closeMs: row.settings.closeTimeoutMs ?? 5000 };
+        slot.client = this.#open(row, slot);
         this.#clients.set(key, slot);
       }
       clearTimeout(slot.timer);
@@ -174,6 +224,7 @@ export class McpAccess {
         }
       }
     } };
+    return loan;
   }
 
   async #release(match) {
@@ -182,10 +233,14 @@ export class McpAccess {
       if (!match(slot)) continue;
       this.#clients.delete(key);
       clearTimeout(slot.timer);
-      closing.push(slot.client.then(c => c.close()).catch(() => {}));
+      slot.abort.abort();
+      const timeout = new AbortController();
+      const closed = slot.client.then(c => c.close()).finally(() => timeout.abort());
+      closing.push(Promise.race([closed, sleep(slot.closeMs, null, { signal: timeout.signal })]).catch(() => {}));
     }
     await Promise.all(closing);
   }
 
+  release(name) { return this.#release(slot => slot.name === name); }
   close() { return this.#release(() => true); }
 }

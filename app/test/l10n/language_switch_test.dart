@@ -90,20 +90,6 @@ void main() {
     expect(AppLocale.current, AppLocale.zhCN);
   });
 
-  testWidgets('switching to Japanese pins ja_JP glyphs and avoids falling back to Chinese', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await pump(tester);
-
-    await choose(tester, AppLanguage.ja);
-    expect(AppLocale.current, AppLocale.ja);
-    expect(find.text('日本語'), findsOneWidget);
-    expect(find.text('plain 取消'), findsNothing);
-    final theme = Theme.of(tester.element(find.byType(_Page)));
-    expect(theme.textTheme.bodyMedium?.locale, const Locale('ja', 'JP'));
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(AppLanguageController.prefsKey), 'ja');
-  });
-
   testWidgets('a stored choice is there from the first frame', (tester) async {
     SharedPreferences.setMockInitialValues({AppLanguageController.prefsKey: 'en'});
     await AppLanguageController.load();

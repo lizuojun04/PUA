@@ -2,12 +2,10 @@
 // transport, never the application owner's control connection.
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { officialConnectors } from './official.js';
 import { mountDshPeer } from '../agents/dsh-peer.js';
 import { mcpEntries } from '../agents/mcp-access.js';
 
 export function mountMobileChild(ctx, skips) {
-  const official = officialConnectors(ctx), requests = new Map();
   const clients = new Map(), calls = new Map();
   let enabled = false, phone;
   function releasePhone() { phone?.dispose(); phone = undefined; }
@@ -41,6 +39,7 @@ export function mountMobileChild(ctx, skips) {
   for (const name of events) peers[name] = (...args) => {
     if (enabled) send({ op: 'event', name, args, sessions: driver.sessions() });
   };
+  let manager;
   const release = () => { for (const dispose of clients.values()) dispose(); clients.clear(); };
   async function dispatch(msg) {
     switch (msg.op) {
@@ -51,22 +50,16 @@ export function mountMobileChild(ctx, skips) {
       case 'catalog':
         return [
           ...[...mcpEntries(ctx).values()].map(row => row.available ? row : { ...row, settings: null }),
-          ...await official.list(),
         ];
-      case 'official': {
-        const controller = new AbortController();
-        requests.set(msg.id, controller);
-        try {
-          return await official.request(msg.request, AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
-        } finally { requests.delete(msg.id); }
-      }
       case 'register':
         release();
         enabled = msg.peers;
         dsh.use(enabled ? peers : undefined);
         if (!msg.servers.some(s => s.name === 'phone')) releasePhone();
         for (const { name, ...server } of msg.servers) {
-          if (name === 'phone') {
+          if (name === 'dsh_go_mcp') {
+            manager ??= ctx.get('mcpManager').register(name, { ...server, transport: 'stdio' });
+          } else if (name === 'phone') {
             // Keep native caller attribution and all Android confirmation gates.
             const require = createRequire(new URL('../../../../dsh/package.json', import.meta.url));
             const client = await import(require.resolve('@deepseek-ai/dsh-mcp-client'));
@@ -84,15 +77,13 @@ export function mountMobileChild(ctx, skips) {
   }
   function receive(msg) {
     if (msg?.op === 'reply') return calls.get(msg.id)?.(msg);
-    if (msg?.op === 'cancel-official') return requests.get(msg.id)?.abort();
-    if (!['catalog','official','register','driver','activity'].includes(msg?.op)) return;
+    if (!['catalog','register','driver','activity'].includes(msg?.op)) return;
     dispatch(msg).then(result => send({ op: 'response', id: msg.id, result }),
       () => send({ op: 'response', id: msg.id, error: true }));
   }
   process.on('message', receive);
   ctx.effect(() => () => {
     process.off('message', receive);
-    for (const controller of requests.values()) controller.abort();
-    release(); releasePhone();
+    release(); manager?.(); releasePhone();
   }, 'mobile agent bridge');
 }

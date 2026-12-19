@@ -14,12 +14,13 @@ import '../../common/search_capsule.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../theme/app_icons.dart';
 import 'agent_mcp_access_card.dart';
-import 'mcp_catalog.dart';
+import '../mobile_connectors_card.dart';
+import 'mcp_mark.dart';
 import 'mcp_host_server_form_page.dart';
+import 'third_party_connectors_card.dart';
 
 class McpDirectory extends ConsumerStatefulWidget {
-  const McpDirectory({super.key, required this.mobile, required this.hostActions});
-  final List<Widget> hostActions;
+  const McpDirectory({super.key, required this.mobile});
   final MobileRuntime mobile;
 
   @override
@@ -56,6 +57,21 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
     Scrollable.of(context).position.jumpTo(0);
   }
 
+  Future<void> _manual({McpHostServer? initial, String? hint}) async {
+    String? added;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => McpHostServerFormPage(
+          mobile: widget.mobile,
+          initial: initial,
+          setupHint: hint,
+          onAdded: (name) => added = name,
+        ),
+      ),
+    );
+    if (mounted && saved == true && added != null) await editNewAccess(context, ref, added!);
+  }
+
   Future<void> _show(McpListing listing) async {
     final names = {for (final row in ref.read(agentMcpAccessProvider).value ?? const <AgentMcpAccess>[]) row.name};
     final result = await showAppSheet<String>(
@@ -69,7 +85,6 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final names = {for (final row in ref.watch(agentMcpAccessProvider).value ?? const <AgentMcpAccess>[]) row.name};
     final next = <McpSource, String?>{};
     final errors = <Widget>[];
     final pages = <McpSource, McpPage>{};
@@ -134,32 +149,20 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
                     icon: AppIcons.add,
                     title: l10n.mcpManualAdd,
                     subtitle: l10n.mcpManualHint,
-                    onTap: () async {
-                      String? added;
-                      final saved = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => McpHostServerFormPage(mobile: widget.mobile, onAdded: (name) => added = name),
-                        ),
-                      );
-                      if (mounted && saved == true && added != null) await editNewAccess(this.context, ref, added!);
-                    },
+                    onTap: () => _manual(),
                   ),
-                  if (widget.hostActions.isNotEmpty)
-                    ExpansionTile(
-                      leading: const Icon(AppIcons.configure, size: 20),
-                      title: Text('${l10n.connectorsServers} · DSH', style: Theme.of(context).textTheme.bodyMedium),
-                      shape: const Border(),
-                      children: widget.hostActions,
-                    ),
                 ],
               ),
             ),
           const SizedBox(height: 18),
-          McpCatalog(
-            mobile: widget.mobile,
-            names: names,
-            term: _term,
-            onSaved: (name) => editNewAccess(context, ref, name),
+          MobileConnectorsCard(search: _term),
+          ThirdPartyConnectorsCard(
+            search: _term,
+            onConnect: () => _manual(
+              initial: const McpHostServer('xiaohongshu-mcp', {'transport': 'streamable-http'}, own: true),
+              hint: l10n.mcpXiaohongshuHint,
+            ),
+            onAdd: _show,
           ),
         ],
         Padding(
@@ -176,6 +179,7 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
             child: ListPageCard(
               children: [
                 ListPageRow(
+                  leading: McpMark(entry),
                   title: entry.title,
                   subtitle: [entry.id, entry.description].where((s) => s.isNotEmpty && s != entry.title).join('\n'),
                   subtitleMaxLines: 3,
@@ -215,17 +219,19 @@ class _SetupState extends ConsumerState<_Setup> {
   late String name = widget.name;
   final values = <String, String>{};
   bool saving = false;
-  bool failed = false;
+  String? failure;
 
   Future<void> _save(McpVariant selected) async {
     setState(() => saving = true);
     try {
       await widget.mobile.request('mcp', {'name': name, 'settings': selected.settings(values)});
       if (mounted) Navigator.pop(context, name);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
-          failed = true;
+          failure = error is StateError && error.message == 'mcp-duplicate'
+              ? context.l10n.mcpDuplicateService
+              : context.l10n.commonSaveFailedRetry;
           saving = false;
         });
       }
@@ -279,7 +285,7 @@ class _SetupState extends ConsumerState<_Setup> {
                     ? () => setState(() {
                         choice = v;
                         values.clear();
-                        failed = false;
+                        failure = null;
                       })
                     : null,
               ),
@@ -330,8 +336,8 @@ class _SetupState extends ConsumerState<_Setup> {
                     onChanged: (s) => setState(() => values[field.key] = s.trim()),
                   ),
                 ),
-              if (failed)
-                Text(l10n.commonSaveFailedRetry, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              if (failure case final message?)
+                Text(message, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               const SizedBox(height: 14),
               if (fields.isEmpty)
                 TextButton(onPressed: saving ? null : () => _edit(selected), child: Text(l10n.commonEdit)),

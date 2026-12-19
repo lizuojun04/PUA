@@ -40,3 +40,12 @@ dsh-Go：Flutter UI + Dart 客户端 + 补丁 DSH 引擎；Android(PRoot/Kotlin)
 ## 技能
 
 [pr](.agents/skills/pr/SKILL.md) · [review](.agents/skills/review/SKILL.md) · [flutter-motion](.agents/skills/flutter-motion/SKILL.md) · [bug](.agents/skills/bug/SKILL.md) · [audit](.agents/skills/audit/SKILL.md) · [vuln-check](.agents/skills/vuln-check/SKILL.md)（`CLAUDE.md` 软链指向此文件）
+
+## 注意事项
+
+除非遇到以下四种情况，否则绝对不许停下来问我：
+1. 任务范围发生重大变化
+2. 你真的彻底卡死了
+3. 必须由我拍板的重大决策
+4. 即将执行不可逆或破坏性操作
+其他任何时候，做合理、可逆的假设直接往前推，不要只描述“我能做什么”，不要给半成品。

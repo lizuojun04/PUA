@@ -117,6 +117,7 @@ android {
     }
 
     defaultConfig {
+        resourceConfigurations += listOf("zh", "en")
         applicationId = "io.github.ccch1mneyyy.dsh_app"
         if (variantSuffix.isNotEmpty()) applicationIdSuffix = variantSuffix
         manifestPlaceholders["appLabel"] = when {

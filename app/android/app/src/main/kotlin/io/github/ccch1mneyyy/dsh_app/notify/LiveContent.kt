@@ -49,7 +49,7 @@ data class LiveContent(
     val accentArgb: Int? = null,
     /** Extra concurrent runs or pending items (0 = single). */
     val badgeCount: Int = 0,
-    /** App locale ("zh" | "en" | "ja" | "ru" | "es" | "ko"); part of equality so language changes trigger immediate repost. */
+    /** App locale ("zh" | "en"); part of equality so language changes trigger immediate repost. */
     val locale: String? = null,
     /** Whether Dart permits stopping this running session inline (defaults true for legacy callers). */
     val stopAllowed: Boolean = true,

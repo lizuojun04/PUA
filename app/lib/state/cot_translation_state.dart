@@ -68,21 +68,6 @@ bool reasoningNeedsTranslation(String text, String target) {
   // distinguished from Chinese by script alone.
   final cjk = _reasoningHan.allMatches(text).length;
   final words = _reasoningLatinWords.allMatches(text).length;
-  if (lang == 'ja' || lang == 'ko' || lang == 'ru') {
-    final own = switch (lang) {
-      'ja' => _reasoningKana,
-      'ko' => _reasoningHangul,
-      _ => _reasoningCyrillic,
-    };
-    if (_reasoningOtherLetters.allMatches(text).any((m) => !own.hasMatch(m.group(0)!))) return true;
-    final native = own.allMatches(text).length;
-    if (native == 0) return cjk > 0 || words > 0;
-    return switch (lang) {
-      'ja' => words > native + cjk,
-      'ko' => cjk + words > native,
-      _ => cjk > 0 || words > native,
-    };
-  }
   // Kana, Hangul, Cyrillic and other scripts belong to neither zh nor Latin UI.
   if (_reasoningOtherLetters.hasMatch(text)) return true;
   if (lang != 'zh') return cjk > words;
@@ -122,9 +107,6 @@ Iterable<String> _reasoningProseLines(String text) sync* {
 }
 
 final _reasoningHan = RegExp(r'\p{Script=Han}', unicode: true);
-final _reasoningKana = RegExp(r'\p{Script=Hiragana}|\p{Script=Katakana}', unicode: true);
-final _reasoningHangul = RegExp(r'\p{Script=Hangul}', unicode: true);
-final _reasoningCyrillic = RegExp(r'\p{Script=Cyrillic}', unicode: true);
 final _reasoningLatinWords = RegExp(r'\p{Script=Latin}+', unicode: true);
 // A short word can start a phrase ('I see'); a row of one-letter variables cannot.
 final _reasoningLatinPhrase = RegExp(r'\p{Script=Latin}[ \t]+\p{Script=Latin}{2}', unicode: true);

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Merges the per-area ARB parts and regenerates the L10n class.
 
-  lib/l10n/parts/<area>_{zh,en,ja,ru,es,ko}.arb
-      -> lib/l10n/app_zh.arb (template) + app_{en,ja,ru,es,ko}.arb
+  lib/l10n/parts/<area>_{zh,en}.arb
+      -> lib/l10n/app_zh.arb (template) + app_en.arb
       -> flutter gen-l10n -> lib/l10n/gen/
 
 Checks, all fatal (exit 1, nothing written):
@@ -21,7 +21,7 @@ Usage: tool/l10n_merge.py [--check] [--no-gen] [--part AREA] [--locale LOCALE ..
   --part AREA  validate only AREA in every selected locale (implies --check);
                keys clashing with other parts are still reported
   --locale     opt in to an additional complete static locale, e.g. --locale fr;
-               repeat for more locales. zh/en/ja/ru/es/ko are always required.
+               repeat for more locales. zh/en are always required.
 
 Unselected locale fragments are not loaded. Partial drafts never become a
 supported language by file discovery. Extra root-directory *.arb files are refused
@@ -41,7 +41,7 @@ from collections import OrderedDict
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 L10N = os.path.join(APP, 'lib', 'l10n')
 PARTS = os.path.join(L10N, 'parts')
-LANGS = ('zh', 'en', 'ja', 'ru', 'es', 'ko')
+LANGS = ('zh', 'en')
 KEY_RE = re.compile(r'^[a-z][a-zA-Z0-9]*$')
 IDENT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 PLURAL_CASES = frozenset(('zero', 'one', 'two', 'few', 'many', 'other'))

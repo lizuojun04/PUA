@@ -178,22 +178,30 @@ StatusTone connectorAccountTone(String phase) => switch (phase) {
 };
 
 /// The account's status in the Host's words: its tag, else its status line.
-String connectorAccountStatus(ConnectorAccount account) =>
-    _text(account.display['badge'] ?? account.display['status']);
+String connectorAccountStatus(ConnectorAccount account) => _text(account.display['badge'] ?? account.display['status']);
 
 /// One account: title and status, its detail, failure and notes, and its
 /// buttons in their order (with 取消 for a sign-in this App started).
 class ConnectorAccountTile extends ConsumerWidget {
-  const ConnectorAccountTile({super.key, required this.account, this.hint = false, this.onOpen});
+  const ConnectorAccountTile({
+    super.key,
+    required this.account,
+    this.hint = false,
+    this.onOpen,
+    this.operate,
+    this.mine,
+  });
 
   final ConnectorAccount account;
   final bool hint;
+  final Future<void> Function(String?)? operate;
+  final bool? mine;
   final VoidCallback? onOpen;
 
   Future<void> _press(BuildContext context, WidgetRef ref, Map<String, Object?> button) async {
     final command = button['command'];
     if (command is! Map) return;
-    final ops = ref.read(connectorAccountOpsProvider.notifier);
+
     final messenger = ScaffoldMessenger.maybeOf(context);
     switch (command['kind']) {
       case 'open':
@@ -201,7 +209,8 @@ class ConnectorAccountTile extends ConsumerWidget {
         return;
       case 'cancel':
         Feel.tick();
-        await ops.cancel(account, messenger: messenger);
+        await (operate?.call(null) ??
+            ref.read(connectorAccountOpsProvider.notifier).cancel(account, messenger: messenger));
         return;
     }
     final operation = command['operation'];
@@ -224,7 +233,11 @@ class ConnectorAccountTile extends ConsumerWidget {
       if (ok != true || !context.mounted) return;
     }
     Feel.tick();
-    await ops.start(account, operation, messenger: messenger);
+    if (operate != null) {
+      await operate!(operation);
+    } else {
+      await ref.read(connectorAccountOpsProvider.notifier).start(account, operation, messenger: messenger);
+    }
   }
 
   @override
@@ -234,8 +247,10 @@ class ConnectorAccountTile extends ConsumerWidget {
     final dsh = DshColors.of(context);
     final display = account.display;
     final phase = display['phase'] is String ? display['phase'] as String : 'checking';
-    final mine = account.operationId != null &&
-        ref.watch(connectorAccountOpsProvider.select((ops) => ops[account.key])) == account.operationId;
+    final mine =
+        this.mine ??
+        (account.operationId != null &&
+            ref.watch(connectorAccountOpsProvider.select((ops) => ops[account.key])) == account.operationId);
     final status = connectorAccountStatus(account);
     final title = _text(account.copy['title']);
     final line = hint ? _text(account.copy['hint']) : '';
@@ -304,9 +319,10 @@ class ConnectorAccountTile extends ConsumerWidget {
                         foregroundColor: theme.colorScheme.onSurfaceVariant,
                       ),
                       onPressed: () => unawaited(
-                        ref
-                            .read(connectorAccountOpsProvider.notifier)
-                            .cancel(account, messenger: ScaffoldMessenger.maybeOf(context)),
+                        operate?.call(null) ??
+                            ref
+                                .read(connectorAccountOpsProvider.notifier)
+                                .cancel(account, messenger: ScaffoldMessenger.maybeOf(context)),
                       ),
                       child: Text(l10n.commonCancel),
                     ),

@@ -1276,7 +1276,7 @@ String formatDshUiCompact(double value) {
   final abs = value.abs();
   if (abs >= 1e16) return value.toStringAsExponential(0);
   final catalogLang = appL10n.localeName.split('_').first;
-  if (catalogLang == 'zh' || catalogLang == 'ja' || catalogLang == 'ko') {
+  if (catalogLang == 'zh') {
     if (abs >= 1e8) {
       return appL10n.viewUiHundredMillion(formatDshUiNumber(value / 1e8));
     }

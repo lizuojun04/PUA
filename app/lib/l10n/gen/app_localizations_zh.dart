@@ -3468,6 +3468,60 @@ class L10nZh extends L10n {
   String get peersWorkLook => '看看群里的任务';
 
   @override
+  String get mcpThirdPartyPopular => '第三方常用连接器';
+
+  @override
+  String get mcpXiaohongshu => '小红书';
+
+  @override
+  String get mcpWeixin => '微信公众号';
+
+  @override
+  String get mcpConnect => '连接';
+
+  @override
+  String get mcpXiaohongshuHint => '填写已部署的 xpzouying/xiaohongshu-mcp 服务地址，例如 http://192.168.1.10:18060/mcp。需在服务端登录小红书。';
+
+  @override
+  String get mcpWeixinHint => '通过搜狗微信搜索公众号文章，获取原文链接和正文。保存后安装 weixin-search-mcp。';
+
+  @override
+  String get mcpMergeAccess => '合并授权';
+
+  @override
+  String get mcpMergeHint => '两个服务的配置完全相同。将备份并移除原条目，为来源 Agent 增加访问权限，已有授权不变。请重新打开相关会话。';
+
+  @override
+  String get mcpNativeFound => '发现的 MCP';
+
+  @override
+  String get mcpTakeOver => '迁入管理';
+
+  @override
+  String get mcpMoveHint => '仅迁移你信任的服务。将备份原文件，移除其中这条配置，初始只授权来源 Agent。请重新打开相关会话，避免重复加载。';
+
+  @override
+  String get mcpNativeConflict => '已有同名服务，原配置未修改';
+
+  @override
+  String get mcpNativeUnsupported => '无法无损迁移，原配置未修改';
+
+  @override
+  String get mcpPackageUpdate => '更新到最新版';
+
+  @override
+  String get mcpPackageUpdateHint => '版本有变化时会停止旧服务，更新后需重新选择有权使用的 Agent。';
+
+  @override
+  String get mcpPackageCurrent => '已是最新版';
+
+  @override
+  String get mcpDuplicateService => '已添加此服务，请在「管理」中分配权限。';
+
+  @override
+  String get mcpFromAgent => '来源';
+
+  @override
   String get mcpSearchTool => '联网搜索';
 
   @override
@@ -3480,25 +3534,10 @@ class L10nZh extends L10n {
   String get agentZcodeInstall => '将安装社区维护的 ZCode 客户端 zcode-app-cli 和适配器 zcode-acp-server。它们将在本机运行，可访问你授权的模型和工作区。';
 
   @override
-  String get agentMcpBrowse => '常用模板';
+  String get officialMcpGrant => '登录后，在「管理」的 MCP 访问权限中选择可使用此账号的 Agent。';
 
   @override
-  String get agentMcpDownload => '首次使用时通过 npm 下载。保存后选择可使用它的 Agent。';
-
-  @override
-  String get agentMcpReasoning => '分步推理';
-
-  @override
-  String get agentMcpMemory => '知识图谱记忆';
-
-  @override
-  String get officialMcpGrant => '登录后，可在上方「MCP 访问权限」中授权其他 Agent。';
-
-  @override
-  String get officialMcpAccount => '授权的 Agent 将使用此连接器当前登录的账号。调用时会按需启动 DSH 插件服务。停用插件将同时停用所有 Agent 的访问。';
-
-  @override
-  String get agentMcpPluginHint => '打开会启动 DSH 插件服务。点「安装」才会下载对应的连接器。';
+  String get officialMcpAccount => '已授权的 Agent 共用当前账号。停用连接器后，所有 Agent 都将失去访问权限。';
 
   @override
   String get mcpManageAll => '管理';
@@ -3519,7 +3558,7 @@ class L10nZh extends L10n {
   String get mcpDirectoryHint => '搜索名称，例如小红书、GitHub';
 
   @override
-  String get mcpCommunityNotice => '第三方服务可能读取工作区或接收数据。请核对来源和参数。保存后需单独授权，首次使用时下载本地包。';
+  String get mcpCommunityNotice => '第三方服务可能读取工作区或接收数据。请核对来源和参数。保存时安装本地包，随后选择使用权限。';
 
   @override
   String get mcpUnavailableHere => '当前环境不支持这种配置';
@@ -3735,7 +3774,7 @@ class L10nZh extends L10n {
   String get agentMcpAccess => 'MCP 访问权限';
 
   @override
-  String get agentMcpHint => '每个 Agent 单独授权。新增权限在新会话生效，撤销立即生效。';
+  String get agentMcpHint => '会话中安装的 MCP 默认仅限发起者使用。新增授权在新会话生效，撤销立即生效。';
 
   @override
   String get agentMcpShared => '共享服务进程';
@@ -9026,7 +9065,7 @@ class L10nZh extends L10n {
   String get engineTranslationFollowLanguage => '跟随界面语言';
 
   @override
-  String get engineTranslationLanguageHint => '填 auto 或语言代码，如 zh、en、ja';
+  String get engineTranslationLanguageHint => '填 auto 或语言代码，如 zh、en';
 
   @override
   String get enginePluginIndexSources => '索引源';
@@ -13829,18 +13868,6 @@ class L10nZh extends L10n {
 
   @override
   String get localeEn => 'English';
-
-  @override
-  String get localeJa => '日本語';
-
-  @override
-  String get localeRu => 'Русский';
-
-  @override
-  String get localeEs => 'Español';
-
-  @override
-  String get localeKo => '한국어';
 
   @override
   String get localEnvChooseTitle => 'DSH 在哪里运行？';

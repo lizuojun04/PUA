@@ -6,10 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
-import 'app_localizations_es.dart';
-import 'app_localizations_ja.dart';
-import 'app_localizations_ko.dart';
-import 'app_localizations_ru.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -94,14 +90,7 @@ abstract class L10n {
   ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('es'),
-    Locale('ja'),
-    Locale('ko'),
-    Locale('ru'),
-    Locale('zh'),
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('zh')];
 
   /// No description provided for @a11yRestoreTitle.
   ///
@@ -6391,6 +6380,114 @@ abstract class L10n {
   /// **'看看群里的任务'**
   String get peersWorkLook;
 
+  /// No description provided for @mcpThirdPartyPopular.
+  ///
+  /// In zh, this message translates to:
+  /// **'第三方常用连接器'**
+  String get mcpThirdPartyPopular;
+
+  /// No description provided for @mcpXiaohongshu.
+  ///
+  /// In zh, this message translates to:
+  /// **'小红书'**
+  String get mcpXiaohongshu;
+
+  /// No description provided for @mcpWeixin.
+  ///
+  /// In zh, this message translates to:
+  /// **'微信公众号'**
+  String get mcpWeixin;
+
+  /// No description provided for @mcpConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get mcpConnect;
+
+  /// No description provided for @mcpXiaohongshuHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'填写已部署的 xpzouying/xiaohongshu-mcp 服务地址，例如 http://192.168.1.10:18060/mcp。需在服务端登录小红书。'**
+  String get mcpXiaohongshuHint;
+
+  /// No description provided for @mcpWeixinHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过搜狗微信搜索公众号文章，获取原文链接和正文。保存后安装 weixin-search-mcp。'**
+  String get mcpWeixinHint;
+
+  /// No description provided for @mcpMergeAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并授权'**
+  String get mcpMergeAccess;
+
+  /// No description provided for @mcpMergeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'两个服务的配置完全相同。将备份并移除原条目，为来源 Agent 增加访问权限，已有授权不变。请重新打开相关会话。'**
+  String get mcpMergeHint;
+
+  /// No description provided for @mcpNativeFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现的 MCP'**
+  String get mcpNativeFound;
+
+  /// No description provided for @mcpTakeOver.
+  ///
+  /// In zh, this message translates to:
+  /// **'迁入管理'**
+  String get mcpTakeOver;
+
+  /// No description provided for @mcpMoveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅迁移你信任的服务。将备份原文件，移除其中这条配置，初始只授权来源 Agent。请重新打开相关会话，避免重复加载。'**
+  String get mcpMoveHint;
+
+  /// No description provided for @mcpNativeConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有同名服务，原配置未修改'**
+  String get mcpNativeConflict;
+
+  /// No description provided for @mcpNativeUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法无损迁移，原配置未修改'**
+  String get mcpNativeUnsupported;
+
+  /// No description provided for @mcpPackageUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新到最新版'**
+  String get mcpPackageUpdate;
+
+  /// No description provided for @mcpPackageUpdateHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本有变化时会停止旧服务，更新后需重新选择有权使用的 Agent。'**
+  String get mcpPackageUpdateHint;
+
+  /// No description provided for @mcpPackageCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新版'**
+  String get mcpPackageCurrent;
+
+  /// No description provided for @mcpDuplicateService.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加此服务，请在「管理」中分配权限。'**
+  String get mcpDuplicateService;
+
+  /// No description provided for @mcpFromAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get mcpFromAgent;
+
   /// No description provided for @mcpSearchTool.
   ///
   /// In zh, this message translates to:
@@ -6415,47 +6512,17 @@ abstract class L10n {
   /// **'将安装社区维护的 ZCode 客户端 zcode-app-cli 和适配器 zcode-acp-server。它们将在本机运行，可访问你授权的模型和工作区。'**
   String get agentZcodeInstall;
 
-  /// No description provided for @agentMcpBrowse.
-  ///
-  /// In zh, this message translates to:
-  /// **'常用模板'**
-  String get agentMcpBrowse;
-
-  /// No description provided for @agentMcpDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'首次使用时通过 npm 下载。保存后选择可使用它的 Agent。'**
-  String get agentMcpDownload;
-
-  /// No description provided for @agentMcpReasoning.
-  ///
-  /// In zh, this message translates to:
-  /// **'分步推理'**
-  String get agentMcpReasoning;
-
-  /// No description provided for @agentMcpMemory.
-  ///
-  /// In zh, this message translates to:
-  /// **'知识图谱记忆'**
-  String get agentMcpMemory;
-
   /// No description provided for @officialMcpGrant.
   ///
   /// In zh, this message translates to:
-  /// **'登录后，可在上方「MCP 访问权限」中授权其他 Agent。'**
+  /// **'登录后，在「管理」的 MCP 访问权限中选择可使用此账号的 Agent。'**
   String get officialMcpGrant;
 
   /// No description provided for @officialMcpAccount.
   ///
   /// In zh, this message translates to:
-  /// **'授权的 Agent 将使用此连接器当前登录的账号。调用时会按需启动 DSH 插件服务。停用插件将同时停用所有 Agent 的访问。'**
+  /// **'已授权的 Agent 共用当前账号。停用连接器后，所有 Agent 都将失去访问权限。'**
   String get officialMcpAccount;
-
-  /// No description provided for @agentMcpPluginHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开会启动 DSH 插件服务。点「安装」才会下载对应的连接器。'**
-  String get agentMcpPluginHint;
 
   /// No description provided for @mcpManageAll.
   ///
@@ -6496,7 +6563,7 @@ abstract class L10n {
   /// No description provided for @mcpCommunityNotice.
   ///
   /// In zh, this message translates to:
-  /// **'第三方服务可能读取工作区或接收数据。请核对来源和参数。保存后需单独授权，首次使用时下载本地包。'**
+  /// **'第三方服务可能读取工作区或接收数据。请核对来源和参数。保存时安装本地包，随后选择使用权限。'**
   String get mcpCommunityNotice;
 
   /// No description provided for @mcpUnavailableHere.
@@ -6886,7 +6953,7 @@ abstract class L10n {
   /// No description provided for @agentMcpHint.
   ///
   /// In zh, this message translates to:
-  /// **'每个 Agent 单独授权。新增权限在新会话生效，撤销立即生效。'**
+  /// **'会话中安装的 MCP 默认仅限发起者使用。新增授权在新会话生效，撤销立即生效。'**
   String get agentMcpHint;
 
   /// No description provided for @agentMcpShared.
@@ -16678,7 +16745,7 @@ abstract class L10n {
   /// No description provided for @engineTranslationLanguageHint.
   ///
   /// In zh, this message translates to:
-  /// **'填 auto 或语言代码，如 zh、en、ja'**
+  /// **'填 auto 或语言代码，如 zh、en'**
   String get engineTranslationLanguageHint;
 
   /// No description provided for @enginePluginIndexSources.
@@ -25374,30 +25441,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'English'**
   String get localeEn;
-
-  /// No description provided for @localeJa.
-  ///
-  /// In zh, this message translates to:
-  /// **'日本語'**
-  String get localeJa;
-
-  /// No description provided for @localeRu.
-  ///
-  /// In zh, this message translates to:
-  /// **'Русский'**
-  String get localeRu;
-
-  /// No description provided for @localeEs.
-  ///
-  /// In zh, this message translates to:
-  /// **'Español'**
-  String get localeEs;
-
-  /// No description provided for @localeKo.
-  ///
-  /// In zh, this message translates to:
-  /// **'한국어'**
-  String get localeKo;
 
   /// No description provided for @localEnvChooseTitle.
   ///
@@ -55225,7 +55268,7 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'es', 'ja', 'ko', 'ru', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_L10nDelegate old) => false;
@@ -55236,14 +55279,6 @@ L10n lookupL10n(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return L10nEn();
-    case 'es':
-      return L10nEs();
-    case 'ja':
-      return L10nJa();
-    case 'ko':
-      return L10nKo();
-    case 'ru':
-      return L10nRu();
     case 'zh':
       return L10nZh();
   }

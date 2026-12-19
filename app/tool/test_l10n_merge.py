@@ -71,10 +71,6 @@ class MergeFixture(unittest.TestCase):
         self.defaults = {
             'zh': '标题',
             'en': 'Title',
-            'ja': 'タイトル',
-            'ru': 'Заголовок',
-            'es': 'Título',
-            'ko': '제목',
         }
         for lang, value in self.defaults.items():
             self.write(lang, {'title': value})
@@ -110,10 +106,6 @@ class MergeCliTest(MergeFixture):
     def test_valid_merge_preserves_template_metadata(self):
         self.write('zh', {'title': '{name} 的标题', '@title': {'placeholders': {'name': {'type': 'String'}}}})
         self.write('en', {'title': 'Title for {name}'})
-        self.write('ja', {'title': '{name}のタイトル'})
-        self.write('ru', {'title': 'Заголовок для {name}'})
-        self.write('es', {'title': 'Título para {name}'})
-        self.write('ko', {'title': '{name} 제목'})
         result = self.run_cli('--no-gen')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         zh, en = [json.loads(output.read_text(encoding='utf-8')) for output in self.outputs[:2]]
@@ -194,62 +186,22 @@ class AdditionalLocaleTest(MergeFixture):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse((self.parts.parent / 'app_fr.arb').exists())
 
-    def test_builtin_russian_locale_supports_slavic_plural_categories(self):
-        self.write('zh', {'title': '{n} 个文件', '@title': {'placeholders': {'n': {'type': 'int'}}}})
-        self.write('en', {'title': '{n, plural, one{{n} file} other{{n} files}}'})
-        self.write('ja', {'title': '{n}件のファイル'})
-        ru = '{n, plural, one{{n} файл} few{{n} файла} many{{n} файлов} other{{n} файла}}'
-        self.write('ru', {'title': ru})
-        self.write('es', {'title': '{n, plural, one{{n} archivo} other{{n} archivos}}'})
-        self.write('ko', {'title': '파일 {n}개'})
-        result = self.run_cli('--no-gen')
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads((self.parts.parent / 'app_ru.arb').read_text(encoding='utf-8')),
-                         {'@@locale': 'ru', 'title': ru})
-
-    def test_extra_complete_locales_are_explicitly_selected(self):
-        values = {'fr': 'Titre', 'de': 'Titel', 'pt': 'Título', 'it': 'Titolo'}
-        for lang, value in values.items():
-            self.write(lang, {'title': value})
-        options = [item for lang in values for item in ('--locale', lang)]
-        result = self.run_cli('--no-gen', *options)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for lang, value in values.items():
-            self.assertEqual(json.loads((self.parts.parent / f'app_{lang}.arb').read_text(encoding='utf-8')),
-                             {'@@locale': lang, 'title': value})
-
-    def test_missing_extra_locale_part_fails_without_filling_english(self):
-        self.assert_locale_rejected('missing probe_fr.arb')
-
-    def test_extra_locale_missing_or_unknown_keys_fail(self):
-        for data, needle in [({}, 'has zh but no fr'), ({'title': 'Titre', 'extra': 'Extra'}, 'has fr but no zh')]:
-            with self.subTest(data=data):
-                self.write('fr', data)
-                self.assert_locale_rejected(needle)
-
-    def test_extra_locale_placeholder_and_icu_errors_are_checked(self):
-        for lang in l10n_merge.LANGS:
-            self.write(lang, {'title': '{n}'})
-        self.write('zh', {'title': '{n} 个'})
-        for value, needle in [('{missing}', 'placeholders differ'),
-                              ('{n, plural, feww{A} other{B}}', 'unknown plural category')]:
-            with self.subTest(value=value):
-                self.write('fr', {'title': value})
-                self.assert_locale_rejected(needle)
+    def test_only_chinese_and_english_are_built_in(self):
+        self.assertEqual(l10n_merge.LANGS, ('zh', 'en'))
 
     def test_locale_metadata_must_match_the_selected_file(self):
         self.write('fr', {'@@locale': 'en', 'title': 'Titre'})
         self.assert_locale_rejected('@@locale must equal "fr"')
 
     def test_region_subtag_and_area_underscores_are_not_confused(self):
-        for lang, value in [*self.defaults.items(), ('es_MX', 'Título')]:
+        for lang, value in [*self.defaults.items(), ('en_US', 'Título')]:
             (self.parts / f'other_area_{lang}.arb').write_text(
                 json.dumps({'regionTitle': value}), encoding='utf-8')
-        self.write('es_MX', {'title': 'Título'})
-        result = self.run_cli('--no-gen', '--locale', 'es_MX')
+        self.write('en_US', {'title': 'Título'})
+        result = self.run_cli('--no-gen', '--locale', 'en_US')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads((self.parts.parent / 'app_es_MX.arb').read_text(encoding='utf-8')),
-                         {'@@locale': 'es_MX', 'regionTitle': 'Título', 'title': 'Título'})
+        self.assertEqual(json.loads((self.parts.parent / 'app_en_US.arb').read_text(encoding='utf-8')),
+                         {'@@locale': 'en_US', 'regionTitle': 'Título', 'title': 'Título'})
 
     def test_extra_locale_cannot_introduce_an_unpaired_area(self):
         self.write('fr', {'title': 'Titre'})
@@ -257,7 +209,7 @@ class AdditionalLocaleTest(MergeFixture):
         self.assert_locale_rejected('missing orphan_zh.arb')
 
     def test_malformed_duplicate_and_builtin_locale_arguments_fail_cleanly(self):
-        for options in [('--locale', '../fr'), ('--locale', 'fr-FR'), ('--locale', 'en'), ('--locale', 'ru'),
+        for options in [('--locale', '../fr'), ('--locale', 'fr-FR'), ('--locale', 'en'), ('--locale', 'zh'),
                         ('--locale', 'fr', '--locale', 'fr'), ('--part',)]:
             with self.subTest(options=options):
                 result = self.run_cli('--no-gen', *options)

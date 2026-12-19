@@ -80,9 +80,16 @@ McpPage parseMcpPage(McpQuery query, Map data) {
       entries: [
         for (final item in objects)
           if (item['package'] case final Map p)
-            McpListing(_text(p['name']), _text(p['name']), _text(p['description']), [
-              McpVariant('npm', {...p, 'identifier': p['name']}),
-            ]),
+            McpListing(
+              _text(p['name']),
+              _text(p['name']),
+              _text(p['description']),
+              [
+                McpVariant('npm', {...p, 'identifier': p['name']}),
+              ],
+              homepage: _text(p['links']?['homepage']),
+              repository: _text(p['links']?['repository']),
+            ),
       ],
       next: objects.isNotEmpty && next < (data['total'] as num) ? '$next' : null,
     );
@@ -118,7 +125,61 @@ List<McpListing> mergeMcpListings(Map<McpSource, McpPage> pages) {
 }
 
 class McpListing {
-  const McpListing(this.id, this.title, this.description, this.variants);
+  const McpListing(
+    this.id,
+    this.title,
+    this.description,
+    this.variants, {
+    this.icons = const [],
+    this.homepage = '',
+    this.repository = '',
+  });
+  final List<Map> icons;
+  final String homepage;
+  final String repository;
+
+  ({String url, bool svg})? icon({required bool dark}) {
+    Uri? secure(String raw) {
+      final uri = Uri.tryParse(raw);
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasPort ||
+          !uri.host.contains('.') ||
+          uri.host.endsWith('.local') ||
+          RegExp(r'^[\d.]+$').hasMatch(uri.host)) {
+        return null;
+      }
+      return uri;
+    }
+
+    for (final theme in [dark ? 'dark' : 'light', '', dark ? 'light' : 'dark']) {
+      for (final icon in icons) {
+        if (_text(icon['theme']) != theme) continue;
+        final uri = secure(_text(icon['src']));
+        if (uri != null) {
+          return (
+            url: uri.toString(),
+            svg: icon['mimeType'] == 'image/svg+xml' || uri.path.toLowerCase().endsWith('.svg'),
+          );
+        }
+      }
+    }
+    for (final raw in [homepage, repository]) {
+      final uri = secure(raw.replaceFirst('git+https://', 'https://'));
+      if (uri == null) continue;
+      if (uri.host == 'github.com') {
+        final owner = uri.pathSegments.firstOrNull;
+        if (owner != null && RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(owner)) {
+          return (url: 'https://github.com/$owner.png?size=96', svg: false);
+        }
+      } else if (raw == homepage) {
+        return (url: '${uri.origin}/favicon.ico', svg: false);
+      }
+    }
+    return null;
+  }
+
   final String id;
   final String title;
   final String description;
@@ -134,6 +195,9 @@ class McpListing {
         for (final remote in _rows(server['remotes'])) McpVariant(_text(remote['type']), remote),
         for (final package in _rows(server['packages'])) McpVariant(_text(package['registryType']), package),
       ],
+      icons: _rows(server['icons']).toList(),
+      homepage: _text(server['websiteUrl']),
+      repository: _text(server['repository']?['url']),
     );
   }
 

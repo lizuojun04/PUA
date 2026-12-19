@@ -130,7 +130,7 @@
   "engineTranslationApiPaid": "DeepSeek API（付费）",
   "engineTranslationTargetLanguage": "目标语言",
   "engineTranslationFollowLanguage": "跟随界面语言",
-  "engineTranslationLanguageHint": "填 auto 或语言代码，如 zh、en、ja",
+  "engineTranslationLanguageHint": "填 auto 或语言代码，如 zh、en",
   "enginePluginIndexSources": "索引源",
   "enginePluginIndexUrl": "索引地址",
   "engineFieldHttpUrlHint": "以 http:// 或 https:// 开头的地址",

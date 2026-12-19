@@ -33,7 +33,7 @@ String forumAgo(DateTime? at, {DateTime? now}) {
 String forumCount(int n) {
   if (n < 10000) return '$n';
   final catalogLang = appL10n.localeName.split('_').first;
-  if (catalogLang != 'zh' && catalogLang != 'ja' && catalogLang != 'ko') {
+  if (catalogLang != 'zh') {
     return NumberFormat.compact(locale: AppLocale.current.languageCode).format(n);
   }
   final wan = n / 10000;

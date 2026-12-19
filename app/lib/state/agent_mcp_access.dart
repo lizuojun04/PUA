@@ -7,7 +7,10 @@ import 'mcp_host_servers_state.dart';
 
 class AgentMcpAccess {
   AgentMcpAccess.fromJson(Map row)
-    : revision = row['revision'] as String?,
+    : origin = row['origin'] as String?,
+      packageName = row['packageName'] as String?,
+      packageVersion = row['packageVersion'] as String?,
+      revision = row['revision'] as String?,
       name = row['name'] as String,
       source = row['source'] as String,
       version = row['version'] as String,
@@ -16,6 +19,9 @@ class AgentMcpAccess {
       available = row['available'] == true,
       dsh = row['dsh'] == true;
 
+  final String? origin;
+  final String? packageName;
+  final String? packageVersion;
   final String? revision;
   final String name;
   final String source;

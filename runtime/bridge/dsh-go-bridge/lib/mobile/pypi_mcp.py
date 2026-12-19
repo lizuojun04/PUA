@@ -37,6 +37,8 @@ if command is None and len(commands) == 1:
     command = commands[0]
 if command is None:
     raise SystemExit('No unambiguous console script')
+if __import__("os").environ.get("DSH_GO_PREPARE_MCP") == "1":
+    sys.exit(0)
 sys.argv[0] = command.name
 sys.exit(command.load()())
 """

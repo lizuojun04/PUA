@@ -11,7 +11,7 @@ import '../common/sheet_title_bar.dart';
 import '../theme/app_icons.dart';
 import 'settings_widgets.dart';
 
-/// 设置 → 通用: 语言 (跟随系统 / 简体中文 / English / 日本語 / Русский / Español / 한국어).
+/// 设置 → 通用: 语言 (跟随系统 / 简体中文 / English).
 /// Language names are written in their own language, the way system pickers show them.
 class LanguageSettingsTile extends ConsumerWidget {
   const LanguageSettingsTile({super.key, this.tint = 0});
@@ -22,10 +22,6 @@ class LanguageSettingsTile extends ConsumerWidget {
     AppLanguage.system => l10n.localeSystem,
     AppLanguage.zh => l10n.localeZh,
     AppLanguage.en => l10n.localeEn,
-    AppLanguage.ja => l10n.localeJa,
-    AppLanguage.ru => l10n.localeRu,
-    AppLanguage.es => l10n.localeEs,
-    AppLanguage.ko => l10n.localeKo,
   };
 
   @override

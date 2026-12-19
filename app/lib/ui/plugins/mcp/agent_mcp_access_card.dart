@@ -11,6 +11,7 @@ import '../../../state/mobile_runtime.dart';
 import '../../../state/primary_agent.dart';
 import '../../../state/mcp_host_servers_state.dart';
 import '../../chat/agent/agent_mark.dart';
+import '../../chat/widgets/peer_message.dart' show peerName;
 import '../../common/app_sheet.dart';
 import '../../common/brief_notice.dart';
 import '../../common/list_page_row.dart';
@@ -18,6 +19,7 @@ import '../../common/sheet_title_bar.dart';
 import '../../theme/app_icons.dart';
 import '../../remote/agents_page.dart';
 import '../official_connectors.dart';
+import 'mcp_host_server_form_page.dart';
 
 OfficialConnector? _official(AgentMcpAccess row) =>
     row.source == 'official' ? OfficialConnector.values.where((c) => row.name == 'official_${c.id}').firstOrNull : null;
@@ -92,9 +94,12 @@ class AgentMcpAccessCard extends ConsumerWidget {
       final names = [
         if (row.dsh || row.agents.contains("dsh")) l10n.agentBackendDsh,
         for (final id in row.agents)
-          if (id != "dsh") labels[id] ?? id,
+          if (id != "dsh") labels[id] ?? peerName(id),
       ];
-      return names.isEmpty ? l10n.agentMcpNone : names.join(' · ');
+      return [
+        names.isEmpty ? l10n.agentMcpNone : names.join(' · '),
+        if (row.packageVersion != null) 'v${row.packageVersion}',
+      ].join('  ·  ');
     }
 
     return Column(
@@ -158,6 +163,39 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
 
   bool saving = false;
 
+  Future<void> _update() async {
+    final l10n = context.l10n;
+    final row = widget.server;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.mcpPackageUpdate),
+        content: Text(l10n.mcpPackageUpdateHint),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.commonCancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.commonUpdate)),
+        ],
+      ),
+    );
+    if (!mounted || confirm != true) return;
+    setState(() => saving = true);
+    try {
+      final data = await ref.read(mobileRuntimeProvider)!.request('mcp-update', {
+        'name': row.name,
+        'revision': row.revision,
+      });
+      if (!mounted) return;
+      if (data['current'] == true) {
+        setState(() => saving = false);
+        ScaffoldMessenger.of(context).showBriefNotice(l10n.mcpPackageCurrent);
+      } else {
+        Navigator.pop(context, true);
+      }
+    } catch (_) {
+      if (mounted) Navigator.pop(context, false);
+    }
+  }
+
   Future<void> _save() async {
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null) return;
@@ -188,10 +226,10 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                       .any((s) => s.id == widget.server.source && s.raw != null) ==
                   true);
     final labels = {
-      if (widget.server.source == 'mobile' || widget.server.source == 'builtin') 'dsh': l10n.agentBackendDsh,
+      if (const {'mobile', 'builtin', 'official'}.contains(widget.server.source)) 'dsh': l10n.agentBackendDsh,
       ...widget.labels,
       for (final id in widget.server.agents)
-        if (id != 'dsh') id: widget.labels[id] ?? id,
+        if (id != 'dsh') id: widget.labels[id] ?? peerName(id),
     };
     final preferred = ref.watch(primaryAgentProvider).value;
     final ordered = labels.entries.toList();
@@ -211,6 +249,18 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SheetTitleBar(_toolName(l10n, widget.server)),
             ),
+            if (widget.server.origin != null || widget.server.packageName != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Text(
+                  [
+                    if (widget.server.origin case final origin?)
+                      '${l10n.mcpFromAgent} · ${labels[origin] ?? peerName(origin)}',
+                    if (widget.server.packageName case final name?) '$name@${widget.server.packageVersion}',
+                  ].join('\n'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (widget.server.name == 'peers')
               Padding(padding: const EdgeInsets.all(16), child: Text(l10n.agentDelegateHint)),
             if (widget.server.source == 'official')
@@ -253,7 +303,39 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                 subtitle: l10n.agentsManageHint,
                 onTap: () => Navigator.of(context).pushReplacement(AgentsPage.route()),
               ),
-            if (widget.server.source == 'mobile')
+            if (widget.server.source == 'mobile') ...[
+              if (widget.server.packageName != null)
+                ListPageRow(icon: AppIcons.refresh, title: l10n.mcpPackageUpdate, onTap: saving ? null : _update),
+              ListPageRow(
+                icon: AppIcons.configure,
+                title: l10n.commonEdit,
+                onTap: saving
+                    ? null
+                    : () async {
+                        final runtime = ref.read(mobileRuntimeProvider)!;
+                        final row = widget.server;
+                        try {
+                          final data = await runtime.request('mcp-settings', {
+                            'name': row.name,
+                            'revision': row.revision,
+                          });
+                          if (!context.mounted) return;
+                          final saved = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => McpHostServerFormPage(
+                                mobile: runtime,
+                                revision: row.revision,
+                                existing: McpHostServer(row.name, data['settings'] as Map<String, dynamic>, own: false),
+                              ),
+                            ),
+                          );
+                          if (context.mounted && saved == true) Navigator.pop(context, true);
+                        } catch (_) {
+                          if (context.mounted) Navigator.pop(context, false);
+                        }
+                      },
+              ),
               ListPageRow(
                 icon: AppIcons.delete,
                 title: l10n.commonDelete,
@@ -282,6 +364,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                         }
                       },
               ),
+            ],
             if (labels.isNotEmpty && widget.server.source != 'builtin' && widget.server.source != 'official') ...[
               const Divider(indent: 16, endIndent: 16),
               ListPageRow(

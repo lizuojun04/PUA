@@ -12,10 +12,6 @@ enum AppLocalizer {
   private static func lprojName(for code: String) -> String? {
     let lower = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     if lower.hasPrefix("zh") { return "zh-Hans" }
-    if lower.hasPrefix("ja") { return "ja" }
-    if lower.hasPrefix("ru") { return "ru" }
-    if lower.hasPrefix("es") { return "es" }
-    if lower.hasPrefix("ko") { return "ko" }
     if lower.hasPrefix("en") { return "en" }
     return nil
   }

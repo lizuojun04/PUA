@@ -471,12 +471,6 @@ void main() {
       addTearDown(() => AppLocale.use(AppLocale.zhCN));
       AppLocale.use(AppLocale.en);
       expect(compactCount(12345), '12.3K');
-      for (final locale in const [AppLocale.ja, AppLocale.ru, AppLocale.es, AppLocale.ko]) {
-        AppLocale.use(locale);
-        final formatted = compactCount(12345);
-        expect(formatted, isNotEmpty, reason: '$locale');
-        expect(formatted, isNot('1.2 万'), reason: '$locale');
-      }
     });
   });
 }

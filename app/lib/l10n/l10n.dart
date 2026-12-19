@@ -22,21 +22,9 @@ bool get wordsForIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 abstract final class AppLocale {
   static const zhCN = Locale('zh', 'CN');
   static const en = Locale('en');
-  static const ja = Locale('ja');
-  static const ru = Locale('ru');
-  static const es = Locale('es');
-  static const ko = Locale('ko');
 
-  /// Canonical list of all locales the app knows.
-  static const all = [zhCN, en, ja, ru, es, ko];
-
-  /// Locales MaterialApp offers: generated [L10n] catalogs mapped cleanly so
-  /// `zh` keeps `zh_CN` (keeping CJK glyphs Chinese on non-Chinese systems,
-  /// typography.dart「汉字字形」) and newly generated catalogs join automatically.
-  static final List<Locale> supported = List<Locale>.unmodifiable([
-    for (final l in all)
-      if (L10n.delegate.isSupported(l)) l,
-  ]);
+  static const all = [zhCN, en];
+  static const supported = all;
 
   static Locale _locale = zhCN;
   static L10n _l10n = lookup(zhCN);
@@ -56,10 +44,6 @@ abstract final class AppLocale {
   static Locale? _match(Locale locale) => switch (locale.languageCode) {
     'zh' => zhCN,
     'en' => en,
-    'ja' => ja,
-    'ru' => ru,
-    'es' => es,
-    'ko' => ko,
     _ => null,
   };
 
@@ -78,15 +62,8 @@ abstract final class AppLocale {
   /// not generated yet.
   static L10n lookup(Locale locale) => lookupL10n(delegateLocale(locale));
 
-  /// Explicit CJK glyph locale for [ThemeData]: pins Japanese and Korean glyphs
-  /// to their own shapes, keeps Chinese content legible in English UI, and lets
-  /// Chinese / Russian / Spanish follow the active MaterialApp locale.
-  static Locale? glyphLocaleFor(Locale locale) => switch (locale.languageCode) {
-    'ja' => const Locale('ja', 'JP'),
-    'ko' => const Locale('ko', 'KR'),
-    'en' => zhCN,
-    _ => null,
-  };
+  /// Keep Chinese glyphs legible in English UI.
+  static Locale? glyphLocaleFor(Locale locale) => locale.languageCode == 'en' ? zhCN : null;
 
   /// Switches [appL10n] to [locale].
   static void use(Locale locale) {

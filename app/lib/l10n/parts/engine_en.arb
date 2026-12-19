@@ -130,7 +130,7 @@
   "engineTranslationApiPaid": "DeepSeek API (paid)",
   "engineTranslationTargetLanguage": "Target language",
   "engineTranslationFollowLanguage": "Follow interface language",
-  "engineTranslationLanguageHint": "Enter auto or a language code, such as zh, en or ja",
+  "engineTranslationLanguageHint": "Enter auto or a language code, such as zh or en",
   "enginePluginIndexSources": "Index sources",
   "enginePluginIndexUrl": "Index URL",
   "engineFieldHttpUrlHint": "A URL starting with http:// or https://",

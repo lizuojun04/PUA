@@ -1,12 +1,12 @@
-# Reuse the vendor executor for granted agents within the mobile child, unavailable upstream; official-connectors.test.mjs.
+# Reuse the vendor executor for granted agents within the mobile connector service, unavailable upstream; official-connectors.test.mjs.
 --- a/node_modules/@deepseek-ai/dsh-cli-account/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-cli-account/lib/index.js
 @@ -641,6 +641,11 @@
  		const withdraw = caller.effect(function* () {
  			yield registerCliPathContext(caller, `${name}:cli`, cli, prepare === void 0 ? void 0 : () => prepare.ready());
  			yield () => runtime.dispose();
-+			if (process.env.DSH_GO_MOBILE_CHILD === "1") {
-+				const live = process[Symbol.for("dsh-go.official.cli")] ??= new Map();
++			if (caller.get("mobileLinks")) {
++				const live = caller.get("mobileLinks")[Symbol.for("dsh-go.official.cli")];
 +				live.set(packageName, runtime);
 +				yield () => { if (live.get(packageName) === runtime) live.delete(packageName); };
 +			}

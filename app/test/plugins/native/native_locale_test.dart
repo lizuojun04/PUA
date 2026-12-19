@@ -205,20 +205,18 @@ void main() {
     binding.platformDispatcher.localesTestValue = const [Locale('ja', 'JP')];
     binding.handleLocaleChanged();
     await _settle();
-    expect(locale.read(), 'ja');
+    expect(locale.read(), 'en');
     binding.platformDispatcher.localesTestValue = const [Locale('ru', 'RU')];
     binding.handleLocaleChanged();
     await _settle();
-    expect(locale.read(), 'ru');
+    expect(locale.read(), 'en');
     locale.close();
   });
 
-  test('explicit ja/ru/es/ko languages emit their own locale tags', () async {
+  test('explicit languages emit the matching native tags', () async {
     for (final (language, expected) in const [
-      (AppLanguage.ja, 'ja'),
-      (AppLanguage.ru, 'ru'),
-      (AppLanguage.es, 'es'),
-      (AppLanguage.ko, 'ko'),
+      (AppLanguage.zh, 'zh-CN'),
+      (AppLanguage.en, 'en'),
     ]) {
       final container = ProviderContainer(
         overrides: [appLanguageProvider.overrideWith(() => _Fixed(language))],

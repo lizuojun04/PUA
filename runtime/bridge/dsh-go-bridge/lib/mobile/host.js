@@ -8,7 +8,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AgentHub } from '../agents/hub.js';
 import { createAgentRoutes, AGENTS_CHANNEL_PATH } from '../agents/routes.js';
 import { DshEngine } from './dsh.js';
+import { mobileConnectors } from './connectors.js';
+import { importServers } from './import-servers.js';
 import { mobileCatalog } from './catalog.js';
+import { mcpManager, updatedSettings } from './mcp-manager.js';
 
 const opt = fileURLToPath(new URL('../../../../', import.meta.url));
 const web = {
@@ -33,8 +36,13 @@ const web = {
   },
 };
 
-export async function createMobileHost({ dir, engine, phone, token }) {
-  const access = await mobileCatalog({ dir, engine, phone, web, anchor: join(opt, 'dsh/package.json') });
+export async function createMobileHost({ dir, engine, phone, token, anchor = join(opt, 'dsh/package.json') }) {
+  const origin = () => 'http://127.0.0.1:' + server.address().port;
+  const connectors = await mobileConnectors({ dir, anchor, origin });
+  const access = await mobileCatalog({ dir, engine, phone, web, anchor, connectors });
+  access.manager = mcpManager(access, connectors);
+  const workspaces = new Set([process.cwd()]);
+  access.observeWorkspace = cwd => workspaces.add(cwd);
   let hub;
   const send = (res, status, body) => res.writeHead(status, {
     'content-type': 'application/json', 'cache-control': 'no-store',
@@ -53,7 +61,6 @@ export async function createMobileHost({ dir, engine, phone, token }) {
     });
     for (const res of waiting) status(res); waiting.clear(); };
   let initialized = false, idle;
-  engine.onDemand = () => { void focus(null); };
   async function focus(id) {
     clearTimeout(idle);
     if (id === 'dsh') return engine.start();
@@ -62,7 +69,7 @@ export async function createMobileHost({ dir, engine, phone, token }) {
     const check = async () => {
       if (!engine.endpoint) return;
       try {
-        if (!(await engine.activity()).busy && !engine.activeConnectors) return await engine.stop();
+        if (!(await engine.activity()).busy) return await engine.stop();
       } catch { if (!engine.endpoint) return; }
       idle = setTimeout(check, 30000);
       idle.unref();
@@ -71,8 +78,10 @@ export async function createMobileHost({ dir, engine, phone, token }) {
     idle.unref();
   }
   const server = createServer(async (req, res) => {
-    if (!owner(req)) return send(res, 401, { error: 'owner-required' });
     try {
+      if (req.method === 'GET' && /^\/mcp\/oauth\/callback\/[a-f0-9]{64}(?:\?|$)/.test(req.url) &&
+          'http://' + req.headers.host === origin()) return await connectors.callback(req, res);
+      if (!owner(req)) return send(res, 401, { error: 'owner-required' });
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/runtime' && req.method === 'POST') {
         let body = '';
@@ -101,6 +110,19 @@ export async function createMobileHost({ dir, engine, phone, token }) {
           case 'activity': return send(res, 200, engine.endpoint ? await engine.activity() : {});
           case 'start': await focus('dsh'); break;
           case 'stop': await engine.stop(); break;
+          case 'connectors':
+            try { return send(res, 200, await connectors.manage(request)); }
+            catch { return send(res, 500, { error: 'connector-operation-failed' }); }
+          case 'mcp-import': return send(res, 200, await importServers({ dir, anchor, access, workspaces }, request.pick));
+          case 'mcp-update': {
+            const { name, revision } = request;
+            const { settings } = await access.settings(request);
+            const next = await updatedSettings(settings, undefined, AbortSignal.timeout(20000));
+            if (JSON.stringify(next.args) === JSON.stringify(settings.args)) return send(res, 200, { current: true });
+            await access.edit({ name, revision, settings: next });
+            return send(res, 200, { current: false });
+          }
+          case 'mcp-settings': return send(res, 200, await access.settings(request));
           case 'mcp': await access.edit(request); break;
           case 'wait':
             if (request.generation === engine.generation) {
@@ -114,7 +136,12 @@ export async function createMobileHost({ dir, engine, phone, token }) {
         return status(res);
       }
       if (!await routes.handle(req, res, url.pathname, url)) send(res, 404, { error: 'not-found' });
-    } catch { send(res, 500, { error: 'agent-runtime-failed' }); }
+    } catch (error) {
+      if (/^mcp-(conflict|duplicate|invalid|denied|unsupported|package)$/.test(error.message)) {
+        return send(res, 409, { error: error.message });
+      }
+      send(res, 500, { error: 'agent-runtime-failed' });
+    }
   });
   server.on('upgrade', (req, socket, head) => {
     if (!owner(req) || req.url.split('?')[0] !== AGENTS_CHANNEL_PATH) return socket.destroy();
@@ -129,6 +156,7 @@ export async function createMobileHost({ dir, engine, phone, token }) {
       server.closeAllConnections();
       await engine.stop();
       await Promise.all([access.shutdown(), hub?.dispose() ?? access.close()]);
+      await connectors.close();
     },
   };
 }

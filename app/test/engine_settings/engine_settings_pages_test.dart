@@ -262,15 +262,15 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('text-input')), '中文');
     await tester.tap(find.text('完成'));
     await settle(tester);
-    expect(find.text('填 auto 或语言代码，如 zh、en、ja'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('text-input')), 'ja');
+    expect(find.text('填 auto 或语言代码，如 zh、en'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('text-input')), 'en');
     await tester.tap(find.text('完成'));
     await flush(tester);
     expect(lastOps(), [
       {
         'op': 'set',
         'path': ['targetLanguage'],
-        'value': 'ja',
+        'value': 'en',
       },
     ]);
     await tester.tap(find.text('目标语言'));

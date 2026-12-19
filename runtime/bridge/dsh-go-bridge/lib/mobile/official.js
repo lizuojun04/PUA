@@ -1,5 +1,5 @@
 // Official plugins keep their transport, credentials and vendor executable in
-// the plugin process. Only a revision and ordinary MCP results cross the IPC.
+// the app service. Agents only see the MCP proxy.
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -63,7 +63,7 @@ async function identity(id, runtime, signal) {
   throw unavailable();
 }
 
-export function officialConnectors(ctx, registry = process) {
+export function officialConnectors(ctx, registry) {
   const checked = new WeakMap();
   const accounts = () => ctx.get('connectorAccounts')?.accounts;
   const accountFor = id => {
@@ -100,13 +100,13 @@ export function officialConnectors(ctx, registry = process) {
           const view = account.entry();
           const pending = ['checking', 'connecting'].includes(view.display.phase) ||
             registry[Symbol.for('dsh-go.official.cli')]?.get(key(id))?.snapshot().account.state === 'unchecked';
-          if (pending) return { name: 'official_' + id, source: 'official', dsh: true, pending, available: false };
+          if (pending) return { name: 'official_' + id, source: 'official', dsh: false, pending, available: false };
           return;
         }
         try {
           const signedIn = groups.has(id) ? link.snapshot().account : null;
           const version = await revision(id, link, AbortSignal.timeout(12000));
-          if (lookup(id) === link && (!signedIn || link.snapshot().account === signedIn)) return { name: 'official_' + id, source: 'official', dsh: true,
+          if (lookup(id) === link && (!signedIn || link.snapshot().account === signedIn)) return { name: 'official_' + id, source: 'official', dsh: false,
             revision: version, available: true, settings: { id, version } };
         } catch { /* An unverified CLI account cannot be shared. */ }
       }));

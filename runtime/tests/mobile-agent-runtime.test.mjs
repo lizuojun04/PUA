@@ -48,6 +48,9 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
       return response.json();
     };
     assert.equal((await fetch(url + '/runtime')).status, 401);
+    assert.equal((await fetch(url + '/mcp/oauth/callback/' + 'a'.repeat(64))).status, 404);
+    assert.equal((await fetch(url + '/mcp/oauth/callback/other')).status, 401);
+    assert.deepEqual(await post({ action: 'connectors', op: 'list' }), { installed: [] });
     assert.equal((await fetch(url + '/runtime', { headers: { ...headers, origin: 'https://example.org' } })).status, 401);
     const initial = await post({ action: 'init', dsh: false });
     assert.equal(initial.dsh, null);
@@ -143,4 +146,37 @@ test('CLI instances keep a common workspace and distinct temp directories withou
     }
     assert.notEqual(received.codex.env.TMPDIR,received.claude.env.TMPDIR);
   } finally { await hub.dispose(); await access.shutdown(); }
+});
+
+test('local migration rechecks the preview and grants only the original agent', {
+  skip: !process.env.DSH_PREFIX,
+}, async t => {
+  const { dir, engine } = await setup(t);
+  const previous = [process.env.CODEX_HOME, process.env.CLAUDE_CONFIG_DIR];
+  process.env.CODEX_HOME = process.env.CLAUDE_CONFIG_DIR = dir;
+  const anchor = join(process.env.DSH_PREFIX, 'package.json');
+  const access = await mobileCatalog({ dir, engine, web: {}, anchor });
+  t.after(async () => {
+    ['CODEX_HOME','CLAUDE_CONFIG_DIR'].forEach((key, i) => {
+      if (previous[i] == null) delete process.env[key]; else process.env[key] = previous[i];
+    });
+    await access.shutdown();
+  });
+  const { importServers } = await import('../bridge/dsh-go-bridge/lib/mobile/import-servers.js');
+  const file = join(dir,'config.toml');
+  await writeFile(file, '[mcp_servers.first]\ncommand = "first"\n');
+  await writeFile(join(dir,'.claude.json'), JSON.stringify({ mcpServers: { second: { command: 'second' } } }));
+  const options = { dir, anchor, access, workspaces: [] };
+  const { found } = await importServers(options);
+  assert.equal(found.length, 2);
+  await writeFile(file, '[mcp_servers.first]\ncommand = "changed"\n');
+  await assert.rejects(importServers(options, found[0].id), /mcp-conflict/);
+  await importServers(options, found[1].id);
+  assert.deepEqual((await access.list()).servers.filter(r => r.source === 'mobile').map(r => [r.name,r.agents]), [['second',['claude']]]);
+  assert.deepEqual(JSON.parse(await readFile(join(dir,'.claude.json'))).mcpServers, {});
+  const next = await importServers(options);
+  assert.equal(next.found[0].status, 'ready');
+  await importServers(options, next.found[0].id);
+  assert.equal(await readFile(file,'utf8'), '');
+  assert.equal(engine.endpoint, null);
 });

@@ -130,7 +130,7 @@ void main() {
       'name': 'official_notion',
       'source': 'official',
       'version': 'v1',
-      'dsh': true,
+      'dsh': false,
       'agents': ['codex'],
       'available': true,
     });
@@ -146,14 +146,14 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    expect(find.text('DSH · Codex'), findsOneWidget);
+    expect(find.text('Codex'), findsOneWidget);
     await tester.tap(find.text('Notion · 官方连接器'));
     await pumpFrames(tester);
     expect(find.text('共享服务进程'), findsNothing);
-    expect(find.textContaining('当前登录的账号'), findsOneWidget);
-    expect(find.text('Codex'), findsOneWidget);
+    expect(find.textContaining('共用当前账号'), findsOneWidget);
+    expect(find.text('DSH'), findsOneWidget);
     expect(find.text('Antigravity'), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.byType(Switch), findsNWidgets(3));
     await tester.tap(find.byType(Switch).last);
     await pumpFrames(tester);
     expect(row.agents, {'codex'});
