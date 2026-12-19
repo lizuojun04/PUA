@@ -3508,6 +3508,20 @@ class L10nKo extends L10n {
   }
 
   @override
+  String agentUninstallBody(String host, String target) {
+    return '$host에서 $target을 삭제합니다. 대화 기록, 로그인 정보, API 키와 설정은 유지됩니다.';
+  }
+
+  @override
+  String get agentUninstalling => '제거 중…';
+
+  @override
+  String get agentUninstallBusy => '먼저 이 에이전트의 활성 세션을 닫고 로그인을 완료하세요.';
+
+  @override
+  String get agentUninstallChanged => '설치 상태가 변경되었습니다. 다시 검색한 후 시도하세요.';
+
+  @override
   String get agentSettingsUpdate => '업데이트';
 
   @override
@@ -24185,6 +24199,9 @@ class L10nKo extends L10n {
 
   @override
   String get shellPanelOpenFull => '전체 페이지 열기';
+
+  @override
+  String get shellPanelNewChatHint => '첫 메시지를 보내면 대화 통계와 실행 기록이 여기에 표시됩니다.';
 
   @override
   String get shellPanelNoPlugins => '이 채팅에는 아직 플러그인 패널이 없어요';

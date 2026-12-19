@@ -38,6 +38,7 @@ import '../chat/agent/agent_mark.dart';
 import '../chat/agent/agent_mode_sheet.dart' show agentModeSubtitle;
 import '../chat/agent/agent_model_sheet.dart' show agentShortModel;
 import '../chat/model_sheet.dart' show effortLabel;
+import '../common/app_dialog.dart';
 import '../common/list_page_row.dart';
 import '../common/page_hero.dart';
 import '../common/risk_notice.dart';
@@ -59,8 +60,9 @@ import 'channels/channel_bits.dart' show agentRouteLabel;
 import 'model_channels_page.dart';
 
 /// The host sheet's dot and word for [backend].
-(StatusTone, String) agentBackendStatus(L10n l10n, AgentBackendInfo backend, {bool installing = false}) {
-  if (installing) return (StatusTone.busy, l10n.agentBackendInstalling);
+(StatusTone, String) agentBackendStatus(L10n l10n, AgentBackendInfo backend, {AgentMaintenance? job}) {
+  if (job?.removing == true) return (StatusTone.busy, l10n.agentUninstalling);
+  if (job != null) return (StatusTone.busy, l10n.agentBackendInstalling);
   if (backend.isChecking) return (StatusTone.busy, l10n.agentBackendChecking);
   if (backend.stale) return (StatusTone.warn, l10n.agentBackendStale);
   if (backend.isBroken) return (StatusTone.error, l10n.agentBackendBroken);
@@ -118,6 +120,37 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     });
   }
 
+  Future<void> _uninstall(AgentBackendInfo backend, String target, HostConnection connection) async {
+    final l10n = context.l10n;
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.pluginsUninstallNamed(backend.label)),
+        content: Text(l10n.agentUninstallBody(connection.label, target)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+          FilledButton(
+            key: const ValueKey('agent-uninstall-confirm'),
+            style: FilledButton.styleFrom(backgroundColor: DshColors.of(dialog).danger),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(l10n.pluginsUninstall),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+    final failure = await ref.read(agentInstallsProvider.notifier).uninstall(backend, target);
+    if (!mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+    if (failure == null) Feel.finished();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failure == null ? l10n.pluginsUninstalledNamed(backend.label) : '${l10n.pluginsUninstallFailed} · $failure',
+        ),
+      ),
+    );
+  }
+
   /// Chats run on this agent from now on; back to the conversation. One that
   /// still has to sign in does that first.
   Future<void> _use(BuildContext context, AgentBackendInfo backend) async {
@@ -165,9 +198,11 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
 
     final keys = agentTakesKeys(_id) ? ref.watch(agentApiKeysProvider(_id)).value : null;
     final signIn = agentSignInSummary(l10n, backend, keys: keys);
-    final progress = ref.watch(agentInstallsProvider)[_id];
+    final job = ref.watch(agentInstallsProvider)[_id];
+    final progress = job?.line;
+    final removing = job?.removing == true;
     final installing = progress != null;
-    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+    final (tone, state) = agentBackendStatus(l10n, backend, job: job);
     final keyHint = agentApiKeyHint(l10n, _id);
     final channels = ref.watch(modelChannelsProvider).value;
     final current = ref.watch(agentBackendChoiceProvider) == _id;
@@ -203,7 +238,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
             ),
           ],
         ),
-        trailing: !backend.installed || backend.isChecking || showBrokenCard
+        trailing: installing || !backend.installed || backend.isChecking || showBrokenCard
             ? null
             : current
             ? BotTag(l10n.agentsInUse)
@@ -237,7 +272,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               ),
               gap,
             ],
-            if (!backend.installed) ...[
+            if (!backend.installed && !removing) ...[
               // Nothing else applies until it is on the Host.
               if (isStale && canInstall)
                 ListPageCard(
@@ -304,7 +339,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               if (!showBrokenCard && !backend.isChecking && !isStale) FeatureNote(l10n.agentsAfterInstall),
               gap,
               AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
-            ] else ...[
+            ] else if (backend.installed) ...[
               ListPageCard(
                 title: l10n.agentSettingsSignInGroup,
                 children: [
@@ -361,7 +396,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                   ListPageRow(icon: AppIcons.info, title: l10n.commonVersion, value: backend.version ?? '—'),
                   // Only a missing or too-old agent: installing pins DSH Go's version, which
                   // would take a newer one the host already has back down.
-                  if (_installable.contains(_id) && (installing || backend.stale))
+                  if (!removing && _installable.contains(_id) && (installing || backend.stale))
                     ListPageRow(
                       icon: AppIcons.refresh,
                       title: installing ? l10n.agentSettingsUpdating : l10n.agentSettingsUpdate,
@@ -374,6 +409,24 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               ),
               gap,
               AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
+            ],
+            if (backend.uninstallTarget case final target? when connection != null && !backend.isChecking) ...[
+              gap,
+              ListPageCard(
+                children: [
+                  ListPageRow(
+                    key: const ValueKey('agent-uninstall'),
+                    icon: AppIcons.delete,
+                    iconColor: colors.danger,
+                    title: removing ? l10n.agentUninstalling : l10n.pluginsUninstall,
+                    subtitle: target,
+                    subtitleMaxLines: 2,
+                    trailing: removing ? const AgentRowSpinner() : null,
+                    chevron: false,
+                    onTap: installing ? null : () => unawaited(_uninstall(backend, target, connection)),
+                  ),
+                ],
+              ),
             ],
             if (_id.startsWith('acp:custom-')) ...[
               gap,

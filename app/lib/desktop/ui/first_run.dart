@@ -576,8 +576,9 @@ class _AgentRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n, theme = Theme.of(context), colors = DshColors.of(context);
-    final installing = ref.watch(agentInstallsProvider).containsKey(backend.id);
-    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+    final job = ref.watch(agentInstallsProvider)[backend.id];
+    final installing = job != null;
+    final (tone, state) = agentBackendStatus(l10n, backend, job: job);
     final showBroken = backend.isBroken && !backend.stale;
     final updatable = !backend.isChecking && backend.stale && agentBackendCanInstall(backend);
     final installable = !backend.installed && !backend.isChecking && !showBroken && !backend.stale && backend.installVersion != null;

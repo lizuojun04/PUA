@@ -20,9 +20,10 @@ import 'adaptive_layout.dart';
 /// ≡ does, and to show the corner key that brings a folded panel back; 对话详情
 /// reads it to choose page, sheet or panel.
 class AdaptiveChrome extends InheritedWidget {
-  const AdaptiveChrome({super.key, required this.layout, required super.child});
+  const AdaptiveChrome({super.key, required this.layout, this.onOpenQuickPanel, required super.child});
 
   final AdaptiveLayout layout;
+  final VoidCallback? onOpenQuickPanel;
 
   static AdaptiveChrome? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AdaptiveChrome>();
 
@@ -46,7 +47,8 @@ class AdaptiveChrome extends InheritedWidget {
   bool get showsPanelKey => layout.panelAvailable && !layout.panelShown;
 
   @override
-  bool updateShouldNotify(AdaptiveChrome oldWidget) => oldWidget.layout != layout;
+  bool updateShouldNotify(AdaptiveChrome oldWidget) =>
+      oldWidget.layout != layout || oldWidget.onOpenQuickPanel != onOpenQuickPanel;
 }
 
 /// Lays out the home screen by [layout]:
@@ -76,6 +78,7 @@ class AdaptiveScaffold extends StatefulWidget {
     super.key,
     required this.layout,
     required this.body,
+    this.onOpenQuickPanel,
     this.sidebar,
     this.rail,
     this.panel,
@@ -83,6 +86,7 @@ class AdaptiveScaffold extends StatefulWidget {
   });
 
   final AdaptiveLayout layout;
+  final VoidCallback? onOpenQuickPanel;
 
   /// The chat.
   final Widget body;
@@ -176,6 +180,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
     _sync(layout);
     return AdaptiveChrome(
       layout: layout,
+      onOpenQuickPanel: widget.onOpenQuickPanel,
       child: LayoutBuilder(
         builder: (context, constraints) => AnimatedBuilder(
           animation: Listenable.merge([_side, _panel]),

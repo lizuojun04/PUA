@@ -3508,6 +3508,20 @@ class L10nZh extends L10n {
   }
 
   @override
+  String agentUninstallBody(String host, String target) {
+    return '将从$host移除 $target。保留对话记录、登录信息、API 密钥和设置。';
+  }
+
+  @override
+  String get agentUninstalling => '正在卸载…';
+
+  @override
+  String get agentUninstallBusy => '请先关闭这个 Agent 的运行中会话，并结束登录流程。';
+
+  @override
+  String get agentUninstallChanged => '安装状态已变化，请重新扫描后再试。';
+
+  @override
   String get agentSettingsUpdate => '更新';
 
   @override
@@ -24064,6 +24078,9 @@ class L10nZh extends L10n {
 
   @override
   String get shellPanelOpenFull => '打开完整页面';
+
+  @override
+  String get shellPanelNewChatHint => '发送第一条消息后，这里会显示对话统计和执行轨迹。';
 
   @override
   String get shellPanelNoPlugins => '这段对话还没有插件面板';

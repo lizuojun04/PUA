@@ -2,6 +2,8 @@
 // so an install outlives the sheet or page that started it (agy is a 100 MB
 // download) and every surface listing the agent shows the same progress.
 
+import 'dart:async';
+
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,14 +13,15 @@ import 'agent_settings_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 
-/// By backend id: the installer's latest line, '' before its first.
-class AgentInstalls extends Notifier<Map<String, String>> {
+typedef AgentMaintenance = ({String line, bool removing});
+
+class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
   /// The Host these installs run on; one started on another Host no longer
   /// reports here.
   Object _host = Object();
 
   @override
-  Map<String, String> build() {
+  Map<String, AgentMaintenance> build() {
     ref.watch(activeHostProvider);
     _host = Object();
     return const {};
@@ -27,30 +30,53 @@ class AgentInstalls extends Notifier<Map<String, String>> {
   /// Installs [backend] and looks for it again. Null when it is there
   /// afterwards, else what went wrong in a line ('' when the Host gave none).
   /// A second call while one runs returns null at once.
-  Future<String?> install(AgentBackendInfo backend) async {
+  Future<String?> install(AgentBackendInfo backend) => _run(backend);
+
+  Future<String?> uninstall(AgentBackendInfo backend, String target) => _run(backend, target: target);
+
+  Future<String?> _run(AgentBackendInfo backend, {String? target}) async {
     final connection = ref.read(activeConnectionProvider).value;
-    if (connection == null || state.containsKey(backend.id)) return null;
+    if (connection == null || state.containsKey(backend.id)) {
+      return target == null ? null : appL10n.agentUninstallChanged;
+    }
     final host = _host;
     void put(String? line) {
-      if (!identical(host, _host)) return;
-      state = line == null ? ({...state}..remove(backend.id)) : {...state, backend.id: line};
+      if (!ref.mounted || !identical(host, _host)) return;
+      state = line == null
+          ? ({...state}..remove(backend.id))
+          : {...state, backend.id: (line: line, removing: target != null)};
     }
 
     put('');
     String? failure;
     try {
-      failure = await installAgentBackend(connection.client, backend.id, onLine: put);
+      if (target == null) {
+        failure = await installAgentBackend(connection.client, backend.id, onLine: put);
+      } else {
+        final channel = connection.client.openAgentChannel();
+        try {
+          await channel.uninstallBackend(backend.id, target);
+        } finally {
+          unawaited(channel.dispose());
+        }
+        if (ref.mounted && identical(host, _host) && ref.read(agentBackendChoiceProvider) == backend.id) {
+          await ref.read(agentBackendChoiceProvider.notifier).select(null);
+        }
+      }
     } catch (error) {
       failure = switch (error) {
+        DshRemoteException(code: 'agent-backends/agent-busy') => appL10n.agentUninstallBusy,
+        DshRemoteException(code: 'agent-backends/uninstall-unavailable' || 'agent-backends/unknown-op') =>
+          appL10n.agentUninstallChanged,
         DshRemoteException(code: 'agent-backends/unsupported') => appL10n.agentSettingsUpdateUnsupported(backend.label),
         DshException(:final message) => message,
         _ => '$error',
       };
     }
     put(null);
-    if (identical(host, _host)) ref.read(agentBackendsRefreshProvider.notifier).refresh();
+    if (ref.mounted && identical(host, _host)) ref.read(agentBackendsRefreshProvider.notifier).refresh();
     return failure;
   }
 }
 
-final agentInstallsProvider = NotifierProvider<AgentInstalls, Map<String, String>>(AgentInstalls.new);
+final agentInstallsProvider = NotifierProvider<AgentInstalls, Map<String, AgentMaintenance>>(AgentInstalls.new);

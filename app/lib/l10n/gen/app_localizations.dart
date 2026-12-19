@@ -6457,6 +6457,30 @@ abstract class L10n {
   /// **'用 {name} 自己的设置'**
   String agentSettingsDefaultChoice(String name);
 
+  /// No description provided for @agentUninstallBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'将从{host}移除 {target}。保留对话记录、登录信息、API 密钥和设置。'**
+  String agentUninstallBody(String host, String target);
+
+  /// No description provided for @agentUninstalling.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在卸载…'**
+  String get agentUninstalling;
+
+  /// No description provided for @agentUninstallBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先关闭这个 Agent 的运行中会话，并结束登录流程。'**
+  String get agentUninstallBusy;
+
+  /// No description provided for @agentUninstallChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装状态已变化，请重新扫描后再试。'**
+  String get agentUninstallChanged;
+
   /// No description provided for @agentSettingsUpdate.
   ///
   /// In zh, this message translates to:
@@ -43896,6 +43920,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'打开完整页面'**
   String get shellPanelOpenFull;
+
+  /// No description provided for @shellPanelNewChatHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送第一条消息后，这里会显示对话统计和执行轨迹。'**
+  String get shellPanelNewChatHint;
 
   /// No description provided for @shellPanelNoPlugins.
   ///

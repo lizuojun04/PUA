@@ -280,6 +280,7 @@
   "shellPanelModel": "Modelo",
   "shellPanelHost": "Host",
   "shellPanelOpenFull": "Abrir página completa",
+  "shellPanelNewChatHint": "Tras enviar el primer mensaje, verás aquí las estadísticas y la actividad del chat.",
   "shellPanelNoPlugins": "Este chat aún no tiene paneles de plugin",
   "shellPanelTokensUsed": "{tokens} tokens usados",
   "shellPanelMore": "{count, plural, one{1 más} other{{count} más}}",

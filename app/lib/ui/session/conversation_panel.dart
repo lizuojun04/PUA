@@ -16,6 +16,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'conversation_overview.dart' show openConversationTab;
 import 'conversation_panes.dart';
+import 'new_chat_overview.dart';
 
 /// Which side is showing, and which plugin; they come back as they were left.
 class ConversationPaneController extends Notifier<String> {
@@ -41,7 +42,7 @@ final conversationPluginProvider = NotifierProvider<ConversationPluginController
 class ConversationPanel extends ConsumerWidget {
   const ConversationPanel({super.key, required this.sessionId, required this.onOpen});
 
-  final String sessionId;
+  final String? sessionId;
   final ValueChanged<DrawerDestination> onOpen;
 
   static const info = 'info';
@@ -50,6 +51,7 @@ class ConversationPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final id = sessionId;
     final section = ref.watch(conversationPaneProvider);
     final destinations = ref.watch(quickPanelProvider.select((p) => p.items));
     return Column(
@@ -67,17 +69,18 @@ class ConversationPanel extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              PanelKey(
-                key: const ValueKey('pane-terminal'),
-                icon: AppIcons.terminal,
-                label: l10n.hubTerminal,
-                onTap: () => Navigator.of(context).push(TerminalPage.route(sessionId)),
-              ),
+              if (id != null)
+                PanelKey(
+                  key: const ValueKey('pane-terminal'),
+                  icon: AppIcons.terminal,
+                  label: l10n.hubTerminal,
+                  onTap: () => Navigator.of(context).push(TerminalPage.route(id)),
+                ),
               PanelKey(
                 key: const ValueKey('pane-open-full'),
                 icon: AppIcons.openExternal,
                 label: l10n.shellPanelOpenFull,
-                onTap: () => openConversationTab(context, sessionId, null),
+                onTap: () => id == null ? openNewChatDetails(context) : openConversationTab(context, id, null),
               ),
             ],
           ),
@@ -89,9 +92,10 @@ class ConversationPanel extends ConsumerWidget {
               duration: AppMotion.of(context, AppMotion.quick),
               child: KeyedSubtree(
                 key: ValueKey('$sessionId/$section'),
-                child: section == info
-                    ? ConversationPane.overview.build(sessionId)
-                    : _Plugins(sessionId: sessionId, onOpen: onOpen),
+                child: switch (section) {
+                  info => id == null ? const NewChatOverview() : ConversationPane.overview.build(id),
+                  _ => _Plugins(sessionId: id, onOpen: onOpen),
+                },
               ),
             ),
           ),
@@ -136,15 +140,16 @@ class PanelShortcuts extends StatelessWidget {
 class _Plugins extends ConsumerWidget {
   const _Plugins({required this.sessionId, required this.onOpen});
 
-  final String sessionId;
+  final String? sessionId;
   final ValueChanged<DrawerDestination> onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final panes = ConversationPane.pluginsFor(ref, sessionId);
-    if (panes.isEmpty) {
+    final id = sessionId;
+    final panes = id == null ? const <ConversationPane>[] : ConversationPane.pluginsFor(ref, id);
+    if (id == null || panes.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -171,7 +176,7 @@ class _Plugins extends ConsumerWidget {
     }
     final picked = ref.watch(conversationPluginProvider);
     final pane = panes.where((p) => p.id == picked).firstOrNull ?? panes.first;
-    final body = KeyedSubtree(key: ValueKey('$sessionId/${pane.id}'), child: pane.build(sessionId));
+    final body = KeyedSubtree(key: ValueKey('$sessionId/${pane.id}'), child: pane.build(id));
     if (panes.length == 1) return body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

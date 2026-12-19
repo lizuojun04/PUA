@@ -31,6 +31,20 @@
       }
     }
   },
+  "agentUninstallBody": "将从{host}移除 {target}。保留对话记录、登录信息、API 密钥和设置。",
+  "agentUninstalling": "正在卸载…",
+  "agentUninstallBusy": "请先关闭这个 Agent 的运行中会话，并结束登录流程。",
+  "agentUninstallChanged": "安装状态已变化，请重新扫描后再试。",
+  "@agentUninstallBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "agentSettingsUpdate": "更新",
   "agentSettingsUpdateHint": "这个版本太旧，更新到 DSH Go 适配的版本",
   "agentSettingsUpdating": "正在更新…",

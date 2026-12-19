@@ -151,9 +151,10 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     }
 
     Widget row(AgentBackendInfo backend) {
-      final progress = installs[backend.id];
+      final job = installs[backend.id];
+      final progress = job?.line;
       final installing = progress != null;
-      final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+      final (tone, state) = agentBackendStatus(l10n, backend, job: job);
       final signIn = agentSignInSummary(l10n, backend);
       final source = agentSourceLabel(l10n, backend.source);
       final path = backend.executablePath;

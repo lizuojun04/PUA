@@ -44,14 +44,14 @@ class HeaderStatus {
 
 /// 聊天顶栏:**没有整条色带**,只有几枚浮动玻璃件;
 /// 内容滚到下面时才浮现一层页面色渐隐,与二级页面同一套做法。
-/// 打开着对话时最右是「新对话」圆键,与 ≡ 镜像。对话有进行中的自动化任务时,
+/// 手机主页最右是右侧面板圆键,与 ≡ 镜像。对话有进行中的自动化任务时,
 /// 标题胶囊的尾端是一颗与它同心的时钟键([HeaderScheduleCap])。
 ///
 /// ```
-/// (≡) ( 修复登录重复提交 )   ( ✦ V4 Pro · 高 ⌄ ) (+)
+/// (≡) ( 修复登录重复提交 )   ( ✦ V4 Pro · 高 ⌄ ) (◫)
 ///     ( ● 生成中          )
 ///
-/// (≡) ( 每天的构建检查 (◷) )   ( ✦ V4 Pro ⌄ ) (+)
+/// (≡) ( 每天的构建检查 (◷) )   ( ✦ V4 Pro ⌄ ) (◫)
 ///     ( ● 本机             )
 /// ```
 class ChatHeader extends ConsumerStatefulWidget {
@@ -91,7 +91,7 @@ class ChatHeader extends ConsumerStatefulWidget {
   final VoidCallback? onTitleTap;
   final VoidCallback? onNewChat;
 
-  /// 「语音通话」 with this conversation; the key sits before 新对话's.
+  /// 「语音通话」 with this conversation, before the corner key.
   final VoidCallback? onCall;
 
   /// Whether content has scrolled under the bar, 0..1. Drives the top fade:
@@ -165,6 +165,9 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
     // Wide windows: next to the rail (it has its own ≡) the key goes, and ≡
     // says what it does there (fold or unfold the list).
     final chrome = AdaptiveChrome.maybeOf(context);
+    final openPanel = chrome?.onOpenQuickPanel;
+    final cornerAction = chrome == null ? widget.onNewChat : openPanel;
+    final cornerLabel = openPanel == null ? l10n.commonNewChat : l10n.chatViewChatDetails;
     // The stack is only as tall as the bar; the fade runs 14dp past it, so it
     // must not clip (a clipped fade is a hard line right under the pills).
     return Stack(
@@ -352,9 +355,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       null => null,
                     },
                   ),
-                  // 语音通话, then 新对话: it mirrors the menu key and is gone on
-                  // the new-chat screen. On a wide window the key that unfolds
-                  // 对话详情 follows them.
+                  // Wide windows use DetailPanelKey for their docked panel.
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -385,22 +386,28 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       ),
                       SmoothSize(
                         duration: AppMotion.of(context, AppMotion.quick),
-                        child: widget.onNewChat == null
+                        child: cornerAction == null
                             ? const SizedBox.shrink()
                             : Padding(
                                 padding: const EdgeInsets.only(left: HeaderTrailingSlot.gap),
                                 child: SizedBox.square(
-                                  key: const ValueKey('chat-new-chat'),
+                                  key: ValueKey(openPanel == null ? 'chat-new-chat' : 'chat-quick-panel'),
                                   dimension: 44,
                                   child: GlassSurface(
                                     tier: GlassTier.chrome,
                                     style: headerButtonStyle,
                                     circle: true,
                                     grouped: true,
-                                    onTap: widget.onNewChat,
+                                    onTap: cornerAction,
                                     child: Tooltip(
-                                      message: l10n.commonNewChat,
-                                      child: Center(child: Icon(AppIcons.newChat, size: 22, color: colors.onSurface)),
+                                      message: cornerLabel,
+                                      child: Center(
+                                        child: Icon(
+                                          openPanel == null ? AppIcons.newChat : detailPanelIcon,
+                                          size: 22,
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

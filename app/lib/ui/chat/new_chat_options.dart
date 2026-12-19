@@ -87,7 +87,12 @@ String _readEffectivePermission(WidgetRef ref, PermissionState state) => effecti
 /// The preset and permission items appear once the Host has said what it
 /// offers, and only when there is a real choice.
 class NewChatOptions extends ConsumerWidget {
-  const NewChatOptions({super.key, this.folderLabel, this.onFolder});
+  const NewChatOptions({super.key, this.folderLabel, this.onFolder}) : panel = false, under = false;
+
+  const NewChatOptions.panel({super.key, required this.under}) : panel = true, folderLabel = null, onFolder = null;
+
+  final bool panel;
+  final bool under;
 
   /// The drawer-folder item, when there are folders.
   final String? folderLabel;
@@ -123,17 +128,28 @@ class NewChatOptions extends ConsumerWidget {
       permissionLabel = permissionName(permission, hostName);
     }
 
-    Widget item(Key key, IconData icon, String label, String name, VoidCallback onTap) => ConstrainedBox(
-      key: key,
-      constraints: const BoxConstraints(maxWidth: _itemMaxWidth),
-      child: SetupItem(
-        icon: icon,
-        label: label,
-        semanticsLabel: '$name: $label',
-        onTapHint: l10n.viewNewChatChange,
-        onTap: onTap,
-      ),
-    );
+    Widget item(Key key, IconData icon, String label, String name, VoidCallback onTap) {
+      if (panel) {
+        return ListPageRow(
+          icon: icon,
+          title: name,
+          value: under ? null : label,
+          subtitle: under ? label : null,
+          onTap: onTap,
+        );
+      }
+      return ConstrainedBox(
+        key: key,
+        constraints: const BoxConstraints(maxWidth: _itemMaxWidth),
+        child: SetupItem(
+          icon: icon,
+          label: label,
+          semanticsLabel: '$name: $label',
+          onTapHint: l10n.viewNewChatChange,
+          onTap: onTap,
+        ),
+      );
+    }
 
     final items = <Widget>[
       // Which engine the chat runs on, where this Host can run agents. Asked
@@ -146,12 +162,12 @@ class NewChatOptions extends ConsumerWidget {
           l10n.agentBackendGroup,
           () => unawaited(showAgentEngineSheet(context)),
         ),
-      if (presets.length > 1 && shownPreset != null)
+      if ((panel || presets.length > 1) && shownPreset != null)
         item(
           const ValueKey('new-chat-preset'),
           presetIcon(shownPreset.id),
           agentPresetName(shownPreset),
-          l10n.featuresAgentPresets,
+          panel ? l10n.catalogAgentPresets : l10n.featuresAgentPresets,
           () => unawaited(_pickPreset(context, ref)),
         ),
       if (permissionLabel != null)
@@ -166,6 +182,7 @@ class NewChatOptions extends ConsumerWidget {
         item(const ValueKey('new-chat-folder'), AppIcons.folder, folderLabel!, l10n.viewNewChatFolder, onFolder!),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
+    if (panel) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items);
     // The editorial empty state is set left; a centred second line would step off its left line.
     final editorial = DshThemeStyle.of(context).emptyState.layout == ThemeEmptyLayout.editorial;
     return Wrap(alignment: editorial ? WrapAlignment.start : WrapAlignment.center, spacing: 2, children: items);

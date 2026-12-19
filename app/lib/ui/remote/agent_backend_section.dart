@@ -45,7 +45,8 @@ class AgentBackendSection extends ConsumerWidget {
     // other ACP agents only once installed, the rest fold under 「更多」.
     final shown = [
       for (final b in backends)
-        if ((!showNativeDsh || b.id != acpDshBackendId) && (!b.acp || b.id == 'acp:agy' || b.installed || b.id == choice))
+        if ((!showNativeDsh || b.id != acpDshBackendId) &&
+            (!b.acp || b.id == 'acp:agy' || b.installed || b.id == choice))
           b,
     ];
     final installs = ref.watch(agentInstallsProvider);
@@ -87,10 +88,17 @@ class AgentBackendSection extends ConsumerWidget {
     );
   }
 
-  Widget _backendRow(BuildContext context, WidgetRef ref, AgentBackendInfo backend, String? choice, String? progress) {
+  Widget _backendRow(
+    BuildContext context,
+    WidgetRef ref,
+    AgentBackendInfo backend,
+    String? choice,
+    AgentMaintenance? job,
+  ) {
+    final progress = job?.line;
     final l10n = context.l10n;
     final installing = progress != null;
-    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+    final (tone, state) = agentBackendStatus(l10n, backend, job: job);
     final subtitle = installing && progress.isNotEmpty
         ? progress
         : [

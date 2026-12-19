@@ -143,13 +143,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     MediaQuery.sizeOf(context).width - 56,
   );
 
-  /// [QuickPanel.width], plus what it covers on a phone on its side. An external
-  /// agent's chat always has a conversation for it to show.
   double _quickPanelWidth(BuildContext context) => math.min(
-    (ref.read(currentSessionProvider) == null && ref.read(activeAgentBackendProvider) == null
-            ? QuickPanel.width
-            : QuickPanel.conversationWidth) +
-        MediaQuery.paddingOf(context).right,
+    QuickPanel.conversationWidth + MediaQuery.paddingOf(context).right,
     MediaQuery.sizeOf(context).width - 56,
   );
 
@@ -166,6 +161,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   void _openDrawer() => _slideOpen(_drawer);
 
   void _closeDrawer() => _slideClosed(_drawer);
+
+  void _openQuickPanel() => _slideOpen(_quickPanel);
 
   void _closeQuickPanel() => _slideClosed(_quickPanel);
 
@@ -404,14 +401,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       sidebarOpen: prefs.sidebarOpen,
       panelOpen: prefs.panelOpen,
     );
-    // No quick panel beside a sidebar (the swipes are off there), or once
-    // it's turned off: one left open goes, at once, as the window changes.
     final sidebar = layout.left == LeftPane.sidebar;
-    // With a conversation open the panel has that to show, whatever shortcuts it lists.
-    final quickPanelOn =
-        !sidebar &&
-        ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && (sessionId != null || external))));
-    if (!quickPanelOn && _quickPanel.value > 0) {
+    // The swipe preference only controls the gesture. The header can still open the panel.
+    final panel = ref.watch(quickPanelProvider);
+    final hasQuickPanel = !sidebar;
+    final swipePanel = hasQuickPanel && panel.swipe;
+    if (!hasQuickPanel && _quickPanel.value > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _quickPanel.value = 0;
       });
@@ -462,6 +457,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                           quickPanelWidth: _quickPanelWidth(context),
                           child: AdaptiveScaffold(
                             layout: layout,
+                            onOpenQuickPanel: hasQuickPanel && !layout.panelAvailable ? _openQuickPanel : null,
                             // Stored choices arriving at launch snap into place.
                             animate: prefs.loaded,
                             body: RawGestureDetector(
@@ -470,7 +466,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                               // areas still drag. Not 对话详情 beside it: its tabs swipe.
                               // No drawer to pull while the sidebar shows.
                               behavior: HitTestBehavior.translucent,
-                              gestures: {if (!sidebar) ..._drawerGestures, if (quickPanelOn) ..._quickPanelGestures},
+                              gestures: {if (!sidebar) ..._drawerGestures, if (swipePanel) ..._quickPanelGestures},
                               child: chat,
                             ),
                             sidebar: SessionsDrawer(
@@ -520,20 +516,22 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                       Positioned.fill(
                         child: RawGestureDetector(
                           behavior: HitTestBehavior.deferToChild,
-                          gestures: quickPanelOn ? _quickPanelGestures : const {},
+                          gestures: swipePanel ? _quickPanelGestures : const {},
                           child: _DrawerOverlay(
                             animation: _quickPanel,
                             width: _quickPanelWidth(context),
                             fromRight: true,
                             drawer: ValueListenableBuilder<bool>(
                               valueListenable: _quickPanelOpen,
-                              builder: (context, open, _) => QuickPanel(
-                                motion: _quickPanel,
-                                onOpen: _openDestination,
-                                onClose: _closeQuickPanel,
-                                sessionId: open && !external ? sessionId : null,
-                                agent: open && external,
-                              ),
+                              builder: (context, open, _) => !open
+                                  ? const SizedBox.shrink()
+                                  : QuickPanel(
+                                      motion: _quickPanel,
+                                      onOpen: _openDestination,
+                                      onClose: _closeQuickPanel,
+                                      sessionId: external ? null : sessionId,
+                                      agent: external,
+                                    ),
                             ),
                             onClose: _closeQuickPanel,
                           ),

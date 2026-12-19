@@ -31,6 +31,20 @@
       }
     }
   },
+  "agentUninstallBody": "Remove {target} from {host}? Chat history, sign-ins, API keys and settings will be kept.",
+  "agentUninstalling": "Uninstalling…",
+  "agentUninstallBusy": "Close this agent’s live sessions and finish signing in first.",
+  "agentUninstallChanged": "The installation changed. Rescan and try again.",
+  "@agentUninstallBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "agentSettingsUpdate": "Update",
   "agentSettingsUpdateHint": "This version is too old; update to the one DSH Go supports",
   "agentSettingsUpdating": "Updating…",

@@ -594,6 +594,7 @@ test('agent-host and bridge lib/agents modules remain in sync', () => {
     'session-settings.js',
     'package-install.js',
     'claude-sdk.js',
+    'agent-uninstall.js',
   ];
   for (const file of identical) {
     const a = readFileSync(new URL(file, hostDir), 'utf8');

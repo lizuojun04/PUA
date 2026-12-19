@@ -35,6 +35,7 @@ import { bundledClaude, claudeSdkInstalledVersion, useInstalledClaudeSdk } from 
 import { CliEnvironmentManager, fallbackLocateExecutable, normalizeEnv, pathKeyOf, splitPathEnv } from './cli-env.js';
 import { CliPaths } from './cli-paths.js';
 import { WslScanner, indexWslMatches } from './wsl-scan.js';
+import { uninstallPlan } from './agent-uninstall.js';
 import { installationOf, installAgent } from './agent-install.js';
 import { CustomAcpAgents, customAgentRow } from './custom-acp.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
@@ -631,6 +632,7 @@ export class AgentHub {
           detection = await this.#detect(backend, host, { refresh, cwd, locale: lang, envSnapshot, module });
         }
       }
+      const uninstall = uninstallPlan(backend.id, this.#dataRoot);
       const install = detection?.installed === false && detection?.status !== 'checking' && installationOf(backend.id, module);
       const apiKey = API_KEY_BACKENDS.has(backend.id) ? activeApiKey(this.#dataDir(backend.id), backend.id) : undefined;
       const activeChannel = activeChannelSummary(join(this.#dataRoot, 'model-channels.json'), id => this.#dataDir(id), backend.id);
@@ -649,6 +651,7 @@ export class AgentHub {
         // Claude's in-session login needs a browser callback on the host and pi's a terminal,
         // which the App cannot give: it signs them in on the host (login.js).
         ...(backend.id === 'claude' || backend.id === 'acp:pi' ? { loginInSession: false } : {}),
+        ...(uninstall ? { uninstallTarget: uninstall.target } : {}),
         ...(install ? { install: { kind: install.kind, version: install.version } } : {}),
         // What new sessions run on instead of the account sign-in.
         ...(apiKey ? { apiKey } : {}),
@@ -1088,6 +1091,37 @@ export class AgentHub {
     }
   }
 
+  async uninstall(backendId, target) {
+    const { module, backends } = await this.#backends();
+    if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
+    if (!backends.has(backendId)) throw new AgentError('unsupported', 'Unknown agent');
+    if (this.#installing.has(backendId)) throw new AgentError('agent-busy', 'Agent maintenance in progress');
+    // Reserve the backend before waiting for a start already inside #opening.
+    const job = { removing: true };
+    this.#installing.set(backendId, job);
+    job.promise = this.#opening.then(async () => {
+      if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
+      if (this.#liveCount(backendId) || this.#login.signingIn(backendId)) {
+        throw new AgentError('agent-busy', 'Close active sessions and finish sign-in first');
+      }
+      const plan = uninstallPlan(backendId, this.#dataRoot);
+      if (!plan || plan.target !== target) throw new AgentError('uninstall-unavailable', 'Installation changed or not managed');
+      try {
+        await plan.remove(AbortSignal.any([this.#stopInstall.signal, AbortSignal.timeout(60000)]));
+        if (backendId === 'claude') module.useClaudeSdkModule(undefined, undefined);
+        return { removed: true };
+      } catch (error) {
+        throw new AgentError('uninstall-failed', cleanAgentDiagnostic(error.message));
+      } finally {
+        this.#cliEnv.invalidate();
+        module.invalidateScanCache?.();
+        this.#invalidateDetection(backendId);
+        this.#catalogs.delete(backendId);
+      }
+    }).finally(() => this.#installing.delete(backendId));
+    return job.promise;
+  }
+
   /** Each backend owns one install job; joining callers share only that job's progress. */
   async install(backendId, onProgress) {
     const { module, backends } = await this.#backends();
@@ -1095,6 +1129,7 @@ export class AgentHub {
     if (!backend || !installationOf(backendId, module)) throw new AgentError('unsupported', `${backendId} has nothing to install`);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     let job = this.#installing.get(backendId);
+    if (job?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
     if (!job) {
       job = { listeners: new Set(), progress: undefined };
       this.#installing.set(backendId, job);
@@ -1235,6 +1270,7 @@ export class AgentHub {
   }
 
   async #start({ backendId, target, locale, mode, waitForSlot = false, requesterKey }) {
+    if (this.#installing.get(backendId)?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
     // Removing a registration only prevents future processes, not reattachment.
     const requestedKey = target.kind === 'resume' ? `${backendId}/${target.sessionId}` : undefined;
     if (this.#live.has(requestedKey)) {
@@ -1842,6 +1878,7 @@ export class AgentHub {
   /** Signs a backend's CLI in on this host, before any session (login.js). */
   async authBackend(backend, action, loginId, force = false, code = undefined, provider = undefined, type = undefined) {
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
+    if (this.#installing.get(backend)?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
     const result = await this.#login.auth(backend, action, loginId, force, code, provider, type);
     if (backend === 'acp:agy' && action === 'status' && loginId === undefined
       && (result?.auth === 'ok' || result?.auth === 'missing')) {

@@ -280,6 +280,7 @@
   "shellPanelModel": "Модель",
   "shellPanelHost": "Хост",
   "shellPanelOpenFull": "Открыть полностью",
+  "shellPanelNewChatHint": "После первого сообщения здесь появятся статистика чата и история действий.",
   "shellPanelNoPlugins": "В этом чате пока нет панелей плагинов",
   "shellPanelTokensUsed": "Использовано {tokens} токенов",
   "shellPanelMore": "{count, plural, one{Ещё {count}} few{Ещё {count}} many{Ещё {count}} other{Ещё {count}}}",

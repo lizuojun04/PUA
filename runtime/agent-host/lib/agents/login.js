@@ -364,6 +364,10 @@ export class AgentLogin {
     };
   }
 
+  signingIn(backend) {
+    return unfinished(this.#jobs.get(backend));
+  }
+
   /** Whether the CLI is on this host, found without running it. */
   installed(backend) {
     try { return Boolean(commandOf(backend, this.#bundledClaude, this.#options(backend))); } catch { return false; }

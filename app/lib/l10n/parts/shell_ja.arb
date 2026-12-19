@@ -280,6 +280,7 @@
   "shellPanelModel": "モデル",
   "shellPanelHost": "ホスト",
   "shellPanelOpenFull": "フルページで開く",
+  "shellPanelNewChatHint": "最初のメッセージを送信すると、ここに会話の統計と実行履歴が表示されます。",
   "shellPanelNoPlugins": "このチャットにはまだプラグインパネルがありません",
   "shellPanelTokensUsed": "{tokens} トークン使用",
   "shellPanelMore": "他 {count}件",

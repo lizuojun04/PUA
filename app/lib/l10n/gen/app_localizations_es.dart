@@ -3670,6 +3670,20 @@ class L10nEs extends L10n {
   }
 
   @override
+  String agentUninstallBody(String host, String target) {
+    return 'Se quitará $target de $host. Se conservarán el historial de chat, los datos de inicio de sesión, las claves API y los ajustes.';
+  }
+
+  @override
+  String get agentUninstalling => 'Desinstalando…';
+
+  @override
+  String get agentUninstallBusy => 'Cierra las sesiones activas de este agente y termina de iniciar sesión.';
+
+  @override
+  String get agentUninstallChanged => 'La instalación ha cambiado. Vuelve a buscar e inténtalo de nuevo.';
+
+  @override
   String get agentSettingsUpdate => 'Actualizar';
 
   @override
@@ -25616,6 +25630,10 @@ class L10nEs extends L10n {
 
   @override
   String get shellPanelOpenFull => 'Abrir página completa';
+
+  @override
+  String get shellPanelNewChatHint =>
+      'Tras enviar el primer mensaje, verás aquí las estadísticas y la actividad del chat.';
 
   @override
   String get shellPanelNoPlugins => 'Este chat aún no tiene paneles de plugin';

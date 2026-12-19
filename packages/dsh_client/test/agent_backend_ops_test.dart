@@ -39,6 +39,24 @@ class _Socket extends StreamView<dynamic> implements WebSocket {
 }
 
 void main() {
+  test('only an advertised uninstall target survives caching and a positive host reply confirms removal', () async {
+    final (socket, channel) = fixture();
+    const row = {'id': 'claude', 'installed': true};
+    expect(AgentBackendInfo.fromJson(row).uninstallTarget, isNull);
+    final agent = AgentBackendInfo.fromJson({...row, 'uninstallTarget': 'Claude Agent SDK'});
+    expect(AgentBackendInfo.fromJson(agent.toSummaryJson()).uninstallTarget, agent.uninstallTarget);
+    socket.result = {'removed': true};
+    await channel.uninstallBackend(agent.id, agent.uninstallTarget!);
+    expect(socket.sent.single, {
+      'id': socket.sent.single['id'], 'op': 'uninstall', 'backend': 'claude', 'target': 'Claude Agent SDK',
+    });
+    socket.result = {};
+    await expectLater(channel.uninstallBackend(agent.id, agent.uninstallTarget!), throwsA(isA<DshRemoteException>()));
+    socket.error = {'code': 'agent-busy', 'message': 'Busy'};
+    await expectLater(channel.uninstallBackend(agent.id, agent.uninstallTarget!),
+        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'agent-backends/agent-busy')));
+  });
+
   test('backend auth preserves the host view and names one explicit action per request', () async {
     final (socket, channel) = fixture();
     const base = {'backend': 'codex', 'method': 'device-code', 'command': 'codex login --device-auth', 'login': true};

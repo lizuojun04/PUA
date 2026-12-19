@@ -3758,6 +3758,20 @@ class L10nRu extends L10n {
   }
 
   @override
+  String agentUninstallBody(String host, String target) {
+    return 'Компонент $target будет удалён с хоста $host. История чатов, данные входа, ключи API и настройки сохранятся.';
+  }
+
+  @override
+  String get agentUninstalling => 'Удаление…';
+
+  @override
+  String get agentUninstallBusy => 'Сначала закройте активные сеансы агента и завершите вход.';
+
+  @override
+  String get agentUninstallChanged => 'Установка изменилась. Повторите сканирование и попробуйте ещё раз.';
+
+  @override
   String get agentSettingsUpdate => 'Обновить';
 
   @override
@@ -26485,6 +26499,9 @@ class L10nRu extends L10n {
 
   @override
   String get shellPanelOpenFull => 'Открыть полностью';
+
+  @override
+  String get shellPanelNewChatHint => 'После первого сообщения здесь появятся статистика чата и история действий.';
 
   @override
   String get shellPanelNoPlugins => 'В этом чате пока нет панелей плагинов';

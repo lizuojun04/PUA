@@ -292,6 +292,11 @@ export function createAgentCommands(hub, {
       if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw bad('limit must be a positive integer');
       return hub.preview(str(message.backend, 128) ?? '', sessionId, { cwd: folderOf(str(message.cwd)), limit });
     },
+    async uninstall(message) {
+      const backend = str(message.backend, 128), target = str(message.target, 256);
+      if (!backend || !target) throw bad('backend and target are required');
+      return hub.uninstall(backend, target);
+    },
     async install(message) {
       const backend = str(message.backend, 128) ?? '';
       return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }));

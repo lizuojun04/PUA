@@ -58,6 +58,7 @@ class AgentBackendInfo {
     this.stale = false,
     this.loginInSession = false,
     this.installVersion,
+    this.uninstallTarget,
     this.resumable = false,
     this.apiKey,
     this.activeChannel,
@@ -87,6 +88,7 @@ class AgentBackendInfo {
       hint: asString(map['hint']),
       stale: asBool(map['stale']) ?? false,
       loginInSession: asBool(map['loginInSession']) ?? false,
+      uninstallTarget: _nonEmptyString(map['uninstallTarget']),
       installVersion: asString(asMapOrEmpty(map['install'])['version']),
       resumable: asBool(map['resumable']) ?? false,
       apiKey: map['apiKey'] == null ? null : AgentApiKey.fromJson(map['apiKey']),
@@ -129,6 +131,9 @@ class AgentBackendInfo {
 
   /// The Host can install the missing component itself (the Claude SDK).
   final String? installVersion;
+
+  /// The exact component(s) the Host offers to remove, absent on older Hosts.
+  final String? uninstallTarget;
   final bool resumable;
 
   /// The API key new sessions run on instead of the account sign-in (no tail here).
@@ -200,6 +205,7 @@ class AgentBackendInfo {
     'hint': ?hint,
     if (stale) 'stale': true,
     if (loginInSession) 'loginInSession': true,
+    'uninstallTarget': ?uninstallTarget,
     if (installVersion != null) 'install': {'version': installVersion},
     if (resumable) 'resumable': true,
     if (apiKey case final key?)
@@ -1230,6 +1236,13 @@ class AgentChannel {
 
   Future<AgentInstallResult> installBackend(String backend) async =>
       AgentInstallResult.fromJson(await request('install', {'backend': backend}, timeout: const Duration(minutes: 10)));
+
+  Future<void> uninstallBackend(String backend, String target) async {
+    final result = await request('uninstall', {'backend': backend, 'target': target});
+    if (asMapOrEmpty(result)['removed'] != true) {
+      throw const DshRemoteException('agent-backends/uninstall-failed', 'Host did not confirm removal');
+    }
+  }
 
   Future<Object?> request(
     String op,
