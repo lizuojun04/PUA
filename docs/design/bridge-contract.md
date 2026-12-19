@@ -378,6 +378,8 @@ models.json 里写成：
 
 ## 外部 Agent 模型渠道
 
+Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安装、卸载和标准 ACP 会话。Kimi Code 使用 `@moonshot-ai/kimi-code` 的 `kimi acp`。ZCode 使用社区包 `zcode-app-cli` 和 `zcode-acp-server`，以 `zcode-acp server` 启动，初始模式为 `guarded`。两者的直连渠道需要 OpenAI Chat Completions 地址和模型名，网关模式使用本地端点。Kimi 通过进程环境接收配置，ZCode 使用专属 `channel-homes/zcode/.zcode/v2/provider_config.json`，解除绑定时只移除渠道文件，保留会话。
+
 一个 API Key 只填一次，交给能用它的各个 Agent（覆盖 `claude`、`codex`、`acp:agy`、`acp:pi`、`acp:gemini`、`acp:opencode`、`acp:qwen` 以及全部自定义 `acp:custom-*`）。主机上有一份渠道登记（`<数据根>/model-channels.json`，0600，临时文件改名写入）：每个渠道有 `id`、`name`、按协议分的地址 `endpoints`、模型 id 列表 `models`，可选 `note`、`modelSlots`（`default`/`opus`/`sonnet`/`haiku`/`fast`/`subagent`）、`authHeader`（`auto|bearer|x-api-key|x-goog-api-key`）、`headers`、`extraEnv`、`transport`（`gateway|direct`，缺省 `direct`）、`fallbackIds`、`piProvider` 与 `dsh`（App 同步给 DSH 引擎的路由标记），以及非原生存储 ACP 后端的 `bindings`。渠道 Key 存 DSH 凭据库，按 `dataRoot` 哈希前缀隔离（`CHANNEL_DSH_GO_CH_<HASH8>_<ID>_TOKEN`，读取时向后兼容旧 `CHANNEL_DSH_GO_CHANNEL_<ID>_TOKEN`），避免 Bridge 与独立 `agent-host` 互踩；回执只有末四位 `keyTail`。
 
 协议：`anthropic`（Anthropic Messages）、`openai`（OpenAI Chat Completions）、`responses`（OpenAI Responses）、`gemini`（Gemini API）。空地址 `''` 在直连模式下允许用于 `gemini`（Google 官方），在 `transport:'gateway'` 下允许用于全部四种协议（分别默认对应各官方基址），且网关模式额外放行私有局域网 HTTP（`10.*`/`192.168.*`/`172.16-31.*`/`[::1]`/`*.local`），公网 HTTP 仍报 `api-key-url-invalid`。
@@ -469,6 +471,8 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 | `subagent-stop` | `{key,agentId}` | `{stopped:boolean}`；false 表示后端不认得这个 id | `subagents`（Claude、Codex） |
 | `subagent-history` | `{key,agentId,window?:{count,skipFromStart,sourceCursor?}}` | `{events,parentAgentId,uuids,hasOlder,skippedFromStart,sourceCursor?}` | `subagentHistory` |
 | `context` | `{key,detail?:'summary'\|'full'}` | `{used,max?,categories,sections?,files?,skills?,tools?}` | `context`（已有） |
+| `mcp-access` | `{}` | `{servers:[{name,source,dsh,available,revision,version,agents,shared}]}` | DSH 桥或 Android 本机服务的 owner 通道 |
+| `mcp-access-set` | `{name,version,agents:string[],shared:boolean}` | 同 `mcp-access`，版本过期返回 `mcp-conflict` | DSH 桥或 Android 本机服务的 owner 通道 |
 | `mcp-reconnect` | `{key,server}` | `{}` | `mcpReconnect`（Claude 按名重连；Codex 重载全部服务器） |
 | `mcp-toggle` | `{key,server,enabled:boolean}` | `{}` | `mcpToggle`（Claude） |
 | `rename` | `{key,title}` | `{}`；新标题由 `session.title` 事件报告 | `rename` |
@@ -563,6 +567,12 @@ contributions 的 HTTP 成功体必须显式携带 `v`；缺少或不合法的�
 | `instruction-file` | `{key,path}` | `{path,text}` |
 | `instruction-file-save` | `{key,path,text}` | `{path}` |
 
+Android 本机目录只向 MCP Registry 或 npm 发送检索词和分页参数。选中后通过既有 `/runtime` 的 `mcp` 动作写入 `source=mobile` 配置，不带默认授权。HTTPS Streamable HTTP 使用远程地址，本地 stdio 在首次使用时按版本下载 npm 包或由 `pypi_mcp.py` 准备独立 Python 环境。目录不直接执行发布者提供的运行时命令。DSH 官方连接器仍走插件服务。
+
+桥上的 MCP 授权以主机为单位。主机设置的服务器使用 `source=host`，自定义服务器使用配置行 ID。DSH 开关仍走原设置或 Connectors 接口，其他后端的授权按服务器配置版本保存。管理接口仅返回标识、授权和状态。OAuth、凭据模板和同名歧义配置不参与共享。不支持 MCP 管理的旧版或桌面 Agent Host 返回 `unsupported`。
+
+新开或重新启动后端会话时，桥为获授权的服务传入独立的 stdio 入口。入口仅转发工具列表及调用，主机逐次检查授权和配置版本，撤销后不再接受新调用。默认每个外部会话独立连接，启用共享后多个外部会话复用上游连接，空闲五分钟后释放。DSH 仍管理自己的连接。共享单元是 MCP 工具访问权限，同一系统用户下的 Shell、工作区文件和跨 Agent 委托需要另行限制。
+
 `mcpServers` 为 `[{name,status,toolCount?,scope}]`，status 为 `connected|failed|pending|needs-auth|disabled`，scope 为 `project|user|local|null`；`skills` 为 `[{name,description,scope}]`；`subagents` 为 `[{name,description}]`；`instructionFiles` 为 `[{path,scope:'project'|'user',exists}]`。主机原样转发 dsh-TUI 给出的清单，不从事件或文件名猜测内容。
 
 Hub 调用 bundled dsh-TUI 导出的 `inventory(session)`，只接受当前 live 会话，已关闭的 key 返回 `not-live`。Claude 列实时 MCP 状态、当前 query 的技能/子代理名称和 `CLAUDE.md`（项目、存在时的 `.claude/CLAUDE.md`、配置目录）；Codex 列该 thread 的 MCP、技能和 `AGENTS.md`（会话目录、Codex home），子代理为空；ACP（含 agy）只列启动时传入的 MCP（`pending`、无工具数），其余为空。
@@ -612,3 +622,20 @@ id 由主机分配为 `acp:custom-<uuid>`，重启后不变，不能用此接口
 配置保存在 Agent 数据目录的 `custom-acp.json`，中枢串行读写，写临时文件后替换；文件损坏报 `custom-agents-invalid`，不会被空列表覆盖。外部手工编辑在重启后生效。
 
 删除只撤销注册，已运行会话仍可按原 key attach，或以原 sessionId resume 到同一个活进程；不会关闭进程、删除历史或重发输入。之后新建该后端进程报 `unknown-backend`；要结束原会话仍显式使用 `close`。删除不存在或预设 id 报 `unknown-custom-agent`。
+
+## Android 本机服务
+
+普通启动时，Android 在原运行时的回环端口运行 AgentHub 和 MCP 管理服务。救援模式和没有 `lib/mobile/host.js` 的旧镜像沿用原启动方式。原生启动握手只向应用返回带 `ag1_` 前缀的本机凭据。应用通过 owner 通道访问 `/dsh-go/v1/agent-backends` 和 WebSocket，不把本机凭据作为 DSH Web 登录凭据。DSH 在独立端口上运行，使用自己的凭据。
+
+`POST /runtime` 使用 owner Bearer 认证，拒绝网页 Origin。请求体为 JSON，`action` 可取以下值。
+
+| 动作 | 参数及结果 |
+| --- | --- |
+| `init` | 启动决策 `dsh` 只在首次初始化生效。可单独更新内存中的 DeepSeek 搜索密钥 `searchKey`。 |
+| `focus`、`activity` | 切换当前 Agent，按需启动对应服务，读取原生会话的数量与忙碌状态。切换后按同一空闲回收设置处理 DSH，运行中的会话继续执行。 |
+| `start`、`stop` | 仅控制 DSH，返回 `{generation,dsh}`。停机时 `dsh` 为空，运行时包含登录地址和临时凭据。 |
+| `wait` | 传入 `generation`，变化时返回新状态，断开即结束等待。 |
+| `mcp` | 通过 `name`、`settings` 添加独立服务器。删除时传入原 `revision` 并省略设置。名称冲突或旧版本写入会失败。 |
+| `handoff` | 将 `text` 写为本机私有、只读的会话副本，返回文件路径。用户确认发送前只填入草稿。 |
+
+本机服务通过父子进程 IPC 同步 DSH 的可共享服务器定义，保存在 `dsh-go/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。手机操控沿用 Android 原生确认流程，关闭授权时注销对应客户端。DSH 通过 MCP Manager 接收带会话凭据的代理命令。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。

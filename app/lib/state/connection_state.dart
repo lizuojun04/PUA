@@ -21,6 +21,7 @@ import '../usage/usage_stats.dart';
 import 'agent_host_state.dart';
 import 'computers_state.dart';
 import 'hosts_state.dart';
+import 'mobile_runtime.dart';
 import 'permission_default_repair.dart';
 import 'provider_backend.dart';
 import 'provider_keys.dart';
@@ -112,7 +113,16 @@ class LocalConnectionController extends AsyncNotifier<HostConnection?> {
       if (!r.mounted) return null;
     }
 
-    final client = await r.read(localClientConnectorProvider)(baseUri: Uri.parse(baseUrl), token: token);
+    final service = r.watch(mobileRuntimeProvider);
+    final dsh = service == null ? (baseUrl: baseUrl, token: token) : await r.watch(localDshProvider.future);
+    if (!r.mounted) return null;
+    if (dsh == null) {
+      final agents = DshClient(service!.agents.connect());
+      r.onDispose(() => unawaited(agents.close()));
+      return HostConnection(client: agents, isLocal: true, hasDsh: false);
+    }
+    final client = await r.read(localClientConnectorProvider)(baseUri: Uri.parse(dsh.baseUrl), token: dsh.token);
+    if (service != null) client.agentHost = () async => service.agents.connect();
     if (!r.mounted) {
       await client.close();
       return null;

@@ -24,6 +24,8 @@
     "lib/native/*.js",
     "lib/exec-hosts/*.js",
     "lib/agents/*.js",
+    "lib/mobile/*.js",
+    "lib/mobile/pypi_mcp.py",
     "lib/hive/*.js",
     "lib/terminals/*.js",
     "lib/vendor/agent-backends",

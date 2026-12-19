@@ -37,8 +37,9 @@ export function uninstallPlan(id, dataRoot, prefix = phonePrefix) {
     }
     return;
   }
-  if (id !== 'codex' && id !== 'acp:pi') return;
-  const names = installationOf(id).packages.map(pkg => pkg.name).filter(name => localPackage(prefix, name));
+  const spec = installationOf(id);
+  if (spec?.kind !== 'npm-global') return;
+  const names = spec.packages.map(pkg => pkg.name).filter(name => localPackage(prefix, name));
   if (!names.length) return;
   return {
     target: names.join(', '),

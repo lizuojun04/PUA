@@ -1,0 +1,56 @@
+import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'connection_state.dart';
+import 'custom_mcp_state.dart';
+import 'mcp_host_servers_state.dart';
+
+class AgentMcpAccess {
+  AgentMcpAccess.fromJson(Map row)
+    : revision = row['revision'] as String?,
+      name = row['name'] as String,
+      source = row['source'] as String,
+      version = row['version'] as String,
+      agents = (row['agents'] as List).cast<String>().toSet(),
+      shared = row['shared'] == true,
+      available = row['available'] == true,
+      dsh = row['dsh'] == true;
+
+  final String? revision;
+  final String name;
+  final String source;
+  final String version;
+  final Set<String> agents;
+  final bool shared;
+  final bool available;
+  final bool dsh;
+}
+
+Future<List<AgentMcpAccess>> _request(DshClient client, String op, Map<String, Object?> args) async {
+  final channel = client.openAgentChannel();
+  try {
+    final reply = await channel.request(op, args) as Map;
+    return (reply['servers'] as List).cast<Map>().map(AgentMcpAccess.fromJson).toList();
+  } finally {
+    await channel.dispose();
+  }
+}
+
+final agentMcpAccessProvider = FutureProvider.autoDispose<List<AgentMcpAccess>>((ref) {
+  final client = ref.watch(activeConnectionProvider).value?.client;
+  if (client == null || !client.canReachAgentBackends) return const [];
+  if (ref.watch(activeConnectionProvider).value?.hasDsh == true) {
+    ref.watch(mcpHostServersProvider);
+    ref.watch(customMcpServersProvider);
+  }
+  return _request(client, 'mcp-access', {});
+}, retry: (_, _) => null);
+
+Future<void> saveAgentMcpAccess(DshClient client, AgentMcpAccess server, Set<String> agents, bool shared) async {
+  await _request(client, 'mcp-access-set', {
+    'name': server.name,
+    'version': server.version,
+    'agents': agents.toList()..sort(),
+    'shared': shared && agents.isNotEmpty,
+  });
+}

@@ -212,6 +212,20 @@ class DshProcess(
             env.putAll(tawcPlan.environment)
         }
 
+        // Keep rescue and older rootfs images bootable with their own entry point.
+        val mobile = "/opt/dsh-go/dsh-go-bridge/lib/mobile/host.js"
+        if (!safe && File(rootfs, mobile.removePrefix("/")).isFile) {
+            builder.command(builder.command().map { arg ->
+                when {
+                    arg.endsWith("/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js") ->
+                        arg.removeSuffix("/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js") + mobile
+                    arg.startsWith("echo \$\$ > /tmp/dsh-web.pid; exec ") ->
+                        arg.replace("exec /usr/local/bin/dsh web ", "exec /opt/node/bin/node $mobile web ")
+                    else -> arg
+                }
+            })
+        }
+
         readyReported = false
         if (directFallbackReason == DirectLaunch.INCOMPATIBLE) listener.onLog("[dsh-app] direct fallback: proot hard-link backing files need compatible launch; user preference and data retained", "system")
         if (directFallbackReason == DirectLaunch.FAILED) listener.onLog("[dsh-app] direct fallback: direct launch failed before with this runtime; turn Direct on again to retry", "system")

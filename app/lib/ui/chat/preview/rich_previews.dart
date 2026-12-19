@@ -222,7 +222,7 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
       return NavigationDecision.prevent;
     }
     if (Uri.tryParse(url) case final uri?) {
-      unawaited(launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false));
+      unawaited(openChatLink(context, uri));
     }
     return NavigationDecision.prevent;
   }

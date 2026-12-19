@@ -74,7 +74,7 @@ import 'model_channels_page.dart';
 
 /// The agents the Host can install (again) itself; agy only on Linux, which
 /// the Host says when asked.
-const _installable = {'claude', 'codex', 'acp:pi', 'acp:agy'};
+const _installable = {'claude', 'codex', 'acp:pi', 'acp:agy', 'acp:kimi', 'acp:zcode'};
 
 /// Whether the Host can install or update [backend] automatically.
 bool agentBackendCanInstall(AgentBackendInfo backend) =>
@@ -85,6 +85,21 @@ bool agentBackendCanInstall(AgentBackendInfo backend) =>
 Future<void> installAgentWithNotice(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final l10n = context.l10n;
+  if (backend.id == 'acp:zcode') {
+    final connection = ref.read(activeConnectionProvider).value;
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('ZCode'),
+        content: Text(l10n.agentZcodeInstall),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.commonInstall)),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+  }
   final failure = await ref.read(agentInstallsProvider.notifier).install(backend);
   if (!context.mounted) return;
   if (failure == null) Feel.finished();

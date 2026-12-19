@@ -9,6 +9,7 @@ import '../../runtime/runtime_state.dart';
 import '../../runtime/local_footprint.dart';
 import '../../state/engine_control.dart';
 import '../../state/settings_state.dart';
+import '../../state/mobile_runtime.dart';
 import '../common/empty_view.dart';
 import '../common/progress_halo.dart';
 import '../engine/engine_screen.dart';
@@ -42,14 +43,14 @@ class LocalWebScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(localRuntimeProvider.select((s) => s.status));
+    final status = ref.watch(localDshEndpointProvider);
     final phoneLayout = ref.watch(settingsProvider.select((s) => s.webPhoneLayout));
-    if (status.isRunning) {
+    if (status != null) {
       return WebViewPage(
         // A restart issues a new token, and the layout switch applies on
         // load: rebuild the WebView for either.
         key: ValueKey((status.token, phoneLayout)),
-        url: localWebUri(status.baseUrl!, status.token!),
+        url: localWebUri(status.baseUrl, status.token),
         title: context.l10n.webTitle,
         subtitle: context.l10n.commonThisPhone,
         externalDisabledReason: context.l10n.webLocalAppOnly,

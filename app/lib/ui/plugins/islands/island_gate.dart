@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/seams/seat_state.dart' show seatRouteGuardReportProvider;
 import '../../../remote/ssh/ssh_link.dart';
-import '../../../runtime/runtime_state.dart';
+import '../../../state/mobile_runtime.dart';
 import '../../../state/connection_state.dart';
 import '../../../state/hosts_state.dart';
 
@@ -88,10 +88,10 @@ final islandRouteGuardReportProvider = Provider.family<bool?, HostRef>(
 /// the bridge's routes not registered yet) is asked again every few seconds
 /// for a minute, instead of keeping islands off until the next restart.
 final localRouteGuardProbeProvider = FutureProvider<RouteGuard>((ref) async {
-  final status = ref.watch(localRuntimeProvider.select((s) => s.status));
+  final status = ref.watch(localDshEndpointProvider);
   ref.watch(islandRouteGuardReportProvider(HostRef.local));
+  if (status == null) return RouteGuard.unknown;
   final base = status.baseUrl;
-  if (!status.isRunning || base == null) return RouteGuard.unknown;
   final uri = Uri.tryParse(base);
   if (uri == null) return RouteGuard.unknown;
   final result = await probeRouteGuard(uri);
@@ -132,9 +132,9 @@ final islandHostGateProvider = Provider.family<bool, HostRef>((ref, host) {
 final islandHostUrlProvider = Provider.autoDispose.family<Uri?, HostRef>((ref, host) {
   switch (host.kind) {
     case HostKind.local:
-      final status = ref.watch(localRuntimeProvider.select((s) => s.status));
-      if (!status.isRunning || status.baseUrl == null || status.token == null) return null;
-      return islandLaunchUri(status.baseUrl!, status.token!);
+      final status = ref.watch(localDshEndpointProvider);
+      if (status == null) return null;
+      return islandLaunchUri(status.baseUrl, status.token);
     case HostKind.ssh:
       ref.watch(hostLinkStatusProvider(host));
       final link = ref.watch(hostLinkProvider(host));

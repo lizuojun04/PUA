@@ -2,23 +2,6 @@
 // 模型渠道. A row opens that agent's own page (sign-in, API keys, new-chat
 // defaults, permissions, extensions); one the Host can install itself carries
 // 「安装」.
-//
-// ```
-//   Agent
-//   本机 · 2 个可用
-//     正在运行                     (agent_live_card.dart, when any session is alive)
-//   ╭ [🐋] DSH  [使用中]                                 › ╮
-//   │      DSH Go 自带                                     │
-//   │ [✳]  Claude Agent                                ● › │
-//   │      2.1.346 · API Key · DeepSeek                    │
-//   │ [◎]  Codex                                       ◐ › │
-//   │      0.177.4 · 还没登录                              │
-//   │ [A]  Antigravity                              [安装] │
-//   ╰      未安装                                          ╯
-//     更多 Agent
-//   ╭ [O]  OpenCode                                      › ╮
-//   ╰ [⚙]  自定义 Agent                                  › ╯
-// ```
 
 import 'dart:async';
 
@@ -37,6 +20,8 @@ import '../../state/agent_known_state.dart';
 import '../../state/agent_live_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/mobile_runtime.dart';
+import '../../state/primary_agent.dart';
 import '../../state/model_channels_state.dart';
 import '../bots/bots_page.dart' show BotTag;
 import '../chat/agent/agent_mark.dart';
@@ -44,6 +29,7 @@ import '../common/list_page_row.dart';
 import '../common/status_chip.dart';
 import '../features/feature_widgets.dart';
 import '../hive/hive_entry.dart';
+import '../plugins/connectors_page.dart';
 import '../providers/provider_widgets.dart' show FormSmallButton, ProviderDot;
 import '../providers/providers_page.dart';
 import '../shell/page_frame.dart';
@@ -55,6 +41,7 @@ import 'agent_live_card.dart';
 import 'agent_scan_widgets.dart';
 import 'agent_settings_page.dart';
 import 'model_channels_page.dart';
+import 'primary_agent_row.dart';
 import 'agent_sign_in_page.dart' show AgentRowSpinner, agentSignInSummary;
 
 class AgentsPage extends ConsumerStatefulWidget {
@@ -118,26 +105,24 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       );
     }
 
+    final mobile = connection.isLocal ? ref.watch(mobileRuntimeProvider) : null;
     final choice = ref.watch(agentBackendChoiceProvider);
     final installs = ref.watch(agentInstallsProvider);
-    final hasNativeDsh = hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
+    final hasNativeDsh = mobile != null || hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
     final acpDshInstalled = backends.any((b) => b.id == acpDshBackendId && b.installed);
     final showNativeDsh = hasNativeDsh || !acpDshInstalled;
     final visibleBackends = [
       for (final b in backends)
         if (!showNativeDsh || b.id != acpDshBackendId) b,
     ];
-    // The host sheet's split: the native adapters and agy first, other ACP
-    // agents with them once installed or detected on disk.
-    final main = [
-      for (final b in visibleBackends)
-        if (!b.acp || b.id == 'acp:agy' || b.installed || b.cliFound || b.id == choice) b,
+    final ordered = [
+      if (showNativeDsh) AgentBackendInfo(id: 'dsh', label: l10n.agentBackendDsh, acp: false, installed: true),
+      ...visibleBackends,
     ];
-    final more = [
-      for (final b in visibleBackends)
-        if (!main.contains(b)) b,
-    ];
-    final ready = main.where((b) => agentBackendStatus(l10n, b).$1 == StatusTone.ok).length;
+    final preferred = ref.watch(primaryAgentProvider).value ?? choice;
+    final first = ordered.indexWhere((b) => b.id == preferred);
+    if (first > 0) ordered.insert(0, ordered.removeAt(first));
+    final ready = ordered.where((b) => agentBackendStatus(l10n, b).$1 == StatusTone.ok).length;
     void push(Route<void> route) => unawaited(Navigator.of(context).push(route));
     Future<void> useEngine(String? backendId) async {
       final navigator = Navigator.of(context);
@@ -151,6 +136,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     }
 
     Widget row(AgentBackendInfo backend) {
+      final builtin = backend.id == 'dsh';
+      final id = builtin ? null : backend.id;
       final job = installs[backend.id];
       final progress = job?.line;
       final installing = progress != null;
@@ -158,10 +145,18 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       final signIn = agentSignInSummary(l10n, backend);
       final source = agentSourceLabel(l10n, backend.source);
       final path = backend.executablePath;
-      final canQuickUse = !installing && backend.installed && choice != backend.id && tone == StatusTone.ok;
+      final canQuickUse =
+          !installing &&
+          backend.installed &&
+          choice != id &&
+          !backend.stale &&
+          !backend.isBroken &&
+          !backend.isNeedsComponent;
       final String about;
       final showBroken = backend.isBroken && !backend.stale;
-      if (installing) {
+      if (builtin) {
+        about = l10n.agentBackendDshSubtitle;
+      } else if (installing) {
         about = progress.isEmpty ? state : progress;
       } else if (backend.isChecking) {
         about = [state, if (path != null) truncateCliPath(path, maxChars: 34)].join(' · ');
@@ -202,9 +197,13 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           : FormSmallButton(key: key, label: label, onPressed: onPressed);
       Widget inUseBadge() => isDesktop ? _DesktopInUseBadge(l10n.agentsInUse) : BotTag(l10n.agentsInUse);
       Widget? badge;
-      final isCurrent = choice == backend.id;
+      final isCurrent = choice == id;
       if (isCurrent && backend.hasWslMatches) {
-        badge = Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [inUseBadge(), AgentWslTag(backend.wslMatches)]);
+        badge = Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [inUseBadge(), AgentWslTag(backend.wslMatches)],
+        );
       } else if (isCurrent) {
         badge = inUseBadge();
       } else if (backend.hasWslMatches) {
@@ -213,10 +212,15 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
       final showUpdatePill = !installing && !backend.isChecking && backend.stale && agentBackendCanInstall(backend);
       final showInstallPill =
-          !installing && !backend.isChecking && !showBroken && !backend.stale && !backend.installed && backend.installVersion != null;
+          !installing &&
+          !backend.isChecking &&
+          !showBroken &&
+          !backend.stale &&
+          !backend.installed &&
+          backend.installVersion != null;
 
       final tile = ListPageRow(
-        leading: AgentMark(id: backend.id, label: backend.label),
+        leading: builtin ? const AgentMark.dsh() : AgentMark(id: backend.id, label: backend.label),
         title: backend.label,
         subtitle: about,
         subtitleColor: showBroken ? colors.danger : null,
@@ -248,13 +252,33 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                     key: ValueKey('agent-use-${backend.id}'),
                     label: l10n.agentsUse,
                     primary: true,
-                    onPressed: () => unawaited(useEngine(backend.id)),
+                    onPressed: () => unawaited(useEngine(id)),
                   ),
                 ],
               )
             : ProviderDot(tone),
-        chevron: !installing && !backend.isChecking && !showUpdatePill && (backend.installed || backend.installVersion == null || showBroken),
-        onTap: () => push(AgentSettingsPage.route(backend.id)),
+        chevron:
+            !installing &&
+            !backend.isChecking &&
+            !showUpdatePill &&
+            (backend.installed || backend.installVersion == null || showBroken),
+        onTap: () async {
+          if (!builtin) {
+            push(AgentSettingsPage.route(backend.id));
+            return;
+          }
+          if (mobile != null && !connection.hasDsh) {
+            try {
+              await mobile.request('start');
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.commonFailedTryAgain)));
+              }
+              return;
+            }
+          }
+          if (context.mounted) push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage()));
+        },
       );
       return path == null ? tile : Tooltip(message: path, child: tile);
     }
@@ -277,6 +301,22 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         // Always here: where any agent's route is changed, even while it loads.
         ListPageCard(
           children: [
+            PrimaryAgentRow(
+              options: hasNativeDsh && !backends.any((backend) => backend.installed)
+                  ? [AgentEngineOption(backendId: null, iconId: 'dsh', label: l10n.agentBackendDsh)]
+                  : resolveAgentEngineOptions(
+                      known: knownAgentsFromBackends(backends),
+                      dshLabel: l10n.agentBackendDsh,
+                      hasNativeDsh: hasNativeDsh,
+                    ),
+            ),
+            if (hasNativeDsh)
+              ListPageRow(
+                leading: const AgentMark.icon(AppIcons.plugin),
+                title: l10n.connectorsTitle,
+                subtitle: l10n.connectorsEntrySubtitle,
+                onTap: () => push(MaterialPageRoute<void>(builder: (_) => const ConnectorsPage())),
+              ),
             ListPageRow(
               key: const ValueKey('agents-channels'),
               leading: const AgentMark.icon(AppIcons.apiKey),
@@ -295,49 +335,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         const SizedBox(height: 24),
         ListPageCard(
           children: [
-            if (showNativeDsh)
-              ListPageRow(
-                leading: const AgentMark.dsh(),
-                title: l10n.agentBackendDsh,
-                subtitle: l10n.agentBackendDshSubtitle,
-                badge: choice == null
-                    ? (isDesktop ? _DesktopInUseBadge(l10n.agentsInUse) : BotTag(l10n.agentsInUse))
-                    : null,
-                trailing: choice != null && hasNativeDsh
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const ProviderDot(StatusTone.ok),
-                          SizedBox(width: isDesktop ? 8 : 6),
-                          if (isDesktop)
-                            _DesktopAgentPillButton(
-                              key: const ValueKey('agent-use-dsh'),
-                              label: l10n.agentsUse,
-                              primary: true,
-                              onPressed: () => unawaited(useEngine(null)),
-                            )
-                          else
-                            FormSmallButton(
-                              key: const ValueKey('agent-use-dsh'),
-                              label: l10n.agentsUse,
-                              onPressed: () => unawaited(useEngine(null)),
-                            ),
-                        ],
-                      )
-                    : null,
-                chevron: true,
-                // DSH's own accounts and keys are the model channels.
-                onTap: () => push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage())),
-              ),
-            for (final backend in main) row(backend),
-          ],
-        ),
-        const SizedBox(height: 24),
-        ListPageCard(
-          title: l10n.agentBackendMore,
-          children: [
-            for (final backend in more) row(backend),
+            for (final backend in ordered) row(backend),
             ListPageRow(
               leading: const AgentMark.icon(AppIcons.configure),
               title: l10n.agentCustomTitle,
@@ -388,11 +386,7 @@ class _DesktopInUseBadge extends StatelessWidget {
         child: Text(
           text,
           textScaler: TextScaler.noScaling,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.primary,
-            fontWeight: FontWeight.w500,
-            height: 1.2,
-          ),
+          style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w500, height: 1.2),
         ),
       ),
     );
@@ -402,12 +396,7 @@ class _DesktopInUseBadge extends StatelessWidget {
 /// Compact desktop action pill (`用它聊天` / `安装`) with subtle hover fill,
 /// hairline border, focus ring, and click cursor isolated in a [RepaintBoundary].
 class _DesktopAgentPillButton extends StatefulWidget {
-  const _DesktopAgentPillButton({
-    super.key,
-    required this.label,
-    required this.primary,
-    required this.onPressed,
-  });
+  const _DesktopAgentPillButton({super.key, required this.label, required this.primary, required this.onPressed});
 
   final String label;
   final bool primary;
@@ -480,7 +469,9 @@ class _DesktopAgentPillButtonState extends State<_DesktopAgentPillButton> {
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                 decoration: ShapeDecoration(
                   color: fill,
-                  shape: StadiumBorder(side: BorderSide(color: border, width: _focus ? 1.5 : 0.5)),
+                  shape: StadiumBorder(
+                    side: BorderSide(color: border, width: _focus ? 1.5 : 0.5),
+                  ),
                 ),
                 child: Center(
                   widthFactor: 1,

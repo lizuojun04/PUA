@@ -21,6 +21,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_settings_state.dart';
+import '../../state/connection_state.dart';
+import '../plugins/connectors_page.dart';
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
 import '../common/sheet_title_bar.dart';
@@ -165,7 +167,31 @@ class AgentInventoryPage extends ConsumerWidget {
             ]
           : [...rows, FeatureNote(l10n.agentInventoryNote(agent))];
     }
-    return AppPage.list(title: title, children: children);
+    return AppPage.list(
+      title: title,
+      children: [
+        if (part == AgentInventoryPart.mcp &&
+            (ref.watch(activeConnectionProvider).value?.hasDsh == true ||
+                ref.watch(activeConnectionProvider).value?.isLocal == true)) ...[
+          ListPageCard(
+            children: [
+              ListPageRow(
+                icon: AppIcons.plugin,
+                title: l10n.connectorsTitle,
+                subtitle: l10n.connectorsEntrySubtitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ConnectorsPage(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
+        ...children,
+      ],
+    );
   }
 
   /// A server's actions in the open session: reconnect it, turn it on or off.

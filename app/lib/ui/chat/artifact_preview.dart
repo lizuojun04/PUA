@@ -15,10 +15,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../l10n/l10n.dart';
+import '../../links/chat_links.dart';
 import '../../media/gallery.dart' show imageProviderBytes, mediaChannelProvider;
 import '../../media/video.dart';
 import '../../state/artifact_files.dart';

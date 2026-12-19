@@ -2,9 +2,9 @@
 // App's own dialogs, and a link, opened in the browser only once they agree.
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../links/chat_links.dart';
 import '../../common/app_dialog.dart';
 
 /// alert(): one button.
@@ -89,7 +89,7 @@ Future<bool> dshAppOpenLink(BuildContext context, Uri url) async {
       ],
     ),
   );
-  if (ok != true) return false;
-  await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (ok != true || !context.mounted) return false;
+  await openChatLink(context, url);
   return true;
 }

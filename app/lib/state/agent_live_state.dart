@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'agent_backend_state.dart';
 import 'connection_state.dart';
+import 'mobile_runtime.dart';
 
 /// The agent sessions alive on the active Host. Read without detecting any
 /// agent (detecting one may start it), so it is cheap to ask again; watched
@@ -18,7 +19,22 @@ final agentLiveProvider = FutureProvider.autoDispose<List<AgentLiveSession>>((re
   if (connection == null || !connection.client.canReachAgentBackends) return const [];
   // A turn starting or ending here changes a row.
   ref.watch(agentChatProvider.select((v) => (v.session?.key, v.running)));
-  return (await connection.client.agentBackends(only: const [])).live;
+  final mobile = connection.isLocal && connection.hasDsh ? ref.watch(mobileRuntimeProvider) : null;
+  final live = (await connection.client.agentBackends(only: const [])).live;
+  if (mobile == null) return live;
+  final activity = await mobile.request('activity');
+  if (activity['count'] == null || activity['count'] == 0) return live;
+  return [
+    ...live,
+    AgentLiveSession(
+      key: 'dsh/',
+      backendId: 'dsh',
+      sessionId: '',
+      cwd: '',
+      title: 'DSH',
+      status: activity['busy'] == true ? 'running' : 'idle',
+    ),
+  ];
 });
 
 /// The Host's own limits on sessions; null where it has none to set (an
@@ -61,6 +77,13 @@ Future<String?> endAgentSessions(WidgetRef ref, Iterable<String> keys, {bool all
   final channel = connection.client.openAgentChannel();
   String? failure;
   try {
+    if (keys.contains('dsh/') && connection.isLocal) {
+      try {
+        await ref.read(mobileRuntimeProvider)!.request('stop');
+      } catch (_) {
+        return 'agent-stop-failed';
+      }
+    }
     if (all) {
       try {
         await channel.closeAll();
@@ -70,6 +93,7 @@ Future<String?> endAgentSessions(WidgetRef ref, Iterable<String> keys, {bool all
       }
     }
     for (final key in keys) {
+      if (key == 'dsh/') continue;
       try {
         await channel.close(key);
       } on DshRemoteException catch (error) {

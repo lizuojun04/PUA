@@ -3468,6 +3468,83 @@ class L10nKo extends L10n {
   String get peersWorkLook => '대화방의 작업을 확인했어요';
 
   @override
+  String get mcpSearchTool => '웹 검색';
+
+  @override
+  String get mcpControlTool => '휴대폰 제어';
+
+  @override
+  String get mcpDelegateTool => '에이전트 위임';
+
+  @override
+  String get agentZcodeInstall =>
+      '커뮤니티 패키지 zcode-app-cli 및 zcode-acp-server를 설치할까요? 이 호스트에서 실행되며 선택한 모델과 작업 공간에 접근할 수 있습니다.';
+
+  @override
+  String get agentMcpBrowse => '자주 쓰는 템플릿';
+
+  @override
+  String get agentMcpDownload => '처음 사용할 때 npm으로 다운로드합니다. 저장 후 에이전트를 선택하세요.';
+
+  @override
+  String get agentMcpReasoning => '단계별 추론';
+
+  @override
+  String get agentMcpMemory => '지식 그래프 메모리';
+
+  @override
+  String get officialMcpGrant => '로그인 후 위 MCP 접근 권한에서 다른 Agent를 허용하세요.';
+
+  @override
+  String get officialMcpAccount =>
+      '허용된 Agent는 로그인한 계정을 사용합니다. DSH 플러그인 서비스는 필요할 때 시작됩니다. 플러그인을 끄면 모든 Agent의 접근이 중지됩니다.';
+
+  @override
+  String get agentMcpPluginHint => '열면 DSH 플러그인 서비스가 시작됩니다. 설치를 누르면 해당 커넥터가 다운로드됩니다.';
+
+  @override
+  String get mcpManageAll => '관리';
+
+  @override
+  String get mcpDirectory => 'MCP 추가';
+
+  @override
+  String get mcpManualAdd => '직접 추가';
+
+  @override
+  String get mcpManualHint => '서버 URL 또는 실행 명령 입력';
+
+  @override
+  String get mcpOnlineDirectory => '온라인 목록';
+
+  @override
+  String get mcpDirectoryHint => '이름으로 검색';
+
+  @override
+  String get mcpCommunityNotice => '외부 서비스가 작업 공간을 읽거나 데이터를 받을 수 있습니다. 출처와 인수를 확인하고 저장 후 권한을 부여하세요. 처음 사용할 때 다운로드합니다.';
+
+  @override
+  String get mcpUnavailableHere => '이 환경에서 지원되지 않음';
+
+  @override
+  String get mcpPrevious => '이전';
+
+  @override
+  String get mcpNext => '다음';
+
+  @override
+  String get localMcpHint => '저장 후 에이전트를 선택하세요.';
+
+  @override
+  String get handoffSummary => '요약';
+
+  @override
+  String get handoffTranscript => '전체 대화';
+
+  @override
+  String get agentDelegateHint => '다른 에이전트에 위임합니다. 각 에이전트가 자신의 권한으로 수행합니다.';
+
+  @override
   String get agentSettingsTitle => '에이전트 설정';
 
   @override
@@ -3646,6 +3723,33 @@ class L10nKo extends L10n {
 
   @override
   String get agentApiKeysUnsupported => '이 호스트는 아직 API 키를 지원하지 않아요. 호스트의 DSH Go를 업데이트한 뒤 다시 시도해 주세요.';
+
+  @override
+  String get agentsPrimary => '기본 에이전트';
+
+  @override
+  String get agentsKeepCurrent => '현재 에이전트 사용';
+
+  @override
+  String get agentsPrimaryHint => '사이드바에서 시작하는 새 대화에 적용됩니다. 기존 대화는 원래 에이전트를 유지합니다.';
+
+  @override
+  String get agentMcpAccess => 'MCP 접근 권한';
+
+  @override
+  String get agentMcpHint => '에이전트별로 권한을 설정합니다. 권한은 새 대화부터 적용되며 취소는 즉시 적용됩니다.';
+
+  @override
+  String get agentMcpShared => '서버 프로세스 공유';
+
+  @override
+  String get agentMcpSharedHint => '허용된 에이전트가 연결과 로그인을 공유합니다. 끄면 개별 연결됩니다.';
+
+  @override
+  String get agentMcpUnsupported => '이 구성은 공유할 수 없습니다';
+
+  @override
+  String get agentMcpNone => '할당되지 않음';
 
   @override
   String get agentsTitle => '에이전트';

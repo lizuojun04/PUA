@@ -406,6 +406,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final panel = ref.watch(quickPanelProvider);
     final hasQuickPanel = !sidebar;
     final swipePanel = hasQuickPanel && panel.swipe;
+    ref.listen(quickPanelProvider.select((p) => p.swipe), (_, enabled) {
+      if (!enabled && _quickPanel.value > 0) _quickPanel.value = 0;
+    });
     if (!hasQuickPanel && _quickPanel.value > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _quickPanel.value = 0;

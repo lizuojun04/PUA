@@ -27,7 +27,7 @@
 // prompt at a time, so the hub keeps that queue for it (#hold, #drain) and
 // announces it with the same `pending.changed` events the native queues emit.
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -209,6 +209,7 @@ export class AgentHub {
   #baseCommands = new Map();
   #agyOauthStatus;
   #mcpServers;
+  mcpAccess;
   #mcpKeys = new Map(); // hub key -> the MCP key its reopened sessions keep
   #channels;
   #channelOps = Promise.resolve(); // one channel change at a time: each reads, then writes, several stores
@@ -234,7 +235,7 @@ export class AgentHub {
    * `mcpServers(cwd, key)`: MCP servers a session opened in `cwd` gets (ask_dsh); `key` survives reopening it in this hub.
    * `peers`: its sessions may talk to each other, and to those of these further drivers (peers.js).
    */
-  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, peers, cliEnv, wslScanner } = {}) {
+  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, peers, cliEnv, wslScanner } = {}) {
     // Native phone launchers set these paths; an observer's platform cannot identify this host.
     this.#phone = Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
     // Phone launchers run inside the OS app sandbox, even when parent Node has a non-root UID
@@ -253,9 +254,17 @@ export class AgentHub {
     this.#idleMs = idleMs ?? (this.#phone ? 10 : 30) * 60_000;
     this.#settings = new SessionSettings(dataRoot, { idleMinutes: this.#idleMs / 60_000, maxLive: this.#maxLive });
     this.#sessionModes = new SessionModes(dataRoot);
-    this.#load = load ?? (() => import(VENDOR.href));
+    this.#load = load ?? (async () => {
+      const vendor = await import(VENDOR.href);
+      const presets = [
+        { key: 'kimi', label: 'Kimi Code', command: 'kimi', args: ['acp'] },
+        { key: 'zcode', label: 'ZCode', command: 'zcode-acp', args: ['server'], env: { ZCODE_ACP_MODE: 'guarded' } },
+      ];
+      return { ...vendor, ACP_PRESETS: [...vendor.ACP_PRESETS, ...presets] };
+    });
     this.#gatewayFactory = gatewayFactory ?? (() => import('./gateway.js'));
     this.#mcpServers = mcpServers;
+    this.mcpAccess = mcpAccess;
     if (peers) {
       this.#peers = new Peers([this.#driver(), ...peers], { logger });
       this.#peerDefaults = new PeerDefaults(dataRoot);
@@ -328,8 +337,24 @@ export class AgentHub {
     return target;
   }
 
-  #cliEnvDelta() {
-    return this.#cliEnv.cachedDelta();
+  #privateEnv(backendId, env) {
+    if (!this.mcpAccess?.restrictPeers) return env;
+    // CLI workspaces and session files stay visible. Only the selected
+    // backend's explicit channel may inject model credentials.
+    const tmp = join(this.#dataRoot, 'tmp', channelHomeSlug(backendId));
+    mkdirSync(tmp, { recursive: true, mode: 0o700 });
+    const result = { ...env, TMPDIR: tmp, TMP: tmp, TEMP: tmp };
+    for (const name of new Set([...Object.keys(process.env), ...Object.keys(env)])) {
+      if (/(?:^|_)(?:API_KEY|AUTH_TOKEN|ACCESS_TOKEN|REFRESH_TOKEN|CLIENT_SECRET|CUSTOM_HEADERS)$/.test(name) ||
+          /^(?:OPENAI|ANTHROPIC|GEMINI|DEEPSEEK|CODEX|GOOGLE|CLAUDE)_.*(?:TOKEN|KEY|BASE_URL)$/.test(name)) {
+        result[name] = undefined;
+      }
+    }
+    return result;
+  }
+
+  #cliEnvDelta(backendId) {
+    return this.#privateEnv(backendId, this.#cliEnv.cachedDelta());
   }
 
   #wrapPresetSpec(module, spec) {
@@ -337,17 +362,17 @@ export class AgentHub {
     let wrapped;
     if (spec.key === 'agy') {
       wrapped = attachPresetAcpChannel(spec, {
-        resolveEnv: () => ({ ...this.#cliEnvDelta(), ...this.#resolveAgyEnv(module) }),
+        resolveEnv: () => ({ ...this.#cliEnvDelta(backendId), ...this.#resolveAgyEnv(module) }),
       });
       wrapped = this.#applyCommandOverride(wrapped, backendId, true);
-    } else if (spec.key === 'gemini' || spec.key === 'opencode') {
+    } else if (['gemini', 'opencode', 'kimi', 'zcode'].includes(spec.key)) {
       wrapped = attachPresetAcpChannel(spec, {
-        resolveEnv: () => ({ ...this.#cliEnvDelta(), ...this.#resolveAcpEnv(module, backendId) }),
+        resolveEnv: () => ({ ...this.#cliEnvDelta(backendId), ...this.#resolveAcpEnv(module, backendId) }),
       });
       wrapped = this.#applyCommandOverride(wrapped, backendId, true);
     } else if (spec.key === 'qwen') {
       wrapped = attachPresetAcpChannel(spec, {
-        resolveEnv: () => ({ ...this.#cliEnvDelta(), ...this.#resolveAcpEnv(module, backendId) }),
+        resolveEnv: () => ({ ...this.#cliEnvDelta(backendId), ...this.#resolveAcpEnv(module, backendId) }),
         resolveArgs: baseArgs => {
           if (typeof module.fileChannelTokens !== 'function') return [...baseArgs];
           const ch = this.#getChannels(module).resolveForBackend(backendId)?.channel;
@@ -358,7 +383,7 @@ export class AgentHub {
       wrapped = this.#applyCommandOverride(wrapped, backendId, true);
     } else {
       wrapped = attachPresetAcpChannel(spec, {
-        resolveEnv: () => this.#cliEnvDelta(),
+        resolveEnv: () => this.#cliEnvDelta(backendId),
       });
       wrapped = this.#applyCommandOverride(wrapped, backendId, true);
     }
@@ -369,7 +394,7 @@ export class AgentHub {
   #wrapCustomSpec(module, spec) {
     const backendId = `acp:${spec.key}`;
     const wrapped = this.#applyCommandOverride(
-      attachCustomAcpEnv(spec, () => ({ ...this.#cliEnvDelta(), ...this.#resolveAcpEnv(module, backendId) })),
+      attachCustomAcpEnv(spec, () => ({ ...this.#cliEnvDelta(backendId), ...this.#resolveAcpEnv(module, backendId) })),
       backendId,
       true,
     );
@@ -383,7 +408,7 @@ export class AgentHub {
       useInstalledClaudeSdk(module, this.#dataRoot);
       const customSpecs = await this.#custom.list();
       const dshSpec = this.#dshAgent
-        ? this.#applyCommandOverride(attachPresetAcpChannel(DSH_AGENT, { resolveEnv: () => this.#cliEnvDelta() }), 'acp:dsh', true)
+        ? this.#applyCommandOverride(attachPresetAcpChannel(DSH_AGENT, { resolveEnv: () => this.#cliEnvDelta('acp:dsh') }), 'acp:dsh', true)
         : undefined;
       if (dshSpec) this.#specs.set('acp:dsh', dshSpec);
       const specs = [
@@ -415,7 +440,7 @@ export class AgentHub {
     const isAcp = kindOf(backendId) === 'acp';
     let env;
     if (!isAcp) {
-      const baseEnv = envSnapshot?.env ?? this.#cliEnv.cachedEnv();
+      const baseEnv = this.#privateEnv(backendId, envSnapshot?.env ?? this.#cliEnv.cachedEnv());
       const overrides = {};
       if (overridePath) {
         if (backendId === 'claude') overrides.CLAUDE_CODE_EXECUTABLE = overridePath;
@@ -1311,8 +1336,8 @@ export class AgentHub {
     }
     const cwd = target.kind === 'create' ? target.cwd : target.cwd ?? process.cwd();
     const mcpKey = this.#mcpKeys.get(requestedKey) ?? randomUUID();
-    const own = await this.#mcpServers?.(cwd, mcpKey), lent = await this.#peerServer?.lend();
-    const servers = lent ? [...own ?? [], lent.server] : own;
+    const own = await this.#mcpServers?.(cwd, mcpKey), lent = await this.#peerServer?.lend(this.mcpAccess, backendId);
+    const servers = lent ? [...own ?? [], ...lent.server ? [lent.server] : [], ...lent.servers] : own;
     await this.#cliPaths.all().catch(() => {});
     const envSnapshot = await this.#cliEnv.resolve().catch(() => undefined);
     let session;
@@ -1923,6 +1948,7 @@ export class AgentHub {
     await Promise.all(this.#closing);
     await this.#gateway?.close().catch(() => {});
     await this.#peerServer?.close();
+    await this.mcpAccess?.close();
     await this.#peers?.rooms.dispose();
     for (const uploads of this.#uncleanedUploads) this.#disposeUploads(uploads);
     await Promise.all([...this.#uncleaned].map(staged => staged.dispose()));

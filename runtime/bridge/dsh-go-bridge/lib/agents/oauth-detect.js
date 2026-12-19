@@ -12,6 +12,8 @@ const NATIVE_PROTOCOL = {
   'acp:agy': 'gemini',
   'acp:gemini': 'gemini',
   'acp:qwen': 'openai',
+  'acp:kimi': 'openai',
+  'acp:zcode': 'openai',
 };
 
 /** The native wire protocol a backend speaks before any gateway translation. */

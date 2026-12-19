@@ -1,0 +1,53 @@
+import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/agent_backend_state.dart';
+import 'package:dsh_app/ui/chat/agent/agent_handoff_sheet.dart';
+import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('local primary starts on a cold launch even after a native DSH session', () async {
+    SharedPreferences.setMockInitialValues({'primary_agent.local.local': 'codex'});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(agentBackendChoiceProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(agentBackendChoiceProvider), 'codex');
+    await container.read(agentBackendChoiceProvider.notifier).select('claude');
+    expect(container.read(agentBackendChoiceProvider), 'claude');
+  });
+
+  test('handoff keeps visible messages and tool results in order, omitting private reasoning', () {
+    final longText = '历史段落' * 10000;
+    final items = <ChatItem>[
+      UserChatItem(
+        seq: 1,
+        time: DateTime(2026),
+        text: longText,
+        images: const [],
+        files: const [FileAttachment(name: 'plan.md')],
+      ),
+      const ToolChatItem(
+        callId: '1',
+        name: 'read',
+        arguments: '{}',
+        status: ToolStatus.succeeded,
+        resultParts: [TextPart('tool-result')],
+      ),
+      const AssistantChatItem(id: 'a', text: 'final reply', reasoning: 'private'),
+    ];
+    final full = transcriptHandoff(appL10n, 'Codex', items);
+    expect(full, contains(longText));
+    expect(full, contains('plan.md'));
+    expect(full.indexOf('tool-result'), greaterThan(full.indexOf(longText)));
+    expect(full.indexOf('final reply'), greaterThan(full.indexOf('tool-result')));
+    expect(full, isNot(contains('private')));
+    final summary = chatSummary(items, todos: const [TodoItem('step 1', 'completed'), TodoItem('step 2', 'pending')]);
+    expect(summary.completed, ['step 1', 'final reply']);
+    expect(summary.todo, ['step 2']);
+    expect(agentHandoffText(appL10n, summary, 'Codex').length, lessThan(full.length));
+  });
+}

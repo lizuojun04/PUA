@@ -17,6 +17,7 @@ import 'attachments.dart' show DraftAttachment, withUploadedFiles;
 import 'chat_state.dart' show PendingPrompt, SendMode;
 import 'connection_state.dart';
 import 'hosts_state.dart';
+import 'mobile_runtime.dart';
 import 'sessions_state.dart';
 import 'workspaces_state.dart';
 
@@ -42,7 +43,9 @@ class AgentBackendChoiceController extends Notifier<String?> {
 
   Future<void> _load(String key, int seq) async {
     try {
-      final stored = (await SharedPreferences.getInstance()).getString(key);
+      final prefs = await SharedPreferences.getInstance();
+      final primary = key == keyFor(HostRef.local) ? prefs.getString('primary_agent.local.local') : null;
+      final stored = primary == 'dsh' ? null : primary ?? prefs.getString(key);
       if (ref.mounted && _key == key && _seq == seq && stored != null && stored.isNotEmpty) state = stored;
     } catch (_) {}
   }
@@ -51,6 +54,10 @@ class AgentBackendChoiceController extends Notifier<String?> {
     ++_seq;
     final key = _key;
     state = backendId;
+    if (key == keyFor(HostRef.local)) {
+      final service = ref.read(mobileRuntimeProvider);
+      if (service != null) unawaited(service.focus(backendId));
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       backendId == null ? await prefs.remove(key) : await prefs.setString(key, backendId);
@@ -91,11 +98,25 @@ final agentBackendsProvider = FutureProvider.autoDispose<AgentBackendsSnapshot?>
   return Completer<AgentBackendsSnapshot?>().future;
 }, retry: (_, _) => null);
 
+// The DSH mux may restart while a CLI turn is streaming. Its lifetime
+// cannot own the agent channel or the in-flight prompt.
+final _chatConnectionProvider = Provider<HostConnection?>((ref) {
+  if (ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal)) == true) {
+    final service = ref.watch(mobileRuntimeProvider);
+    if (service != null) {
+      final client = DshClient(service.agents.connect());
+      ref.onDispose(() => unawaited(client.close()));
+      return HostConnection(client: client, isLocal: true, hasDsh: false);
+    }
+  }
+  return ref.watch(activeConnectionProvider).value;
+});
+
 /// The external backend the chat shows, when one is chosen and the Host has it.
 final activeAgentBackendProvider = Provider<String?>((ref) {
   final choice = ref.watch(agentBackendChoiceProvider);
   if (choice == null) return null;
-  final connection = ref.watch(activeConnectionProvider).value;
+  final connection = ref.watch(_chatConnectionProvider);
   return connection?.client.canReachAgentBackends == true ? choice : null;
 });
 
@@ -278,6 +299,7 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   final _transcript = AgentTranscript();
   final _toasts = StreamController<String>.broadcast();
+
   /// Coalescing window for pure streaming deltas, matching [ChatController].
   static const _streamBatchWindow = Duration(milliseconds: 32);
 
@@ -333,7 +355,7 @@ class AgentChatController extends Notifier<AgentChatView> {
   @override
   AgentChatView build() {
     final backend = ref.watch(activeAgentBackendProvider);
-    final connection = ref.watch(activeConnectionProvider).value;
+    final connection = ref.watch(_chatConnectionProvider);
     _host = ref.watch(activeHostProvider);
     _backend = backend ?? '';
     _cache = ref.read(agentTranscriptCacheProvider);
@@ -1314,7 +1336,7 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   Future<List<int>?> image(String id) async {
     final key = state.session?.key;
-    final connection = ref.read(activeConnectionProvider).value;
+    final connection = ref.read(_chatConnectionProvider);
     if (key == null || connection == null) return null;
     try {
       return await connection.client.agentImage(key, id);

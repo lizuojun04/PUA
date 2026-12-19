@@ -8,9 +8,9 @@ import 'package:dsh_client/dsh_client.dart' show DshRemoteException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../links/chat_links.dart';
 import '../../../links/page_links.dart' show openReplyPageLink;
 import '../../../state/artifacts.dart';
 import '../../../state/table_tint_state.dart';
@@ -299,7 +299,7 @@ class MarkdownBody extends StatefulWidget {
     if (openReplyPageLink(context, url)) return;
     final uri = linkToOpen(url);
     if (uri != null) {
-      launchUrl(uri, mode: LaunchMode.externalApplication);
+      unawaited(openChatLink(context, uri));
       return;
     }
     final scope = MarkdownImageScope.maybeOf(context);
@@ -505,6 +505,7 @@ class MarkdownBody extends StatefulWidget {
     return switch (uri.scheme.toLowerCase()) {
       'http' || 'https' when uri.host.isNotEmpty => uri,
       'mailto' => uri,
+      'xhsdiscover' => redNoteWebLink(uri),
       _ => null,
     };
   }

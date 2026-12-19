@@ -411,6 +411,14 @@ export function createAgentCommands(hub, {
       const page = await hub.subagentHistory(str(message.key, 1024) ?? '', agentIdOf(message), windowOf(message.window));
       return fitting(message, page, 'subagent-history-too-large', 'subagent history page');
     },
+    async 'mcp-access'() {
+      if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
+      return hub.mcpAccess.list();
+    },
+    async 'mcp-access-set'(message) {
+      if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
+      return hub.mcpAccess.save(message);
+    },
     async 'mcp-reconnect'(message) {
       await hub.reconnectMcp(str(message.key, 1024) ?? '', serverOf(message));
       return {};

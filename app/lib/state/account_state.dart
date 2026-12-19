@@ -21,6 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/l10n.dart';
 import '../runtime/local_footprint.dart';
 import '../runtime/runtime_bridge.dart';
+import 'mobile_runtime.dart';
 import '../runtime/runtime_state.dart';
 import 'account_api.dart';
 import 'connection_state.dart';
@@ -37,7 +38,7 @@ export 'account_api.dart';
 final accountApiProvider = Provider<AccountApi?>((ref) {
   final conn = ref.watch(localConnectionProvider).value;
   if (conn == null || !conn.isLocal) return null;
-  final origin = loopbackCallbackOrigin(ref.read(localRuntimeProvider).status.baseUrl);
+  final origin = loopbackCallbackOrigin(ref.read(localDshEndpointProvider)?.baseUrl);
   if (origin == null) return null;
   return DshAccountApi(conn.client, callbackOrigin: origin);
 });

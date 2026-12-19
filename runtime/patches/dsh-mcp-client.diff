@@ -1,3 +1,4 @@
+# Share only the active OAuth generation with the mobile connector adapter, missing upstream; official-connectors.test.mjs.
 # Negotiate caller metadata only on the managed stdio phone connection; upstream has no private metadata hook; phone-caller-context.test.mjs.
 # Deliver idempotent run ends through supervised generations, retaining only unacknowledged ends and cancelling on disposal; upstream lacks phone retirement; phone-caller-context.test.mjs.
 # Keep managed phone tools on their own stdio endpoint under execution-host selection; phone-mcp-exec-host.test.mjs.
@@ -86,15 +87,23 @@
  					signal,
  					recovery: {
  						refusal: (error) => refusal(record, error),
-@@ -1624,6 +1635,7 @@
+@@ -1624,6 +1635,15 @@
  			record.wire.assertOpen();
  			serverInstructions = instructions;
  			record.connectedAt = Date.now();
 +			phoneRuns?.flush();
++			if (process.env.DSH_GO_MOBILE_CHILD === "1" && next.grant && oauth?.key === "mcp-client/" + config.serverName) {
++				const live = process[Symbol.for("dsh-go.official.mcp")] ??= new Map();
++				const link = { wire: record.wire, url: config.url, grant: next.grant.id };
++				live.set(config.serverName, link);
++				record.wire.lifetime.signal.addEventListener("abort", () => {
++					if (live.get(config.serverName) === link) live.delete(config.serverName);
++				}, { once: true });
++			}
  			status.update({
  				state: "connected",
  				toolCount: loader?.size ?? disposers.size,
-@@ -1690,6 +1702,7 @@
+@@ -1690,6 +1710,7 @@
  		} },
  		async dispose() {
  			disposed = true;
@@ -102,7 +111,7 @@
  			readiness.resolve({ error: /* @__PURE__ */ new Error("MCP client disposed") });
  			lifetime.abort(/* @__PURE__ */ new Error("MCP client disposed"));
  			stopTimers();
-@@ -1756,6 +1769,7 @@
+@@ -1756,6 +1777,7 @@
  /** Schema of {@link StdioConfig}. */
  const StdioSchema = z.object({
  	transport: z.const("stdio"),

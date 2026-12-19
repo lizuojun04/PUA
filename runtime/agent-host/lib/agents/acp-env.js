@@ -24,6 +24,8 @@ const BUILTIN_SLUGS = {
   'acp:gemini': 'gemini',
   'acp:opencode': 'opencode',
   'acp:qwen': 'qwen',
+  'acp:kimi': 'kimi',
+  'acp:zcode': 'zcode',
 };
 
 /** Deterministic short slug (<16 chars), matching gateway.js's `backendSlugFor`. */
@@ -163,6 +165,11 @@ function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
 
 /** Prepares/refreshes any isolated on-disk config needed by an ACP backend channel binding. */
 export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpoint } = {}) {
+  // ZCode keeps sessions under the same home. Remove only our credential file.
+  if (backendId === 'acp:zcode') {
+    rmSync(join(channelHomeDir(dataRoot, backendId), '.zcode', 'v2', 'provider_config.json'), { force: true });
+    return;
+  }
   if (!channel) {
     if (backendId === 'acp:gemini' || backendId === 'acp:opencode') cleanChannelHome(dataRoot, backendId);
     return;
@@ -230,6 +237,29 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
       OPENCODE_CONFIG: configFile,
       DSH_GO_OPENCODE_API_KEY: effectiveKey,
     };
+  }
+
+  if (backendId === 'acp:kimi' || backendId === 'acp:zcode') {
+    const baseUrl = isGateway ? gatewayEndpoint.v1Url : channel.endpoints.openai;
+    if (!primaryModel || !baseUrl) return {};
+    if (backendId === 'acp:kimi') {
+      return { ...extra, KIMI_MODEL_PROVIDER_TYPE: 'openai', KIMI_MODEL_NAME: primaryModel,
+        KIMI_MODEL_BASE_URL: baseUrl, KIMI_MODEL_API_KEY: effectiveKey };
+    }
+    const home = join(channelHomeDir(dataRoot, backendId), '.zcode');
+    const providerId = 'dsh-go';
+    const config = {
+      group: 'standard-personal',
+      access: { type: 'api-key', apiKey: effectiveKey },
+      api: { type: 'openai-chat-completions', baseUrl },
+      personalModelIds: [...new Set([primaryModel, ...channel.models])],
+    };
+    writeJson(join(home, 'v2', 'provider_config.json'), { schemaVersion: 1, config: {
+      providerConfigRules: { providerRules: [{ providerId, providerName: channel.name, config }] },
+      modelConfigRules: { providerModelRules: [], manualProviderModelRules: [] },
+      defaultModelSelection: { providerId, modelId: primaryModel },
+    } });
+    return { ...extra, ZCODE_HOME: home };
   }
 
   if (backendId === 'acp:qwen') {

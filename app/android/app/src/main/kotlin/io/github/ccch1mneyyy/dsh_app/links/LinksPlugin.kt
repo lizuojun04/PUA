@@ -58,6 +58,32 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "openRedNote" -> {
+                val web = Uri.parse(call.argument<String>("url").orEmpty())
+                val note = call.argument<String>("note")
+                val host = web.host.orEmpty().lowercase()
+                if (web.scheme !in listOf("http", "https") ||
+                    listOf("xiaohongshu.com", "rednote.com", "xhslink.com").none { host == it || host.endsWith(".$it") }) {
+                    result.success(false)
+                    return
+                }
+                val deep = note?.takeIf { it.matches(Regex("[a-fA-F0-9]{24}")) }?.let {
+                    Uri.Builder().scheme("xhsdiscover").authority("item").appendPath(it)
+                        .encodedQuery(web.encodedQuery).build()
+                }
+                result.success(listOfNotNull(deep, web).any { uri ->
+                    val intent = Intent(Intent.ACTION_VIEW, uri).setPackage("com.xingin.xhs")
+                        .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
+                        context.startActivity(intent)
+                        true
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        false
+                    } catch (_: SecurityException) {
+                        false
+                    }
+                })
+            }
             "ready" -> {
                 ready = true
                 val held = ArrayList(pending)

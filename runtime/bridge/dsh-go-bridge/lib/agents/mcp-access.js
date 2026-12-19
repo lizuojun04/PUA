@@ -1,0 +1,191 @@
+// The Host keeps credentials and owns connections. Only an explicit, current
+// grant can lend tools to a session. Native DSH uses its existing switch.
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { AgentError } from './errors.js';
+
+const fail = (code, text) => new AgentError('mcp-' + code, text);
+const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const strings = map => Object.values(map ?? {}).every(value => typeof value === 'string' && !value.includes('${'));
+const namePattern = /^[A-Za-z0-9_-]{1,32}$/;
+
+export function supported(config) {
+  if (config.oauth || config.credential || !strings(config.env) || !strings(config.headers)) return false;
+  if (config.transport === 'stdio') {
+    return !!config.command && strings([config.command, config.cwd ?? '', ...(config.args ?? [])]);
+  }
+  return config.transport === 'streamable-http' && strings([config.url]) && /^https?:\/\//.test(config.url);
+}
+
+export function mcpEntries(ctx) {
+  const entries = new Map();
+  const add = (name, source, config, dsh) => {
+    if (!namePattern.test(name) || ['peers', 'ask_dsh'].includes(name)) return;
+    if (entries.has(name)) {
+      entries.get(name).available = false;
+      return;
+    }
+    const { enabled, ...settings } = config;
+    entries.set(name, { name, source, dsh, settings, available: supported(settings),
+      revision: fingerprint([source, settings]) });
+  };
+  const hosted = ctx.get('mcpManager')?.config.servers.get() ?? {};
+  for (const [name, config] of Object.entries(hosted)) add(name, 'host', config, config.enabled !== false);
+  for (const { entry } of ctx.get('configEditor')?.configuration() ?? []) {
+    const { name, id, config } = entry.options;
+    if (name === '@deepseek-ai/dsh-mcp-manager/server' && typeof config?.serverName === 'string') {
+      add(config.serverName, id, config, !entry.disabled);
+    }
+  }
+  return entries;
+}
+
+export async function connectMcp(anchor, settings) {
+  // Load the same pinned SDK as the installed DSH engine, only on first use.
+  const require = createRequire(anchor);
+  const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
+  const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
+  const client = new Client({ name: 'dsh-go-agents', version: '1.0' });
+  const transport = settings.transport === 'stdio'
+    ? new StdioClientTransport({ command: settings.command, args: settings.args ?? [], cwd: settings.cwd || undefined,
+        env: settings.env ?? {}, stderr: 'ignore' })
+    : new StreamableHTTPClientTransport(new URL(settings.url), { requestInit: { headers: settings.headers } });
+  try {
+    await client.connect(transport, { timeout: settings.startupTimeoutMs ?? 30000 });
+    return client;
+  } catch (error) {
+    await client.close().catch(() => {});
+    throw error;
+  }
+}
+
+export class McpAccess {
+  #dir; #file; #read; #connect; #tail = Promise.resolve();
+  #clients = new Map();
+  #grants;
+  constructor(dir, read, connect) {
+    this.#dir = dir;
+    this.#file = join(dir, 'mcp-access.json');
+    this.#read = read;
+    this.#connect = connect;
+  }
+
+  async #load() {
+    if (this.#grants) return;
+    let grants;
+    try { grants = JSON.parse(await readFile(this.#file, 'utf8')); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw fail('read', 'Cannot read MCP access settings');
+      grants = [];
+    }
+    this.#grants ??= new Map(grants);
+  }
+
+  #policy(row) {
+    const grant = this.#grants.get(row.name);
+    return row.available && grant?.revision === row.revision ? grant : { agents: [], shared: false };
+  }
+
+  async list() {
+    await this.#load();
+    return { servers: [...(await this.#read()).values()].map(row => {
+      const { name, source, dsh, revision, available } = row;
+      const { agents, shared } = this.#policy(row);
+      return { name, source, dsh, revision, available, agents, shared, version: fingerprint([revision, agents, shared]) };
+    }) };
+  }
+
+  save({ name, version, agents, shared }) {
+    const save = this.#tail.then(async () => {
+      const row = (await this.list()).servers.find(item => item.name === name);
+      if (!row?.available || row.version !== version) throw fail('conflict', 'Reload the MCP server before saving');
+      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && (id !== 'dsh' || (this.restrictPeers && ['mobile','builtin'].includes(row.source)))) ||
+          typeof shared !== 'boolean') throw fail('invalid', 'Invalid MCP access settings');
+      if (row.source === 'official' && shared) throw fail('invalid', 'Official connectors own their connection');
+      const next = new Map(this.#grants);
+      if (agents.length) next.set(name, { revision: row.revision, agents: [...new Set(agents)], shared });
+      else next.delete(name);
+      await mkdir(this.#dir, { recursive: true, mode: 0o700 });
+      const tmp = this.#file + '.' + randomUUID();
+      await writeFile(tmp, JSON.stringify([...next]), { mode: 0o600, flag: 'wx' });
+      await rename(tmp, this.#file);
+      this.#grants = next;
+      await this.#release(slot => slot.name === name);
+      return this.list();
+    });
+    this.#tail = save.catch(() => {});
+    return this.onChange ? save.then(async result => {
+      if (result.servers.find(row => row.name === name)?.source !== 'official') await this.onChange();
+      return result;
+    }) : save;
+  }
+
+  async lend(backend, lifetime) {
+    await this.#load();
+    const id = randomUUID();
+    const allowed = new Map();
+    if (this.#grants.size) {
+      for (const row of (await this.#read()).values()) {
+        if (this.#policy(row).agents.includes(backend)) allowed.set(row.name, row.revision);
+      }
+    }
+    const servers = [...allowed.keys()];
+    if (servers.length) lifetime.addEventListener('abort', () => {
+      void this.#release(slot => slot.owner === id);
+    }, { once: true });
+    return { servers, permits: async name => {
+      const row = (await this.#read()).get(name);
+      return !lifetime.aborted && row && allowed.get(name) === row.revision && this.#policy(row).agents.includes(backend);
+    }, request: async (name, method, params, signal) => {
+      const row = (await this.#read()).get(name);
+      if (lifetime.aborted || !row || allowed.get(name) !== row.revision || !this.#policy(row).agents.includes(backend)) {
+        throw fail('denied', 'MCP access revoked');
+      }
+      const owner = this.#policy(row).shared ? 'shared' : id;
+      const key = owner + '/' + name;
+      let slot = this.#clients.get(key);
+      if (!slot) {
+        slot = { name, owner, busy: 0, client: this.#connect(row.settings, row.source) };
+        this.#clients.set(key, slot);
+      }
+      clearTimeout(slot.timer);
+      slot.busy++;
+      try {
+        const client = await slot.client;
+        slot.ready = true;
+        signal.throwIfAborted();
+        if (this.#clients.get(key) !== slot) throw fail('denied', 'MCP access changed');
+        if (method === 'tools/list') return await client.listTools({ cursor: params?.cursor }, { signal });
+        if (method === 'tools/call') return await client.callTool({ name: params.name, arguments: params.arguments ?? {} },
+          { signal, timeout: row.settings.toolCallTimeoutMs ?? 60000 });
+        throw fail('unsupported', 'Unknown MCP operation');
+      } catch (error) {
+        if (!signal.aborted && this.#clients.get(key) === slot && !slot.ready) {
+          this.#clients.delete(key);
+          await slot.client.then(c => c.close()).catch(() => {});
+        }
+        throw error;
+      } finally {
+        if (!--slot.busy && this.#clients.get(key) === slot) {
+          slot.timer = setTimeout(() => void this.#release(s => s === slot), 5 * 60000);
+          slot.timer.unref();
+        }
+      }
+    } };
+  }
+
+  async #release(match) {
+    const closing = [];
+    for (const [key, slot] of this.#clients) {
+      if (!match(slot)) continue;
+      this.#clients.delete(key);
+      clearTimeout(slot.timer);
+      closing.push(slot.client.then(c => c.close()).catch(() => {}));
+    }
+    await Promise.all(closing);
+  }
+
+  close() { return this.#release(() => true); }
+}

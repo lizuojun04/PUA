@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/plugins_state.dart';
+import '../../state/connection_state.dart';
+import '../../state/mobile_runtime.dart';
 import '../common/brief_notice.dart';
 import '../common/fade_in.dart';
 import '../common/list_page_row.dart';
@@ -68,7 +70,8 @@ bool isOfficialConnectorPackage(String? name) => OfficialConnector.values.any((c
 /// Nothing on a Host whose DSH has no Connectors bundle, which is every DSH
 /// before 0.3.
 class OfficialConnectorsCard extends ConsumerStatefulWidget {
-  const OfficialConnectorsCard({super.key});
+  const OfficialConnectorsCard({super.key, this.mobile});
+  final MobileRuntime? mobile;
 
   @override
   ConsumerState<OfficialConnectorsCard> createState() => _OfficialConnectorsCardState();
@@ -122,21 +125,74 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
     }
   }
 
+  OfficialConnector? _starting;
+
+  Future<void> _activate(MobileRuntime mobile, OfficialConnector connector) async {
+    setState(() => _starting = connector);
+    try {
+      await mobile.request('start');
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showBriefNotice(context.l10n.connectorsFailed);
+    } finally {
+      if (mounted) setState(() => _starting = null);
+    }
+  }
+
+  Widget _catalog(MobileRuntime mobile) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: ListPageCard(
+        title: "${l10n.connectorsOfficial} · DSH",
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Text(l10n.agentMcpPluginHint, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          for (final connector in OfficialConnector.values)
+            ListPageRow(
+              key: ValueKey('connector-${connector.id}'),
+              leading: ConnectorMark(asset: connector.mark),
+              leadingWidth: 40,
+              title: connector.title(l10n),
+              subtitle: connector.blurb(l10n),
+              subtitleMaxLines: 2,
+              trailing: _starting == connector
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(l10n.commonOpen, style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+              onTap: _starting == null ? () => _activate(mobile, connector) : null,
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final mobile = widget.mobile;
+    if (mobile != null && ref.watch(activeConnectionProvider).value?.hasDsh != true) {
+      return _catalog(mobile);
+    }
     final host = ref.watch(pluginHostProvider);
     final bundles = ref.watch(installedPluginsProvider).value;
     // DSH publishes the connectors at its own version: the Connectors bundle's.
     final version = bundles?.where((b) => b.name == connectorsBundle).firstOrNull?.version;
-    if (host == null || bundles == null || version == null) return const SizedBox.shrink();
+    if (host == null || bundles == null || version == null) {
+      return mobile == null ? const SizedBox.shrink() : _catalog(mobile);
+    }
     final installs = ref.watch(pluginInstallsProvider);
     final accounts = ref.watch(connectorAccountsProvider).value ?? const <ConnectorAccount>[];
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: ListPageCard(
-        title: l10n.connectorsOfficial,
+        title: mobile == null ? l10n.connectorsOfficial : "${l10n.connectorsOfficial} · DSH",
         children: [
+          if (mobile != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Text(l10n.officialMcpGrant, style: Theme.of(context).textTheme.bodySmall),
+            ),
           ...FadeInList.wrap([
             for (final connector in OfficialConnector.values)
               _row(
@@ -199,7 +255,7 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
     final phase = account?.display['phase'];
     return ListPageRow(
       key: ValueKey('connector-${connector.id}'),
-      leading: _Mark(asset: connector.mark),
+      leading: ConnectorMark(asset: connector.mark),
       leadingWidth: 40,
       title: title,
       subtitle: status.isEmpty ? connector.blurb(l10n) : status,
@@ -216,8 +272,8 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
 
 /// A connector's mark on a white tile, so black marks (Notion, Linear) keep
 /// their contrast on a dark page.
-class _Mark extends StatelessWidget {
-  const _Mark({required this.asset});
+class ConnectorMark extends StatelessWidget {
+  const ConnectorMark({super.key, required this.asset});
 
   final String asset;
 

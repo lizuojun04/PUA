@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
+import '../../state/primary_agent.dart';
 import '../../state/connection_state.dart';
 import '../bots/bot_sheets.dart' show confirmDelete;
 import '../chat/agent/agent_mark.dart';
@@ -142,6 +143,9 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
     }
     Feel.thud();
     if (!mounted) return;
+    if (ref.read(primaryAgentProvider).value == agent.id) {
+      unawaited(ref.read(primaryAgentProvider.notifier).select(null));
+    }
     // The chat should not stay on an agent that is gone.
     if (ref.read(agentBackendChoiceProvider) == agent.id) {
       unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));

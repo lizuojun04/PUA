@@ -77,6 +77,7 @@ dsh-agent-instructions.diff
 cordis-plugin-loader.diff
 dsh-tools.diff
 dsh-mcp-client.diff
+dsh-cli-account.diff
 dsh-api-remotes.diff
 dsh-api-settings-controller.diff
 rrule.diff

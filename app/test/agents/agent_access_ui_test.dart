@@ -1,0 +1,239 @@
+import 'package:dsh_app/state/agent_backend_state.dart';
+import 'package:dsh_client/dsh_client.dart';
+import 'package:dsh_app/state/agent_known_state.dart';
+import 'package:dsh_app/state/agent_mcp_access.dart';
+import 'package:dsh_app/state/primary_agent.dart';
+import 'package:dsh_app/ui/plugins/mcp/agent_mcp_access_card.dart';
+import 'package:dsh_app/ui/remote/primary_agent_row.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../chat/support/harness.dart';
+import '../plugins/support/fake_plugin_host.dart';
+
+const _agents = [KnownAgent(id: 'codex', label: 'Codex'), KnownAgent(id: 'acp:agy', label: 'Antigravity')];
+
+class _Known extends KnownAgents {
+  @override
+  List<KnownAgent> build() => _agents;
+}
+
+class _Chat extends AgentChatController {
+  final List<String> created = [];
+  @override
+  AgentChatView build() => AgentChatView(backendId: ref.watch(activeAgentBackendProvider) ?? '');
+  @override
+  Future<void> newChat() async => created.add(state.backendId);
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('new chat selects the primary engine before resetting the conversation', (tester) async {
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    final chat = _Chat();
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: Consumer(
+            builder: (_, ref, _) {
+              ref.watch(primaryAgentProvider);
+              return TextButton(onPressed: () => startPrimaryChat(ref), child: const Text('Start'));
+            },
+          ),
+        ),
+        overrides: [
+          ...pluginOverrides(fakeHost(client)),
+          knownAgentsProvider.overrideWith(_Known.new),
+          agentChatProvider.overrideWith(() => chat),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    final container = ProviderScope.containerOf(tester.element(find.text('Start')));
+    await container.read(primaryAgentProvider.notifier).select('codex');
+    await tester.tap(find.text('Start'));
+    await pumpFrames(tester);
+    expect(chat.created, ['codex']);
+    expect(container.read(activeAgentBackendProvider), 'codex');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('grants send only server identity, version, selected backends and connection choice', () async {
+    final carrier = FakePluginCarrier();
+    final client = DshClient.withCarrier(carrier);
+    addTearDown(client.close);
+    carrier.handlers['agentBackends/call'] = (args) => {
+      'ok': true,
+      'result': {'servers': []},
+    };
+    final row = AgentMcpAccess.fromJson({'name': 'notes', 'source': 'host', 'version': 'v', 'agents': []});
+    await saveAgentMcpAccess(client, row, {'codex', 'claude'}, true);
+    expect(carrier.argsOf('agentBackends/call').single['request'], {
+      'op': 'mcp-access-set',
+      'name': 'notes',
+      'version': 'v',
+      'agents': ['claude', 'codex'],
+      'shared': true,
+    });
+  });
+
+  testWidgets('a pinned primary survives remount and can be cleared', (tester) async {
+    usePhoneView(tester);
+    Future<void> show() async {
+      await tester.pumpWidget(
+        testApp(
+          Scaffold(
+            body: PrimaryAgentRow(
+              options: resolveAgentEngineOptions(known: _agents, dshLabel: 'DSH', hasNativeDsh: true),
+            ),
+          ),
+          brightness: Brightness.dark,
+        ),
+      );
+      await pumpFrames(tester);
+    }
+
+    await show();
+    await tester.tap(find.text('默认主代理'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Codex'));
+    await pumpFrames(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await show();
+    expect(find.text('Codex'), findsOneWidget);
+    await tester.tap(find.text('默认主代理'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('沿用当前 Agent'));
+    await pumpFrames(tester);
+    expect(
+      ProviderScope.containerOf(tester.element(find.byType(PrimaryAgentRow))).read(primaryAgentProvider).value,
+      isNull,
+    );
+  });
+
+  testWidgets('a connected official account offers per-agent grants without a second login or process switch', (
+    tester,
+  ) async {
+    usePhoneView(tester);
+    final carrier = FakePluginCarrier();
+    final client = DshClient.withCarrier(carrier);
+    addTearDown(client.close);
+    carrier.handlers['agentBackends/call'] = (args) => {
+      'ok': true,
+      'result': {'servers': []},
+    };
+    final row = AgentMcpAccess.fromJson({
+      'name': 'official_notion',
+      'source': 'official',
+      'version': 'v1',
+      'dsh': true,
+      'agents': ['codex'],
+      'available': true,
+    });
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(body: SafeArea(child: AgentMcpAccessCard())),
+        brightness: Brightness.dark,
+        overrides: [
+          ...pluginOverrides(fakeHost(client)),
+          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          knownAgentsProvider.overrideWith(_Known.new),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.text('DSH · Codex'), findsOneWidget);
+    await tester.tap(find.text('Notion · 官方连接器'));
+    await pumpFrames(tester);
+    expect(find.text('共享服务进程'), findsNothing);
+    expect(find.textContaining('当前登录的账号'), findsOneWidget);
+    expect(find.text('Codex'), findsOneWidget);
+    expect(find.text('Antigravity'), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(2));
+    await tester.tap(find.byType(Switch).last);
+    await pumpFrames(tester);
+    expect(row.agents, {'codex'});
+    await tester.tap(find.text('保存'));
+    await pumpFrames(tester);
+    expect(carrier.argsOf('agentBackends/call').single['request'], {
+      'op': 'mcp-access-set',
+      'name': 'official_notion',
+      'version': 'v1',
+      'agents': ['acp:agy', 'codex'],
+      'shared': false,
+    });
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('MCP access sheet shows the explicit audience and isolates edits until save', (tester) async {
+    usePhoneView(tester);
+    final row = AgentMcpAccess.fromJson({
+      'name': 'rednote',
+      'source': 'host',
+      'version': 'v1',
+      'dsh': false,
+      'agents': ['codex'],
+      'available': true,
+    });
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(body: SafeArea(child: AgentMcpAccessCard())),
+        brightness: Brightness.dark,
+        overrides: [
+          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          knownAgentsProvider.overrideWith(_Known.new),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.text('Codex'), findsOneWidget);
+    await tester.tap(find.text('rednote'));
+    await pumpFrames(tester);
+    expect(find.text('Antigravity'), findsOneWidget);
+    expect(find.text('共享服务进程'), findsOneWidget);
+    await tester.tap(find.byType(Switch).at(1));
+    await pumpFrames(tester);
+    expect(row.agents, {'codex'});
+    await tester.binding.handlePopRoute();
+    await pumpFrames(tester);
+    expect(find.text('Codex'), findsOneWidget);
+  });
+
+  for (final tool in {'peers': '跨 Agent 委托', 'phone': '手机操控', 'web_search': '联网搜索'}.entries) {
+    testWidgets('every installed engine can opt in to ${tool.key}', (tester) async {
+      usePhoneView(tester);
+      final server = AgentMcpAccess.fromJson({
+        'source': 'builtin',
+        'name': tool.key,
+        'version': 'v1',
+        'agents': [],
+        'available': true,
+      });
+      await tester.pumpWidget(
+        testApp(
+          const Scaffold(body: AgentMcpAccessCard()),
+          overrides: [
+            agentMcpAccessProvider.overrideWith((ref) async => [server]),
+            knownAgentsProvider.overrideWith(_Known.new),
+          ],
+        ),
+      );
+      await pumpFrames(tester);
+      await tester.tap(find.text(tool.value));
+      await pumpFrames(tester);
+      for (final label in ['Codex', 'DSH', 'Antigravity']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.byType(Switch), findsNWidgets(3));
+      for (final toggle in tester.widgetList<Switch>(find.byType(Switch))) {
+        expect(toggle.value, isFalse);
+        expect(toggle.onChanged, isNotNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+}

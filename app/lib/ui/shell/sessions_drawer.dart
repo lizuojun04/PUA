@@ -23,6 +23,7 @@ import '../../state/bots_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
+import '../../state/primary_agent.dart';
 import '../../state/drawer_view_state.dart';
 import '../../state/session_attention_state.dart';
 import '../../state/session_deletion_state.dart';
@@ -124,12 +125,9 @@ class SessionsDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(primaryAgentProvider);
     void newChat() {
-      if (ref.read(activeAgentBackendProvider) != null) {
-        unawaited(ref.read(agentChatProvider.notifier).newChat());
-      } else {
-        ref.read(currentSessionProvider.notifier).select(null);
-      }
+      startPrimaryChat(ref);
       onClose();
     }
 

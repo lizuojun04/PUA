@@ -15,6 +15,8 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart' show activeConnectionProvider;
 import '../../state/custom_mcp_state.dart';
+import '../../state/mobile_runtime.dart';
+import '../../state/agent_mcp_access.dart';
 import '../../state/mcp_host_servers_state.dart';
 import '../../state/plugins_state.dart' show installedPluginsProvider;
 import '../common/brief_notice.dart';
@@ -26,6 +28,9 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'connector_accounts.dart';
+import 'mcp/agent_mcp_access_card.dart';
+import 'mcp/mcp_directory.dart';
+import '../common/segmented_pill.dart';
 import 'mcp/custom_mcp_errors.dart';
 import 'mcp/mcp_host_server_form_page.dart';
 import 'mcp/mcp_import_sheet.dart';
@@ -82,6 +87,7 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
 
   /// Switching the Connectors bundle on before a first change.
   bool _enabling = false;
+  bool _adding = false;
 
   DshClient? get _client => ref.read(activeConnectionProvider).value?.client;
 
@@ -168,6 +174,60 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final connection = ref.watch(activeConnectionProvider).value;
+    final mobile = connection?.isLocal == true ? ref.watch(mobileRuntimeProvider) : null;
+    List<Widget> addActions() {
+      final manageable = ref.watch(customMcpManageableProvider);
+      final hosted = ref.watch(mcpHostServersProvider);
+      final hostWritable = ref.watch(mcpHostWritableProvider);
+      return [
+        if (manageable) ...[
+          ListPageRow(
+            icon: AppIcons.add,
+            title: l10n.mcpAddTitle,
+            trailing: _enabling ? const _Spinner() : null,
+            onTap: _enabling ? null : _add,
+          ),
+          ListPageRow(icon: AppIcons.download, title: l10n.mcpImport, onTap: _enabling ? null : _import),
+        ],
+        if (hosted != null && hostWritable)
+          ListPageRow(
+            icon: AppIcons.configure,
+            title: l10n.mcpHostAdd,
+            subtitle: l10n.mcpHostAddHint,
+            onTap: () => openMcpHostServerForm(context),
+          ),
+      ];
+    }
+
+    final tabs = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      child: SegmentedPill<bool>(
+        segments: [PillSegment(false, l10n.mcpManageAll), PillSegment(true, l10n.mcpDirectory)],
+        selected: _adding,
+        onChanged: (adding) => setState(() => _adding = adding),
+      ),
+    );
+    if (mobile != null && _adding) {
+      return AppPage(
+        title: l10n.connectorsTitle,
+        slivers: [
+          SliverToBoxAdapter(child: tabs),
+          McpDirectory(mobile: mobile, hostActions: connection?.hasDsh == true ? addActions() : const []),
+        ],
+      );
+    }
+    final discovery = [
+      if (mobile != null) tabs,
+      const AgentMcpAccessCard(),
+      if (mobile != null) OfficialConnectorsCard(mobile: mobile),
+    ];
+    if (connection?.hasDsh == false && connection?.isLocal == true) {
+      return AppPage.list(title: l10n.connectorsTitle, children: discovery);
+    }
+    if (mobile != null) {
+      ref.listen(connectorAccountsProvider, (_, _) => ref.invalidate(agentMcpAccessProvider));
+    }
     final accounts = ref.watch(connectorAccountsProvider);
     final servers = ref.watch(mcpServersProvider);
     final custom = ref.watch(customMcpServersProvider).value;
@@ -188,8 +248,9 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     final empty = accountList.isEmpty && serverList.isEmpty && rows.isEmpty && hostedList.isEmpty;
     return AppPage.list(
       title: l10n.connectorsTitle,
-      subtitle: Text(l10n.connectorsHint),
+      subtitle: mobile == null ? Text(l10n.connectorsHint) : null,
       children: [
+        if (mobile != null) ...discovery,
         if (empty && (accounts.hasError || servers.hasError))
           EmptyView(
             icon: AppIcons.plugin,
@@ -220,9 +281,12 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
             gap: 24,
             onOpen: _openPlugin,
           ),
-          if (rows.isNotEmpty || others.isNotEmpty || manageable || hostedList.isNotEmpty || hostWritable) ...[
+          if (rows.isNotEmpty || others.isNotEmpty || hostedList.isNotEmpty ||
+              (mobile == null && (manageable || hostWritable))) ...[
+            if (mobile == null && (connection?.isLocal == true || rows.isNotEmpty || hostedList.isNotEmpty))
+              const AgentMcpAccessCard(),
             ListPageCard(
-              title: l10n.connectorsServers,
+              title: mobile == null ? l10n.connectorsServers : '${l10n.connectorsServers} · DSH',
               children: [
                 ...FadeInList.wrap([
                   for (final row in rows)
@@ -251,27 +315,12 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
                       onEdit: manageable && custom == null ? () => _editRunning(server) : null,
                     ),
                 ]),
-                if (manageable) ...[
-                  ListPageRow(
-                    icon: AppIcons.add,
-                    title: l10n.mcpAddTitle,
-                    trailing: _enabling ? const _Spinner() : null,
-                    onTap: _enabling ? null : _add,
-                  ),
-                  ListPageRow(icon: AppIcons.download, title: l10n.mcpImport, onTap: _enabling ? null : _import),
-                ],
-                if (hosted != null && hostWritable)
-                  ListPageRow(
-                    icon: AppIcons.configure,
-                    title: l10n.mcpHostAdd,
-                    subtitle: l10n.mcpHostAddHint,
-                    onTap: () => openMcpHostServerForm(context),
-                  ),
+                if (mobile == null) ...addActions(),
               ],
             ),
             const SizedBox(height: 24),
           ],
-          const OfficialConnectorsCard(),
+          if (mobile == null) const OfficialConnectorsCard(),
           const SizedBox(height: 8),
         ],
       ],

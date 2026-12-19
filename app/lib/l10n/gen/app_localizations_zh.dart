@@ -3468,6 +3468,81 @@ class L10nZh extends L10n {
   String get peersWorkLook => '看看群里的任务';
 
   @override
+  String get mcpSearchTool => '联网搜索';
+
+  @override
+  String get mcpControlTool => '手机操控';
+
+  @override
+  String get mcpDelegateTool => '跨 Agent 委托';
+
+  @override
+  String get agentZcodeInstall => '将安装社区维护的 ZCode 客户端 zcode-app-cli 和适配器 zcode-acp-server。它们将在本机运行，可访问你授权的模型和工作区。';
+
+  @override
+  String get agentMcpBrowse => '常用模板';
+
+  @override
+  String get agentMcpDownload => '首次使用时通过 npm 下载。保存后选择可使用它的 Agent。';
+
+  @override
+  String get agentMcpReasoning => '分步推理';
+
+  @override
+  String get agentMcpMemory => '知识图谱记忆';
+
+  @override
+  String get officialMcpGrant => '登录后，可在上方「MCP 访问权限」中授权其他 Agent。';
+
+  @override
+  String get officialMcpAccount => '授权的 Agent 将使用此连接器当前登录的账号。调用时会按需启动 DSH 插件服务。停用插件将同时停用所有 Agent 的访问。';
+
+  @override
+  String get agentMcpPluginHint => '打开会启动 DSH 插件服务。点「安装」才会下载对应的连接器。';
+
+  @override
+  String get mcpManageAll => '管理';
+
+  @override
+  String get mcpDirectory => '添加 MCP';
+
+  @override
+  String get mcpManualAdd => '手动添加';
+
+  @override
+  String get mcpManualHint => '输入服务地址或启动命令';
+
+  @override
+  String get mcpOnlineDirectory => '在线目录';
+
+  @override
+  String get mcpDirectoryHint => '搜索名称，例如小红书、GitHub';
+
+  @override
+  String get mcpCommunityNotice => '第三方服务可能读取工作区或接收数据。请核对来源和参数。保存后需单独授权，首次使用时下载本地包。';
+
+  @override
+  String get mcpUnavailableHere => '当前环境不支持这种配置';
+
+  @override
+  String get mcpPrevious => '上一页';
+
+  @override
+  String get mcpNext => '下一页';
+
+  @override
+  String get localMcpHint => '保存后，选择允许使用此工具的 Agent。';
+
+  @override
+  String get handoffSummary => '会话摘要';
+
+  @override
+  String get handoffTranscript => '完整对话';
+
+  @override
+  String get agentDelegateHint => '允许发起跨 Agent 委托。接收方按自己的权限执行。';
+
+  @override
   String get agentSettingsTitle => 'Agent 设置';
 
   @override
@@ -3646,6 +3721,33 @@ class L10nZh extends L10n {
 
   @override
   String get agentApiKeysUnsupported => '这台主机还不支持 API Key，更新主机上的 DSH Go 后再试';
+
+  @override
+  String get agentsPrimary => '默认主代理';
+
+  @override
+  String get agentsKeepCurrent => '沿用当前 Agent';
+
+  @override
+  String get agentsPrimaryHint => '从会话列表新建对话时使用。打开历史对话会保留原来的 Agent。';
+
+  @override
+  String get agentMcpAccess => 'MCP 访问权限';
+
+  @override
+  String get agentMcpHint => '每个 Agent 单独授权。新增权限在新会话生效，撤销立即生效。';
+
+  @override
+  String get agentMcpShared => '共享服务进程';
+
+  @override
+  String get agentMcpSharedHint => '已授权的 Agent 共用连接和登录状态。关闭时各自连接。';
+
+  @override
+  String get agentMcpUnsupported => '此配置暂不支持共享';
+
+  @override
+  String get agentMcpNone => '未分配';
 
   @override
   String get agentsTitle => 'Agent';

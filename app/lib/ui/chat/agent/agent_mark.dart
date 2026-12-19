@@ -21,6 +21,8 @@ import '../empty_actions.dart' show quietCardRim, quietChipFill;
     'acp:qwen' => 'qwen',
     'acp:opencode' => 'opencode',
     'acp:pi' => 'pi',
+    'acp:kimi' => 'kimi',
+    'acp:zcode' => 'zcode',
     _ when label.trim().toLowerCase() == 'goose' => 'goose',
     _ => null,
   };

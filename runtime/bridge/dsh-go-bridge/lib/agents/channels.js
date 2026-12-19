@@ -23,11 +23,11 @@ import {
 import { syncAcpChannelFiles } from './acp-env.js';
 
 const ONE_ROUTE_NATIVE = ['claude', 'codex', 'acp:agy'];
-const ACP_BOUND_BUILTIN = ['acp:gemini', 'acp:opencode', 'acp:qwen'];
+const ACP_BOUND_BUILTIN = ['acp:gemini', 'acp:opencode', 'acp:qwen', 'acp:kimi', 'acp:zcode'];
 export const CHANNEL_TARGETS = [...ONE_ROUTE_NATIVE, 'acp:pi', ...ACP_BOUND_BUILTIN];
 
 // Native direct protocol each single-protocol agent speaks without the gateway.
-const ROUTE = { claude: 'anthropic', codex: 'responses', 'acp:agy': 'gemini', 'acp:gemini': 'gemini', 'acp:qwen': 'openai' };
+const ROUTE = { claude: 'anthropic', codex: 'responses', 'acp:agy': 'gemini', 'acp:gemini': 'gemini', 'acp:qwen': 'openai', 'acp:kimi': 'openai', 'acp:zcode': 'openai' };
 // pi's protocol per address, in the order a custom endpoint prefers them.
 const PI_APIS = { openai: 'openai-completions', anthropic: 'anthropic-messages', responses: 'openai-responses', gemini: 'google-generative-ai' };
 const PROTOCOL_OF = Object.fromEntries(Object.entries(PI_APIS).map(([protocol, api]) => [api, protocol]));
@@ -96,6 +96,9 @@ function fitsOf(channel, offers, targetIds, auth) {
   const isGateway = channel.transport === 'gateway';
   return targetIds.filter(backend => {
     if (backend === 'acp:pi') return piRoute(channel, offers, auth) !== undefined;
+    if (backend === 'acp:kimi' || backend === 'acp:zcode') {
+      return Boolean(primaryModelOf(channel)) && (isGateway ? hasEndpoints : channel.endpoints.openai !== undefined);
+    }
     if (isGateway) return hasEndpoints;
     if (backend === 'claude') return channel.endpoints.anthropic !== undefined;
     if (backend === 'codex') return channel.endpoints.responses !== undefined;

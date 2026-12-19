@@ -56,6 +56,7 @@ import '../../state/safe_mode_state.dart';
 import '../../state/session_modes.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
+import '../../state/mobile_runtime.dart';
 import '../../state/slim_mode_state.dart';
 import '../../state/usage_state.dart';
 import '../../state/voice_state.dart';
@@ -1709,7 +1710,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// What a computer without DSH offers: start it, or install it first.
   ChatIdleAction _noDshAction(HostRef host) {
     final l10n = context.l10n;
-    final link = ref.read(hostLinkProvider(host));
+    final service = host.isLocal ? ref.read(mobileRuntimeProvider) : null;
+    final link = service == null ? ref.read(hostLinkProvider(host)) : null;
     final install = link is ComputerLink && !link.dshInstalled;
     return ChatIdleAction(
       message: install ? l10n.computerNoDshTitle : l10n.computerDshIdleTitle,
@@ -1717,7 +1719,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       onTap: () async {
         final messenger = ScaffoldMessenger.maybeOf(context);
         try {
-          await (link as ComputerLink).useDsh(install: install);
+          if (service != null) {
+            await service.request('start');
+          } else {
+            await (link as ComputerLink).useDsh(install: install);
+          }
         } catch (e) {
           messenger?.showSnackBar(SnackBar(content: Text(l10n.computerDshFailed('$e'))));
         }

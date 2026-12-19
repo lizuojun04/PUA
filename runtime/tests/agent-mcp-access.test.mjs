@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { McpAccess, mcpEntries, connectMcp } from '../bridge/dsh-go-bridge/lib/agents/mcp-access.js';
+import { PeerServer } from '../bridge/dsh-go-bridge/lib/agents/peer-server.js';
+import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { createAgentCommands, runAgentCommand } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+
+async function setup(t) {
+  const root = await mkdtemp(join(tmpdir(), 'mcp-access-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const config = { transport: 'stdio', command: process.execPath, env: { DEMO: 'private-value' }, enabled: false };
+  const ctx = { get: key => key === 'mcpManager' ? { config: { servers: { get: () => ({ notes: config }) } } } :
+    { configuration: () => [{ entry: { options: { name: '@deepseek-ai/dsh-mcp-manager/server', id: 'custom',
+      config: { serverName: 'other', transport: 'streamable-http', url: 'https://example.org', oauth: {} } } } }] } };
+  let count = 0;
+  const make = (connect = async () => {
+    const id = ++count;
+    return { listTools: async () => id, close() {} };
+  }) => new McpAccess(root, () => mcpEntries(ctx), connect);
+  const grant = async (access, agents, shared = false) => {
+    const [row] = (await access.list()).servers;
+    await access.save({ ...row, agents, shared });
+  };
+  return { root, config, make, grant };
+}
+
+test('grants are explicit, versioned, private, persisted and invalidated by config changes', async t => {
+  const { config, make, grant } = await setup(t);
+  const access = make(), abort = new AbortController();
+  const view = await access.list();
+  assert.equal(view.servers[1].available, false);
+  assert.equal(JSON.stringify(view).includes('private-value'), false);
+  assert.deepEqual((await access.lend('codex', abort.signal)).servers, []);
+  await grant(access, ['codex']);
+  await assert.rejects(access.save(view.servers[0]), { code: 'mcp-conflict' });
+  const again = make();
+  const loan = await again.lend('codex', abort.signal);
+  assert.deepEqual(loan.servers, ['notes']);
+  assert.deepEqual((await again.lend('claude', abort.signal)).servers, []);
+  config.command = 'other';
+  await assert.rejects(loan.request('notes', 'tools/list', {}, abort.signal), { code: 'mcp-denied' });
+});
+
+test('isolation by default, shared on request and live revocation', async t => {
+  const { make, grant } = await setup(t);
+  const access = make(), abort = new AbortController();
+  const agents = ['codex', 'acp:agy'];
+  const use = async id => (await access.lend(id, abort.signal)).request('notes', 'tools/list', {}, abort.signal);
+  await grant(access, agents);
+  assert.notEqual(await use(agents[0]), await use(agents[1]));
+  await grant(access, agents, true);
+  assert.equal(await use(agents[0]), await use(agents[1]));
+  const loan = await access.lend(agents[1], abort.signal);
+  await grant(access, [agents[0]]);
+  await assert.rejects(loan.request('notes', 'tools/list', {}, abort.signal), { code: 'mcp-denied' });
+  await access.close();
+});
+
+const anchor = resolve('runtime/.work/arm64-v8a/dsh-prefix/package.json');
+test('bundled MCP SDK discovers and calls tools through an untrusted session relay', { skip: !existsSync(anchor) }, async t => {
+  const { make, root, grant, config } = await setup(t);
+  config.args = ['-e', `
+    require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+      const {method, id, params} = JSON.parse(line);
+      if (id === undefined) return;
+      const result = method === 'initialize' ? { protocolVersion: params.protocolVersion,
+        capabilities: {tools:{}}, serverInfo:{name:'demo', version:'1'} } :
+        method === 'tools/list' ? {tools:[{name:'hello',inputSchema:{type:'object'}}]} :
+        {content:[{type:'text',text:'world'}]};
+      console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+    });
+  `];
+  const access = make(settings => connectMcp(anchor, settings));
+  const server = new PeerServer({}, root);
+  await grant(access, ['codex']);
+  const loan = await server.lend(access, 'codex');
+  t.after(async () => { loan.end(); await access.close(); await server.close(); });
+  const [spec] = loan.servers;
+  assert.equal(spec.trusted, undefined);
+  assert.equal(JSON.stringify(spec).includes('private-value'), false);
+  const client = await connectMcp(anchor, { ...spec, transport: 'stdio' });
+  try {
+    assert.equal((await client.listTools()).tools[0].name, 'hello');
+    loan.bind('codex/test');
+    assert.equal((await client.callTool({name:'hello', arguments:{}})).content[0].text, 'world');
+    await grant(access, []);
+    await assert.rejects(client.callTool({name:'hello', arguments:{}}));
+  } finally { await client.close(); }
+});
+
+test('owner command grants reach only the selected backend on session open', async t => {
+  const { root, make } = await setup(t);
+  const received = {};
+  const backend = id => ({
+    id, descriptor: { label: id }, detect: async () => ({ installed: true }),
+    async open(target, host) {
+      received[id] = host.mcpServers.map(server => server.name);
+      return {
+        ref: { backendId: id, sessionId: target.sessionId }, cwd: root, status: 'idle', capabilities: {},
+        history: async () => [], subscribe: () => () => {}, async dispose() {},
+      };
+    },
+  });
+  const hub = new AgentHub({ dataRoot: root, mcpAccess: make(), peers: [{ owns: key => key.startsWith('dsh/') }], load: async () => ({
+    claudeBackend: backend('claude'), codexBackend: backend('codex'), ACP_PRESETS: [],
+  }) });
+  try {
+    const ops = createAgentCommands(hub);
+    const { result } = await runAgentCommand(ops, { op: 'mcp-access' });
+    const { name, version } = result.servers[0];
+    assert.equal((await runAgentCommand(ops, { op: 'mcp-access-set', name, version, agents: ['codex'], shared: false })).ok, true);
+    for (const backendId of ['codex', 'claude']) {
+      await hub.start({ backendId, target: { kind: 'resume', sessionId: 'one', cwd: root } });
+    }
+    assert.deepEqual(received.codex, ['peers', 'notes']);
+    assert.deepEqual(received.claude, ['peers']);
+  } finally { await hub.dispose(); }
+});
+
+test('Streamable HTTP keeps request headers on the host and forwards tool results', { skip: !existsSync(anchor) }, async () => {
+  const upstream = createServer(async (request, response) => {
+    if (request.method !== 'POST') return response.writeHead(405).end();
+    if (request.headers['x-demo'] !== 'test-only') return response.writeHead(403).end();
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const { method, id, params } = JSON.parse(body);
+    if (id === undefined) return response.writeHead(202).end();
+    const result = method === 'initialize' ? { protocolVersion: params.protocolVersion,
+      capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } :
+      method === 'tools/list' ? { tools: [{ name: 'echo', inputSchema: { type: 'object' } }] } :
+      { content: [{ type: 'text', text: params.arguments.text }] };
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id, result }));
+  });
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  let client;
+  try {
+    client = await connectMcp(anchor, { transport: 'streamable-http', url: 'http://127.0.0.1:' + upstream.address().port,
+      headers: { 'X-Demo': 'test-only' } });
+    assert.equal((await client.listTools()).tools[0].name, 'echo');
+    assert.equal((await client.callTool({ name: 'echo', arguments: { text: 'note' } })).content[0].text, 'note');
+  } finally {
+    await client?.close();
+    upstream.close();
+    upstream.closeAllConnections();
+  }
+});

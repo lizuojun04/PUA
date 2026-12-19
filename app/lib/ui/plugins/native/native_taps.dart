@@ -15,11 +15,11 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../clipboard/paste_reader.dart';
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
+import '../../../links/chat_links.dart';
 import '../../../plugins/native/native_capabilities.dart';
 import '../../../plugins/native/native_effects.dart';
 import '../../../plugins/native/native_files.dart';
@@ -886,8 +886,8 @@ Future<void> openConfirmedLink(BuildContext context, Uri url, {bool Function()? 
       ],
     ),
   );
-  if (ok == true && stillCurrent?.call() != false) {
-    await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (ok == true && context.mounted && stillCurrent?.call() != false) {
+    await openChatLink(context, url);
   }
 }
 

@@ -17,6 +17,7 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/connection_state.dart' show activeConnectionProvider;
 import '../../../state/custom_mcp_state.dart';
+import '../../../state/mobile_runtime.dart';
 import '../../../state/engine_settings_state.dart' show SettingsEditSession;
 import '../../../state/mcp_host_servers_state.dart';
 import '../../common/app_dialog.dart';
@@ -35,9 +36,8 @@ import 'mcp_probe.dart';
 /// Opens [existing]'s page, or an empty one to add a server; true when it
 /// saved or deleted.
 Future<bool> openMcpHostServerForm(BuildContext context, {McpHostServer? existing}) async =>
-    await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => McpHostServerFormPage(existing: existing))) ??
+    await Navigator.of(context)
+        .push<bool>(MaterialPageRoute<bool>(builder: (_) => McpHostServerFormPage(existing: existing))) ??
     false;
 
 const _stdioKeys = ['command', 'args', 'env', 'cwd'];
@@ -46,7 +46,10 @@ const _httpKeys = ['url', 'headers', 'oauth'];
 enum _F { name, url, command, headers, env, number }
 
 class McpHostServerFormPage extends ConsumerStatefulWidget {
-  const McpHostServerFormPage({super.key, this.existing});
+  const McpHostServerFormPage({super.key, this.existing, this.mobile, this.initial, this.onAdded});
+  final McpHostServer? initial;
+  final ValueChanged<String>? onAdded;
+  final MobileRuntime? mobile;
 
   final McpHostServer? existing;
 
@@ -55,11 +58,11 @@ class McpHostServerFormPage extends ConsumerStatefulWidget {
 }
 
 class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
-  late final Map<String, Object?> _entry = widget.existing?.entry ?? const {};
+  late final Map<String, Object?> _entry = widget.existing?.entry ?? widget.initial?.entry ?? const {};
   late final Map<String, Object?> _oauth = _map(_entry['oauth']);
   late final _advanced = McpAdvancedFields(_entry);
 
-  late final _name = TextEditingController(text: widget.existing?.name ?? '');
+  late final _name = TextEditingController(text: widget.existing?.name ?? widget.initial?.name ?? '');
   late final _url = TextEditingController(text: _string(_entry['url']));
   late final _headers = TextEditingController(text: _headersText);
   late final String _headersText = [
@@ -67,16 +70,16 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
   ].join('\n');
   late final _command = TextEditingController(text: _string(_entry['command']));
   late final _args = TextEditingController(text: _argsText);
-  late final String _argsText = [
-    for (final arg in _entry['args'] is List ? _entry['args'] as List : const []) '$arg',
-  ].join('\n');
+  late final String _argsText = [for (final arg in _entry['args'] is List ? _entry['args'] as List : const []) '$arg']
+      .join('\n');
   late final _env = TextEditingController(text: _envText);
-  late final String _envText = [for (final MapEntry(:key, :value) in _map(_entry['env']).entries) '$key=$value'].join('\n');
+  late final String _envText = [for (final MapEntry(:key, :value) in _map(_entry['env']).entries) '$key=$value']
+      .join('\n');
   late final _cwd = TextEditingController(text: _string(_entry['cwd']));
   late final _clientId = TextEditingController(text: _string(_oauth['clientId']));
   late final _scope = TextEditingController(text: _string(_oauth['scope']));
 
-  late bool _http = widget.existing?.http ?? true;
+  late bool _http = widget.existing?.http ?? widget.initial?.http ?? true;
   late bool _enabled = widget.existing?.enabled ?? true;
   late bool _useOAuth = _entry['oauth'] is Map;
 
@@ -120,7 +123,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
   @override
   void initState() {
     super.initState();
-    _session;
+    if (widget.mobile == null) _session;
   }
 
   @override
@@ -162,9 +165,12 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
         errors[_F.name] = l10n.mcpProblemNameInvalid;
       } else {
         final taken = {
-          for (final s in ref.read(mcpHostServersProvider) ?? const <McpHostServer>[]) _fold(s.name),
-          for (final s in ref.read(customMcpServersProvider).value?.servers ?? const <CustomMcpServer>[]) _fold(s.name),
-          for (final s in ref.read(mcpServersProvider).value ?? const <McpManagedServer>[]) _fold(s.name),
+          if (widget.mobile == null) ...{
+            for (final s in ref.read(mcpHostServersProvider) ?? const <McpHostServer>[]) _fold(s.name),
+            for (final s in ref.read(customMcpServersProvider).value?.servers ?? const <CustomMcpServer>[])
+              _fold(s.name),
+            for (final s in ref.read(mcpServersProvider).value ?? const <McpManagedServer>[]) _fold(s.name),
+          },
         };
         if (taken.contains(_fold(name))) errors[_F.name] = l10n.mcpProblemNameTaken;
       }
@@ -234,6 +240,25 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     final entry = _build();
     if (entry == null) return;
     final name = widget.existing?.name ?? _name.text.trim();
+    if (widget.mobile case final runtime?) {
+      setState(() => _saving = true);
+      try {
+        await runtime.request('mcp', {'name': name, 'settings': entry..remove('enabled')});
+        if (mounted) {
+          _clean = _signature();
+          widget.onAdded?.call(name);
+          Navigator.of(context).pop(true);
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _formError = context.l10n.commonSaveFailedRetry;
+          });
+        }
+      }
+      return;
+    }
     final session = _session;
     if (session == null) return;
     setState(() => _saving = true);
@@ -298,7 +323,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     final mono = AppType.mono(size: 15, color: theme.colorScheme.onSurface, height: 1.4);
     final busy = _saving || _deleting;
     final existing = widget.existing;
-    final writable = ref.watch(mcpHostWritableProvider);
+    final writable = widget.mobile != null || ref.watch(mcpHostWritableProvider);
     final running = existing == null
         ? null
         : ref.watch(mcpServersProvider).value?.where((s) => s.name == existing.name).firstOrNull;
@@ -323,22 +348,23 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     );
 
     final page = AppPage.list(
-      title: existing?.name ?? l10n.mcpHostAdd,
-      subtitle: Text(l10n.mcpHostHint),
+      title: existing?.name ?? (widget.mobile == null ? l10n.mcpHostAdd : l10n.mcpManualAdd),
+      subtitle: Text(widget.mobile == null ? l10n.mcpHostHint : l10n.localMcpHint),
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SettingsSection(
-              children: [
-                SettingsSwitchTile(
-                  icon: AppIcons.power,
-                  title: l10n.commonEnable,
-                  value: _enabled,
-                  onChanged: busy ? null : (v) => _choose(() => _enabled = v),
-                ),
-              ],
-            ),
+            if (widget.mobile == null)
+              SettingsSection(
+                children: [
+                  SettingsSwitchTile(
+                    icon: AppIcons.power,
+                    title: l10n.commonEnable,
+                    value: _enabled,
+                    onChanged: busy ? null : (v) => _choose(() => _enabled = v),
+                  ),
+                ],
+              ),
             SettingsSection(
               footer: Text(l10n.mcpHostPlainValues),
               children: [
@@ -411,7 +437,7 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
                 ),
               ],
             ),
-            ..._advanced.sections(context, busy: busy, choose: _choose),
+            if (widget.mobile == null) ..._advanced.sections(context, busy: busy, choose: _choose),
             // Signing in to a new OAuth server takes a custom server's account,
             // so only an entry that has OAuth shows its options here.
             if (_http && _entry['oauth'] is Map)

@@ -502,7 +502,9 @@ export function apply(ctx, config) {
 
     const nativeRoutes = createNativeRoutes(native, { beginUsage: usage.beginPlugin });
     const execHostRoutes = createExecHostRoutes(webCtx, { enabled: options.appExecHosts === true, send });
-    const agentRoutes = createAgentRoutes({ send, getHub: agentHost.getHub });
+    const agentRoutes = process.env.DSH_GO_MOBILE_CHILD === '1' && process.send
+      ? { handle: () => false, upgrade: (_req, socket) => socket.destroy(), dispose() {} }
+      : createAgentRoutes({ send, getHub: agentHost.getHub });
     let webDisposed = false;
     let pluginConfigPromise;
     let sessionDeletionPromise;

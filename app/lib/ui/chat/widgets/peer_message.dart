@@ -33,6 +33,8 @@ String peerName(String address) {
     'acp:gemini' => 'Gemini',
     'acp:qwen' => 'Qwen',
     'acp:opencode' => 'OpenCode',
+    'acp:kimi' => 'Kimi Code',
+    'acp:zcode' => 'ZCode',
     'acp:pi' => 'Pi',
     final other => other.startsWith('acp:') ? other.substring(4) : other,
   };

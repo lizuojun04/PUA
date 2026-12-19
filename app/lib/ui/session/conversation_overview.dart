@@ -26,6 +26,7 @@ import '../../state/session_search.dart' show folderLabel;
 import '../../state/sessions_state.dart';
 import '../../state/usage_state.dart';
 import '../agents/agent_widgets.dart';
+import '../chat/agent/agent_handoff_sheet.dart';
 import '../chat/header_schedule.dart' show showHeaderSchedules;
 import '../chat/header_schedule_format.dart' show scheduleStamp;
 import '../chat/model_sheet.dart';
@@ -636,6 +637,16 @@ class _Basics extends ConsumerWidget {
     );
     return PanelCard(
       children: [
+        if (ref.watch(activeConnectionProvider).value?.client.canReachAgentBackends == true)
+          setting(
+            icon: AppIcons.swap,
+            title: l10n.agentHandoffTitle,
+            value: null,
+            onTap: () async {
+              await showAgentHandoffSheet(context, sessionId: sessionId);
+              if (context.mounted) ConversationPanelClose.of(context);
+            },
+          ),
         if (workspace != null)
           setting(
             key: const ValueKey('overview-workspace'),

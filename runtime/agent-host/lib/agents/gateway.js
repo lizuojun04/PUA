@@ -31,6 +31,8 @@ const KNOWN_SLUGS = {
   'acp:gemini': 'gemini',
   'acp:opencode': 'opencode',
   'acp:qwen': 'qwen',
+  'acp:kimi': 'kimi',
+  'acp:zcode': 'zcode',
 };
 
 const OFFICIAL_DEFAULTS = {

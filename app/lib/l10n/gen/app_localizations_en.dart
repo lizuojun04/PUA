@@ -3581,6 +3581,85 @@ class L10nEn extends L10n {
   String get peersWorkLook => 'Looked at the room';
 
   @override
+  String get mcpSearchTool => 'Web search';
+
+  @override
+  String get mcpControlTool => 'Phone control';
+
+  @override
+  String get mcpDelegateTool => 'Agent delegation';
+
+  @override
+  String get agentZcodeInstall =>
+      'Install the community packages zcode-app-cli and zcode-acp-server? They run on this host and can access your selected model and workspace.';
+
+  @override
+  String get agentMcpBrowse => 'Quick templates';
+
+  @override
+  String get agentMcpDownload => 'Downloaded via npm on first use. Choose agents after saving.';
+
+  @override
+  String get agentMcpReasoning => 'Sequential thinking';
+
+  @override
+  String get agentMcpMemory => 'Knowledge graph memory';
+
+  @override
+  String get officialMcpGrant => 'After signing in, grant other agents access under MCP access above.';
+
+  @override
+  String get officialMcpAccount =>
+      'Agents you allow use the signed-in account. The DSH plugin service starts on demand. Disabling the plugin stops access for all agents.';
+
+  @override
+  String get agentMcpPluginHint =>
+      'Opening starts the DSH plugin service. Each connector downloads when you tap Install.';
+
+  @override
+  String get mcpManageAll => 'Manage';
+
+  @override
+  String get mcpDirectory => 'Add MCP';
+
+  @override
+  String get mcpManualAdd => 'Add manually';
+
+  @override
+  String get mcpManualHint => 'Enter a server URL or launch command';
+
+  @override
+  String get mcpOnlineDirectory => 'Online directory';
+
+  @override
+  String get mcpDirectoryHint => 'Search by name, e.g. GitHub';
+
+  @override
+  String get mcpCommunityNotice =>
+      'Third-party services may read the workspace or receive data. Check the source and arguments. Grant access after saving. Local packages download on first use.';
+
+  @override
+  String get mcpUnavailableHere => 'Unsupported setup on this host';
+
+  @override
+  String get mcpPrevious => 'Previous';
+
+  @override
+  String get mcpNext => 'Next';
+
+  @override
+  String get localMcpHint => 'Choose agents after saving.';
+
+  @override
+  String get handoffSummary => 'Summary';
+
+  @override
+  String get handoffTranscript => 'Full chat';
+
+  @override
+  String get agentDelegateHint => 'Allow delegation to other agents. Each recipient uses its own permissions.';
+
+  @override
   String get agentSettingsTitle => 'Agent settings';
 
   @override
@@ -3762,6 +3841,35 @@ class L10nEn extends L10n {
 
   @override
   String get agentApiKeysUnsupported => 'This host doesn\'t take API keys yet. Update DSH Go there and try again.';
+
+  @override
+  String get agentsPrimary => 'Default agent';
+
+  @override
+  String get agentsKeepCurrent => 'Use current agent';
+
+  @override
+  String get agentsPrimaryHint => 'Used for new chats from the sidebar. Existing chats keep their own agent.';
+
+  @override
+  String get agentMcpAccess => 'MCP access';
+
+  @override
+  String get agentMcpHint =>
+      'Choose access for each agent. New grants apply to new sessions. Revocations take effect immediately.';
+
+  @override
+  String get agentMcpShared => 'Share server process';
+
+  @override
+  String get agentMcpSharedHint =>
+      'Authorized agents share a connection and sign-in. Turn off for separate connections.';
+
+  @override
+  String get agentMcpUnsupported => 'Sharing unavailable for this configuration';
+
+  @override
+  String get agentMcpNone => 'Unassigned';
 
   @override
   String get agentsTitle => 'Agents';

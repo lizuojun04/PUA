@@ -14,6 +14,8 @@ import { cleanAgentDiagnostic } from './diagnostics.js';
 import { installPackages, runManager } from './package-install.js';
 
 const CODEX_VERSION = '0.177.4';
+const KIMI_VERSION = '2.10.1';
+const ZCODE_VERSION = '4.2.1-55';
 const PI_VERSION = '1.10.0';
 const PI_ACP_VERSION = '0.0.36';
 const MB = 1 << 20;
@@ -38,6 +40,11 @@ export const agyRelease = {
 export function installationOf(id, module) {
   if (id === 'claude') return { kind: 'claude-sdk', version: module.CLAUDE_SDK_VERSION };
   if (id === 'codex') return { kind: 'npm-global', version: CODEX_VERSION, packages: [{ name: '@openai/codex', version: CODEX_VERSION }] };
+  if (id === 'acp:kimi') return { kind: 'npm-global', version: KIMI_VERSION, packages: [{ name: '@moonshot-ai/kimi-code', version: KIMI_VERSION }] };
+  if (id === 'acp:zcode') {
+    return { kind: 'npm-global', version: ZCODE_VERSION,
+      packages: [{ name: 'zcode-app-cli', version: ZCODE_VERSION }, { name: 'zcode-acp-server', version: '0.118.3' }] };
+  }
   if (id === 'acp:pi') {
     return { kind: 'npm-global', version: PI_VERSION,
       packages: [{ name: '@earendil-works/pi-coding-agent', version: PI_VERSION }, { name: 'pi-acp', version: PI_ACP_VERSION }] };

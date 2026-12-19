@@ -3711,6 +3711,85 @@ class L10nRu extends L10n {
   String get peersWorkLook => 'Посмотрел задачи в комнате';
 
   @override
+  String get mcpSearchTool => 'Поиск в интернете';
+
+  @override
+  String get mcpControlTool => 'Управление телефоном';
+
+  @override
+  String get mcpDelegateTool => 'Делегирование агентам';
+
+  @override
+  String get agentZcodeInstall =>
+      'Установить пакеты сообщества zcode-app-cli и zcode-acp-server? Они запускаются на этом хосте и получают доступ к выбранной модели и рабочей области.';
+
+  @override
+  String get agentMcpBrowse => 'Готовые шаблоны';
+
+  @override
+  String get agentMcpDownload => 'Загрузка через npm при первом использовании. После сохранения выберите агентов.';
+
+  @override
+  String get agentMcpReasoning => 'Пошаговое мышление';
+
+  @override
+  String get agentMcpMemory => 'Граф знаний';
+
+  @override
+  String get officialMcpGrant => 'После входа разрешите доступ другим агентам в разделе прав MCP выше.';
+
+  @override
+  String get officialMcpAccount =>
+      'Агенты используют подключённую учётную запись. Служба плагинов DSH запускается по запросу. При отключении плагина доступ прекращается для всех агентов.';
+
+  @override
+  String get agentMcpPluginHint =>
+      'При открытии запускается служба плагинов DSH. Каждый коннектор загружается при нажатии «Установить».';
+
+  @override
+  String get mcpManageAll => 'Управление';
+
+  @override
+  String get mcpDirectory => 'Добавить MCP';
+
+  @override
+  String get mcpManualAdd => 'Добавить вручную';
+
+  @override
+  String get mcpManualHint => 'Введите адрес сервера или команду запуска';
+
+  @override
+  String get mcpOnlineDirectory => 'Онлайн-каталог';
+
+  @override
+  String get mcpDirectoryHint => 'Поиск по названию';
+
+  @override
+  String get mcpCommunityNotice =>
+      'Сторонние службы могут читать рабочие файлы или получать данные. Проверьте источник и параметры. Выдайте доступ после сохранения. Пакеты загружаются при первом использовании.';
+
+  @override
+  String get mcpUnavailableHere => 'Эта конфигурация не поддерживается';
+
+  @override
+  String get mcpPrevious => 'Назад';
+
+  @override
+  String get mcpNext => 'Далее';
+
+  @override
+  String get localMcpHint => 'Выберите агентов после сохранения.';
+
+  @override
+  String get handoffSummary => 'Сводка';
+
+  @override
+  String get handoffTranscript => 'Весь чат';
+
+  @override
+  String get agentDelegateHint => 'Разрешить делегирование другим агентам с их собственными правами.';
+
+  @override
   String get agentSettingsTitle => 'Настройки агента';
 
   @override
@@ -3898,6 +3977,34 @@ class L10nRu extends L10n {
   @override
   String get agentApiKeysUnsupported =>
       'Этот хост ещё не поддерживает API-ключи. Обновите DSH Go на хосте и попробуйте снова.';
+
+  @override
+  String get agentsPrimary => 'Основной агент';
+
+  @override
+  String get agentsKeepCurrent => 'Текущий агент';
+
+  @override
+  String get agentsPrimaryHint => 'Для новых чатов из боковой панели. Агент существующих чатов сохранится.';
+
+  @override
+  String get agentMcpAccess => 'Доступ к MCP';
+
+  @override
+  String get agentMcpHint =>
+      'Задайте доступ каждому агенту. Новые права действуют в новых чатах. Отзыв применяется сразу.';
+
+  @override
+  String get agentMcpShared => 'Общий процесс сервера';
+
+  @override
+  String get agentMcpSharedHint => 'Агенты используют общее соединение и вход. Отключите для раздельных соединений.';
+
+  @override
+  String get agentMcpUnsupported => 'Эту конфигурацию нельзя разделить';
+
+  @override
+  String get agentMcpNone => 'Не назначено';
 
   @override
   String get agentsTitle => 'Агенты';

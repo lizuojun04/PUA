@@ -1,3 +1,4 @@
+import { mountMobileChild } from '../mobile/child.js';
 // Formal Typert endpoints, registered independently of webServer. One plugin
 // lifetime owns the lazy hub shared by Remote, HTTP and WebSocket observers.
 import { homedir } from 'node:os';
@@ -6,6 +7,7 @@ import { AgentError, AgentHub } from './hub.js';
 import { agentFailure, agentString, createAgentCommands, runAgentCommand } from './commands.js';
 import { takeFrames, watchFrames } from './link.js';
 import { remoteAgentError, watchAgent } from './watch.js';
+import { McpAccess, mcpEntries, connectMcp } from './mcp-access.js';
 import { mountDshPeer } from './dsh-peer.js';
 import { readAgentImage } from './image-bytes.js';
 import { anyAgentInstalled } from './login.js';
@@ -72,12 +74,18 @@ export function createAgentRemote(ctx, { getHub }) {
 
 export function mountAgentHost(ctx, { hub: injected, skips } = {}) {
   const dataRoot = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'agents');
+  if (process.env.DSH_GO_MOBILE_CHILD === '1' && process.send) {
+    mountMobileChild(ctx, skips);
+    return { getHub() { throw new AgentError('unsupported', 'Use the local agent service'); } };
+  }
   let hub = injected, disposed = false;
   const getHub = () => {
     if (disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (hub) return hub;
     hub = new AgentHub({
       dataRoot, logger: ctx.logger, peers: [dsh.driver],
+      mcpAccess: new McpAccess(dataRoot, () => mcpEntries(ctx),
+        settings => connectMcp(ctx.get('profileContext')?.installAnchor, settings)),
     });
     dsh.use(hub.peers);
     return hub;

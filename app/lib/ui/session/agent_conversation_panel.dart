@@ -778,7 +778,7 @@ class _Basics extends ConsumerWidget {
                         ConversationPanelClose.of(context);
                       },
               ),
-            if (view.session != null)
+            if (view.session != null || view.items.isNotEmpty)
               setting(
                 key: const ValueKey('agent-overview-handoff'),
                 icon: AppIcons.swap,

@@ -146,7 +146,11 @@ export function apply(ctx) {
         writeIfChanged(File(dir, "relay.cjs"), RELAY_JS)
         writeIfChanged(File(dir, "diagnostics-policy.mjs"), DIAGNOSTICS_POLICY_JS)
         writeIfChanged(File(dir, "skills.mjs"), skillsModule)
-        writeIfChanged(File(dir, "phone.patch.yml"), patchYaml(rootfs))
+        val patch = patchYaml(rootfs)
+        writeIfChanged(File(dir, "phone.patch.yml"), patch)
+        // The agent service registers the phone client only for granted backends.
+        val presets = patch.substringAfter(PATCH_YAML).substringAfter("dshGoPhoneCaller: true\n")
+        writeIfChanged(File(dir, "agent-presets.patch.yml"), "- insert:\n$presets")
     }
 
     private fun writeIfChanged(file: File, text: String) {

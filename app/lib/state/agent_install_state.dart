@@ -12,6 +12,7 @@ import 'agent_backend_state.dart';
 import 'agent_settings_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
+import 'primary_agent.dart';
 
 typedef AgentMaintenance = ({String line, bool removing});
 
@@ -58,6 +59,12 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
           await channel.uninstallBackend(backend.id, target);
         } finally {
           unawaited(channel.dispose());
+        }
+        if (ref.mounted && identical(host, _host)) {
+          final primary = await ref.read(primaryAgentProvider.future);
+          if (ref.mounted && identical(host, _host) && primary == backend.id) {
+            await ref.read(primaryAgentProvider.notifier).select(null);
+          }
         }
         if (ref.mounted && identical(host, _host) && ref.read(agentBackendChoiceProvider) == backend.id) {
           await ref.read(agentBackendChoiceProvider.notifier).select(null);

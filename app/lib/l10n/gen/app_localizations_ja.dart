@@ -3468,6 +3468,83 @@ class L10nJa extends L10n {
   String get peersWorkLook => 'ルームのタスクを確認しました';
 
   @override
+  String get mcpSearchTool => 'ウェブ検索';
+
+  @override
+  String get mcpControlTool => 'スマホ操作';
+
+  @override
+  String get mcpDelegateTool => 'エージェントへの委任';
+
+  @override
+  String get agentZcodeInstall =>
+      'コミュニティ版の zcode-app-cli と zcode-acp-server をインストールしますか？このホストで動作し、選択したモデルと作業領域にアクセスできます。';
+
+  @override
+  String get agentMcpBrowse => 'よく使うテンプレート';
+
+  @override
+  String get agentMcpDownload => '初回使用時に npm でダウンロードします。保存後にエージェントを選択します。';
+
+  @override
+  String get agentMcpReasoning => '段階的な推論';
+
+  @override
+  String get agentMcpMemory => '知識グラフメモリ';
+
+  @override
+  String get officialMcpGrant => 'ログイン後、上の MCP アクセス権で他の Agent に許可を与えます。';
+
+  @override
+  String get officialMcpAccount =>
+      '許可された Agent はログイン中のアカウントを使用します。DSH プラグインサービスは必要時に起動し、プラグインを無効にすると全 Agent のアクセスが停止します。';
+
+  @override
+  String get agentMcpPluginHint => '開くと DSH プラグインサービスが起動し、インストール時に各コネクタをダウンロードします。';
+
+  @override
+  String get mcpManageAll => '管理';
+
+  @override
+  String get mcpDirectory => 'MCP を追加';
+
+  @override
+  String get mcpManualAdd => '手動で追加';
+
+  @override
+  String get mcpManualHint => 'サーバー URL または起動コマンドを入力';
+
+  @override
+  String get mcpOnlineDirectory => 'オンライン一覧';
+
+  @override
+  String get mcpDirectoryHint => '名前で検索';
+
+  @override
+  String get mcpCommunityNotice => '外部サービスは作業領域の読み取りやデータの受信が可能です。提供元と引数を確認し、保存後に権限を付与してください。初回使用時にダウンロードします。';
+
+  @override
+  String get mcpUnavailableHere => 'この環境では利用できません';
+
+  @override
+  String get mcpPrevious => '前へ';
+
+  @override
+  String get mcpNext => '次へ';
+
+  @override
+  String get localMcpHint => '保存後にエージェントを選択します。';
+
+  @override
+  String get handoffSummary => '要約';
+
+  @override
+  String get handoffTranscript => '会話全体';
+
+  @override
+  String get agentDelegateHint => '他のエージェントへの委任を許可します。委任先の権限で実行されます。';
+
+  @override
   String get agentSettingsTitle => 'エージェント設定';
 
   @override
@@ -3646,6 +3723,33 @@ class L10nJa extends L10n {
 
   @override
   String get agentApiKeysUnsupported => 'このホストは APIキーにまだ対応していません。ホスト上の DSH Go を更新してからお試しください';
+
+  @override
+  String get agentsPrimary => '既定のエージェント';
+
+  @override
+  String get agentsKeepCurrent => '現在のエージェントを使う';
+
+  @override
+  String get agentsPrimaryHint => 'サイドバーで開始する新しいチャットに適用します。既存のチャットは変更されません。';
+
+  @override
+  String get agentMcpAccess => 'MCP アクセス';
+
+  @override
+  String get agentMcpHint => 'エージェントごとに許可します。許可は次の会話から、取り消しはすぐに反映されます。';
+
+  @override
+  String get agentMcpShared => 'サーバープロセスを共有';
+
+  @override
+  String get agentMcpSharedHint => '許可したエージェントは接続とログインを共有します。オフにすると個別に接続します。';
+
+  @override
+  String get agentMcpUnsupported => 'この設定は共有できません';
+
+  @override
+  String get agentMcpNone => '未割り当て';
 
   @override
   String get agentsTitle => 'エージェント';

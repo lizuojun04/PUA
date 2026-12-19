@@ -6391,6 +6391,156 @@ abstract class L10n {
   /// **'看看群里的任务'**
   String get peersWorkLook;
 
+  /// No description provided for @mcpSearchTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'联网搜索'**
+  String get mcpSearchTool;
+
+  /// No description provided for @mcpControlTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机操控'**
+  String get mcpControlTool;
+
+  /// No description provided for @mcpDelegateTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'跨 Agent 委托'**
+  String get mcpDelegateTool;
+
+  /// No description provided for @agentZcodeInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'将安装社区维护的 ZCode 客户端 zcode-app-cli 和适配器 zcode-acp-server。它们将在本机运行，可访问你授权的模型和工作区。'**
+  String get agentZcodeInstall;
+
+  /// No description provided for @agentMcpBrowse.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用模板'**
+  String get agentMcpBrowse;
+
+  /// No description provided for @agentMcpDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次使用时通过 npm 下载。保存后选择可使用它的 Agent。'**
+  String get agentMcpDownload;
+
+  /// No description provided for @agentMcpReasoning.
+  ///
+  /// In zh, this message translates to:
+  /// **'分步推理'**
+  String get agentMcpReasoning;
+
+  /// No description provided for @agentMcpMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识图谱记忆'**
+  String get agentMcpMemory;
+
+  /// No description provided for @officialMcpGrant.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后，可在上方「MCP 访问权限」中授权其他 Agent。'**
+  String get officialMcpGrant;
+
+  /// No description provided for @officialMcpAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权的 Agent 将使用此连接器当前登录的账号。调用时会按需启动 DSH 插件服务。停用插件将同时停用所有 Agent 的访问。'**
+  String get officialMcpAccount;
+
+  /// No description provided for @agentMcpPluginHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开会启动 DSH 插件服务。点「安装」才会下载对应的连接器。'**
+  String get agentMcpPluginHint;
+
+  /// No description provided for @mcpManageAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理'**
+  String get mcpManageAll;
+
+  /// No description provided for @mcpDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加 MCP'**
+  String get mcpDirectory;
+
+  /// No description provided for @mcpManualAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动添加'**
+  String get mcpManualAdd;
+
+  /// No description provided for @mcpManualHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入服务地址或启动命令'**
+  String get mcpManualHint;
+
+  /// No description provided for @mcpOnlineDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'在线目录'**
+  String get mcpOnlineDirectory;
+
+  /// No description provided for @mcpDirectoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索名称，例如小红书、GitHub'**
+  String get mcpDirectoryHint;
+
+  /// No description provided for @mcpCommunityNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'第三方服务可能读取工作区或接收数据。请核对来源和参数。保存后需单独授权，首次使用时下载本地包。'**
+  String get mcpCommunityNotice;
+
+  /// No description provided for @mcpUnavailableHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前环境不支持这种配置'**
+  String get mcpUnavailableHere;
+
+  /// No description provided for @mcpPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get mcpPrevious;
+
+  /// No description provided for @mcpNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get mcpNext;
+
+  /// No description provided for @localMcpHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存后，选择允许使用此工具的 Agent。'**
+  String get localMcpHint;
+
+  /// No description provided for @handoffSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话摘要'**
+  String get handoffSummary;
+
+  /// No description provided for @handoffTranscript.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整对话'**
+  String get handoffTranscript;
+
+  /// No description provided for @agentDelegateHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许发起跨 Agent 委托。接收方按自己的权限执行。'**
+  String get agentDelegateHint;
+
   /// No description provided for @agentSettingsTitle.
   ///
   /// In zh, this message translates to:
@@ -6708,6 +6858,60 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'这台主机还不支持 API Key，更新主机上的 DSH Go 后再试'**
   String get agentApiKeysUnsupported;
+
+  /// No description provided for @agentsPrimary.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认主代理'**
+  String get agentsPrimary;
+
+  /// No description provided for @agentsKeepCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'沿用当前 Agent'**
+  String get agentsKeepCurrent;
+
+  /// No description provided for @agentsPrimaryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从会话列表新建对话时使用。打开历史对话会保留原来的 Agent。'**
+  String get agentsPrimaryHint;
+
+  /// No description provided for @agentMcpAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 访问权限'**
+  String get agentMcpAccess;
+
+  /// No description provided for @agentMcpHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每个 Agent 单独授权。新增权限在新会话生效，撤销立即生效。'**
+  String get agentMcpHint;
+
+  /// No description provided for @agentMcpShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享服务进程'**
+  String get agentMcpShared;
+
+  /// No description provided for @agentMcpSharedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已授权的 Agent 共用连接和登录状态。关闭时各自连接。'**
+  String get agentMcpSharedHint;
+
+  /// No description provided for @agentMcpUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此配置暂不支持共享'**
+  String get agentMcpUnsupported;
+
+  /// No description provided for @agentMcpNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分配'**
+  String get agentMcpNone;
 
   /// No description provided for @agentsTitle.
   ///
