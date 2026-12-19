@@ -2681,6 +2681,42 @@ class L10nZh extends L10n {
   String get channelUsersNote => '开着的 Agent 新对话走这条渠道；走网关时协议不同的 Agent 也能用。';
 
   @override
+  String get agentForkChat => 'Fork 会话';
+
+  @override
+  String get agentMigrate => '迁移至其他 Agent';
+
+  @override
+  String get agentForkTitle => '分支';
+
+  @override
+  String get agentDeleteBody => '从 PUA 删除这段会话和缓存。若引擎提供安全删除接口，也会删除对应的原始记录。其他引擎可能保留记录。工作区文件不受影响。';
+
+  @override
+  String get agentUnarchive => '取消归档';
+
+  @override
+  String get agentReviewing => '正在请其他 Agent 审查所选消息…';
+
+  @override
+  String get agentReviewDenied => '请先在「连接器与 MCP」授权当前 Agent 跨 Agent 委托，再新建会话。';
+
+  @override
+  String get agentReviewFailed => '未能完成审查，请检查登录状态和可用会话数。';
+
+  @override
+  String get agentBusyDelete => '请先等待任务完成或停止任务，再删除会话。';
+
+  @override
+  String get agentReviewEmpty => '当前没有其他可用的 Agent。请先在设置中安装并登录另一个 Agent。';
+
+  @override
+  String get agentReviewContext => '将发送截至所选消息的对话文字，审查意见会回到这里。';
+
+  @override
+  String get agentForkFailed => '无法读取完整对话或创建分支。原会话已保留。';
+
+  @override
   String get agentSendSteer => '插话中';
 
   @override
@@ -7095,7 +7131,7 @@ class L10nZh extends L10n {
   String get chatNextReplyVersion => '下一版回答';
 
   @override
-  String get chatBranchFromHere => '从这里分叉';
+  String get chatBranchFromHere => '从这里 Fork';
 
   @override
   String get chatEditAndResend => '编辑后重发';

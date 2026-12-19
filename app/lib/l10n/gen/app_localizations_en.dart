@@ -2775,6 +2775,44 @@ class L10nEn extends L10n {
       'New chats of the agents switched on run on this channel; through the gateway, agents of another protocol can use it too.';
 
   @override
+  String get agentForkChat => 'Fork conversation';
+
+  @override
+  String get agentMigrate => 'Move to another agent';
+
+  @override
+  String get agentForkTitle => 'Branch';
+
+  @override
+  String get agentDeleteBody =>
+      'Delete this conversation and its cache from PUA. Engines with safe deletion support also delete the original. Other engines may keep a copy. Workspace files stay unchanged.';
+
+  @override
+  String get agentUnarchive => 'Unarchive';
+
+  @override
+  String get agentReviewing => 'Requesting an independent review…';
+
+  @override
+  String get agentReviewDenied => 'Grant delegation in Connectors & MCP, then start a new session.';
+
+  @override
+  String get agentReviewFailed => 'Review failed. Check sign-in and available session slots.';
+
+  @override
+  String get agentBusyDelete => 'Finish or stop this task before deleting the conversation.';
+
+  @override
+  String get agentReviewEmpty => 'No other agent is available. Install and sign in to another agent in Settings.';
+
+  @override
+  String get agentReviewContext =>
+      'Reviewers receive the conversation text through this message. Their opinions return here.';
+
+  @override
+  String get agentForkFailed => 'Could not read the conversation or create a fork. The original is unchanged.';
+
+  @override
   String get agentSendSteer => 'Steering';
 
   @override
@@ -7443,7 +7481,7 @@ class L10nEn extends L10n {
   String get chatNextReplyVersion => 'Next reply version';
 
   @override
-  String get chatBranchFromHere => 'Branch here';
+  String get chatBranchFromHere => 'Fork from here';
 
   @override
   String get chatEditAndResend => 'Edit and resend';

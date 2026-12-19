@@ -97,7 +97,7 @@ void main() {
     final groups = find.byType(SheetGroup);
     expect(groups, findsNWidgets(2));
     expect(_labels(tester, groups.at(0)), ['复制', '选择文字', '引用', '分享']);
-    expect(_labels(tester, groups.at(1)), ['重新回答', '从这里分叉']);
+    expect(_labels(tester, groups.at(1)), ['重新回答', '从这里 Fork']);
     // The preview drops Markdown marks.
     expect(find.textContaining('是超时重试多发了一次请求'), findsOneWidget);
     expect(find.text('保留原回答，在同一对话里切换版本'), findsOneWidget);

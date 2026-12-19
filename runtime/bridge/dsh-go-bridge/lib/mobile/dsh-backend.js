@@ -49,6 +49,13 @@ export class DshBackend {
 
   // Inventory scans of other agents must never start a dormant runtime.
   catalog = {
+    delete: async sessionId => {
+      this.#opening++;
+      try {
+        await this.#ready();
+        await this.#engine.request({op:'delete',sessionId});
+      } finally { this.#opening--; await this.#release(); }
+    },
     preview: async (sessionId, { limit }) => this.#engine.endpoint
       ? this.#engine.request({ op: 'preview', sessionId, limit }) : undefined,
     list: async ({ cwd }) => this.#engine.endpoint ? this.#engine.request({ op: 'list', cwd }) : [],

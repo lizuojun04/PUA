@@ -48,6 +48,11 @@ export function createSessionDeletion(ctx, { readBody, send }) {
     },
   });
   return {
+    async remove(sessionId) {
+      const services = await seam();
+      if (!services) throw new Error('unavailable');
+      await services.persistence.dshGoDeletion.delete(sessionId, hooks(services));
+    },
     async handle(req, res, path) {
       if (path !== `${ROOT}/deletion` && path !== `${ROOT}/delete`) return false;
       if (path === `${ROOT}/deletion`) {

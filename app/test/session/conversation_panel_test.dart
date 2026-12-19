@@ -914,15 +914,15 @@ void main() {
       }
     });
 
-    testWidgets('the title opens renaming; plan mode switches from 信息', (tester) async {
+    testWidgets('the title is read-only; plan mode switches from 信息', (tester) async {
       final harness = _harness();
       await panel(tester, harness: harness);
       await tester.tap(find.byKey(const ValueKey('overview-plan')));
       await tester.pump();
       expect(harness.controllers['s1']!.commandLines, ['/plan']);
-      await tester.tap(find.byKey(const ValueKey('overview-title')));
+      await tester.tap(find.byKey(const ValueKey('overview-title')), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.text('重命名对话'), findsOneWidget);
+      expect(find.text('重命名对话'), findsNothing);
     });
 
     testWidgets('a figure opens its tab', (tester) async {

@@ -180,7 +180,7 @@ export function serve(connection, hub) {
   };
 
   const ops = {
-    ...createAgentCommands(hub, { attach, push, catalog }),
+    ...createAgentCommands(hub, { attach, push, catalog, signal:catalogStop.signal }),
     link(message) {
       const peer = str(message.node, 64);
       if (!peer) throw new AgentError('bad-request', 'node is required');

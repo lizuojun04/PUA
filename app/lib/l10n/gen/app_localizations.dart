@@ -4982,6 +4982,78 @@ abstract class L10n {
   /// **'开着的 Agent 新对话走这条渠道；走网关时协议不同的 Agent 也能用。'**
   String get channelUsersNote;
 
+  /// No description provided for @agentForkChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'Fork 会话'**
+  String get agentForkChat;
+
+  /// No description provided for @agentMigrate.
+  ///
+  /// In zh, this message translates to:
+  /// **'迁移至其他 Agent'**
+  String get agentMigrate;
+
+  /// No description provided for @agentForkTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分支'**
+  String get agentForkTitle;
+
+  /// No description provided for @agentDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'从 PUA 删除这段会话和缓存。若引擎提供安全删除接口，也会删除对应的原始记录。其他引擎可能保留记录。工作区文件不受影响。'**
+  String get agentDeleteBody;
+
+  /// No description provided for @agentUnarchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消归档'**
+  String get agentUnarchive;
+
+  /// No description provided for @agentReviewing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在请其他 Agent 审查所选消息…'**
+  String get agentReviewing;
+
+  /// No description provided for @agentReviewDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先在「连接器与 MCP」授权当前 Agent 跨 Agent 委托，再新建会话。'**
+  String get agentReviewDenied;
+
+  /// No description provided for @agentReviewFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能完成审查，请检查登录状态和可用会话数。'**
+  String get agentReviewFailed;
+
+  /// No description provided for @agentBusyDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先等待任务完成或停止任务，再删除会话。'**
+  String get agentBusyDelete;
+
+  /// No description provided for @agentReviewEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前没有其他可用的 Agent。请先在设置中安装并登录另一个 Agent。'**
+  String get agentReviewEmpty;
+
+  /// No description provided for @agentReviewContext.
+  ///
+  /// In zh, this message translates to:
+  /// **'将发送截至所选消息的对话文字，审查意见会回到这里。'**
+  String get agentReviewContext;
+
+  /// No description provided for @agentForkFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取完整对话或创建分支。原会话已保留。'**
+  String get agentForkFailed;
+
   /// No description provided for @agentSendSteer.
   ///
   /// In zh, this message translates to:
@@ -13031,7 +13103,7 @@ abstract class L10n {
   /// No description provided for @chatBranchFromHere.
   ///
   /// In zh, this message translates to:
-  /// **'从这里分叉'**
+  /// **'从这里 Fork'**
   String get chatBranchFromHere;
 
   /// No description provided for @chatEditAndResend.

@@ -150,16 +150,20 @@ void main() {
     });
 
     testWidgets('an independent screen line keeps the version and resend on the human reply', (tester) async {
-      const screen = AssistantChatItem(
-        id: 'a7', seq: 7, text: '赛道旁的灯亮了。', reasoning: '', screenLine: true,
-      );
+      const screen = AssistantChatItem(id: 'a7', seq: 7, text: '赛道旁的灯亮了。', reasoning: '', screenLine: true);
       final time = DateTime.utc(2026, 11, 30);
       TurnTrace turn(int id, int start, int end) => TurnTrace(
-        turn: id, startSeq: start, endSeq: end, start: time, end: time,
-        spans: const [], endReason: const TurnEndReason('completed'),
+        turn: id,
+        startSeq: start,
+        endSeq: end,
+        start: time,
+        end: time,
+        spans: const [],
+        endReason: const TurnEndReason('completed'),
       );
       final state = ChatState(
-        loading: false, items: [_user(1, _question), _assistant(2, _answer), screen],
+        loading: false,
+        items: [_user(1, _question), _assistant(2, _answer), screen],
         turns: [turn(1, 0, 4), turn(2, 5, 9)],
       );
       final harness = await _pump(tester, state: state);
@@ -285,7 +289,7 @@ void main() {
       );
       expect(find.byTooltip('重新回答'), findsNothing);
       // Branching is still there.
-      expect(find.byTooltip('从这里分叉'), findsOneWidget);
+      expect(find.byTooltip('从这里 Fork'), findsOneWidget);
     });
 
     testWidgets('also in the long-press menu, with the same result', (tester) async {
@@ -350,7 +354,7 @@ void main() {
     await _pump(tester);
     await tester.tap(find.byTooltip('更多'));
     await pumpFrames(tester);
-    for (final label in ['复制', '选择文字', '引用', '分享', '重新回答', '从这里分叉']) {
+    for (final label in ['复制', '选择文字', '引用', '分享', '重新回答', '从这里 Fork']) {
       expect(find.widgetWithText(SettingsTile, label), findsOneWidget);
     }
     expect(find.widgetWithText(SettingsTile, '分享图片'), findsNothing, reason: 'one 分享 for every form');
@@ -484,7 +488,7 @@ void main() {
     Rect key(String tooltip) =>
         tester.getRect(find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)).first);
     final copy = key('复制');
-    final branch = key('从这里分叉');
+    final branch = key('从这里 Fork');
     final regenerate = key('重新回答');
     final more = key('更多');
     for (final r in [branch, regenerate, more]) {

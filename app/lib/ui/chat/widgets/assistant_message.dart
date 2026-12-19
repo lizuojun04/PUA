@@ -87,7 +87,7 @@ class AssistantMessage extends StatefulWidget {
   /// 「引用」:整条回复,或「选择文字」里选中的一段,放到输入框上方。
   final ValueChanged<String>? onQuote;
 
-  /// 「叫别的 Agent 看看」;null = 没有别的 Agent,或这不是对话的最后一条回复。
+  /// 「叫别的 Agent 看看」;null = 没有可用的审查者。
   final VoidCallback? onSecondLook;
 
   /// 回合脚注(这一轮在这条回复处结束),挂在操作行右端。
@@ -280,7 +280,9 @@ class _AssistantMessageState extends State<AssistantMessage> {
                     onBranch: widget.onBranch,
                     branching: widget.branching,
                     onShare: () => shareReply(context, widget.item),
-                    onReadAloud: isDesktop ? null : () => readAloudReply(context, widget.item.key, dshUiPlainText(text)),
+                    onReadAloud: isDesktop
+                        ? null
+                        : () => readAloudReply(context, widget.item.key, dshUiPlainText(text)),
                     reading: ref.watch(readAloudProvider.select((s) => s.phaseOf(widget.item.key))),
                     onRegenerate: widget.onRegenerate,
                     regenerating: widget.regenerating,

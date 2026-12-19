@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import '../share_code/image_shrink.dart';
 import 'agent_backends_scan_state.dart';
+import 'agent_branch.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
 import 'attachments.dart' show DraftAttachment, withUploadedFiles;
@@ -1292,6 +1293,73 @@ class AgentChatController extends Notifier<AgentChatView> {
       return await _channel!.subagentHistory(key, agentId, before: before);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> changeSession(String id, String action, [Object? value]) async {
+    final channel = _channel!;
+    final key = '$_backend/$id';
+    final host = _hostKey;
+    await channel.request('organize', {'backend': _backend, 'sessionId': id, 'action': action, 'value': ?value});
+    if (!ref.mounted || channel != _channel) return;
+    if (state.conversationKey == key) {
+      if (action == 'delete' || (action == 'archived' && value == true)) {
+        await newChat();
+      } else if (action == 'rename' && state.asleep) {
+        _take([
+          ..._events,
+          {'type': 'session.title', 'title': value, 'source': 'user'},
+        ]);
+        _unsaved = true;
+        state = _view();
+        _save();
+        await _remember((sessionId: id, cwd: state.cwd ?? '', title: value as String));
+      }
+    }
+    if (action == 'delete' || (action == 'rename' && state.conversationKey != key)) _cache.drop(host, key);
+  }
+
+  Future<void> forkConversation({ChatItem? through}) async {
+    final channel = _channel!;
+    final key = state.conversationKey;
+    final id = state.sessionId;
+    if (id == null) throw StateError('session-unavailable');
+    if (state.asleep) await wake();
+    if (!ref.mounted || channel != _channel || state.conversationKey != key || state.session == null) {
+      throw StateError('session-unavailable');
+    }
+    final messages = dialogueThrough(state.items, through: through);
+    final response = await channel.request('organize', {
+      'backend': _backend,
+      'sessionId': id,
+      'action': 'fork',
+      'messages': messages,
+      'cwd': state.cwd,
+      'value': '${appL10n.agentForkTitle} · ${state.title ?? appL10n.commonNewChat}',
+    });
+    if (ref.mounted && channel == _channel && state.conversationKey == key) {
+      await resume(AgentSessionSummary.fromJson(response));
+    }
+  }
+
+  Future<void> requestReview(AssistantChatItem item, List<String> targets, String focus) async {
+    final channel = _channel!;
+    final key = state.conversationKey;
+    if (state.asleep) await wake();
+    if (!ref.mounted || channel != _channel || state.conversationKey != key || state.session == null) {
+      throw StateError('session-unavailable');
+    }
+    final messages = dialogueThrough(state.items, through: item);
+    // Run sequentially so each reviewer can use the second mobile process slot.
+    for (final target in targets) {
+      if (!ref.mounted || channel != _channel || state.conversationKey != key) return;
+      await channel.request('review', {
+        'key': key,
+        'backend': target,
+        'messages': messages,
+        'focus': focus,
+        'lang': _lang,
+      }, timeout: const Duration(minutes: 10));
     }
   }
 

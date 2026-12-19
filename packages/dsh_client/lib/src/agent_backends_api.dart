@@ -212,8 +212,7 @@ class AgentBackendInfo {
     'uninstallTarget': ?uninstallTarget,
     if (installVersion != null) 'install': {'version': installVersion},
     if (resumable) 'resumable': true,
-    if (apiKey case final key?)
-      'apiKey': {'id': key.id, 'name': key.name, 'keyTail': ?key.keyTail},
+    if (apiKey case final key?) 'apiKey': {'id': key.id, 'name': key.name, 'keyTail': ?key.keyTail},
     if (activeChannel case final channel?)
       'activeChannel': {
         'id': channel.id,
@@ -391,11 +390,21 @@ class AgentHostSettings {
 
 /// A saved session of one backend (the resume list).
 class AgentSessionSummary {
-  const AgentSessionSummary({required this.id, required this.title, required this.cwd, this.updatedAt, this.model});
+  const AgentSessionSummary({
+    required this.id,
+    required this.title,
+    required this.cwd,
+    this.updatedAt,
+    this.model,
+    this.pinned = false,
+    this.archived = false,
+  });
 
   factory AgentSessionSummary.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     return AgentSessionSummary(
+      pinned: map['pinned'] == true,
+      archived: map['archived'] == true,
       id: asString(map['id']) ?? '',
       title: asString(map['title']) ?? '',
       cwd: asString(map['cwd']) ?? '',
@@ -404,6 +413,8 @@ class AgentSessionSummary {
     );
   }
 
+  final bool pinned;
+  final bool archived;
   final String id;
   final String title;
   final String cwd;

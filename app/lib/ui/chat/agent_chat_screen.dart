@@ -14,6 +14,8 @@ import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionTex
 import '../../speech/read_aloud.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/session_hub.dart';
+import '../../state/workspaces_state.dart';
+import '../shell/drawer/agent_session_list.dart' show agentSessionsProvider;
 import 'render/markdown_image.dart';
 import '../../state/agent_settings_state.dart' show agentChatDefaultsProvider;
 import '../../state/engine_settings_state.dart' show FieldRef, engineSettingsProvider;
@@ -568,10 +570,38 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// 「引用」 on a message: the passage above the composer.
-  Future<void> _secondLook(String backend) async {
-    final ask = await showSecondLookSheet(context, self: backend);
-    if (ask != null) await ref.read(agentChatProvider.notifier).send(ask);
+  bool _forking = false;
+  Future<void> _fork(ChatItem item) async {
+    if (_forking) return;
+    _forking = true;
+    try {
+      await ref.read(agentChatProvider.notifier).forkConversation(through: item);
+      if (mounted) {
+        final cwd = ref.read(selectedWorkspaceProvider)?.path;
+        await ref.read(agentSessionsProvider(cwd).notifier).afterChange();
+      }
+    } catch (_) {
+      if (mounted) _toast(appL10n.agentForkFailed);
+    } finally {
+      _forking = false;
+    }
+  }
+
+  Future<void> _secondLook(AgentChatView view, AssistantChatItem item) async {
+    final pick = await chooseReviewers(context, view.backendId);
+    if (pick == null || !mounted || ref.read(agentChatProvider).conversationKey != view.conversationKey) return;
+    _toast(appL10n.agentReviewing);
+    try {
+      await ref.read(agentChatProvider.notifier).requestReview(item, pick.targets, pick.focus);
+    } catch (error) {
+      if (mounted) {
+        _toast(
+          error is DshRemoteException && error.code.endsWith('mcp-denied')
+              ? appL10n.agentReviewDenied
+              : appL10n.agentReviewFailed,
+        );
+      }
+    }
   }
 
   void _quote(String passage) {
@@ -887,9 +917,8 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                             onDismissQuestion: controller.dismissQuestion,
                             onOpenSubagent: _openLane,
                             onQuote: _quote,
-                            onSecondLook: ref.watch(secondLookProvider(view.backendId)).isEmpty
-                                ? null
-                                : () => unawaited(_secondLook(view.backendId)),
+                            onFork: (item) => unawaited(_fork(item)),
+                            onSecondLook: (item) => unawaited(_secondLook(view, item)),
                             onOpenTurn: _openTurn,
                             toTop: _toTop,
                             // Under the header and the composer, as DSH's list.

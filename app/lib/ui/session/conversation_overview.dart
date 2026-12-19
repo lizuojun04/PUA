@@ -46,7 +46,6 @@ import '../plugins/native/native_taps.dart' show runNativeAction;
 import '../shell/adaptive/adaptive_layout.dart' show DetailPresentation;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../workspace/text_prompt.dart';
 import 'exec_host_sheet.dart';
 import 'pull_request_panel.dart';
 import 'session_detail_page.dart';
@@ -219,7 +218,7 @@ class PanelMore extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// The title (a tap renames it) and how far the conversation has come.
+// The title and how far the conversation has come.
 
 class _Title extends ConsumerWidget {
   const _Title({required this.sessionId, required this.listed});
@@ -228,25 +227,6 @@ class _Title extends ConsumerWidget {
 
   /// The list's title, known before the conversation has loaded.
   final String? listed;
-
-  Future<void> _rename(BuildContext context, WidgetRef ref, String current) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final sessions = ref.read(sessionsProvider.notifier);
-    final next = (await showTextPrompt(
-      context,
-      title: l10n.shellRenameChat,
-      initial: current,
-      hint: l10n.shellChatTitle,
-      maxLength: 80,
-    ))?.trim();
-    if (next == null || next.isEmpty || next == current) return;
-    try {
-      await sessions.rename(sessionId, next);
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(l10n.shellRenameFailed)));
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -257,60 +237,28 @@ class _Title extends ConsumerWidget {
       ref.watch(chatProvider(sessionId).select((s) => s.title)),
       listed,
     ].map((t) => t?.trim()).firstWhere((t) => t?.isNotEmpty ?? false, orElse: () => null);
-    // A one-shot subagent is named by the task it was given.
-    final readOnly = ref.watch(
-      subagentParentProvider(sessionId).select((p) => p?.address.mode == SubagentMode.oneShot),
-    );
     final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
     final running = turns.any((t) => t.running);
     final shown = title ?? l10n.commonNewChat;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Semantics(
-        button: !readOnly,
-        hint: readOnly ? null : l10n.shellRenameChat,
-        child: InkWell(
-          key: const ValueKey('overview-title'),
-          onTap: readOnly ? null : () => unawaited(_rename(context, ref, title ?? '')),
-          customBorder: Squircle.border(AppShape.md),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        shown,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                    if (!readOnly)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6, top: 3),
-                        child: Icon(AppIcons.rename, size: 16, color: dsh.textTertiary),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  turns.isEmpty
-                      ? l10n.hubSessionNoTurns
-                      : running
-                      ? l10n.hubSessionTurnsRunning(turns.length)
-                      : l10n.hubSessionTurns(turns.length),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: dsh.textTertiary),
-                ),
-              ],
-            ),
+      key: const ValueKey('overview-title'),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(shown, maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            turns.isEmpty
+                ? l10n.hubSessionNoTurns
+                : running
+                ? l10n.hubSessionTurnsRunning(turns.length)
+                : l10n.hubSessionTurns(turns.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: dsh.textTertiary),
           ),
-        ),
+        ],
       ),
     );
   }

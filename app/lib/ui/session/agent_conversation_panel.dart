@@ -46,7 +46,6 @@ import '../../state/session_search.dart' show folderLabel;
 import '../../state/workspaces_state.dart';
 import '../agents/agent_widgets.dart' show AgentRow;
 import '../chat/agent/agent_cards.dart' show AgentPlanWell;
-import '../chat/agent/agent_handoff_sheet.dart';
 import '../chat/agent/agent_history_sheet.dart';
 import '../chat/agent/agent_lane_page.dart';
 import '../chat/agent/agent_mark.dart';
@@ -82,7 +81,6 @@ import '../shell/drawer/drawer_destination.dart';
 import '../shell/page_frame.dart' show GlassIconButton;
 import '../shell/quick_panel.dart' show DrawerDestinationLook;
 import '../terminal/terminal_open.dart';
-import '../workspace/text_prompt.dart' show showTextPrompt;
 import '../workspace/workspace_switcher.dart' show showWorkspaceSheet;
 import '../workspace/workspaces_page.dart';
 import '../theme/app_icons.dart';
@@ -175,12 +173,6 @@ class AgentConversationPanel extends ConsumerWidget {
       if (context.mounted) ConversationPanelClose.of(context);
     }
 
-    Future<void> handOff() async {
-      await showAgentHandoffSheet(context);
-      // Another agent has it now: its first message waits in the composer.
-      if (context.mounted && ref.read(agentChatProvider).backendId != view.backendId) toChat();
-    }
-
     final onOpen = this.onOpen;
     final destinations = onOpen == null
         ? const <DrawerDestination>[]
@@ -222,7 +214,6 @@ class AgentConversationPanel extends ConsumerWidget {
         todos: todos,
         lanes: lanes,
         onPane: show,
-        onHandOff: () => unawaited(handOff()),
         // A new chat has little to show yet: the shortcuts are a list, as on 快捷入口.
         shortcuts: started ? const [] : destinations,
         onOpen: onOpen,
@@ -443,7 +434,6 @@ class _Overview extends StatelessWidget {
     required this.todos,
     required this.lanes,
     required this.onPane,
-    required this.onHandOff,
     required this.shortcuts,
     required this.onOpen,
   });
@@ -458,7 +448,6 @@ class _Overview extends StatelessWidget {
   final List<TodoItem> todos;
   final List<AgentLane> lanes;
   final ValueChanged<String> onPane;
-  final VoidCallback onHandOff;
   final List<DrawerDestination> shortcuts;
   final ValueChanged<DrawerDestination>? onOpen;
 
@@ -477,12 +466,7 @@ class _Overview extends StatelessWidget {
             files: files.length,
             onChanges: files.isEmpty ? null : () => onPane(AgentConversationPanel.changes),
           ),
-        _Basics(
-          view: view,
-          version: version,
-          onHandOff: onHandOff,
-          onFiles: () => onPane(AgentConversationPanel.workspace),
-        ),
+        _Basics(view: view, version: version, onFiles: () => onPane(AgentConversationPanel.workspace)),
         if (view.capabilities.account && view.session != null)
           AgentAccountCard(key: ValueKey(view.session!.key), backendId: view.backendId),
         if (goal != null || todos.isNotEmpty)
@@ -515,17 +499,6 @@ class _Title extends ConsumerWidget {
   final String label;
   final bool started;
 
-  Future<void> _rename(BuildContext context, WidgetRef ref) async {
-    final controller = ref.read(agentChatProvider.notifier);
-    final title = await showTextPrompt(
-      context,
-      title: context.l10n.commonRename,
-      initial: view.title?.trim() ?? '',
-      maxLength: 80,
-    );
-    if (title != null && title.trim().isNotEmpty) await controller.renameSession(title.trim());
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -539,30 +512,25 @@ class _Title extends ConsumerWidget {
         : view.running
         ? l10n.hubSessionTurnsRunning(turns.length)
         : l10n.hubSessionTurns(turns.length);
-    // DSH's title is a key to rename it; so is this one where the agent takes a name.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: view.capabilities.rename ? () => unawaited(_rename(context, ref)) : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title.isEmpty ? l10n.commonNewChat : title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              line,
-              maxLines: started ? 1 : 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary),
-            ),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.isEmpty ? l10n.commonNewChat : title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            line,
+            maxLines: started ? 1 : 3,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary),
+          ),
+        ],
       ),
     );
   }
@@ -664,7 +632,7 @@ class _Figures extends StatelessWidget {
 /// instruction file and handing it to another agent. The settable ones open their
 /// sheet (model, mode, usage).
 class _Basics extends ConsumerWidget {
-  const _Basics({required this.view, required this.version, required this.onHandOff, required this.onFiles});
+  const _Basics({required this.view, required this.version, required this.onFiles});
 
   final VoidCallback onFiles;
 
@@ -672,7 +640,6 @@ class _Basics extends ConsumerWidget {
   final String? version;
 
   /// 「换个 Agent 接着做」.
-  final VoidCallback onHandOff;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -828,13 +795,6 @@ class _Basics extends ConsumerWidget {
                         unawaited(ref.read(agentChatProvider.notifier).init());
                         ConversationPanelClose.of(context);
                       },
-              ),
-            if (view.session != null || view.items.isNotEmpty)
-              setting(
-                key: const ValueKey('agent-overview-handoff'),
-                icon: AppIcons.swap,
-                title: l10n.agentHandoffTitle,
-                onTap: onHandOff,
               ),
             // Its process on the Host stops; what was said stays.
             if (view.session case final session?)

@@ -49,7 +49,7 @@ void main() {
     final harness = _Harness();
     await tester.pumpWidget(testApp(const ChatScreen(), overrides: harness.overrides));
     await pumpFrames(tester, 4);
-    final branch = find.byTooltip('从这里分叉');
+    final branch = find.byTooltip('从这里 Fork');
     await tester.tap(branch);
     await tester.tap(branch);
     await tester.pump();

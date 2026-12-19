@@ -93,6 +93,7 @@ export async function agentSnapshot(hub, key) {
 }
 
 export function createAgentCommands(hub, {
+  signal,
   attach = key => agentSnapshot(hub, key),
   push = () => {},
   catalog = async (backend, { cwd, locale }) => ({ sessions: await hub.sessions(backend, { cwd, locale }) }),
@@ -312,6 +313,16 @@ export function createAgentCommands(hub, {
       }
       if (message.action !== 'status' && message.action !== 'login') throw bad('action must be status or login');
       return hub.auth(str(message.key, 1024) ?? '', message.action);
+    },
+    async organize(message) {
+      const backend = str(message.backend,128), id = str(message.sessionId,512);
+      if (!backend || !id) throw bad('backend and sessionId are required');
+      return hub.organize(backend, id, message);
+    },
+    async review(message) {
+      const key = str(message.key,1024), target = str(message.backend,128);
+      if (!key || !target) throw bad('key and backend are required');
+      return hub.review(key,target,message.messages,str(message.focus),message.lang,signal ?? new AbortController().signal);
     },
     async open(message) {
       const backendId = str(message.backend, 128);

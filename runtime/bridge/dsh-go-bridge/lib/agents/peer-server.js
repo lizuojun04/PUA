@@ -48,6 +48,7 @@ export class PeerServer {
     return {
       server: peers && { name: 'peers', command: process.execPath, args: [MCP_SCRIPT, file], trusted: !caller.restrict },
       servers: (mcp?.servers ?? []).filter(name => name !== 'peers').map(name => ({ name, command: process.execPath, args: [SHARED_SCRIPT, file, name] })),
+      canDelegate: () => !caller.restrict || mcp.permits('peers'),
       bind: key => { caller.key = key; },
       end: () => {
         this.#callers.delete(token);

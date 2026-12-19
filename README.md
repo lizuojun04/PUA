@@ -12,6 +12,14 @@ PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动�
 2. 打开「连接器与 MCP → 添加 MCP」，选择官方连接器、第三方常用连接器、MCP Registry 或 npm 中的服务，也可以手动填写配置。小红书需要连接已部署并登录的 `xiaohongshu-mcp` 服务，微信公众号搜索在保存后安装 `weixin-search-mcp`。两者均未预装。
 3. 回到「管理」，按 Agent 分配访问权限。官方连接器需要先登录，再按账号授权。新增授权在新会话生效，撤销后应用会立即拒绝后续调用。
 
+## 管理会话
+
+在左侧长按会话，可以重命名、置顶、Fork、迁移至其他 Agent、归档或删除。再次长按可取消置顶或从归档恢复。右侧信息面板只展示标题。支持原生改名的已打开会话会同步修改，其余使用 PUA 别名。删除会清除 PUA 中的记录和缓存。DSH 同时调用原生删除接口，其他 CLI 仍可能保留自己的历史。
+
+- **Fork** 会在同一个 Agent 下创建独立对话。点击任意已发送消息或已完成回复下的分支图标，分支只带入截至该条的对话文字。首次发送时，AgentHub 会把这些文字交给新会话。原对话不变，两个会话共享工作区文件。
+- **迁移** 可以预览并选择摘要或对话记录，交给另一个 Agent 继续处理。原会话保留。
+- **叫别的 Agent 看看** 在回复下的「…」菜单里。选择一个或多个 Agent，按需填写审查重点。AgentHub 按顺序把截至该条的对话文字发给所选 Agent，并把署名意见带回原会话。发起方需要「跨 Agent 委托」权限，接收方使用自己的账号和工具授权。
+
 ## Android 本机架构
 
 ```mermaid
@@ -27,7 +35,7 @@ flowchart TD
     MCP --> Servers["本机工具包与远程 MCP 服务"]
 ```
 
-**所有本机对话都由 AgentHub 管理。** [DSH 适配器](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) 按需启动引擎，把 SDK 事件转换到 Codex、Claude 和 ACP Agent 共用的会话通道。DSH 通过可选扩展提供模型渠道和插件设置。关闭 DSH 后，其他 Agent 和官方连接器可以独立运行。
+**所有本机对话都由 AgentHub 管理。** [注册表](runtime/bridge/dsh-go-bridge/lib/agents/harness-registry.js) 负责装配原生适配器和 ACP 命令，管理各引擎的检测、登录与安装差异。[会话库](runtime/bridge/dsh-go-bridge/lib/agents/session-library.js) 按主机、Agent 和会话标识保存标题、置顶、归档、分支与审查结果。[DSH 适配器](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) 只负责 DSH 的启动和协议转换，按需提供模型渠道和插件设置。其他 Agent 和官方连接器可以独立运行。
 
 点击会话侧栏的「工作区」即可浏览文件。AgentHub 根据后端和会话 ID 定位目录，DSH 也走这条路径。不同引擎可以共享同一目录，各自保留对话历史。
 

@@ -269,7 +269,6 @@ void main() {
       expect(await chat().forkBeforePrompt(prompt(8)), isNull);
       expect(state().error, '分叉失败：这里不能分叉');
     });
-
   });
 
   group('reply actions', () {
@@ -279,14 +278,14 @@ void main() {
       await _pump(tester, harness);
       // Not branchable (the fake reports nothing): copy only.
       expect(find.byTooltip('复制'), findsOneWidget);
-      expect(find.byTooltip('从这里分叉'), findsNothing);
+      expect(find.byTooltip('从这里 Fork'), findsNothing);
 
       final chat = harness.controllers['s1']!;
       chat.branchPoints[2] = 7;
       chat.replyIds[2] = 'm2';
       chat.emit(_conversation());
       await pumpFrames(tester);
-      expect(find.byTooltip('从这里分叉'), findsOneWidget);
+      expect(find.byTooltip('从这里 Fork'), findsOneWidget);
       // A stored reply id no longer brings 👍 / 👎.
       expect(find.byTooltip('好的回答'), findsNothing);
       expect(find.byTooltip('有问题的回答'), findsNothing);
@@ -295,7 +294,7 @@ void main() {
       await pumpFrames(tester, 2);
       expect(platform.copied, ['是**超时重试**多发了一次请求。']);
 
-      await tester.tap(find.byTooltip('从这里分叉'));
+      await tester.tap(find.byTooltip('从这里 Fork'));
       await pumpFrames(tester);
       expect(chat.branched, [2]);
       final container = ProviderScope.containerOf(tester.element(find.byType(ChatScreen)));
@@ -340,7 +339,7 @@ void main() {
       }
 
       await menu();
-      for (final label in ['复制', '选择文字', '分享', '从这里分叉']) {
+      for (final label in ['复制', '选择文字', '分享', '从这里 Fork']) {
         expect(find.widgetWithText(SettingsTile, label), findsOneWidget);
       }
       await tester.tap(find.widgetWithText(SettingsTile, '复制'));
@@ -354,7 +353,10 @@ void main() {
       await tester.tap(find.widgetWithText(SettingsTile, '分享'));
       await pumpFrames(tester);
       expect(find.byType(SharePanel), findsOneWidget);
-      expect(tester.widget<SegmentedPill<ShareScope>>(find.byType(SegmentedPill<ShareScope>)).selected, ShareScope.reply);
+      expect(
+        tester.widget<SegmentedPill<ShareScope>>(find.byType(SegmentedPill<ShareScope>)).selected,
+        ShareScope.reply,
+      );
       expect(platform.shared, isEmpty);
       Navigator.of(tester.element(find.byType(SharePanel))).pop();
       await pumpFrames(tester);
@@ -366,7 +368,6 @@ void main() {
       final sheet = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SelectTextSheet');
       expect(find.descendant(of: sheet, matching: find.byType(SelectionArea)), findsOneWidget);
     });
-
   });
 
   group('prompt actions', () {

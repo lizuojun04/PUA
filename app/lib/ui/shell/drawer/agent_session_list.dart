@@ -22,6 +22,8 @@ import '../../features/feature_format.dart' show formatWhen;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../sessions_drawer.dart' show sessionSelectionColor;
+import 'agent_session_menu.dart';
+import '../../chat/agent/agent_handoff_sheet.dart';
 import 'session_tile.dart';
 
 /// An external agent's saved sessions on the active Host, as last read.
@@ -118,6 +120,15 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
     }
   }
 
+  Future<void> afterChange() async {
+    final prefix = _prefName;
+    _askedAt.removeWhere((key, _) => key.startsWith('$prefix\n'));
+    _memory.removeWhere((key, _) => key.startsWith('$prefix\n'));
+    await _asking;
+    await (await SharedPreferences.getInstance()).remove(prefix);
+    if (ref.mounted && prefix == _prefName) await refresh();
+  }
+
   /// Asks the Host (one ask at a time).
   Future<void> refresh() {
     final asking = _asking;
@@ -190,6 +201,8 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
               'cwd': session.cwd,
               'updatedAt': ?session.updatedAt?.millisecondsSinceEpoch,
               'model': ?session.model,
+              'archived': session.archived,
+              'pinned': session.pinned,
             },
         ],
       };
@@ -251,6 +264,8 @@ final agentSessionRowsProvider = Provider.autoDispose.family<List<AgentSessionRo
         cwd: listed?.cwd ?? view.cwd ?? '',
         updatedAt: view.at != null && (seen == null || view.at!.isAfter(seen)) ? view.at : seen,
         model: listed?.model,
+        archived: listed?.archived ?? false,
+        pinned: listed?.pinned ?? false,
       );
       listed == null ? sessions.add(now) : sessions[at] = now;
       // One that has not had a turn yet is the newest there is.
@@ -259,14 +274,16 @@ final agentSessionRowsProvider = Provider.autoDispose.family<List<AgentSessionRo
     }
   }
   return [
-    for (final session in sessions)
-      (
-        session: session,
-        current: session.id == current,
-        running: session.id == current
-            ? view.running
-            : live[session.id] == 'running' || live[session.id] == 'requires-action',
-      ),
+    for (final pinned in [true, false])
+      for (final session in sessions)
+        if (session.pinned == pinned)
+          (
+            session: session,
+            current: session.id == current,
+            running: session.id == current
+                ? view.running
+                : live[session.id] == 'running' || live[session.id] == 'requires-action',
+          ),
   ];
 });
 
@@ -285,6 +302,75 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
   /// was last open on.
   bool _shown = false;
   Object? _list;
+  bool _archived = false;
+  bool _editing = false;
+
+  Future<void> _manage(AgentSessionRow row, String? cwd) async {
+    if (_editing) return;
+    _editing = true;
+    final session = row.session;
+    final host = ref.read(activeHostProvider);
+    final backend = ref.read(activeAgentBackendProvider);
+    final chat = ref.read(agentChatProvider.notifier);
+    bool current() =>
+        mounted && host == ref.read(activeHostProvider) && backend == ref.read(activeAgentBackendProvider);
+    void report(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    try {
+      Feel.tick();
+      final action = await showSessionActions(context, session);
+      if (!current() || action == null) return;
+      switch (action) {
+        case SessionAction.rename:
+          if (!mounted) return;
+          final title = (await editSessionTitle(context, session))?.trim();
+          if (!current() || title == null || title.isEmpty || title == session.title) return;
+          await chat.changeSession(session.id, 'rename', title);
+        case SessionAction.pin:
+          await chat.changeSession(session.id, 'pinned', !session.pinned);
+        case SessionAction.archive:
+          await chat.changeSession(session.id, 'archived', !session.archived);
+        case SessionAction.delete:
+          if (!mounted) return;
+          if (row.running) {
+            report(context.l10n.agentBusyDelete);
+            return;
+          }
+          if (await confirmSessionRemoval(context, session) != true || !current()) return;
+          await chat.changeSession(session.id, 'delete');
+        case SessionAction.fork:
+        case SessionAction.migrate:
+          if (!row.current) await chat.resume(session);
+          if (!current()) return;
+          if (ref.read(agentChatProvider).asleep) await chat.wake();
+          if (!current() || !mounted) return;
+          final view = ref.read(agentChatProvider);
+          if (view.sessionId != session.id || !view.started) {
+            report(context.l10n.agentForkFailed);
+            return;
+          }
+          if (action == SessionAction.migrate) {
+            await showAgentHandoffSheet(context);
+            if (mounted && host == ref.read(activeHostProvider)) widget.onClose();
+            return;
+          }
+          await chat.forkConversation();
+          if (!current()) return;
+          setState(() => _archived = false);
+          widget.onClose();
+      }
+      if (current()) await ref.read(agentSessionsProvider(cwd).notifier).afterChange();
+    } catch (e) {
+      if (mounted) {
+        report(
+          e is DshRemoteException && e.code.endsWith('session-active')
+              ? context.l10n.agentBusyDelete
+              : context.l10n.commonFailedTryAgain,
+        );
+      }
+    } finally {
+      _editing = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +381,10 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
       agentBackendsProvider.select((s) => s.value?.backends.where((b) => b.id == backend).firstOrNull?.label),
     );
     final list = ref.watch(agentSessionsProvider(cwd));
-    final rows = ref.watch(agentSessionRowsProvider(cwd));
+    final allRows = ref.watch(agentSessionRowsProvider(cwd));
+    final hasArchive = allRows.any((r) => r.session.archived);
+    final archived = _archived && hasArchive;
+    final rows = allRows.where((r) => r.session.archived == archived);
     final sessions = ref.read(agentSessionsProvider(cwd).notifier);
 
     // Opened, reconnected, or on another list while open: what changed on the Host
@@ -307,6 +396,11 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
     if (shown && (!_shown || which != _list || needsInitialLoad)) {
       scheduleMicrotask(() {
         if (mounted) ref.read(agentSessionsProvider(cwd).notifier).refreshIfStale();
+      });
+    }
+    if (_list != null && which != _list && _archived) {
+      scheduleMicrotask(() {
+        if (mounted) setState(() => _archived = false);
       });
     }
     _shown = shown;
@@ -325,7 +419,20 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
         children: [
-          DrawerEyebrow(l10n.agentBackendHistoryTitle(label ?? backend)),
+          Row(
+            children: [
+              Expanded(
+                child: DrawerEyebrow(archived ? l10n.shellArchived : l10n.agentBackendHistoryTitle(label ?? backend)),
+              ),
+              if (hasArchive)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: archived ? l10n.shellAll : l10n.shellArchived,
+                  icon: Icon(archived ? AppIcons.back : AppIcons.archive, size: 18),
+                  onPressed: () => setState(() => _archived = !archived),
+                ),
+            ],
+          ),
           if (rows.isEmpty && list.failed)
             EmptyView(
               compact: true,
@@ -348,6 +455,7 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
               row: row,
               // Inside one folder every row would say the same.
               folder: cwd == null,
+              onLongPress: () => unawaited(_manage(row, cwd)),
               onTap: () {
                 if (!row.current) unawaited(ref.read(agentChatProvider.notifier).resume(row.session));
                 widget.onClose();
@@ -368,10 +476,11 @@ String agentSessionDetail(AgentSessionSummary session, {bool folder = true, bool
 /// One of an agent's sessions in the drawer: [SessionTile]'s row with a quiet
 /// line under the title (时间 · 文件夹).
 class AgentSessionTile extends StatelessWidget {
-  const AgentSessionTile({super.key, required this.row, required this.onTap, this.folder = true});
+  const AgentSessionTile({super.key, required this.row, required this.onTap, this.onLongPress, this.folder = true});
 
   final AgentSessionRow row;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   /// Whether the second line names the folder.
   final bool folder;
@@ -398,6 +507,7 @@ class AgentSessionTile extends StatelessWidget {
       ].join(l10n.shellSemanticsSeparator),
       button: true,
       onTap: tap,
+      onLongPress: onLongPress,
       excludeSemantics: true,
       child: Pressable(
         scale: 0.985,
@@ -406,6 +516,8 @@ class AgentSessionTile extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: tap,
+            onLongPress: onLongPress,
+            onSecondaryTap: onLongPress,
             customBorder: shape,
             mouseCursor: desktop ? SystemMouseCursors.click : null,
             hoverColor: desktop ? desktopHoverFill(context) : null,
@@ -420,10 +532,7 @@ class AgentSessionTile extends StatelessWidget {
                 final activeShape = desktop && t > 0
                     ? RoundedSuperellipseBorder(
                         borderRadius: AppShape.radiusMd,
-                        side: BorderSide(
-                          color: scheme.primary.withValues(alpha: (dark ? 0.22 : 0.14) * t),
-                          width: 0.5,
-                        ),
+                        side: BorderSide(color: scheme.primary.withValues(alpha: (dark ? 0.22 : 0.14) * t), width: 0.5),
                       )
                     : shape;
                 return Ink(
@@ -468,6 +577,11 @@ class AgentSessionTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (row.session.pinned)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Icon(AppIcons.pinActive, size: 15, color: scheme.primary),
+                    ),
                   AnimatedSwitcher(
                     duration: AppMotion.of(context, AppMotion.quick),
                     child: row.running

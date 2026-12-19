@@ -580,7 +580,7 @@
   "chatRegenerate": "重新回答",
   "chatPreviousReplyVersion": "上一版回答",
   "chatNextReplyVersion": "下一版回答",
-  "chatBranchFromHere": "从这里分叉",
+  "chatBranchFromHere": "从这里 Fork",
   "chatEditAndResend": "编辑后重发",
   "chatRegenerateHint": "保留原回答，在同一对话里切换版本",
   "chatBranchHint": "在新对话中继续，原对话不变",

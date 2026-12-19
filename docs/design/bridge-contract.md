@@ -485,7 +485,10 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 - 上下文占用会自己推来，不用查：后端不发 `context.usage` 的（Claude），主机在主线每条回复后按该回复的用量补一条 `{type:'context.usage',used}`，打开会话、每轮结束、压缩结束和换模型后再按 `summary` 补 `{used,max}`；日志只留最新一条。
 - `rename`：`title` 去掉空白后不能为空，最长 1024 字符。
 
-能力里另有 `fork`、`rewind` 两个布尔值，只表示后端有此能力；主机还没有对应操作。
+- `organize` 带 `backend`、`sessionId`、`action`。改名用 `rename` 和字符串 `value`，置顶与归档用 `pinned`、`archived` 和布尔值 `value`。列表行返回相应标记。已打开且支持改名时同步原生引擎。应用别名由主机保存。
+- `delete` 是 `organize` 的操作之一。正在执行或排队时返回 `session-active`。适配器提供安全删除接口时先调用它，失败则不标记已删除。其他引擎保留原生历史。删除后主机拒绝恢复或预览该记录。
+- `organize` 的 `fork` 接受标题 `value`、`cwd` 和截至选中位置的 `messages`，返回可恢复的新会话摘要。每条消息只有 `role`（`user` 或 `assistant`）和 `text`。首次发送时把历史作为上下文交给新会话。文件仍由工作区共享。原生能力标志 `fork` 和 `rewind` 独立于应用分支，主机不提供回滚。
+- `review` 带原会话 `key`、目标 `backend`、相同格式的 `messages`、可选 `focus` 和 `lang`。本机检查发起方委托授权。目标 Agent 在独立会话中审查，权限询问默认拒绝。意见通过原会话的 `assistant.message` 返回，断开请求连接会结束审查。
 
 ## 外部 Agent 会话费用
 

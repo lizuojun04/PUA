@@ -43,6 +43,7 @@ class UserBubble extends StatelessWidget {
     this.pendingLabel,
     this.pendingIcon = AppIcons.queued,
     this.pendingActions = const [],
+    this.onBranch,
     this.onEdit,
     this.onQuote,
     this.onTap,
@@ -70,6 +71,7 @@ class UserBubble extends StatelessWidget {
   final VoidCallback? onEdit;
 
   /// "引用" in the long-press menu (and in 选择文字); null leaves it out.
+  final VoidCallback? onBranch;
   final ValueChanged<String>? onQuote;
 
   /// A tap on the bubble (its text or its padding); the list opens [stamp].
@@ -95,6 +97,7 @@ class UserBubble extends StatelessWidget {
         MessageAction.selectText,
         if (onQuote != null) MessageAction.quote,
         if (onEdit != null) MessageAction.edit,
+        if (onBranch != null) MessageAction.branch,
       ],
     );
     if (!context.mounted || action == null) return;
@@ -108,12 +111,10 @@ class UserBubble extends StatelessWidget {
       case MessageAction.quote:
         // The message's own words: an earlier quote it opened with stays out.
         onQuote?.call(splitQuote(_shown).body);
-      case MessageAction.share ||
-          MessageAction.readAloud ||
-          MessageAction.secondLook ||
-          MessageAction.regenerate ||
-          MessageAction.branch:
+      case MessageAction.share || MessageAction.readAloud || MessageAction.secondLook || MessageAction.regenerate:
         break;
+      case MessageAction.branch:
+        onBranch?.call();
     }
   }
 
@@ -252,6 +253,14 @@ class UserBubble extends StatelessWidget {
                     duration: AppMotion.of(context, AppMotion.quick),
                     child: bubble,
                   ),
+                ),
+              if (onBranch != null)
+                IconButton(
+                  tooltip: MessageAction.branch.label,
+                  icon: const Icon(AppIcons.fork, size: 17),
+                  visualDensity: VisualDensity.compact,
+                  color: scheme.onSurfaceVariant,
+                  onPressed: onBranch,
                 ),
               if (generate case (:final header, description: _))
                 ConstrainedBox(

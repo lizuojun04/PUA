@@ -50,6 +50,7 @@ class AgentChatList extends ConsumerStatefulWidget {
     this.onOpenSubagent,
     this.onQuote,
     this.onSecondLook,
+    this.onFork,
     this.onOpenTurn,
     this.toTop,
     this.readOnly = false,
@@ -78,8 +79,8 @@ class AgentChatList extends ConsumerStatefulWidget {
   /// 「引用」 on a message: the passage above the composer, as DSH's.
   final ValueChanged<String>? onQuote;
 
-  /// 「叫别的 Agent 看看」, for the last reply.
-  final VoidCallback? onSecondLook;
+  final ValueChanged<AssistantChatItem>? onSecondLook;
+  final ValueChanged<ChatItem>? onFork;
 
   final ValueChanged<int>? onOpenTurn;
 
@@ -316,12 +317,10 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       item: item.streaming && item.text.trim().isEmpty && item.reasoning.trim().isEmpty
           ? AssistantChatItem(id: item.id, rowKey: item.rowKey, text: '', reasoning: '')
           : item,
-      showActions: showActions,
+      showActions: showActions || (!widget.readOnly && widget.onFork != null),
       onQuote: widget.readOnly ? null : widget.onQuote,
-      onSecondLook:
-          widget.readOnly || widget.running || !identical(widget.items.whereType<AssistantChatItem>().lastOrNull, item)
-          ? null
-          : widget.onSecondLook,
+      onSecondLook: widget.readOnly || widget.onSecondLook == null ? null : () => widget.onSecondLook!(item),
+      onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),
       footnote: footnote == null
           ? null
           : TurnFootnote(
@@ -341,6 +340,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     }
     final (:text, :files) = splitUploadedFiles(item.text);
     return UserBubble(
+      onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),
       text: text,
       attachments: _sentAttachments('u${item.seq}', files),
       onQuote: widget.readOnly ? null : widget.onQuote,

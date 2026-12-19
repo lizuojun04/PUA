@@ -54,7 +54,7 @@ globalThis.fetch=async (input,options)=>{
 };
 `;
 
-test('native DSH opens, streams, cancels, previews and resumes through AgentHub', {
+test('native DSH opens, streams, cancels, previews, resumes, forks and deletes through AgentHub', {
   skip: !prefix, timeout: 90000,
 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'hub-dsh-'));
@@ -128,5 +128,28 @@ test('native DSH opens, streams, cancels, previews and resumes through AgentHub'
   assert.equal(await hub.start({backendId:'dsh',target:{kind:'resume',cwd:dir,sessionId}}), key);
   await hub.close(key);
   await hub.close(other);
+  assert.equal(engine.endpoint,null);
+  const row = await hub.organize('dsh', sessionId, {
+    action:'fork', value:'a new branch', cwd:dir,
+    messages:[{role:'user',text:'hello'}, {role:'assistant',text:'hello hub'}],
+  });
+  const resume = () => hub.start({backendId:'dsh',target:{kind:'resume',cwd:dir,sessionId:row.id}});
+  const fork = await resume();
+  assert.equal(fork,'dsh/'+row.id);
+  const ended = Promise.withResolvers();
+  hub.attach(fork, packet => {
+    for (const e of packet.events ?? []) if (e.type === 'turn.end') ended.resolve(e);
+  });
+  assert.equal((await hub.submit(fork,{clientMessageId:randomUUID(),text:'another prompt'})).accepted,true);
+  assert.equal((await ended.promise).reason.kind,'completed');
+  await hub.close(fork);
+  assert.equal(await resume(),fork);
+  const forkLog = hub.attach(fork,()=>{}).events;
+  assert.deepEqual(forkLog.filter(e => e.type === 'user.message').map(e => e.text),['hello','another prompt']);
+  assert.equal(forkLog.filter(e => e.type === 'assistant.message').length,2);
+  await hub.organize('dsh',sessionId,{action:'delete'});
+  assert.ok(!(await hub.sessions('dsh')).some(s => s.id === sessionId));
+  assert.equal((await hub.sessions('dsh')).filter(s => s.id === row.id).length,1);
+  await hub.organize('dsh',row.id,{action:'delete'});
   assert.equal(engine.endpoint,null);
 });

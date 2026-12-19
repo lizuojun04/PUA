@@ -285,7 +285,7 @@
   "chatRegenerate": "Regenerate",
   "chatPreviousReplyVersion": "Previous reply version",
   "chatNextReplyVersion": "Next reply version",
-  "chatBranchFromHere": "Branch here",
+  "chatBranchFromHere": "Fork from here",
   "chatEditAndResend": "Edit and resend",
   "chatRegenerateHint": "Keep the original reply and switch versions in this chat.",
   "chatBranchHint": "Continue in a new chat. The original stays as is.",

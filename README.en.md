@@ -12,6 +12,14 @@ PUA is a mobile client for multiple AI agents, forked from [DSH-Go](https://gith
 2. Open **Connectors & MCP → Add MCP**. Choose an official connector, a featured third-party connector, a service from the MCP Registry or npm, or enter a configuration manually. Xiaohongshu requires a running `xiaohongshu-mcp` service with an authenticated account. WeChat Official Accounts search installs `weixin-search-mcp` when you save. Neither comes preinstalled.
 3. Return to **Manage** and grant access to individual agents. For official connectors, sign in first and grant access per account. New grants apply to new sessions. Revoking a grant immediately blocks subsequent calls through the app.
 
+## Managing conversations
+
+Long-press a conversation in the left drawer to rename, pin, fork, migrate, archive or delete it. Long-press again to unpin or restore it. The right panel shows a read-only title. Renaming updates an open engine session when supported. PUA stores an alias otherwise. Deletion clears the PUA entry and cache. DSH also deletes the native session. Other CLIs may retain their own histories.
+
+- **Fork** creates an independent conversation with the same agent. Tap the branch icon below a sent message or completed reply to include the dialogue text through that message. AgentHub supplies this context on the first submission. The original conversation stays intact and both sessions share workspace files.
+- **Migrate** lets you preview a summary or transcript and continue with another agent. The original conversation remains available.
+- **Ask another agent** in a reply’s overflow menu lets you select one or more reviewers and optionally specify a focus. AgentHub sends the dialogue text through the selected reply to each reviewer in turn and returns attributed opinions to the original conversation. The source needs delegation access. Each reviewer uses its own account and tool grants.
+
 ## Local Android architecture
 
 ```mermaid
@@ -27,7 +35,7 @@ flowchart TD
     MCP --> Servers["Local packages and remote MCP servers"]
 ```
 
-**AgentHub owns every local chat.** The [DSH adapter](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) starts its engine on demand and translates SDK events into the same channel used by Codex, Claude and ACP agents. DSH exposes provider and plugin settings through an optional extension. Other agents and official connectors work with DSH stopped.
+**AgentHub owns every local chat.** The [registry](runtime/bridge/dsh-go-bridge/lib/agents/harness-registry.js) assembles native adapters and ACP commands and defines engine-specific detection, login and installation policies. The [session library](runtime/bridge/dsh-go-bridge/lib/agents/session-library.js) stores titles, pins, archives, forks and reviews per host, agent and session. The [DSH adapter](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) starts DSH and translates its SDK events. It provides optional provider and plugin settings. Other agents and official connectors run independently.
 
 Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves the directory by backend and session ID for every engine, including DSH. Engines can share a directory while keeping separate conversation histories.
 

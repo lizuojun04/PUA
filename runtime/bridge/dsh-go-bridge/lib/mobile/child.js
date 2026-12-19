@@ -1,5 +1,6 @@
 // Only the bundled DSH process has this IPC channel. The parent owns session
 // lifetimes and loans a fresh set of scoped MCP clients to each agent.
+import { createSessionDeletion } from '../session-deletion.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { mcpEntries } from '../agents/mcp-access.js';
@@ -107,6 +108,7 @@ export function mountMobileChild(ctx, skips = () => false) {
   async function dispatch(msg) {
     const { sessionId, op } = msg;
     if (op === 'catalog') return [...mcpEntries(ctx).values()].map(row => row.available ? row : { ...row, settings: null });
+    if (op === 'delete') return createSessionDeletion(ctx, {}).remove(sessionId);
     if (op === 'list') {
       const { items } = await controller().list({}, AbortSignal.timeout(14000));
       return items.filter(row => row.origin !== 'subagent' && (!msg.cwd || row.cwd === msg.cwd)).map(row => ({
