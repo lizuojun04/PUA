@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:dsh_app/desktop/dsh_presence.dart';
+import 'package:dsh_app/desktop/ui/agent_order.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
 import 'package:dsh_app/desktop/ui/first_run.dart';
@@ -24,6 +25,7 @@ import 'package:dsh_app/ui/shell/drawer/agent_session_list.dart';
 import 'package:dsh_app/ui/shell/drawer/drawer_filter_bar.dart';
 import 'package:dsh_app/ui/shell/session_search_page.dart';
 import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -125,6 +127,44 @@ void main() {
     freezeClocks();
   });
   tearDown(thawClocks);
+
+  testWidgets('desktop drag reorders agent pills across rows without activating them', (tester) async {
+    final c = await _pumpDesktop(tester);
+    final before = c.read(activeAgentBackendProvider);
+    final first = find.byKey(const ValueKey('desktop-agent-pill-dsh'));
+    final last = find.byKey(const ValueKey('desktop-agent-pill-acp:agy'));
+    final dest = tester.getCenter(first);
+    final mouse = await tester.startGesture(tester.getCenter(last), kind: PointerDeviceKind.mouse);
+    await mouse.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await mouse.moveTo(dest);
+    await tester.pump();
+    await mouse.up();
+    await _settle(tester);
+    expect(c.read(desktopAgentOrder).first, 'acp:agy');
+    expect(c.read(activeAgentBackendProvider), before);
+    c.invalidate(desktopAgentOrder);
+    await _settle(tester);
+    expect(c.read(desktopAgentOrder).first, 'acp:agy');
+  });
+
+  testWidgets('desktop detail panel can grow and shrink independently of sidebar', (tester) async {
+    final c = await _pumpDesktop(tester, size: const Size(1600, 900));
+    final edge = find.byKey(const ValueKey('desktop-panel-resize'));
+    final old = tester.getCenter(edge);
+    final sidebar = c.read(desktopLayoutProvider).sidebarWidth;
+    await tester.drag(edge, const Offset(-120, 0), kind: PointerDeviceKind.mouse);
+    await _settle(tester);
+    expect(tester.getCenter(edge).dx, lessThan(old.dx - 80));
+    expect(c.read(desktopLayoutProvider).sidebarWidth, sidebar);
+    expect(
+      (await SharedPreferences.getInstance()).getDouble(DesktopLayoutController.panelKey),
+      c.read(desktopLayoutProvider).panelWidth,
+    );
+    await tester.drag(edge, const Offset(240, 0), kind: PointerDeviceKind.mouse);
+    await _settle(tester);
+    expect(tester.getCenter(edge).dx, greaterThan(old.dx));
+  });
 
   testWidgets('desktop sidebar dedupes acp:dsh and switches agents in 1 click at 256px', (tester) async {
     final container = await _pumpDesktop(

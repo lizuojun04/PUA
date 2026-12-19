@@ -10,7 +10,7 @@ enum DesktopSection { chat, hive, devices, agents }
 
 @immutable
 class DesktopLayout {
-  const DesktopLayout({this.sidebarWidth = defaultWidth, this.folded = false, this.loaded = false});
+  const DesktopLayout({this.sidebarWidth = defaultWidth, this.panelWidth, this.folded = false, this.loaded = false});
 
   static const defaultWidth = 284.0;
   static const minWidth = 232.0;
@@ -18,22 +18,32 @@ class DesktopLayout {
   static const foldedWidth = 68.0;
 
   final double sidebarWidth;
+  final double? panelWidth;
   final bool folded;
   final bool loaded;
 
-  DesktopLayout copyWith({double? sidebarWidth, bool? folded}) =>
-      DesktopLayout(sidebarWidth: sidebarWidth ?? this.sidebarWidth, folded: folded ?? this.folded, loaded: loaded);
+  DesktopLayout copyWith({double? sidebarWidth, double? panelWidth, bool? folded}) => DesktopLayout(
+    sidebarWidth: sidebarWidth ?? this.sidebarWidth,
+    panelWidth: panelWidth ?? this.panelWidth,
+    folded: folded ?? this.folded,
+    loaded: loaded,
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is DesktopLayout && other.sidebarWidth == sidebarWidth && other.folded == folded && other.loaded == loaded;
+      other is DesktopLayout &&
+      other.sidebarWidth == sidebarWidth &&
+      other.panelWidth == panelWidth &&
+      other.folded == folded &&
+      other.loaded == loaded;
 
   @override
-  int get hashCode => Object.hash(sidebarWidth, folded, loaded);
+  int get hashCode => Object.hash(sidebarWidth, panelWidth, folded, loaded);
 }
 
 class DesktopLayoutController extends Notifier<DesktopLayout> {
   static const widthKey = 'desktop_sidebar_width';
+  static const panelKey = 'desktop_detail_width';
   static const foldedKey = 'desktop_sidebar_folded';
 
   @override
@@ -51,6 +61,7 @@ class DesktopLayoutController extends Notifier<DesktopLayout> {
           DesktopLayout.minWidth,
           DesktopLayout.maxWidth,
         ),
+        panelWidth: prefs.getDouble(panelKey),
         folded: prefs.getBool(foldedKey) ?? false,
         loaded: true,
       );
@@ -62,6 +73,14 @@ class DesktopLayoutController extends Notifier<DesktopLayout> {
   /// While dragging; [keep] once the hand lets go.
   void resize(double width) =>
       state = state.copyWith(sidebarWidth: width.clamp(DesktopLayout.minWidth, DesktopLayout.maxWidth));
+
+  void resizePanel(double width) => state = state.copyWith(panelWidth: width);
+
+  Future<void> keepPanel() async {
+    final width = state.panelWidth;
+    if (width == null) return;
+    await (await SharedPreferences.getInstance()).setDouble(panelKey, width);
+  }
 
   Future<void> keep() async {
     try {

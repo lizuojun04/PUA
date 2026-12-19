@@ -155,6 +155,86 @@ void main() {
     );
   });
 
+  test('sleeping Codex refreshes a stale cache without spawning a session', () async {
+    const host = HostRef.ssh('pc-stale');
+    final tempDir = await Directory.systemTemp.createTemp('agent_perm_test_');
+    addTearDown(() => tempDir.delete(recursive: true));
+
+    SharedPreferences.setMockInitialValues({
+      'agent_defaults.ssh.pc-stale.codex': jsonEncode({'mode': 'default'}),
+      'agent_session.ssh.pc-stale.codex': jsonEncode({'sessionId': 's-old', 'cwd': '/work', 'title': 'Old chat'}),
+    });
+
+    final cache = AgentTranscriptCache(root: () async => tempDir);
+    cache.write('ssh.pc-stale', 'codex/s-old', [
+      {'type': 'session.ready', 'permissionMode': 'default'},
+      {
+        'type': 'user.message',
+        'id': 'u1',
+        'seq': 1,
+        'time': 1,
+        'source': 'user',
+        'text': 'hello',
+        'blocks': <Object?>[],
+      },
+    ]);
+
+    final server = _FakeAgentServer();
+    server.handlers['attach'] = (req, s) => s.push({
+      'id': req['id'],
+      'ok': false,
+      'error': {'code': 'not-live', 'message': 'session closed'},
+    });
+    var revision = 2;
+    server.handlers['preview'] = (req, s) => s.push({
+      'id': req['id'],
+      'ok': true,
+      'result': {
+        'hasEarlier': true,
+        'events': [
+          {
+            'type': 'user.message',
+            'id': 'u$revision',
+            'seq': 1,
+            'time': 2,
+            'source': 'user',
+            'text': 'revision $revision',
+            'blocks': <Object?>[],
+          },
+        ],
+      },
+    });
+    final client = server.client();
+    addTearDown(client.close);
+
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(() => _FixedHost(host)),
+        agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
+        agentTranscriptCacheProvider.overrideWithValue(cache),
+        activeConnectionProvider.overrideWithValue(
+          AsyncData<HostConnection?>(
+            HostConnection(client: client, isLocal: false, kind: HostKind.ssh, hostId: 'pc-stale'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final chatSub = container.listen(agentChatProvider, (_, _) {});
+    addTearDown(chatSub.close);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final view = container.read(agentChatProvider);
+    expect(view.asleep, isTrue);
+    expect(view.items.whereType<UserChatItem>().last.text, 'revision 2');
+    revision++;
+    await container.read(agentChatProvider.notifier).resume(
+      const AgentSessionSummary(id: 's-old', title: 'Old chat', cwd: '/work'),
+    );
+    expect(container.read(agentChatProvider).items.whereType<UserChatItem>().last.text, 'revision 3');
+    expect(server.requests.any((req) => req['op'] == 'open'), isFalse);
+  });
+
   test('asleep chat stores pending mode without mutating global defaults and applies it on resume', () async {
     const host = HostRef.ssh('pc-asleep');
     final tempDir = await Directory.systemTemp.createTemp('agent_perm_test_');

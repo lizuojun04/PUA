@@ -457,7 +457,7 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
               folder: cwd == null,
               onLongPress: () => unawaited(_manage(row, cwd)),
               onTap: () {
-                if (!row.current) unawaited(ref.read(agentChatProvider.notifier).resume(row.session));
+                unawaited(ref.read(agentChatProvider.notifier).resume(row.session));
                 widget.onClose();
               },
             ),

@@ -139,3 +139,39 @@ class StreamingMarkdownPreparation {
   // A superset of all three parsers' openers; Dart trim also accepts NEL.
   static final _possibleFence = RegExp(r'^[\s\u0085>]*(`{3,}|~{3,})');
 }
+
+/// Document navigation rows often consist of links separated by middle dots.
+/// Render each entry and any trailing note on their own lines in the preview.
+/// Source view and copy still use the original document.
+String wrapDocumentLinks(String source) {
+  if (!source.contains(' · [')) return source;
+  final fenceStart = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+  final link = RegExp(r'\[[^\]\n]+\]\([^()\n]+\)');
+  String? fence;
+  return source
+      .split('\n')
+      .map((line) {
+        if (fence != null) {
+          final end = line.trim();
+          if (end.startsWith(fence!) && end.split('').every((c) => c == fence![0])) fence = null;
+          return line;
+        }
+        fence = fenceStart.firstMatch(line)?.group(1);
+        if (!line.startsWith('[') || !line.contains(' · [')) return line;
+        final entries = <String>[];
+        var start = 0;
+        while (true) {
+          final match = link.matchAsPrefix(line, start);
+          if (match == null) return line;
+          entries.add(match.group(0)!);
+          start = match.end;
+          if (!line.startsWith(' · ', start)) break;
+          start += 3;
+        }
+        if (entries.length < 2) return line;
+        final note = line.substring(start).trim();
+        if (note.isNotEmpty && !note.startsWith('（') && !note.startsWith('(')) return line;
+        return [...entries, if (note.isNotEmpty) note].join('  \n');
+      })
+      .join('\n');
+}

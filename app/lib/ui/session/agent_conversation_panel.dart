@@ -43,7 +43,7 @@ import '../../state/session_hub.dart';
 import '../../state/connection_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/session_search.dart' show folderLabel;
-import '../../state/workspaces_state.dart';
+
 import '../agents/agent_widgets.dart' show AgentRow;
 import '../chat/agent/agent_cards.dart' show AgentPlanWell;
 import '../chat/agent/agent_history_sheet.dart';
@@ -81,8 +81,7 @@ import '../shell/drawer/drawer_destination.dart';
 import '../shell/page_frame.dart' show GlassIconButton;
 import '../shell/quick_panel.dart' show DrawerDestinationLook;
 import '../terminal/terminal_open.dart';
-import '../workspace/workspace_switcher.dart' show showWorkspaceSheet;
-import '../workspace/workspaces_page.dart';
+import '../workspace/agent_folder.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_account_card.dart';
@@ -647,8 +646,8 @@ class _Basics extends ConsumerWidget {
     final caps = view.capabilities;
     final transcript = view.transcript;
     // A new chat starts in the drawer's workspace when one is picked.
-    final cwd = view.conversationKey == null ? ref.watch(selectedWorkspaceProvider)?.path : view.cwd;
-    final workspace = folderLabel(cwd);
+    final cwd = view.conversationKey == null ? ref.watch(agentNewChatCwdProvider) : view.cwd;
+    final workspace = folderLabel(cwd) ?? (view.conversationKey == null ? l10n.desktopPickFolder : null);
     final connection = ref.watch(activeConnectionProvider).value;
     final model = view.model;
     final modelName = caps.models.where((o) => o.id == model).firstOrNull?.label ?? agentShortModel(model);
@@ -701,13 +700,7 @@ class _Basics extends ConsumerWidget {
                 icon: AppIcons.workspace,
                 title: l10n.shellPanelWorkspace,
                 value: workspace,
-                onTap: view.conversationKey != null
-                    ? onFiles
-                    : () => showWorkspaceSheet(
-                        context,
-                        onManage: () =>
-                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
-                      ),
+                onTap: view.conversationKey != null ? onFiles : () => pickAgentFolder(context, ref),
               ),
             setting(
               icon: AppIcons.remoteHosts,

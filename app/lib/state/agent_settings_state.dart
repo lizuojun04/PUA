@@ -16,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
 import 'agent_backend_state.dart';
+import 'agent_channel_models.dart';
+import 'model_channels_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 
@@ -167,10 +169,7 @@ List<AgentOption> agentKnownModes(String backend) {
   final l10n = appL10n;
   AgentOption mode(String id, String label) => AgentOption(id: id, label: label);
   return switch (backend) {
-    'dsh' || 'acp:dsh' => [
-      mode('default', l10n.commonDefault),
-      mode('bypassPermissions', l10n.agentModeBypass),
-    ],
+    'dsh' || 'acp:dsh' => [mode('default', l10n.commonDefault), mode('bypassPermissions', l10n.agentModeBypass)],
     'claude' => [
       mode('default', l10n.commonDefault),
       mode('acceptEdits', l10n.agentModeAcceptEdits),
@@ -204,7 +203,12 @@ Future<AgentChatDefaults> readAgentChatDefaults(HostRef host, String backend) as
       final defaults = AgentChatDefaults.fromJson(jsonDecode(stored));
       if (defaults.learned) return defaults;
       // A mode picked before any session keeps its place among the known ones.
-      return AgentChatDefaults(mode: defaults.mode, modes: agentKnownModes(backend), loaded: true);
+      return AgentChatDefaults(
+        model: defaults.model,
+        mode: defaults.mode,
+        modes: agentKnownModes(backend),
+        loaded: true,
+      );
     }
   } catch (_) {}
   return AgentChatDefaults(modes: agentKnownModes(backend), loaded: true);
@@ -306,7 +310,34 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
   @override
   AgentChatDefaults build() {
     _host = ref.watch(activeHostProvider);
-    return ref.watch(agentHostDefaultsProvider((host: _host, backend: _backend)));
+    final defaults = ref.watch(agentHostDefaultsProvider((host: _host, backend: _backend)));
+    // Avoid opening a second Host socket for agents using their own login.
+    final active = ref.watch(
+      agentBackendsProvider.select(
+        (s) => s.value?.backends.where((b) => b.id == _backend).firstOrNull?.activeChannel?.id,
+      ),
+    );
+    if (active == null) return defaults;
+    final channels = ref.watch(modelChannelsProvider).value;
+    if (channels == null) return defaults;
+    final models = [
+      for (final channel in channels.channels)
+        if (channel.uses.contains(_backend) && (channel.id == active || _backend == 'acp:pi'))
+          ...channelModelOptions(_backend, channel),
+    ];
+    if (models.isEmpty) return defaults;
+    return AgentChatDefaults(
+      model: resolveChatModel(models, defaults.model) ?? models.first.id,
+      mode: defaults.mode,
+      effort: defaults.effort,
+      loaded: defaults.loaded,
+      learned: true,
+      models: models,
+      modes: defaults.modes,
+      efforts: defaults.efforts,
+      images: defaults.images,
+      commands: defaults.commands,
+    );
   }
 
   /// A pick for new chats; null leaves that one to the agent.

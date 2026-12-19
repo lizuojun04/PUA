@@ -227,7 +227,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                 ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(AppSpace.floatInset, top, AppSpace.floatInset, 0),
+          padding: EdgeInsets.fromLTRB(AppSpace.chatInset, top, AppSpace.chatInset, 0),
           child: BackdropGroup(
             child: SizedBox(
               key: const ValueKey('chat-header-bar'),

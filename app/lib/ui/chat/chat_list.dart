@@ -1060,7 +1060,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
               // 浮层与阅读列边缘、与输入条之间都是 12(和顶栏、输入条同一层);
               // 手机上阅读列就是整屏宽。
               Positioned(
-                right: math.max(0.0, (constraints.maxWidth - AppSpace.chatWidth) / 2) + AppSpace.floatInset,
+                right: math.max(0.0, (constraints.maxWidth - AppSpace.chatWidth) / 2) + AppSpace.chatInset,
                 bottom: widget.bottomInset + 12,
                 child: _jumpButton(s),
               ),
@@ -1672,7 +1672,7 @@ Widget _chatRowFrame(
   bool snapPadding = false,
   required Widget child,
 }) {
-  final gutter = shapes.gutter;
+  final gutter = AppSpace.chatGutter(shapes.gutter);
   final padding = EdgeInsets.fromLTRB(gutter, gap, gutter, 0);
   final body = StreamFadeIn(
     enabled: fresh != null,

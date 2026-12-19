@@ -41,6 +41,7 @@ import '../theme/theme.dart';
 import 'render/code_block.dart';
 import 'render/markdown_body.dart';
 import 'render/markdown_image.dart' show MarkdownImageScope;
+import 'render/markdown_prepare.dart' show wrapDocumentLinks;
 import 'widgets/artifact_card.dart' show ArtifactAction, showArtifactMenu;
 import 'widgets/change_card.dart' show copyPath;
 import 'widgets/image_actions.dart' show GallerySaveButton;
@@ -1183,7 +1184,7 @@ class _MarkdownDocument extends StatelessWidget {
         MarkdownImageScope(
           sessionId: sessionId,
           baseDir: _folderOf(path),
-          child: MarkdownBody(text: front.body),
+          child: MarkdownBody(text: wrapDocumentLinks(front.body)),
         ),
       ],
     );

@@ -354,7 +354,7 @@ test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unb
     op: 'channel-save',
     name: 'Agy Gateway',
     endpoints: { openai: 'https://relay.example.com/v1' },
-    models: ['gpt-5'],
+    models: ['gpt-5', 'other-model'],
     transport: 'gateway',
     key: KEY_B,
   });
@@ -362,8 +362,17 @@ test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unb
   const gwKey = await f.hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: f.root } });
   const gwCall = f.calls().filter(c => c.tag === 'agy' && c.method === 'session/new').at(-1);
   assert.equal(gwCall.env.GEMINI_API_KEY, 'gwloopbacktoken0123456789abcdef');
-  assert.equal(gwCall.env.GOOGLE_GEMINI_BASE_URL, 'http://127.0.0.1:43210/gw/agy');
+  const url = new URL(gwCall.env.GOOGLE_GEMINI_BASE_URL);
+  assert.equal(url.origin, 'http://127.0.0.1:43210');
+  const slug = url.pathname.split('/').at(-1);
+  assert.match(slug, /^agy-/);
+  assert.equal(f.gw.resolveRoute(slug).sessionModel, 'gpt-5');
+  assert.equal((await f.hub.setModel(gwKey, 'other-model')).kind, 'switched');
+  assert.equal(f.gw.resolveRoute(slug).sessionModel, 'other-model');
+  assert.equal((await f.hub.capabilities(gwKey)).models.current, 'other-model');
+  assert.equal(f.gw.resolveRoute('agy').sessionModel, undefined);
   await f.hub.close(gwKey);
+  assert.equal(f.gw.resolveRoute(slug), null);
 
   // Simulate vendored agy-auth.json pinning gemini-api-key.
   const agyAuthFile = join(f.dataRoot, 'backends', 'acp-agy', 'agy-auth.json');

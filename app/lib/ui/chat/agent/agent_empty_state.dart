@@ -28,12 +28,12 @@ import '../../../state/agent_backend_state.dart';
 import '../../../state/agent_settings_state.dart';
 import '../../../state/session_search.dart' show folderLabel;
 import '../../../state/settings_state.dart';
+import '../../../state/hosts_state.dart';
 import '../../../state/workspaces_state.dart' show selectedWorkspaceProvider, workspaceTitle;
 import '../../remote/agent_engine_bar.dart' show showAgentEngineSheet;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
-import '../../workspace/workspace_switcher.dart' show showWorkspaceSheet;
-import '../../workspace/workspaces_page.dart';
+import '../../workspace/agent_folder.dart';
 import '../empty_actions.dart';
 import '../empty_state.dart';
 import 'agent_mark.dart';
@@ -107,10 +107,7 @@ class AgentEmptyState extends ConsumerWidget {
     l10n.viewTipSlash,
     l10n.viewTipContextRing,
     if (isDesktop) l10n.desktopTipShortcuts else l10n.viewTipQuickPanel,
-    if (!backendId.startsWith('acp:')) ...[
-      isDesktop ? l10n.desktopTipSteer : l10n.viewTipSteer,
-      l10n.viewTipMidRun,
-    ],
+    if (!backendId.startsWith('acp:')) ...[isDesktop ? l10n.desktopTipSteer : l10n.viewTipSteer, l10n.viewTipMidRun],
   ];
 
   @override
@@ -118,19 +115,17 @@ class AgentEmptyState extends ConsumerWidget {
     final l10n = context.l10n;
     final compact = DshThemeStyle.of(context).emptyState.layout == ThemeEmptyLayout.compact;
     // Where the session will start, by its folder's name.
-    final workspace = ref.watch(selectedWorkspaceProvider);
+    final local = isDesktop && ref.watch(activeHostProvider).isThisComputer;
+    final workspace = local ? null : ref.watch(selectedWorkspaceProvider);
     final folder = workspace != null
         ? workspaceTitle(workspace)
-        : folderLabel(ref.watch(agentNewChatCwdProvider)) ?? l10n.viewEmptyHostDefaultDirectory;
+        : folderLabel(ref.watch(agentNewChatCwdProvider)) ??
+              (local ? l10n.desktopPickFolder : l10n.viewEmptyHostDefaultDirectory);
     // What the chat will start on, where DSH's new chat has its preset and
     // permissions: light items in one line.
     final controls = ref.watch(agentChatControlsProvider).view;
     final modes = controls.capabilities.modes;
     final mode = modes.where((m) => m.id == controls.mode).firstOrNull?.label ?? l10n.commonDefault;
-    void pickFolder() => showWorkspaceSheet(
-      context,
-      onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
-    );
     final options = Wrap(
       alignment: DshThemeStyle.of(context).emptyState.layout == ThemeEmptyLayout.editorial
           ? WrapAlignment.start
@@ -166,7 +161,8 @@ class AgentEmptyState extends ConsumerWidget {
             label: folder,
             semanticsLabel: l10n.viewEmptyWorkspace(folder),
             onTapHint: l10n.viewEmptySwitchWorkspace,
-            onTap: pickFolder,
+            key: const ValueKey('agent-folder'),
+            onTap: () => pickAgentFolder(context, ref),
           ),
         ),
       ],

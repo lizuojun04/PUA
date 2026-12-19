@@ -8254,6 +8254,15 @@ class L10nZh extends L10n {
   String get desktopUnfoldSidebar => '展开侧栏';
 
   @override
+  String get desktopResizePanel => '拖动调整对话详情宽度';
+
+  @override
+  String get desktopPickFolder => '选择工作目录';
+
+  @override
+  String get desktopDefaultFolder => '使用默认目录';
+
+  @override
   String get desktopResizeSidebar => '拖动调整侧栏宽度';
 
   @override

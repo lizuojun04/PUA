@@ -45,6 +45,7 @@ import '../../ui/theme/theme.dart';
 import '../../ui/workspace/workspace_switcher.dart';
 import '../this_computer.dart';
 import 'desktop_bits.dart';
+import 'agent_order.dart';
 import 'desktop_layout_state.dart';
 import 'desktop_title_bar.dart';
 
@@ -417,12 +418,15 @@ class DesktopAgentSwitcher extends ConsumerWidget {
     final hasNativeDsh = hostHasNativeDsh(
       connectionHasDsh: ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh)),
     );
-    final options = resolveAgentEngineOptions(
+    final detected = resolveAgentEngineOptions(
       known: effectiveKnown,
       dshLabel: l10n.agentBackendDsh,
       hasNativeDsh: hasNativeDsh,
     );
-    if (options.isEmpty) return const SizedBox.shrink();
+    if (detected.isEmpty) return const SizedBox.shrink();
+    final order = ref.watch(desktopAgentOrder);
+    final remaining = {for (final option in detected) option.iconId: option};
+    final options = [for (final id in order) ?remaining.remove(id), ...remaining.values];
 
     final choice = ref.watch(activeAgentBackendProvider);
     final chosen = backends?.where((b) => b.id == choice).firstOrNull;
@@ -457,12 +461,17 @@ class DesktopAgentSwitcher extends ConsumerWidget {
             runSpacing: 5,
             children: [
               for (final option in options)
-                _DesktopAgentPill(
-                  key: ValueKey('desktop-agent-pill-${option.backendId ?? AgentMark.dshId}'),
+                AgentDragSlot(
+                  key: ValueKey('agent-slot-${option.iconId}'),
+                  options: options,
                   option: option,
-                  selected: choice == option.backendId,
-                  tone: option.backendId == null ? null : toneOf(option.backendId!),
-                  onTap: () => pick(option),
+                  child: _DesktopAgentPill(
+                    key: ValueKey('desktop-agent-pill-${option.backendId ?? AgentMark.dshId}'),
+                    option: option,
+                    selected: choice == option.backendId,
+                    tone: option.backendId == null ? null : toneOf(option.backendId!),
+                    onTap: () => pick(option),
+                  ),
                 ),
             ],
           ),

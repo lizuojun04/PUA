@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../share_code/image_shrink.dart';
 import 'agent_backends_scan_state.dart';
 import 'agent_branch.dart';
+import 'agent_channel_models.dart';
 import 'agent_known_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
@@ -140,9 +141,18 @@ final activeAgentBackendProvider = Provider<String?>((ref) {
   return choice;
 });
 
+class DesktopFolder extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void select(String? path) => state = path;
+}
+
+final desktopFolderProvider = NotifierProvider<DesktopFolder, String?>(DesktopFolder.new);
+
 /// The folder a new agent session starts in: the drawer's workspace, else the
 /// Host's default (null: the Host's home).
 final agentNewChatCwdProvider = Provider<String?>((ref) {
+  if (ref.watch(activeHostProvider).isThisComputer) return ref.watch(desktopFolderProvider);
   final workspace = ref.watch(selectedWorkspaceProvider);
   if (workspace != null) return workspace.path;
   final connection = ref.watch(activeConnectionProvider).value;
@@ -586,6 +596,23 @@ class AgentChatController extends Notifier<AgentChatView> {
       if (attachment == null) {
         await filling;
         if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return false;
+        // A desktop CLI can append while this client is asleep. A cached
+        // transcript is useful for first paint, but cannot prove freshness.
+        if ((_backend == 'codex' && wake != _Wake.always) || (wake == _Wake.unlessKept && _events.isEmpty)) {
+          final recent = await _preview(channel, saved);
+          if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return false;
+          if (recent != null && recent.events.isNotEmpty && !_sameLog(_events, recent.events)) {
+            // Keep the richer live log when a bounded preview only repeats its tail.
+            final lastId = recent.events.last['id'];
+            if (recent.hasEarlier && lastId != null && _events.any((e) => e['id'] == lastId)) {
+              _sleep(saved);
+              return true;
+            }
+            _take(List.of(recent.events));
+            _unsaved = true;
+            _save();
+          }
+        }
         if (wake == _Wake.never || (wake == _Wake.unlessKept && _events.isNotEmpty)) {
           if (_events.isEmpty && quiet) {
             _conversation++;
@@ -596,19 +623,6 @@ class AgentChatController extends Notifier<AgentChatView> {
             _sleep(saved);
           }
           return true;
-        }
-        if (wake == _Wake.unlessKept) {
-          // Nothing kept of it: the Host reads its history off the disk, and
-          // its agent stays asleep until there is something to tell it.
-          final preview = await _preview(channel, saved);
-          if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return false;
-          if (preview != null && preview.events.isNotEmpty) {
-            _take(List.of(preview.events));
-            _unsaved = true;
-            _sleep(saved);
-            _save();
-            return true;
-          }
         }
         if (_events.isNotEmpty && !state.waking) state = _view(opening: true, waking: true);
         attachment = await _resume(channel, saved, mode: _pendingMode);
@@ -793,8 +807,10 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   /// Opens a new session, set up as the agent's settings choose for new chats.
   Future<void> _create(AgentChannel channel, int generation) async {
-    final defaults = await readAgentChatDefaults(_host, _backend);
+    final stored = await readAgentChatDefaults(_host, _backend);
     if (!ref.mounted || !identical(channel, _channel) || generation != _generation) throw const _Superseded();
+    final controls = ref.read(agentChatDefaultsProvider(_backend));
+    final defaults = controls.loaded ? controls : stored;
     final attachment = await channel.create(_backend, cwd: _cwd(), lang: _lang, mode: defaults.mode);
     if (!ref.mounted || !identical(channel, _channel)) throw const _Superseded();
     if (generation != _generation) {
@@ -813,7 +829,8 @@ class AgentChatController extends Notifier<AgentChatView> {
     // Together: the first message waits for the slowest of them, not their sum.
     await Future.wait([
       () async {
-        if (differs(caps.models, caps.model, defaults.model)) await setModel(defaults.model!);
+        final model = resolveChatModel(caps.models, defaults.model);
+        if (model != null && model != caps.model) await setModel(model);
         // After the model: its thinking levels are the ones that count.
         final now = state.capabilities;
         if (differs(now.efforts, now.effort, defaults.effort)) await setEffort(defaults.effort);
@@ -1477,13 +1494,12 @@ class AgentChatController extends Notifier<AgentChatView> {
     final channel = _channel;
     if (channel == null) return;
     final here = summary.id == state.sessionId;
-    // Already here (attached, or asleep with something to read), or on its way.
-    if (here && (state.session != null || state.opening || _events.isNotEmpty)) return;
+    if (here && (state.session != null || state.opening || (_backend != 'codex' && _events.isNotEmpty))) return;
     final previous = state.session?.key;
     final generation = ++_generation;
     final saved = (sessionId: summary.id, cwd: summary.cwd, title: summary.title);
     if (here) {
-      // Its last open failed: again, in place.
+      // Retry or refresh the visible conversation in place.
       _pending = null;
       state = _view(saved: saved, opening: true, loading: true);
     } else {

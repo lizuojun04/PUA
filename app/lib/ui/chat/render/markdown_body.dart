@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
+import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../links/chat_links.dart';
 import '../../../links/page_links.dart' show openReplyPageLink;
@@ -199,8 +200,8 @@ class MarkdownBody extends StatefulWidget {
       linkHoverColor: linkColor,
       autoAddDividerLineAfterH1: false,
       inlineCode: InlineCodeStyle(
-        fontFamily: AppType.monoFamily,
-        fontFamilyFallback: AppType.monoFallback,
+        fontFamily: isDesktop ? theme.textTheme.bodyLarge?.fontFamily ?? 'sans-serif' : AppType.monoFamily,
+        fontFamilyFallback: isDesktop ? theme.textTheme.bodyLarge?.fontFamilyFallback : AppType.monoFallback,
         fontSizeFactor: 0.875,
         color: reply?.inlineCodeFg ?? dsh.codeWellFg,
         backgroundColor: wallpaperInlineCode

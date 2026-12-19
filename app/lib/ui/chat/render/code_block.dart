@@ -66,6 +66,7 @@ import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/re_highlight.dart';
 
 import '../../../feel/feel.dart';
+import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/edge_fade.dart';
 import '../../common/fluid_bits.dart';
@@ -275,7 +276,13 @@ TextSpan _highlightChunk(
   var span = TextSpan(text: code, style: base);
   try {
     final result = _hl.highlight(code: code, language: language);
-    final renderer = TextSpanRenderer(base, dshHighlightTheme(brightness, accent, syntax));
+    final tokens = dshHighlightTheme(brightness, accent, syntax);
+    final renderer = TextSpanRenderer(
+      base,
+      isDesktop
+          ? {for (final entry in tokens.entries) entry.key: entry.value.copyWith(fontStyle: FontStyle.normal)}
+          : tokens,
+    );
     result.render(renderer);
     span = renderer.span ?? span;
   } catch (_) {}
@@ -312,7 +319,11 @@ List<String> codeChunks(String code) {
     final text = lines[line];
     final count = line - start;
     if (count >= 400 ||
-        (count >= 200 && comments == 0 && quote == null && lines[line - 1].trim().isEmpty && _topLevel.hasMatch(text))) {
+        (count >= 200 &&
+            comments == 0 &&
+            quote == null &&
+            lines[line - 1].trim().isEmpty &&
+            _topLevel.hasMatch(text))) {
       chunks.add(lines.sublist(start, line).join());
       start = line;
     }
@@ -491,7 +502,16 @@ class _CodeBlockState extends State<CodeBlock> {
     final themeStyle = DshThemeStyle.of(context);
     final syntax = themeStyle.syntax;
     final baseStyle = widget.dense ? AppType.monoSmall(color: dsh.codeWellFg) : AppType.mono(color: dsh.codeWellFg);
-    final style = themeStyle.pack == null ? baseStyle : themeStyle.codeTextStyle(baseStyle);
+    final style = isDesktop
+        ? theme.textTheme.bodyLarge!.copyWith(
+            fontSize: baseStyle.fontSize,
+            height: baseStyle.height,
+            color: dsh.codeWellFg,
+            fontFeatures: AppType.monoFeatures,
+          )
+        : themeStyle.pack == null
+        ? baseStyle
+        : themeStyle.codeTextStyle(baseStyle);
 
     final diff = !widget.showLineNumbers && normalizedLanguage(widget.language) == 'diff';
     final previous = _cachedCode;
@@ -675,6 +695,8 @@ class _CodeBlockState extends State<CodeBlock> {
                           overflow: TextOverflow.ellipsis,
                           style: _mermaid
                               ? theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, fontSize: 12)
+                              : isDesktop
+                              ? theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant)
                               : AppType.monoLabel(color: colors.onSurfaceVariant),
                         ),
                       ),
@@ -783,7 +805,10 @@ class _DiffLines extends StatelessWidget {
       final (bg, fg) = switch (kind) {
         DiffLineKind.add => (hasWallpaper ? dsh.diffAddBg.withValues(alpha: 0.78) : dsh.diffAddBg, dsh.diffAddFg),
         DiffLineKind.del => (hasWallpaper ? dsh.diffDelBg.withValues(alpha: 0.78) : dsh.diffDelBg, dsh.diffDelFg),
-        DiffLineKind.hunk => (hasWallpaper ? dsh.codeWellHeader.withValues(alpha: 0.72) : dsh.codeWellHeader, dsh.diffHunkFg),
+        DiffLineKind.hunk => (
+          hasWallpaper ? dsh.codeWellHeader.withValues(alpha: 0.72) : dsh.codeWellHeader,
+          dsh.diffHunkFg,
+        ),
         DiffLineKind.meta => (null, colors.onSurfaceVariant),
         DiffLineKind.context => (null, dsh.codeWellFg),
       };

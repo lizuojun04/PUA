@@ -91,6 +91,8 @@ abstract final class AppSpace {
   static const floatingWidth = readingWidth - 2 * floatInset;
 
   /// Desktop panels already bound the chat column. Keep the reading cap on mobile.
+  static double get chatInset => isDesktop ? 3 * floatInset : floatInset;
+  static double chatGutter(double gutter) => isDesktop ? 3 * gutter : gutter;
   static double get chatWidth => isDesktop ? double.infinity : readingWidth;
   static double get chatDockWidth => isDesktop ? double.infinity : floatingWidth;
 }

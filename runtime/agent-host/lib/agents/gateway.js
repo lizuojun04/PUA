@@ -694,7 +694,8 @@ export function createChannelGateway({
       if (!url) return sendJson(res, 200, { input_tokens: estimateAnthropicInputTokens(body) });
 
       const { routeChanged } = routeChangeState(backendKey, cand, route, i, body.model);
-      const targetModel = resolveTargetModel(body.model, cand.channel, false, { routeChanged });
+      const targetModel = cand.channel === route.channel && route.sessionModel
+        ? route.sessionModel : resolveTargetModel(body.model, cand.channel, false, { routeChanged });
       const outBody = targetModel && targetModel !== body.model ? JSON.stringify({ ...body, model: targetModel }) : rawBody;
       const headers = buildUpstreamHeaders('anthropic', cand.token, cand.channel, req.headers, false, true);
       const t0 = performance.now();
@@ -778,7 +779,8 @@ export function createChannelGateway({
 
       const { protocol: upstreamProtocol, baseUrl, translated } = chosen;
       const { isFailover, routeChanged } = routeChangeState(backendKey, cand, route, i, requestedModel);
-      const targetModel = resolveTargetModel(requestedModel, cand.channel, translated, { routeChanged });
+      const targetModel = cand.channel === route.channel && route.sessionModel
+        ? route.sessionModel : resolveTargetModel(requestedModel, cand.channel, translated, { routeChanged });
       statFor(backendKey, cand.channel, upstreamProtocol, translated);
 
       const url = upstreamInferenceUrl(upstreamProtocol, baseUrl, targetModel, isStream);

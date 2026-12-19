@@ -8672,6 +8672,15 @@ class L10nEn extends L10n {
   String get desktopUnfoldSidebar => 'Show sidebar';
 
   @override
+  String get desktopResizePanel => 'Drag to resize chat details';
+
+  @override
+  String get desktopPickFolder => 'Choose folder';
+
+  @override
+  String get desktopDefaultFolder => 'Use default folder';
+
+  @override
   String get desktopResizeSidebar => 'Drag to resize the sidebar';
 
   @override

@@ -60,8 +60,8 @@ void main() {
       expect(chat.right, closeTo(width, 1));
       for (final item in [find.byKey(const ValueKey('chat-header-bar')), find.byType(Composer)]) {
         final rect = tester.getRect(item);
-        expect(rect.left - chat.left, closeTo(12 * percent / 100, 1));
-        expect(chat.right - rect.right, closeTo(12 * percent / 100, 1));
+        expect(rect.left - chat.left, closeTo(36 * percent / 100, 1));
+        expect(chat.right - rect.right, closeTo(36 * percent / 100, 1));
       }
     }
   });

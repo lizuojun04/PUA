@@ -398,6 +398,7 @@ class _ChatColumns extends ConsumerStatefulWidget {
 class _ChatColumnsState extends ConsumerState<_ChatColumns> {
   Size? _layoutWindow;
   double _panelWidth = 0;
+  double _dragWidth = 0;
   bool _panelAvailable = false;
   bool _wasPanelShown = false;
 
@@ -405,10 +406,15 @@ class _ChatColumnsState extends ConsumerState<_ChatColumns> {
   Widget build(BuildContext context) {
     final content = _FrameContent.of(context);
     final prefs = ref.watch(layoutPrefsProvider);
+    final preferred = ref.watch(desktopLayoutProvider.select((layout) => layout.panelWidth));
     return LayoutBuilder(
       builder: (context, box) {
         final area = box.biggest;
-        final panel = math.min(AdaptiveMetrics.panelIdeal(area.width), area.width - _ChatColumns.chatMin);
+        final maxPanel = area.width - _ChatColumns.chatMin;
+        final panel = math.min(
+          math.max(AdaptiveMetrics.panelMin, preferred ?? AdaptiveMetrics.panelIdeal(area.width)),
+          maxPanel,
+        );
         final available = content.panel != null && panel >= AdaptiveMetrics.panelMin;
         final panelShown = available && prefs.panelOpen;
         // Keep AdaptiveLayout stable while the detail panel is closed and its
@@ -435,11 +441,39 @@ class _ChatColumnsState extends ConsumerState<_ChatColumns> {
         final chatWidth = panelShown ? math.max(0.0, area.width - _panelWidth) : area.width;
         final narrow = chatWidth < WindowClass.mediumMin;
         final composerOpens = narrow && area.height >= WindowClass.compactHeight;
-        return AdaptiveScaffold(
-          layout: layout,
-          animate: false,
-          body: ChatViewport(narrow: narrow, composerOpens: composerOpens, child: content.chat),
-          panel: content.panel,
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            AdaptiveScaffold(
+              layout: layout,
+              animate: false,
+              body: ChatViewport(narrow: narrow, composerOpens: composerOpens, child: content.chat),
+              panel: content.panel,
+            ),
+            if (panelShown)
+              Positioned(
+                right: panel - 5,
+                top: 0,
+                bottom: 0,
+                width: 10,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: Semantics(
+                    label: context.l10n.desktopResizePanel,
+                    child: GestureDetector(
+                      key: const ValueKey('desktop-panel-resize'),
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragStart: (_) => _dragWidth = panel,
+                      onHorizontalDragUpdate: (event) {
+                        _dragWidth = (_dragWidth - event.delta.dx).clamp(AdaptiveMetrics.panelMin, maxPanel);
+                        ref.read(desktopLayoutProvider.notifier).resizePanel(_dragWidth);
+                      },
+                      onHorizontalDragEnd: (_) => unawaited(ref.read(desktopLayoutProvider.notifier).keepPanel()),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );

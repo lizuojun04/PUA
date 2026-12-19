@@ -1,3 +1,5 @@
+import { GatewaySessions } from './gateway-sessions.js';
+import { largeCodexPreview } from './codex-preview.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { reviewWith } from './session-review.js';
 // Live external-agent sessions on this host (Claude Code, Codex, ACP agents).
@@ -202,6 +204,7 @@ export class AgentHub {
   });
   #reaper;
   #load;
+  #gatewaySessions = new GatewaySessions();
   #gatewayFactory;
   #gatewayModule;
   #gateway;
@@ -293,7 +296,7 @@ export class AgentHub {
     const resolved = this.#getChannels(module).resolveForBackend(backendId);
     if (!resolved) return {};
     const isGateway = resolved.channel.transport === 'gateway';
-    const gw = isGateway ? this.#gateway?.endpointFor(backendId) : undefined;
+    const gw = isGateway ? this.#gatewaySessions.endpoint(backendId, this.#gateway?.endpointFor(backendId)) : undefined;
     // Never fall back to direct mode or inject the real upstream API key before the gateway starts.
     if (isGateway && !gw) return {};
     return resolveAcpChannelEnv({
@@ -342,7 +345,7 @@ export class AgentHub {
     const wrapped = this.#applyCommandOverride(presetCommand(spec, {
       module, root: this.#dataRoot, debug: this.#debug, env: () => this.#cliEnvDelta(backendId),
       channelEnv: () => this.#resolveAcpEnv(module, backendId), dataDir: () => this.#dataDir(backendId),
-      channels: () => this.#getChannels(module), gateway: () => this.#gateway?.endpointFor(backendId),
+      channels: () => this.#getChannels(module), gateway: () => this.#gatewaySessions.endpoint(backendId, this.#gateway?.endpointFor(backendId)),
     }), backendId, true);
     this.#specs.set(backendId, wrapped);
     return wrapped;
@@ -883,7 +886,7 @@ export class AgentHub {
     if (!this.#gateway) {
       const slugOf = gwModule.backendSlugFor ?? channelHomeSlug;
       this.#gateway = gwModule.createChannelGateway({
-        resolveRoute: slug => this.#resolveGatewayRoute(slug, slugOf),
+        resolveRoute: slug => this.#gatewaySessions.resolve(slug, base => this.#resolveGatewayRoute(base, slugOf)),
         log: this.#debug,
       });
     }
@@ -1236,7 +1239,9 @@ export class AgentHub {
     const branch = await this.#library.open(key);
     if (record?.id && !record.nativeId) return { events: this.#library.project(key,branch,[],true), hasEarlier:false };
     if (backend.catalog?.preview === undefined) throw new AgentError('unsupported', `${backendId} cannot preview a saved session`);
-    const preview = await backend.catalog.preview(record?.nativeId ?? sessionId, { cwd, limit });
+    const nativeId = record?.nativeId ?? sessionId;
+    const recent = backendId === 'codex' ? await largeCodexPreview(nativeId, limit) : undefined;
+    const preview = recent ?? await backend.catalog.preview(nativeId, { cwd, limit });
     // null survives JSON; a session the backend cannot read is not an empty one.
     if (preview === undefined) return null;
     return {
@@ -1388,12 +1393,16 @@ export class AgentHub {
     const servers = lent ? [...own ?? [], ...lent.server ? [lent.server] : [], ...lent.servers] : own;
     await this.#cliPaths.all().catch(() => {});
     const envSnapshot = await this.#cliEnv.resolve().catch(() => undefined);
+    const channel = viaGateway && this.#channels.resolveForBackend(backendId)?.channel;
+    const route = channel ? this.#gatewaySessions.create(backendId, channel, this.#gateway.endpointFor(backendId)) : undefined;
+    const open = () => backend.open(target, this.#host(backendId, cwd, locale, servers, { envSnapshot }));
     let session;
-    try { session = await backend.open(target, this.#host(backendId, cwd, locale, servers, { envSnapshot })); }
-    catch (error) { lent?.end(); throw error; }
+    try { session = await (route ? route.open(open) : open()); }
+    catch (error) { route?.close(); lent?.end(); throw error; }
     const key = record?.id ? requestedKey : `${backendId}/${session.ref.sessionId}`;
     lent?.bind(key);
     if (this.#live.has(key)) {
+      route?.close();
       lent?.end();
       // The backend resolved the target to a session that is already live.
       await this.#disposeSession(key, session);
@@ -1402,7 +1411,7 @@ export class AgentHub {
     }
     const startedAt = Date.now();
     const live = {
-      branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG }), awaited: 0, claiming: Boolean(waitForSlot), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
+      route, branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG }), awaited: 0, claiming: Boolean(waitForSlot), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.#peers?.asking()),
       instructionFiles: new Map(),
       queue: [], // For backends without their own queue: inputs waiting for the turn to end, oldest first ({input, staged, sent})
@@ -1421,6 +1430,7 @@ export class AgentHub {
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     } catch (error) {
       live.unsubscribe?.();
+      route?.close();
       lent?.end();
       this.node.feeds.delete(`s/${key}`);
       await this.#disposeSession(key, session);
@@ -1512,7 +1522,7 @@ export class AgentHub {
       // Claude and Codex queue internally. Other adapters can use the Hub queue.
       queues: true,
       images: imageLimits(capabilities.images?.limits),
-      models: capabilities.models === undefined ? null : {
+      models: live.route ? { current: live.route.current, options: live.route.options } : capabilities.models === undefined ? null : {
         current: capabilities.models.current().model,
         options: await capabilities.models.list().catch(() => []),
       },
@@ -1784,6 +1794,13 @@ export class AgentHub {
   }
 
   async setModel(key, model) {
+    const live = this.#require(key);
+    if (live.route) {
+      if (!live.route.options.some(option => option.id === model)) throw new AgentError('unknown-model', 'Model not available on this channel');
+      live.route.current = model;
+      this.#receive(live, [{ type: 'model.changed', model, time: Date.now() }]);
+      return { kind: 'switched' };
+    }
     return this.#capability(key, 'models', 'cannot switch models').set({ model });
   }
 
@@ -2431,6 +2448,7 @@ export class AgentHub {
     this.#closedLogs.delete(live.key);
     this.#closedLogs.set(live.key, { cwd: live.session.cwd, messages: peerMessagesOf(logOf(live)).slice(-CLOSED_LOG_MESSAGES) });
     if (this.#closedLogs.size > CLOSED_LOGS) this.#closedLogs.delete(this.#closedLogs.keys().next().value);
+    live.route?.close();
     live.lent?.end();
     if (park) this.#peers?.parked(live.key); else this.#peers?.gone(live.key);
     live.feed.append({ type: 'host.closed', reason });
@@ -2441,7 +2459,7 @@ export class AgentHub {
 
   #updateMetadata(live, batch) {
     for (const event of batch) {
-      if ((event.type === 'session.ready' || event.type === 'model.changed') && event.model !== undefined) live.model = event.model;
+      if ((event.type === 'session.ready' || event.type === 'model.changed') && event.model !== undefined) live.model = live.route?.current ?? event.model;
       if ((event.type === 'session.ready' || event.type === 'session.title') && event.title !== undefined) live.title = event.title;
     }
   }
@@ -2495,6 +2513,9 @@ export class AgentHub {
 
   /** The event as JSON can carry it: image refs become descriptors, the refs are remembered. */
   #relay(live, event) {
+    if (live.route && (event.type === 'session.ready' || event.type === 'model.changed')) {
+      event = { ...event, model: live.route.current };
+    }
     let images = event.images;
     if (event.type === 'user.message' && live.inputImages.has(event.id)) {
       // An echo without images (ACP) still shows the ones its input carried.

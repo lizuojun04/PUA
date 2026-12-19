@@ -1236,3 +1236,39 @@ test('Upstream SSE error and non-2xx responses strictly redact candidate.token b
     await leakyUpstream.close();
   }
 });
+
+test('concurrent gateway sessions override the same CLI model independently', async t => {
+  const { GatewaySessions } = await import('../agent-host/lib/agents/gateway-sessions.js');
+  const sessions = new GatewaySessions();
+  const upstream = await startMockServer(async (req, res) => {
+    const { model } = await readJson(req);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ model }));
+  });
+  t.after(() => upstream.close());
+  const backend = 'acp:kimi';
+  const channel = { id: 'dual', endpoints: { openai: upstream.url }, models: ['first', 'second'] };
+  const gateway = createChannelGateway({
+    resolveRoute: slug => sessions.resolve(slug, base => base === backendSlugFor(backend)
+      ? { backendId: backend, channel, token: 'upstream', nativeProtocol: 'openai' } : null),
+  });
+  t.after(() => gateway.close());
+  await gateway.ensureStarted();
+  const endpoint = gateway.endpointFor(backend);
+  const routes = channel.models.map(() => sessions.create(backend, channel, endpoint));
+  routes[1].current = 'second';
+  const models = await Promise.all(routes.map(route => route.open(async () => {
+    await new Promise(resolve => setImmediate(resolve));
+    const { v1Url, token } = sessions.endpoint(backend, endpoint);
+    const response = await fetch(v1Url + '/chat/completions', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'first', messages: [{ role: 'user', content: 'ping' }] }),
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).model;
+  })));
+  assert.deepEqual(models, ['first', 'second']);
+  assert.equal(sessions.endpoint(backend, endpoint), endpoint);
+  for (const route of routes) route.close();
+});

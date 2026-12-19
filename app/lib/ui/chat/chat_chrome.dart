@@ -187,7 +187,7 @@ class ChatChrome extends StatelessWidget {
             child: Padding(
               // A little air above the (transparent) gesture bar;
               // 12 at the sides like the header's keys above.
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: EdgeInsets.fromLTRB(AppSpace.chatInset, 0, AppSpace.chatInset, 8),
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: AppSpace.chatDockWidth),

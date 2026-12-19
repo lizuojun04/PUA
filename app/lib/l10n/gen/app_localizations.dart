@@ -15146,6 +15146,24 @@ abstract class L10n {
   /// **'展开侧栏'**
   String get desktopUnfoldSidebar;
 
+  /// No description provided for @desktopResizePanel.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调整对话详情宽度'**
+  String get desktopResizePanel;
+
+  /// No description provided for @desktopPickFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择工作目录'**
+  String get desktopPickFolder;
+
+  /// No description provided for @desktopDefaultFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用默认目录'**
+  String get desktopDefaultFolder;
+
   /// No description provided for @desktopResizeSidebar.
   ///
   /// In zh, this message translates to:
