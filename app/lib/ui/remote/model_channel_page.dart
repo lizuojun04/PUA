@@ -5,8 +5,7 @@
 // folded under 高级配置; who runs on it at the end. A new channel is handed
 // to the agents ticked once it is saved; an existing one's switches act at
 // once. The Host keeps the key: after saving only its last characters come
-// back. DSH keeps its keys itself, so it takes the channel only while the key
-// is typed here.
+// back.
 
 import 'dart:async';
 
@@ -123,8 +122,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
     setState(() => _keyError = null);
   }
 
-  String _labelOf(String backend) =>
-      backend == channelDshId ? 'DSH' : _targets.where((t) => t.backend == backend).firstOrNull?.label ?? backend;
+  String _labelOf(String backend) => _targets.where((t) => t.backend == backend).firstOrNull?.label ?? backend;
 
   Future<void> _save() async {
     final l10n = context.l10n;
@@ -178,16 +176,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
           failed.add(target.label);
         }
       }
-      // DSH's route follows the channel: made when asked for, renewed with a new key.
-      if (key.isNotEmpty &&
-          (staged.contains(channelDshId) || saved.dsh != null) &&
-          channelFitsDsh(endpoints, saved.models)) {
-        try {
-          saved = await actions.giveToDsh(saved, key);
-        } on Object {
-          failed.add('DSH');
-        }
-      }
       ref.read(agentBackendsRefreshProvider.notifier).refresh();
       Feel.finished();
       if (!mounted) return;
@@ -224,17 +212,10 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
     final channel = _channel!;
     final l10n = context.l10n;
     final actions = ref.read(modelChannelActionsProvider);
-    final key = _draft.typedKey;
-    if (backend == channelDshId && on && key.isEmpty) {
-      setState(() => _keyError = l10n.modelChannelDshNeedsKey);
-      return;
-    }
     final target = _targets.where((t) => t.backend == backend).firstOrNull;
     setState(() => _busy = backend);
     try {
-      if (backend == channelDshId) {
-        _channel = on ? await actions.giveToDsh(channel, key) : await actions.takeFromDsh(channel);
-      } else if (target != null && target.many) {
+      if (target != null && target.many) {
         _channel = await actions.use(channel.id, backend, on: on);
       } else {
         final current = target?.active ?? widget.all.usedBy(backend)?.id;

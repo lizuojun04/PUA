@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../theme/motion.dart';
 import 'edge_fade.dart';
@@ -195,7 +196,7 @@ class FluidTextSwap extends StatelessWidget {
 }
 
 /// [child] fading in once as it appears: a whole conversation opening, too large to move.
-/// On the standard tier, just [child].
+/// On desktop and on the standard tier, just [child].
 class FluidFadeIn extends StatelessWidget {
   const FluidFadeIn({super.key, required this.child});
 
@@ -203,7 +204,7 @@ class FluidFadeIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!AppMotion.fluid(context)) return child;
+    if (isDesktop || !AppMotion.fluid(context)) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: AppMotion.quick,

@@ -55,7 +55,10 @@ class LocalHostPlace {
 
   static LocalHostPlace ofThisComputer() {
     final env = Platform.environment;
-    final home = Directory(env['USERPROFILE'] ?? env['HOME'] ?? '.');
+    final home = Directory((Platform.isLinux ? null : env['USERPROFILE']) ?? env['HOME'] ?? '.');
+    // An AppImage mount disappears on exit. Its launcher installs the host's
+    // Node at a stable path so background sessions and autostart can outlive it.
+    if (Platform.isLinux) return LocalHostPlace(home: home, bundledNode: env['PUA_NODE_BIN']);
     final exe = File(Platform.resolvedExecutable).parent.path;
     final node = File('$exe/data/node/${Platform.isWindows ? 'node.exe' : 'node'}');
     return LocalHostPlace(home: home, bundledNode: node.existsSync() ? node.path : null);
@@ -111,12 +114,7 @@ class LocalHost {
     }
     if (running != null) return running.host;
     node ??= await _findNode();
-    final printed = await _node(node, [
-      _entry(installed),
-      'start',
-      '--json',
-      ..._data,
-    ], const Duration(seconds: 75));
+    final printed = await _node(node, [_entry(installed), 'start', '--json', ..._data], const Duration(seconds: 75));
     final lines = const LineSplitter().convert(printed.trim());
     final started = AgentHostPlace.parse(lines.isEmpty ? null : lines.last);
     if (started == null || await _answers(started) == null) {
@@ -451,17 +449,19 @@ class LocalDshPresence extends DshPresenceController {
       DshPresence(installed: found.installed, version: found.version, running: found.running);
 
   @override
-  Future<void> start() => _do((connection) => connection.startDshOnComputer());
-
-  @override
-  Future<void> install() => _do((connection) => connection.installDshOnComputer());
+  Future<DshPresence> installOnComputer() async {
+    final connection = _computer.connection;
+    if (connection == null) throw const DshClosedException();
+    return _presence(await connection.installDshOnComputer());
+  }
 
   /// A refusal or a failure is kept as the error of the state, beside what was known before.
-  Future<void> _do(Future<DshOnComputer> Function(DshConnection connection) action) async {
+  @override
+  Future<void> start() async {
     final connection = _computer.connection;
     if (connection == null) return;
     try {
-      final found = await action(connection);
+      final found = await connection.startDshOnComputer();
       if (found.running) _cancelPoll();
       if (ref.mounted) state = AsyncData(_presence(found));
     } on Object catch (error, stack) {

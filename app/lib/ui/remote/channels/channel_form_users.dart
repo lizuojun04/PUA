@@ -15,9 +15,6 @@ import '../../theme/app_icons.dart';
 import '../agent_sign_in_page.dart' show AgentRowSpinner;
 import 'channel_draft.dart';
 
-/// DSH's own engine, as a row among the agents.
-const channelDshId = 'dsh';
-
 class ChannelUsersSection extends StatelessWidget {
   const ChannelUsersSection({
     super.key,
@@ -53,13 +50,7 @@ class ChannelUsersSection extends StatelessWidget {
         piProvider: draft.piProvider,
       );
 
-  bool get fitsDsh => channelFitsDsh(draft.endpointMap, draft.models);
-
-  bool _on(String backend) => switch (channel) {
-    null => staged.contains(backend),
-    final saved when backend == channelDshId => saved.dsh != null,
-    final saved => saved.uses.contains(backend),
-  };
+  bool _on(String backend) => (channel?.uses ?? staged).contains(backend);
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +89,6 @@ class ChannelUsersSection extends StatelessWidget {
             note: noteOf(target),
             installed: target.installed,
           ),
-      if (fitsDsh || channel?.dsh != null)
-        row(channelDshId, 'DSH', const AgentMark.dsh(), note: channel == null ? null : l10n.modelChannelDshNote),
     ];
     return Padding(
       padding: const EdgeInsets.only(top: 24),

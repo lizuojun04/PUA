@@ -10,7 +10,7 @@ import '../../state/read_list_identity.dart';
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
 import '../onboarding/api_key_page.dart';
-import '../providers/providers_page.dart';
+import '../remote/model_channels_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
@@ -96,7 +96,7 @@ class PhoneOperatorModelPicker extends ConsumerWidget {
                                           return;
                                         }
                                         await Navigator.of(context)
-                                            .push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage()));
+                                            .push(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage()));
                                         if (context.mounted) ref.invalidate(_localModels);
                                       }
                                     : null,

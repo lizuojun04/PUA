@@ -165,7 +165,7 @@ async function canUseMirror(manager, packages, options) {
 }
 
 /** Completion is reported by the caller after checking its installed component. */
-export async function installPackages(packages, { directory, global = false, signal, onProgress } = {}) {
+export async function installPackages(packages, { directory, global = false, prefix, signal, onProgress } = {}) {
   const manager = managerCommand('npm') ?? (global ? undefined : managerCommand('pnpm'));
   if (!manager) return { code: null, tail: [global ? 'npm was not found on this host.' : 'Neither npm nor pnpm was found on this host.'] };
   const progress = (stage, details = {}) => onProgress?.({ stage, manager: manager.name, ...details });
@@ -174,7 +174,7 @@ export async function installPackages(packages, { directory, global = false, sig
   const mirror = await canUseMirror(manager, packages, options);
   const specs = packages.map(pkg => `${pkg.name}@${pkg.version}`);
   const args = global
-    ? ['install', '--global', '--no-audit', '--no-fund', '--save-exact', '--include=optional', ...specs]
+    ? ['install', '--global', ...(prefix ? ['--prefix', prefix] : []), '--no-audit', '--no-fund', '--save-exact', '--include=optional', ...specs]
     : manager.name === 'npm'
       ? ['install', '--prefix', directory, '--no-audit', '--no-fund', '--omit=dev', '--save-exact', ...specs]
       : ['add', '--dir', directory, '--prod', '--save-exact', '--reporter=append-only', ...specs];

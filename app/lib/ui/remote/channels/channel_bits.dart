@@ -87,16 +87,12 @@ String channelSummary(ModelChannel channel) => [
 
 /// Whether the Host can switch [backend] between its sign-in and channels: a
 /// Host that has channels says which one an agent runs on, or its OAuth state.
-/// DSH's own ACP adapter is not one of the agents a channel goes to.
 bool agentHasChannels(AgentBackendInfo? backend) =>
-    backend != null &&
-    backend.id != 'acp:dsh' &&
-    (backend.settingsPage == 'providers' || backend.activeChannel != null || backend.oauth != null);
+    backend != null && (backend.activeChannel != null || backend.oauth != null);
 
 /// What an agent runs on, in a few words: its official sign-in, or the
 /// channel's name and how it is reached.
 String agentRouteLabel(L10n l10n, AgentBackendInfo? backend) {
-  if (backend?.settingsPage == 'providers') return l10n.modelChannelsTitle;
   final active = backend?.activeChannel;
   return active == null ? l10n.channelOfficial : '${active.name} · ${channelTransportLabel(l10n, active.transport)}';
 }

@@ -294,6 +294,11 @@ export function createAgentCommands(hub, {
       if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw bad('limit must be a positive integer');
       return hub.preview(str(message.backend, 128) ?? '', sessionId, { cwd: folderOf(str(message.cwd)), limit });
     },
+    async 'external-enabled'(message) {
+      const backend = str(message.backend, 128);
+      if (!backend || typeof message.enabled !== 'boolean') throw bad('backend and enabled are required');
+      return hub.setExternalEnabled(backend, message.enabled);
+    },
     async uninstall(message) {
       const backend = str(message.backend, 128), target = str(message.target, 256);
       if (!backend || !target) throw bad('backend and target are required');

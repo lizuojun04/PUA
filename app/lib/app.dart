@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -6,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'desktop/platform.dart';
+import 'desktop/ui/desktop_scale.dart';
 import 'state/phone_operator_state.dart' show phoneOperatorBridgeProvider;
 import 'pets/pet_sheets.dart';
 import 'l10n/l10n.dart';
@@ -254,7 +257,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     final reduced =
         performance.reduceMotion || WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     final fluid = performance.fluidMotion && !reduced;
-    FrameClock.instance.enabled = fluid;
+    FrameClock.instance.enabled = !isDesktop && fluid;
     final platformBrightness =
         MediaQuery.maybePlatformBrightnessOf(context) ?? WidgetsBinding.instance.platformDispatcher.platformBrightness;
     final needDark =
@@ -297,29 +300,30 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       // the launch screen of a cold start (启动画面).
       builder: (context, child) {
         final media = MediaQuery.of(context);
+        final content = AppMotionScope(
+          fluid: fluid,
+          progressiveBlur: performance.progressiveBlur && !reduced,
+          textShimmer: performance.textShimmer && !reduced,
+          textScramble: performance.textScramble && !reduced,
+          dynamicToolbar: performance.dynamicToolbar && !reduced,
+          child: ThemeRevealHost(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                LaunchUnder(
+                  child: Platform.operatingSystem == 'ohos'
+                      ? EasedKeyboardInset(child: MirroredSideInsets(child: child!))
+                      : MirroredSideInsets(child: child!),
+                ),
+                const LaunchLayer(),
+              ],
+            ),
+          ),
+        );
         return MediaQuery(
           key: _layers,
           data: media.copyWith(disableAnimations: media.disableAnimations || performance.reduceMotion),
-          child: AppMotionScope(
-            fluid: fluid,
-            progressiveBlur: performance.progressiveBlur && !reduced,
-            textShimmer: performance.textShimmer && !reduced,
-            textScramble: performance.textScramble && !reduced,
-            dynamicToolbar: performance.dynamicToolbar && !reduced,
-            child: ThemeRevealHost(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  LaunchUnder(
-                    child: Platform.operatingSystem == 'ohos'
-                        ? EasedKeyboardInset(child: MirroredSideInsets(child: child!))
-                        : MirroredSideInsets(child: child!),
-                  ),
-                  const LaunchLayer(),
-                ],
-              ),
-            ),
-          ),
+          child: isDesktop ? DesktopScale(child: content) : content,
         );
       },
       home: widget.home ?? const RootGate(),

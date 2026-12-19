@@ -30,7 +30,7 @@ import '../plugins/plugin_detail_sheet.dart';
 import '../plugins/plugins_screen.dart';
 import '../plugins/seats/plugin_seat_page.dart';
 import '../plugins/seats/seat_links.dart';
-import '../providers/providers_page.dart';
+import '../remote/model_channels_page.dart';
 import '../remote/remote_screen.dart';
 import '../session/session_artifacts.dart';
 import '../session/session_detail_page.dart';
@@ -400,7 +400,7 @@ final featureSections = <FeatureSection>[
       summary: (l10n) => l10n.catalogModelsSummary,
       icon: AppIcons.providers,
       tile: FeatureKind.models,
-      native: (_) => const ProvidersPage(),
+      native: (_) => const ModelChannelsPage(),
     ),
     FeatureItem.localized(
       id: 'permission',

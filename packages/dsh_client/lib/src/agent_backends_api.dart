@@ -60,6 +60,7 @@ class AgentBackendInfo {
     this.loginInSession = false,
     this.installVersion,
     this.uninstallTarget,
+    this.externalEnabled,
     this.resumable = false,
     this.apiKey,
     this.activeChannel,
@@ -91,6 +92,7 @@ class AgentBackendInfo {
       stale: asBool(map['stale']) ?? false,
       loginInSession: asBool(map['loginInSession']) ?? false,
       uninstallTarget: _nonEmptyString(map['uninstallTarget']),
+      externalEnabled: map['externalEnabled'] is bool ? map['externalEnabled'] as bool : null,
       installVersion: asString(asMapOrEmpty(map['install'])['version']),
       resumable: asBool(map['resumable']) ?? false,
       apiKey: map['apiKey'] == null ? null : AgentApiKey.fromJson(map['apiKey']),
@@ -137,6 +139,9 @@ class AgentBackendInfo {
 
   /// The exact component(s) the Host offers to remove, absent on older Hosts.
   final String? uninstallTarget;
+
+  /// Null when this backend is managed by the app or the host has no external CLI controls.
+  final bool? externalEnabled;
   final bool resumable;
 
   /// The API key new sessions run on instead of the account sign-in (no tail here).
@@ -210,6 +215,7 @@ class AgentBackendInfo {
     if (stale) 'stale': true,
     if (loginInSession) 'loginInSession': true,
     'uninstallTarget': ?uninstallTarget,
+    'externalEnabled': ?externalEnabled,
     if (installVersion != null) 'install': {'version': installVersion},
     if (resumable) 'resumable': true,
     if (apiKey case final key?) 'apiKey': {'id': key.id, 'name': key.name, 'keyTail': ?key.keyTail},
@@ -1251,6 +1257,13 @@ class AgentChannel {
 
   Future<AgentInstallResult> installBackend(String backend) async =>
       AgentInstallResult.fromJson(await request('install', {'backend': backend}, timeout: const Duration(minutes: 10)));
+
+  Future<void> setExternalEnabled(String backend, bool enabled) async {
+    final result = await request('external-enabled', {'backend': backend, 'enabled': enabled});
+    if (asMapOrEmpty(result)['enabled'] != enabled) {
+      throw const DshRemoteException('agent-backends/agent-setting-failed', 'Host did not confirm agent availability');
+    }
+  }
 
   Future<void> uninstallBackend(String backend, String target) async {
     final result = await request('uninstall', {'backend': backend, 'target': target});

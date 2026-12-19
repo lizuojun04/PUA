@@ -9,6 +9,7 @@ import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/ui/desktop_scale.dart';
 import 'package:dsh_app/desktop/ui/pair_card.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/adaptive_layout_state.dart';
@@ -230,6 +231,7 @@ class FakeDsh extends DshPresenceController {
   FakeDsh(this.presence);
 
   final DshPresence? presence;
+  Future<DshPresence>? installResponse;
   final calls = <String>[];
 
   @override
@@ -242,9 +244,9 @@ class FakeDsh extends DshPresenceController {
   }
 
   @override
-  Future<void> install() async {
+  Future<DshPresence> installOnComputer() async {
     calls.add('install');
-    state = const AsyncData(DshPresence(installed: true, version: '0.3.0'));
+    return installResponse ?? const DshPresence(installed: true, version: '0.3.0');
   }
 }
 
@@ -255,7 +257,7 @@ List<Override> desktopOverrides({
   ThisComputer? computer,
   FakeComputer? fake,
   DesktopLayout layout = const DesktopLayout(loaded: true),
-  bool firstRunDone = true,
+  bool? firstRunDone = true,
   bool panelOpen = true,
   List<AgentBackendInfo> agents = sampleAgents,
   List<KnownAgent> knownAgents = sampleKnownAgents,
@@ -279,7 +281,7 @@ List<Override> desktopOverrides({
         ),
   ),
   desktopLayoutProvider.overrideWith(() => FixedDesktopLayout(layout)),
-  desktopFirstRunDoneProvider.overrideWith(() => FixedFirstRun(firstRunDone)),
+  if (firstRunDone != null) desktopFirstRunDoneProvider.overrideWith(() => FixedFirstRun(firstRunDone)),
   // On a computer the App's own device is the computer (hive_state.dart names it so).
   hiveSourcesProvider.overrideWith(
     (ref) => [
@@ -332,7 +334,7 @@ Widget desktopApp({
       locale: locale,
       supportedLocales: AppLocale.supported,
       localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
-      builder: (context, child) => MirroredSideInsets(child: child!),
+      builder: (context, child) => DesktopScale(child: MirroredSideInsets(child: child!)),
       home: HomeShell(chatBuilder: (openDrawer) => ChatScreen(onOpenDrawer: openDrawer, backdrop: false)),
     ),
   );

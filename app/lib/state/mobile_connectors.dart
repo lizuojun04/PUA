@@ -27,7 +27,7 @@ class MobileConnectors extends AsyncNotifier<ConnectorMap> {
 
   @override
   Future<ConnectorMap> build() async {
-    _service = ref.watch(mobileRuntimeProvider)!;
+    _service = ref.watch(applicationRuntimeProvider)!;
     ref.onDispose(() => _poll?.cancel());
     return _read(await _service.request('connectors', {'op': 'list'}));
   }

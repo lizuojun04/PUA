@@ -99,11 +99,11 @@ void main() {
         expect(find.byKey(const ValueKey('rail-menu')), findsNothing);
         expect(find.byKey(const ValueKey('adaptive-panel-hairline')), findsNothing);
         final menu = _key(tester, 'chat-menu');
-        final newChat = _key(tester, 'chat-new-chat');
+        final quickPanel = _key(tester, 'chat-quick-panel');
         expect(menu.left, _near(side + 12));
-        expect(win.size.width - newChat.right, _near(side + 12));
+        expect(win.size.width - quickPanel.right, _near(side + 12));
         expect(menu.size, const Size.square(44));
-        expect(newChat.center.dy, _near(menu.center.dy));
+        expect(quickPanel.center.dy, _near(menu.center.dy));
       });
 
       testWidgets('the composer and the dock sit on the messages\' reading column', (tester) async {

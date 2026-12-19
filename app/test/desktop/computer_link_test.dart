@@ -18,6 +18,7 @@ class _Host {
   final HttpServer server;
   Map<String, Object?> dsh = {'v': 1, 'installed': false};
   Map<String, Object?> started = {'v': 1, 'installed': true, 'running': true, 'port': 4000, 'token': 'dsh-token'};
+  bool managed = false;
   int hostAnswers = 200;
   final seen = <String>[];
 
@@ -31,7 +32,7 @@ class _Host {
       var status = 200;
       if (path == '/dsh-go/v1/agent-host') {
         status = host.hostAnswers;
-        body = {'v': 1, 'version': '2.1.0', 'build': 'abc'};
+        body = {'v': 1, 'version': '2.1.0', 'build': 'abc', 'applicationTools': host.managed};
       } else if (path == '/dsh-go/v1/dsh') {
         if (request.method == 'POST') host.dsh = host.started;
         body = host.dsh;
@@ -131,6 +132,17 @@ void main() {
     expect(l.agents, isNotNull);
     expect(host.seen, containsAll(['GET /dsh-go/v1/agent-host', 'GET /dsh-go/v1/dsh']));
     expect(host.seen.where((s) => s.startsWith('POST')), isEmpty, reason: 'nothing is started that is not there');
+  });
+
+  test('a managed computer uses AgentHub even when DSH is installed', () async {
+    host.managed = true;
+    host.dsh = {'v': 1, 'installed': true};
+    final l = link();
+    await l.open();
+    expect(l.hasDsh, isFalse);
+    expect(l.toolsAddress?.uri, host.uri);
+    expect(host.seen, ['GET /dsh-go/v1/agent-host']);
+    expect(clients, isEmpty);
   });
 
   test('DSH that is installed is started, and the client is of it', () async {

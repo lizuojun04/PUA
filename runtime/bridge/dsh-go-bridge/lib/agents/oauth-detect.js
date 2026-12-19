@@ -14,6 +14,8 @@ const NATIVE_PROTOCOL = {
   'acp:qwen': 'openai',
   'acp:kimi': 'openai',
   'acp:zcode': 'openai',
+  'acp:dsh': 'openai',
+  dsh: 'openai',
 };
 
 /** The native wire protocol a backend speaks before any gateway translation. */

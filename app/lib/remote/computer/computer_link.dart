@@ -56,6 +56,7 @@ class ComputerLink implements HostLink {
   StreamSubscription<DshConnectionState>? _muxSub;
   HostLinkStatus _status = HostLinkStatus.idle;
 
+  AgentsAddress? toolsAddress;
   DshConnection? _agents;
   DshClient? _client;
   String? _clientKey;
@@ -177,8 +178,9 @@ class ComputerLink implements HostLink {
       at(HostLinkStep.startDsh, detail: appL10n.remoteCheckingDsh);
       final DshOnComputer? dsh;
       try {
-        await agents.agentHostPing();
-        dsh = await _findDsh(agents);
+        final managed = await agents.agentHostPing();
+        toolsAddress = managed ? address : null;
+        dsh = managed ? null : await _findDsh(agents);
       } on DshException catch (e) {
         throw HostLinkError(
           HostLinkErrorKind.unreachable,

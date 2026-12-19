@@ -84,15 +84,14 @@ class AgentHostPlace {
 extension AgentHostApi on DshConnection {
   static const _path = '/dsh-go/v1/agent-host';
 
-  Future<AgentHostService> agentHostService() async =>
-      _answer(await get(_path, timeout: const Duration(seconds: 20)));
+  Future<AgentHostService> agentHostService() async => _answer(await get(_path, timeout: const Duration(seconds: 20)));
 
   /// Liveness check without asking the host to query installed state or OS login items.
-  Future<void> agentHostPing({Duration timeout = const Duration(seconds: 10)}) async {
+  Future<bool> agentHostPing({Duration timeout = const Duration(seconds: 10)}) async {
     final response = await get(_path, query: const {'ping': '1'}, timeout: timeout);
     final json = asMapOrEmpty(tryDecodeJson(response.text));
     if (response.statusCode == 200) {
-      if (json['v'] is int && json['version'] is String) return;
+      if (json['v'] is int && json['version'] is String) return json['applicationTools'] == true;
       throw const DshProtocolException('invalid agent host ping');
     }
     throw DshHttpException(

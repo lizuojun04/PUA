@@ -1,10 +1,12 @@
 // One DSH runtime can serve several independent Hub sessions. Only this
 // adapter knows its IPC protocol and the optional web settings surface.
 import { randomUUID } from 'node:crypto';
+import { dshChannelProfile } from '../agents/acp-env.js';
 
 export class DshBackend {
   id = 'dsh';
   descriptor = { label: 'DSH', settingsPage: 'providers' };
+  policy = { sessionChannel: true };
   bundled = true;
   #engine;
   #sessions = new Map();
@@ -13,7 +15,8 @@ export class DshBackend {
   #opening = 0;
   #closed = false;
 
-  constructor(engine) {
+  constructor(engine, distribution) {
+    this.distribution = distribution;
     this.#engine = engine;
     engine.onEvents = (id, events) => this.#sessions.get(id)?.receive(events);
     engine.onChange = () => {
@@ -27,11 +30,12 @@ export class DshBackend {
 
   get extension() { return this.#engine.endpoint && { settings: this.#engine.endpoint }; }
   mcpCatalog() { return this.#engine.catalog(); }
-  async detect() { return { installed: true }; }
+  async detect() { return this.distribution?.detect() ?? { installed: true }; }
 
   async #ready() {
     await this.#closing;
     if (this.#closed) throw new Error('adapter-closed');
+    if (this.distribution && !this.distribution.detect().installed) throw new Error('not-installed');
     return this.#engine.start();
   }
 
@@ -42,8 +46,8 @@ export class DshBackend {
   }
 
   async focus(selected) {
-    this.#focused = selected;
-    if (selected) await this.#ready();
+    this.#focused = selected && (!this.distribution || this.distribution.detect().installed);
+    if (this.#focused) await this.#ready();
     else await this.#release();
   }
 
@@ -66,7 +70,9 @@ export class DshBackend {
     const sessionId = target.kind === 'resume' ? target.sessionId : randomUUID();
     try {
       await this.#ready();
+      const route = host.modelChannel();
       const info = await this.#engine.request({
+        ...(route && { channel: { ...dshChannelProfile(route.channel, route.gatewayEndpoint), token: route.token } }),
         op: 'open', sessionId, resume: target.kind === 'resume', cwd: target.cwd ?? host.cwd,
         servers: host.mcpServers ?? [],
       });

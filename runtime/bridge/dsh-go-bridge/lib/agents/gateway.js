@@ -33,6 +33,8 @@ const KNOWN_SLUGS = {
   'acp:qwen': 'qwen',
   'acp:kimi': 'kimi',
   'acp:zcode': 'zcode',
+  'acp:dsh': 'dsh',
+  dsh: 'dsh-native',
 };
 
 const OFFICIAL_DEFAULTS = {

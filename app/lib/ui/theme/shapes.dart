@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../desktop/platform.dart';
 import 'squircle.dart';
 
 /// 圆角词汇:**五档 + 胶囊**,全部连续曲率。
@@ -88,4 +89,8 @@ abstract final class AppSpace {
 
   /// 那些控件的最大宽度:阅读列减两边 [floatInset]。
   static const floatingWidth = readingWidth - 2 * floatInset;
+
+  /// Desktop panels already bound the chat column. Keep the reading cap on mobile.
+  static double get chatWidth => isDesktop ? double.infinity : readingWidth;
+  static double get chatDockWidth => isDesktop ? double.infinity : floatingWidth;
 }

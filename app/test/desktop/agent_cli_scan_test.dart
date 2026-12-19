@@ -75,12 +75,8 @@ class _FakeScanCarrier extends DshCarrier {
   Future<void> close() async {}
 }
 
-HostConnection _fakeConnection(_FakeScanCarrier carrier) => HostConnection(
-  client: DshClient.withCarrier(carrier),
-  label: 'Test PC',
-  isLocal: true,
-  hasDsh: true,
-);
+HostConnection _fakeConnection(_FakeScanCarrier carrier) =>
+    HostConnection(client: DshClient.withCarrier(carrier), label: 'Test PC', isLocal: true, hasDsh: true);
 
 const _testHost = HostRef.local;
 
@@ -209,6 +205,7 @@ void main() {
         if (only == null) {
           expect(args['mode'], 'fast');
           return const RpcOk({
+            'wsl': {'available': false, 'enabled': true, 'distros': <Object?>[]},
             'backends': [
               {
                 'id': 'claude',
@@ -230,13 +227,7 @@ void main() {
                 'executablePath': r'C:\tools\codex.exe',
                 'source': 'path',
               },
-              {
-                'id': 'acp:gemini',
-                'label': 'Gemini CLI',
-                'kind': 'acp',
-                'installed': false,
-                'status': 'not-installed',
-              },
+              {'id': 'acp:gemini', 'label': 'Gemini CLI', 'kind': 'acp', 'installed': false, 'status': 'not-installed'},
             ],
             'live': <Object?>[],
           });
@@ -250,6 +241,7 @@ void main() {
                 'kind': 'native',
                 'installed': true,
                 'version': '2.1.34',
+                'externalEnabled': true,
                 'status': 'ready',
                 'executablePath': r'C:\npm\claude.cmd',
                 'source': 'npm',
@@ -272,6 +264,7 @@ void main() {
       final mid = container.read(agentBackendsProvider).value!;
       expect(mid.backends.firstWhere((b) => b.id == 'claude').isReady, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'claude').version, '2.1.34');
+      expect(mid.backends.firstWhere((b) => b.id == 'claude').externalEnabled, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'codex').isChecking, isTrue);
       expect(container.read(agentBackendsScanProvider).probingIds, {'codex'});
       expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('acp:gemini') == true), isEmpty);
@@ -352,13 +345,90 @@ void main() {
       expect(carrier.calls.last.$2['refresh'], isTrue);
     });
 
-    test('probes needs-component without version in Phase 2 and refreshes WSL + rebuilds wslMatches for all rows', () async {
-      final claudeProbeGate = Completer<RpcResult>();
-      final carrier = _FakeScanCarrier((endpoint, request) async {
-        final only = request['only'] as List<Object?>?;
-        if (only == null) {
-          // Phase 1 fast: Claude missing SDK has no version yet; Codex not installed; WSL available & enabled with empty cache.
-          return const RpcOk({
+    test(
+      'probes needs-component without version in Phase 2 and refreshes WSL + rebuilds wslMatches for all rows',
+      () async {
+        final claudeProbeGate = Completer<RpcResult>();
+        final carrier = _FakeScanCarrier((endpoint, request) async {
+          final only = request['only'] as List<Object?>?;
+          if (only == null) {
+            // Phase 1 fast: Claude missing SDK has no version yet; Codex not installed; WSL available & enabled with empty cache.
+            return const RpcOk({
+              'backends': [
+                {
+                  'id': 'claude',
+                  'label': 'Claude Code',
+                  'kind': 'native',
+                  'installed': false,
+                  'status': 'needs-component',
+                  'cliFound': true,
+                  'install': {'version': '0.2.72'},
+                  'executablePath': r'C:\npm\claude.cmd',
+                  'source': 'npm',
+                },
+                {'id': 'codex', 'label': 'Codex', 'kind': 'native', 'installed': false, 'status': 'not-installed'},
+              ],
+              'live': <Object?>[],
+              'wsl': {'available': true, 'enabled': true, 'distros': <Object?>[]},
+            });
+          }
+          if (only.isEmpty && request['wsl'] == true) {
+            // Dedicated Phase 2 WSL scan returns matches for both claude and native-uninstalled codex.
+            return const RpcOk({
+              'backends': <Object?>[],
+              'live': <Object?>[],
+              'wsl': {
+                'available': true,
+                'enabled': true,
+                'distros': [
+                  {
+                    'name': 'Ubuntu-24.04',
+                    'state': 'running',
+                    'clis': [
+                      {
+                        'backendId': 'claude',
+                        'command': 'claude',
+                        'executablePath': '/usr/local/bin/claude',
+                        'version': '2.1.30',
+                        'source': 'path',
+                      },
+                      {
+                        'backendId': 'codex',
+                        'command': 'codex',
+                        'executablePath': '/usr/local/bin/codex',
+                        'version': '0.177.4',
+                        'source': 'npm',
+                      },
+                    ],
+                  },
+                ],
+              },
+            });
+          }
+          if (only.length == 1 && only.single == 'claude') {
+            expect(request['wsl'], isFalse);
+            return claudeProbeGate.future;
+          }
+          return const RpcOk({'backends': <Object?>[], 'live': <Object?>[]});
+        });
+
+        final container = ProviderContainer(overrides: _baseOverrides(carrier));
+        addTearDown(container.dispose);
+        final sub = container.listen(agentBackendsProvider, (_, _) {});
+        addTearDown(sub.close);
+
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        // Dedicated WSL probe ran immediately and populated wslMatches even on non-probed `codex`!
+        final mid = container.read(agentBackendsProvider).value!;
+        expect(mid.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
+        expect(mid.backends.firstWhere((b) => b.id == 'claude').wslMatches.single.distro, 'Ubuntu-24.04');
+        expect(carrier.calls.any((c) => (c.$2['only'] as List?)?.isEmpty == true && c.$2['wsl'] == true), isTrue);
+
+        // Now complete Claude's Phase 2 probe (which was called with wsl: false so item.wslMatches is empty):
+        // version & hint populate AND previously discovered wslMatches stay intact.
+        claudeProbeGate.complete(
+          const RpcOk({
             'backends': [
               {
                 'id': 'claude',
@@ -367,110 +437,27 @@ void main() {
                 'installed': false,
                 'status': 'needs-component',
                 'cliFound': true,
+                'version': '2.1.34',
+                'hint': 'Install runtime SDK',
                 'install': {'version': '0.2.72'},
                 'executablePath': r'C:\npm\claude.cmd',
                 'source': 'npm',
               },
-              {
-                'id': 'codex',
-                'label': 'Codex',
-                'kind': 'native',
-                'installed': false,
-                'status': 'not-installed',
-              },
             ],
             'live': <Object?>[],
-            'wsl': {'available': true, 'enabled': true, 'distros': <Object?>[]},
-          });
-        }
-        if (only.isEmpty && request['wsl'] == true) {
-          // Dedicated Phase 2 WSL scan returns matches for both claude and native-uninstalled codex.
-          return const RpcOk({
-            'backends': <Object?>[],
-            'live': <Object?>[],
-            'wsl': {
-              'available': true,
-              'enabled': true,
-              'distros': [
-                {
-                  'name': 'Ubuntu-24.04',
-                  'state': 'running',
-                  'clis': [
-                    {
-                      'backendId': 'claude',
-                      'command': 'claude',
-                      'executablePath': '/usr/local/bin/claude',
-                      'version': '2.1.30',
-                      'source': 'path',
-                    },
-                    {
-                      'backendId': 'codex',
-                      'command': 'codex',
-                      'executablePath': '/usr/local/bin/codex',
-                      'version': '0.177.4',
-                      'source': 'npm',
-                    },
-                  ],
-                },
-              ],
-            },
-          });
-        }
-        if (only.length == 1 && only.single == 'claude') {
-          expect(request['wsl'], isFalse);
-          return claudeProbeGate.future;
-        }
-        return const RpcOk({'backends': <Object?>[], 'live': <Object?>[]});
-      });
+          }),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
 
-      final container = ProviderContainer(overrides: _baseOverrides(carrier));
-      addTearDown(container.dispose);
-      final sub = container.listen(agentBackendsProvider, (_, _) {});
-      addTearDown(sub.close);
-
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-
-      // Dedicated WSL probe ran immediately and populated wslMatches even on non-probed `codex`!
-      final mid = container.read(agentBackendsProvider).value!;
-      expect(mid.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
-      expect(mid.backends.firstWhere((b) => b.id == 'claude').wslMatches.single.distro, 'Ubuntu-24.04');
-      expect(
-        carrier.calls.any((c) => (c.$2['only'] as List?)?.isEmpty == true && c.$2['wsl'] == true),
-        isTrue,
-      );
-
-      // Now complete Claude's Phase 2 probe (which was called with wsl: false so item.wslMatches is empty):
-      // version & hint populate AND previously discovered wslMatches stay intact.
-      claudeProbeGate.complete(
-        const RpcOk({
-          'backends': [
-            {
-              'id': 'claude',
-              'label': 'Claude Code',
-              'kind': 'native',
-              'installed': false,
-              'status': 'needs-component',
-              'cliFound': true,
-              'version': '2.1.34',
-              'hint': 'Install runtime SDK',
-              'install': {'version': '0.2.72'},
-              'executablePath': r'C:\npm\claude.cmd',
-              'source': 'npm',
-            },
-          ],
-          'live': <Object?>[],
-        }),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-
-      final done = container.read(agentBackendsProvider).value!;
-      final claude = done.backends.firstWhere((b) => b.id == 'claude');
-      expect(claude.version, '2.1.34');
-      expect(claude.hint, 'Install runtime SDK');
-      expect(claude.wslMatches.single.distro, 'Ubuntu-24.04');
-      expect(done.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
-      expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
-    });
+        final done = container.read(agentBackendsProvider).value!;
+        final claude = done.backends.firstWhere((b) => b.id == 'claude');
+        expect(claude.version, '2.1.34');
+        expect(claude.hint, 'Install runtime SDK');
+        expect(claude.wslMatches.single.distro, 'Ubuntu-24.04');
+        expect(done.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
+        expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
+      },
+    );
 
     test('runs Phase 2 WSL refresh even when no native CLI needs probing and on manual rescan', () async {
       final carrier = _FakeScanCarrier((endpoint, request) async {
@@ -695,9 +682,7 @@ void main() {
         });
       });
 
-      await tester.pumpWidget(
-        _wrapApp(const AgentSettingsPage(backendId: 'claude'), _baseOverrides(carrier)),
-      );
+      await tester.pumpWidget(_wrapApp(const AgentSettingsPage(backendId: 'claude'), _baseOverrides(carrier)));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('agent-install-component')), findsOneWidget);
@@ -714,7 +699,8 @@ void main() {
 
       expect(
         carrier.calls.any(
-          (c) => c.$2['op'] == 'backend-path-set' && c.$2['backend'] == 'claude' && c.$2['path'] == r'D:\bin\claude.exe',
+          (c) =>
+              c.$2['op'] == 'backend-path-set' && c.$2['backend'] == 'claude' && c.$2['path'] == r'D:\bin\claude.exe',
         ),
         isTrue,
       );
@@ -771,19 +757,15 @@ void main() {
       });
 
       await tester.pumpWidget(
-        _wrapApp(
-          DesktopFirstRun(onDone: () {}),
-          [
-            ..._baseOverrides(carrier),
-            thisComputerProvider.overrideWith(
-              () => FakeComputer(const ThisComputer(phase: ThisComputerPhase.ready)),
-            ),
-            dshPresenceProvider.overrideWith(
-              () => FakeDsh(const DshPresence(installed: true, running: true, version: '2.0.0')),
-            ),
-          ],
-        ),
+        _wrapApp(DesktopFirstRun(onDone: () {}), [
+          ..._baseOverrides(carrier),
+          thisComputerProvider.overrideWith(() => FakeComputer(const ThisComputer(phase: ThisComputerPhase.ready))),
+          dshPresenceProvider.overrideWith(
+            () => FakeDsh(const DshPresence(installed: true, running: true, version: '2.0.0')),
+          ),
+        ]),
       );
+      expect(carrier.calls, isEmpty, reason: 'Paint the welcome card before starting discovery');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -875,14 +857,11 @@ void main() {
       await tester.pumpWidget(
         KeyedSubtree(
           key: const ValueKey('stale-first-run'),
-          child: _wrapApp(
-            DesktopFirstRun(onDone: () {}),
-            [
-              ..._baseOverrides(carrier),
-              thisComputerProvider.overrideWith(() => FakeComputer(const ThisComputer(phase: ThisComputerPhase.ready))),
-              dshPresenceProvider.overrideWith(() => FakeDsh(const DshPresence(installed: true, running: true))),
-            ],
-          ),
+          child: _wrapApp(DesktopFirstRun(onDone: () {}), [
+            ..._baseOverrides(carrier),
+            thisComputerProvider.overrideWith(() => FakeComputer(const ThisComputer(phase: ThisComputerPhase.ready))),
+            dshPresenceProvider.overrideWith(() => FakeDsh(const DshPresence(installed: true, running: true))),
+          ]),
         ),
       );
       await tester.pumpAndSettle();

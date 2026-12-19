@@ -176,7 +176,7 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final connection = ref.watch(activeConnectionProvider).value;
-    final mobile = connection?.isLocal == true ? ref.watch(mobileRuntimeProvider) : null;
+    final mobile = ref.watch(applicationRuntimeProvider);
     List<Widget> addActions() {
       final manageable = ref.watch(customMcpManageableProvider);
       final hosted = ref.watch(mcpHostServersProvider);
@@ -224,7 +224,7 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
       if (mobile != null) const McpDiscoveryCard(),
       if (mobile != null) const MobileConnectorsCard(),
     ];
-    if (connection?.hasDsh == false && connection?.isLocal == true) {
+    if (mobile != null || (connection?.hasDsh == false && connection?.isLocal == true)) {
       return AppPage.list(title: l10n.connectorsTitle, children: discovery);
     }
     final accounts = ref.watch(connectorAccountsProvider);
@@ -235,8 +235,7 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     final hostWritable = ref.watch(mcpHostWritableProvider);
     final official = ref.watch(connectorsBundleProvider).value != null;
     final accountList = accounts.value ?? const <ConnectorAccount>[];
-    final serverList = (servers.value ?? const <McpManagedServer>[])
-        .where((s) => mobile == null || s.name != 'dsh_go_mcp');
+    final serverList = servers.value ?? const <McpManagedServer>[];
     final rows = custom != null && custom.available ? custom.servers : const <CustomMcpServer>[];
     final running = {for (final server in serverList) server.name: server};
     final hostedList = hosted ?? const <McpHostServer>[];
@@ -248,11 +247,9 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     final empty = accountList.isEmpty && serverList.isEmpty && rows.isEmpty && hostedList.isEmpty;
     return AppPage.list(
       title: l10n.connectorsTitle,
-      subtitle: mobile == null ? Text(l10n.connectorsHint) : null,
+      subtitle: Text(l10n.connectorsHint),
       children: [
-        if (mobile != null) ...discovery,
-        if (mobile != null && empty) const SizedBox.shrink()
-        else if (empty && (accounts.hasError || servers.hasError))
+        if (empty && (accounts.hasError || servers.hasError))
           EmptyView(
             icon: AppIcons.plugin,
             title: l10n.connectorsFailed,
@@ -282,10 +279,8 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
             gap: 24,
             onOpen: _openPlugin,
           ),
-          if (rows.isNotEmpty || others.isNotEmpty || hostedList.isNotEmpty ||
-              (mobile == null && (manageable || hostWritable))) ...[
-            if (mobile == null && (connection?.isLocal == true || rows.isNotEmpty || hostedList.isNotEmpty))
-              const AgentMcpAccessCard(),
+          if (rows.isNotEmpty || others.isNotEmpty || hostedList.isNotEmpty || manageable || hostWritable) ...[
+            if (connection?.isLocal == true || rows.isNotEmpty || hostedList.isNotEmpty) const AgentMcpAccessCard(),
             ListPageCard(
               title: l10n.connectorsServers,
               children: [
@@ -316,12 +311,12 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
                       onEdit: manageable && custom == null ? () => _editRunning(server) : null,
                     ),
                 ]),
-                if (mobile == null) ...addActions(),
+                ...addActions(),
               ],
             ),
             const SizedBox(height: 24),
           ],
-          if (mobile == null) const OfficialConnectorsCard(),
+          const OfficialConnectorsCard(),
           const SizedBox(height: 8),
         ],
       ],

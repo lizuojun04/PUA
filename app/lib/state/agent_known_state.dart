@@ -67,10 +67,11 @@ List<AgentEngineOption> resolveAgentEngineOptions({
   required bool hasNativeDsh,
 }) {
   if (known.isEmpty) return const [];
-  if (known.any((agent) => agent.id == 'dsh')) {
+  final native = known.any((agent) => agent.id == 'dsh');
+  if (!hasNativeDsh || native) {
     return [
       for (final agent in known)
-        if (agent.id != acpDshBackendId)
+        if (!native || agent.id != acpDshBackendId)
           AgentEngineOption(
             backendId: agent.id,
             iconId: agent.id,
@@ -79,21 +80,10 @@ List<AgentEngineOption> resolveAgentEngineOptions({
           ),
     ];
   }
-  KnownAgent? acpDsh;
-  final others = <KnownAgent>[];
-  for (final agent in known) {
-    if (agent.id == acpDshBackendId) {
-      acpDsh ??= agent;
-    } else {
-      others.add(agent);
-    }
-  }
-  if (others.isEmpty && (hasNativeDsh || acpDsh == null)) return const [];
+  final others = known.where((agent) => agent.id != acpDshBackendId);
+  if (others.isEmpty) return const [];
   return [
-    if (!hasNativeDsh && acpDsh != null)
-      AgentEngineOption(backendId: acpDsh.id, iconId: acpDsh.id, label: dshLabel, signInMissing: acpDsh.signInMissing)
-    else
-      AgentEngineOption(backendId: null, iconId: 'dsh', label: dshLabel),
+    AgentEngineOption(backendId: null, iconId: 'dsh', label: dshLabel),
     for (final agent in others)
       AgentEngineOption(backendId: agent.id, iconId: agent.id, label: agent.label, signInMissing: agent.signInMissing),
   ];
@@ -118,16 +108,18 @@ class KnownAgent {
 /// The installed agents of the active Host, as of the last detection.
 class KnownAgents extends Notifier<List<KnownAgent>> {
   late HostRef _host;
+  int _generation = 0;
 
   static String _key(HostRef host) => 'agent_known.${host.kind.name}.${host.id}';
 
   @override
   List<KnownAgent> build() {
     final host = _host = ref.watch(activeHostProvider);
+    final generation = ++_generation;
     unawaited(() async {
       try {
         final stored = (await SharedPreferences.getInstance()).getString(_key(host));
-        if (stored == null || !ref.mounted || _host != host) return;
+        if (stored == null || !ref.mounted || _generation != generation) return;
         state = [
           for (final row in jsonDecode(stored) as List)
             KnownAgent(
@@ -143,7 +135,17 @@ class KnownAgents extends Notifier<List<KnownAgent>> {
 
   /// What a detection just found.
   void keep(List<AgentBackendInfo> backends) {
-    final next = knownAgentsFromBackends(backends);
+    ++_generation;
+    // Keep the selected engine in the switcher while a rescan verifies its executable.
+    final next = <KnownAgent>[];
+    for (final backend in backends) {
+      final previous = backend.isChecking ? state.where((agent) => agent.id == backend.id).firstOrNull : null;
+      if (previous != null) {
+        next.add(previous);
+      } else if (backend.installed) {
+        next.add(KnownAgent(id: backend.id, label: backend.label, signInMissing: backend.signInMissing));
+      }
+    }
     if (listEquals(next, state)) return;
     state = next;
     final host = _host;

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAgentCommands, runAgentCommand } from '../agent-host/lib/agents/commands.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
+import { resolveAcpChannelEnv, resolveDshArgs } from '../agent-host/lib/agents/acp-env.js';
 
 const vendor = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
 const KEY = 'dsh-test-key-0000000000wxyz';
@@ -258,4 +259,38 @@ test('a service is asked which models it serves, with the key typed or the saved
   await f.run({ op: 'channel-save', name: 'Relay', endpoints: { openai: `${base}/v1` }, models: ['a-model'], key: KEY });
   assert.deepEqual((await ask({ channelId: 'relay', endpoints: { openai: `${base}/v1` } })).result, { models: ['a-model', 'b-model'] });
   assert.equal((await ask({ channelId: 'nope', endpoints: { openai: `${base}/v1` } })).error.code, 'unknown-channel');
+});
+
+test('DSH ACP selects the shared route without putting credentials in the CLI overlay', async t => {
+  fixture(t);
+  const dataRoot = join(process.env.HOME, 'desktop');
+  const hub = new AgentHub({ dataRoot, peers: [] });
+  t.after(() => hub.dispose());
+  const backendId = 'acp:dsh';
+  const saved = await hub.saveChannel({
+    name: 'Kimi', transport: 'direct', endpoints: { openai: 'https://example.com/v1' },
+    models: ['kimi-k3[1m]', 'kimi-k3', 'kimi-k2'], key: KEY,
+  });
+  assert.ok(saved.channel.fits.includes(backendId));
+  assert.ok(!saved.channel.fits.includes('dsh'));
+  const { channel, targets } = await hub.useChannel(saved.channel.id, backendId, true);
+  assert.equal(targets.find(t => t.backend === backendId).active, channel.id);
+  const args = ['--profile', 'acp'];
+  const direct = resolveDshArgs(args, dataRoot, channel);
+  assert.equal(direct.at(-2), '--patch');
+  const patch = JSON.parse(readFileSync(direct.at(-1), 'utf8'));
+  assert.equal(patch[1].config.model, 'kimi-k3');
+  assert.deepEqual(patch[0].config.providers.pua.models, [{ id: 'kimi-k3' }, { id: 'kimi-k2' }]);
+  assert.equal(resolveAcpChannelEnv({ dataRoot, backendId, channel, key: KEY }).PUA_DSH_API_KEY, KEY);
+  const gatewayEndpoint = { v1Url: 'http://127.0.0.1:1234/gw/dsh/v1', token: NEW_KEY };
+  const gateway = { ...channel, transport: 'gateway' };
+  assert.deepEqual(resolveDshArgs(args, dataRoot, gateway), args);
+  const routed = resolveDshArgs(args, dataRoot, gateway, gatewayEndpoint);
+  const overlay = readFileSync(routed.at(-1), 'utf8');
+  assert.equal(JSON.parse(overlay)[0].config.providers.pua.baseURL, gatewayEndpoint.v1Url);
+  assert.doesNotMatch(overlay, /dsh-test-key/);
+  assert.equal(resolveAcpChannelEnv({ backendId, channel: gateway, key: KEY, gatewayEndpoint }).PUA_DSH_API_KEY, NEW_KEY);
+  await hub.useChannel(channel.id, backendId, false);
+  assert.deepEqual(resolveDshArgs(args, dataRoot, null), args);
+  assert.ok(!existsSync(routed.at(-1)));
 });

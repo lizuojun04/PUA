@@ -3,6 +3,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { managedPrefix } from './managed-prefix.js';
 import { installationOf } from './agent-install.js';
 import { claudeSdkDir } from './claude-sdk.js';
 import { AgentError } from './errors.js';
@@ -21,7 +22,7 @@ function localPackage(prefix, name) {
   }
 }
 
-export function uninstallPlan(id, dataRoot, prefix = phonePrefix) {
+export function uninstallPlan(id, dataRoot, prefix = managedPrefix ?? phonePrefix) {
   if (id === 'claude') {
     const dir = claudeSdkDir(dataRoot);
     if (lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
@@ -33,7 +34,7 @@ export function uninstallPlan(id, dataRoot, prefix = phonePrefix) {
   if (id === 'acp:agy') {
     const file = join(prefix, 'bin/agy');
     if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
-      return { target: '/usr/local/bin/agy', remove: () => unlink(file) };
+      return { target: managedPrefix ? file : '/usr/local/bin/agy', remove: () => unlink(file) };
     }
     return;
   }

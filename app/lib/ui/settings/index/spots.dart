@@ -7,6 +7,7 @@
 // Pure data: no page widgets here (they are in settings_pages.dart), so any
 // row can import it.
 
+import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 
 /// A piece of UI text, resolved in a given language.
@@ -691,9 +692,9 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwAbout,
     links: const ['about'],
   ),
-  // The overview card.
   SettingsPageMeta(
     SettingsPageId.account,
+    row: false,
     title: (l) => l.engineAccountTitle,
     keywords: (l) => l.searchKwAccount,
     freq: Freq.medium,
@@ -706,6 +707,13 @@ final _pages = <SettingsPageMeta>[
 /// Rows by name, for the pages that draw them.
 abstract final class Spots {
   // 设置 (the hub).
+  static final desktopScale = SettingSpot(
+    'desktop-scale',
+    page: SettingsPageId.hub,
+    group: _look,
+    title: (l) => l.desktopScale,
+    keywords: (l) => l.desktopScaleKeywords,
+  );
   static final chatTextSize = SettingSpot(
     'chat-text-size',
     page: SettingsPageId.hub,
@@ -1371,6 +1379,7 @@ abstract final class Spots {
 
 final _rows = <SettingSpot>[
   Spots.chatTextSize,
+  if (isDesktop) Spots.desktopScale,
   Spots.foldTurns,
   Spots.language,
   Spots.askAi,

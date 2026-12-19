@@ -2,15 +2,17 @@
 
 [简体中文](README.md) · English
 
-PUA is a mobile client for multiple AI agents, forked from [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) via [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go). This fork focuses on Android and HarmonyOS devices that can install APKs. Some screens and package names still use the DSH Go name.
+PUA is a client for multiple AI agents, forked from [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) via [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go). This fork targets Linux desktops, Android and HarmonyOS devices that can install APKs. Some screens and package names still use the DSH Go name.
 
 **Choose the agent for new conversations and decide which tools each agent can use.** For example, you can ask Codex to edit a project and hand a summary to Claude Agent for review. Both can share a workspace and search tools while only one has permission to use your Feishu account through the app.
 
 ## Getting started
 
-1. Open **Agents**, install the engines you want, then sign in or configure a model provider. DSH ships with the app and is the initial default. You can select Codex, Claude Agent, Antigravity, Kimi Code, ZCode or another installed agent for new chats. You can also connect a custom ACP agent.
+1. Open **Agents**, install the engines you want, then sign in or configure a model provider. Android ships with DSH as the default. Linux first scans for installed agents. You can select Codex, Claude Agent, Antigravity, Kimi Code, ZCode or another installed agent for new chats. You can also connect a custom ACP agent.
 2. Open **Connectors & MCP → Add MCP**. Choose an official connector, a featured third-party connector, a service from the MCP Registry or npm, or enter a configuration manually. Xiaohongshu requires a running `xiaohongshu-mcp` service with an authenticated account. WeChat Official Accounts search installs `weixin-search-mcp` when you save. Neither comes preinstalled.
 3. Return to **Manage** and grant access to individual agents. For official connectors, sign in first and grant access per account. New grants apply to new sessions. Revoking a grant immediately blocks subsequent calls through the app.
+
+Open an agent’s details under **Agents** to uninstall a PUA-managed installation. PUA keeps conversations, sign-ins and settings. Android also retains an offline DSH installer. System CLIs have a **Disable in PUA** action and can be enabled again in the same place. Close live sessions for the selected agent first.
 
 ## Managing conversations
 
@@ -24,11 +26,11 @@ Long-press a conversation in the left drawer to rename, pin, fork, migrate, arch
 
 ```mermaid
 flowchart TD
-    UI["Flutter UI and Dart client"] --> Host["Mobile host · Kotlin / PRoot / Node.js"]
+    UI["Flutter UI and Dart client"] --> Host["Local service · Android or Linux"]
     Host --> Hub["AgentHub · lifecycle, sessions and workspaces"]
-    Hub --> DSH["Native DSH adapter"]
+    Hub --> DSH["Native DSH adapter on Android"]
     Hub --> Native["Native Codex and Claude adapters"]
-    Hub --> ACP["ACP adapter · AGY, Kimi Code, ZCode and others"]
+    Hub --> ACP["ACP adapter · Linux DSH, AGY, Kimi Code, ZCode and others"]
     Host --> MCP["App-wide MCP management and grants"]
     Hub --> MCP
     MCP --> Connectors["Official connectors and accounts"]
@@ -58,6 +60,26 @@ Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves t
 - **Share a workspace.** MCP permissions cover calls routed through the app. Agents share a filesystem and can read accessible workspace and CLI files, which makes session migration possible. There is no per-agent filesystem sandbox. Install only trusted engines and tools, and enter credentials in settings.
 
 See the [architecture and source map](docs/architecture.md) for details. The diagram covers the normal Android APK startup path. [iOS](app/ios/README.md) and [native HarmonyOS](app/ohos/README.md) use separate runtimes.
+
+## Linux desktop
+
+The x86_64 packages target Ubuntu 22.04 and later, Debian 13, Mint 22, Arch Linux and Manjaro with Wayland or X11. Both include Node.js and the local AgentHub. On first launch, choose an existing agent or follow the installation prompts. Phone pairing is optional.
+
+Choose one method from the download directory. Use the AppImage if your system allows FUSE mounts.
+
+```sh
+chmod +x PUA-2.1.0-linux-x86_64.AppImage
+./PUA-2.1.0-linux-x86_64.AppImage
+```
+
+For a launch without FUSE, extract the archive and keep the directory intact.
+
+```sh
+tar -xzf PUA-2.1.0-linux-x86_64.tar.gz
+./PUA/pua
+```
+
+To build from source, prepare the [desktop build environment](docs/design/desktop.md) and run `bash tooling/build-linux.sh` from the repository root. The two packages and their SHA-256 checksums appear in `dist/`.
 
 ## Build the Android APK
 

@@ -157,8 +157,7 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
     final navigator = Navigator.of(context);
     final target = _target!.id;
     final l10n = context.l10n;
-    final connection = ref.read(activeConnectionProvider).value;
-    final service = connection?.isLocal == true ? ref.read(mobileRuntimeProvider) : null;
+    final service = ref.read(applicationRuntimeProvider);
     setState(() => _starting = true);
     try {
       if (service != null && _full && text.length > 32000) {

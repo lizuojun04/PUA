@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../share_code/image_shrink.dart';
 import 'agent_backends_scan_state.dart';
 import 'agent_branch.dart';
+import 'agent_known_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
 import 'attachments.dart' show DraftAttachment, withUploadedFiles;
@@ -36,27 +37,31 @@ class AgentBackendChoiceController extends Notifier<String?> {
 
   @override
   String? build() {
-    final key = keyFor(ref.watch(activeHostProvider));
+    final host = ref.watch(activeHostProvider);
+    final key = keyFor(host);
     _key = key;
     final hub = key == keyFor(HostRef.local) && ref.watch(mobileRuntimeProvider.select((s) => s != null));
     _defaultId = hub ? bundledAgentId : null;
-    unawaited(_load(key, ++_seq));
+    unawaited(_load(host, key, ++_seq));
     return _defaultId;
   }
 
-  Future<void> _load(String key, int seq) async {
+  Future<void> _load(HostRef host, String key, int seq) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final primary = key == keyFor(HostRef.local) ? prefs.getString('primary_agent.local.local') : null;
-      final stored = primary == 'dsh' ? _defaultId : primary ?? prefs.getString(key);
+      final primary = host.isLocal || host.kind == HostKind.computer
+          ? prefs.getString('primary_agent.${host.kind.name}.${host.id}')
+          : null;
+      final stored = primary == 'dsh' && host.isLocal ? _defaultId : primary ?? prefs.getString(key);
       if (ref.mounted && _key == key && _seq == seq && stored != null && stored.isNotEmpty) state = stored;
     } catch (_) {}
   }
 
-  Future<void> select(String? backendId) async {
+  Future<void> select(String? backendId) => replaceSelection(backendId ?? _defaultId);
+
+  Future<void> replaceSelection(String? backendId) async {
     ++_seq;
     final key = _key;
-    backendId ??= _defaultId;
     state = backendId;
     if (backendId != null && key == keyFor(HostRef.local)) {
       final service = ref.read(mobileRuntimeProvider);
@@ -119,9 +124,20 @@ final _chatConnectionProvider = Provider<HostConnection?>((ref) {
 /// The external backend the chat shows, when one is chosen and the Host has it.
 final activeAgentBackendProvider = Provider<String?>((ref) {
   final choice = ref.watch(agentBackendChoiceProvider);
-  if (choice == null) return null;
+  if (choice == null && ref.watch(activeHostProvider).kind != HostKind.computer) return null;
   final connection = ref.watch(_chatConnectionProvider);
-  return connection?.client.canReachAgentBackends == true ? choice : null;
+  if (connection?.client.canReachAgentBackends != true) return null;
+  if (connection?.toolsAddress != null || (connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null)) {
+    final installed = ref.watch(knownAgentsProvider);
+    final id = connection?.toolsAddress != null && choice == 'dsh' ? acpDshBackendId : choice;
+    if (installed.any((agent) => agent.id == id)) return id;
+    // A partial scan must not redirect a restored conversation to another engine.
+    final snapshot = ref.watch(agentBackendsProvider).value;
+    if (id != null && (snapshot == null || snapshot.backends.any((b) => b.id == id && b.isChecking))) return id;
+    if (installed.isNotEmpty) return installed.where((a) => !a.signInMissing).firstOrNull?.id ?? installed.first.id;
+    if (snapshot != null) return null;
+  }
+  return choice;
 });
 
 /// The folder a new agent session starts in: the drawer's workspace, else the

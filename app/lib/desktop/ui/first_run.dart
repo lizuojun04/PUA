@@ -20,8 +20,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_install_state.dart';
+import '../../state/app_info.dart';
+import '../../state/connection_state.dart';
 import '../../state/agent_known_state.dart' show acpDshBackendId;
 import '../../ui/chat/agent/agent_mark.dart';
+import '../../ui/chat/run_info.dart' show formatClock;
+import '../../ui/chat/widgets/live_clock.dart';
 import '../../ui/common/fluid_bits.dart' show DrawnCheck;
 import '../../ui/common/status_dot.dart' show StatusTone;
 import '../../ui/providers/provider_widgets.dart' show ProviderDot;
@@ -98,7 +102,7 @@ class _DesktopFirstRunState extends ConsumerState<DesktopFirstRun> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      l10n.desktopWelcome,
+                                      l10n.desktopWelcome(AppInfo.name),
                                       style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                                     ),
                                     const SizedBox(height: 2),
@@ -117,21 +121,7 @@ class _DesktopFirstRunState extends ConsumerState<DesktopFirstRun> {
                             labels: [l10n.desktopStepComputer, l10n.desktopStepPhone, l10n.desktopStepStart],
                           ),
                           const SizedBox(height: 26),
-                          AnimatedSwitcher(
-                            duration: AppMotion.of(context, AppMotion.page),
-                            switchInCurve: AppMotion.enter,
-                            switchOutCurve: AppMotion.exit,
-                            layoutBuilder: (current, previous) =>
-                                Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                            transitionBuilder: (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(animation),
-                                child: child,
-                              ),
-                            ),
-                            child: DefaultTextStyle.merge(style: theme.textTheme.bodyMedium, child: page),
-                          ),
+                          DefaultTextStyle.merge(style: theme.textTheme.bodyMedium, child: page),
                         ],
                       ),
                     ),
@@ -183,9 +173,7 @@ class _Steps extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         ColoredBox(color: desktopWell(context)),
-                        AnimatedFractionallySizedBox(
-                          duration: AppMotion.of(context, AppMotion.slow),
-                          curve: AppMotion.glide,
+                        FractionallySizedBox(
                           alignment: Alignment.centerLeft,
                           widthFactor: i <= step ? 1 : 0,
                           child: ColoredBox(color: i == step ? scheme.primary : scheme.primary.withValues(alpha: 0.4)),
@@ -240,11 +228,16 @@ class _Scan extends ConsumerStatefulWidget {
 }
 
 class _ScanState extends ConsumerState<_Scan> {
+  bool _started = false;
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
-      if (mounted) unawaited(ref.read(agentBackendsScanProvider.notifier).maybeRefresh());
+    // Watching the list activates CLI discovery. Paint the welcome card first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _started = true);
+      unawaited(ref.read(agentBackendsScanProvider.notifier).maybeRefresh());
     });
   }
 
@@ -252,22 +245,29 @@ class _ScanState extends ConsumerState<_Scan> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final snapshot = ref.watch(agentBackendsProvider);
+    final snapshot = _started ? ref.watch(agentBackendsProvider) : null;
     final scanState = ref.watch(agentBackendsScanProvider);
-    final dsh = ref.watch(dshPresenceProvider).value;
+    final dsh = ref.watch(activeConnectionProvider).value?.toolsAddress == null
+        ? ref.watch(dshPresenceProvider).value
+        : null;
     final starting = ref.watch(thisComputerProvider.select((c) => c.phase == ThisComputerPhase.starting));
     final hideAcpDsh = dsh != null && dsh.installed;
     final backends = [
-      for (final backend in snapshot.value?.backends ?? const <AgentBackendInfo>[])
+      for (final backend in snapshot?.value?.backends ?? const <AgentBackendInfo>[])
         if ((!hideAcpDsh || backend.id != acpDshBackendId) &&
-            (!backend.acp || backend.installed || backend.cliFound || backend.isChecking || backend.id == 'acp:agy'))
+            (!backend.acp ||
+                backend.installed ||
+                backend.cliFound ||
+                backend.isChecking ||
+                backend.installVersion != null ||
+                backend.id == 'acp:agy'))
           backend,
     ];
     final rows = <Widget>[
       if (dsh != null) _DshRow(dsh: dsh, lit: true),
       for (final backend in backends) _AgentRow(backend: backend, lit: true),
     ];
-    final looking = starting || (snapshot.isLoading && backends.isEmpty);
+    final looking = starting || snapshot == null || (snapshot.isLoading && backends.isEmpty);
     final checkingCount = backends.where((b) => b.isChecking).length;
     final totalCount = rows.length;
     final settledCount = totalCount - checkingCount;
@@ -329,11 +329,7 @@ class _ScanState extends ConsumerState<_Scan> {
               label: Text(rescanning ? l10n.agentScanRescanning : l10n.agentScanRescan),
             ),
             const Spacer(),
-            FilledButton(
-              style: _primaryButtonStyle(theme),
-              onPressed: widget.onNext,
-              child: Text(l10n.desktopNext),
-            ),
+            FilledButton(style: _primaryButtonStyle(theme), onPressed: widget.onNext, child: Text(l10n.desktopNext)),
           ],
         ),
       ],
@@ -519,10 +515,7 @@ class _FoundRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              AnimatedSwitcher(
-                duration: AppMotion.of(context, AppMotion.standard),
-                child: shown ? (trailing ?? const SizedBox.shrink()) : const SizedBox.shrink(),
-              ),
+              if (shown && trailing != null) trailing!,
             ],
           ),
         ),
@@ -541,29 +534,76 @@ class _DshRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n, theme = Theme.of(context), colors = DshColors.of(context);
-    final presence = ref.read(dshPresenceProvider.notifier);
+    final status = ref.watch(dshPresenceProvider);
+    final installing = !dsh.installed && status.isLoading;
+    final failure = !dsh.installed && !installing ? status.error : null;
+    final about = switch ((installing, failure)) {
+      (true, _) => l10n.agentBackendInstalling,
+      (_, final error?) => _installError(l10n, error),
+      _ when dsh.installed => [?dsh.version, dsh.running ? l10n.desktopDshRunning : l10n.commonInstalled].join(' · '),
+      _ => l10n.desktopCanInstall,
+    };
     return _FoundRow(
       lit: lit,
       mark: const AgentMark.dsh(size: 34),
       label: l10n.agentBackendDsh,
-      about: [
-        ?dsh.version,
-        dsh.running
-            ? l10n.desktopDshRunning
-            : dsh.installed
-            ? l10n.desktopDshFound
-            : l10n.desktopCanInstall,
-      ].join(' · '),
-      // Found is enough: the host starts it when a conversation needs it.
+      about: about,
       trailing: dsh.installed
           ? DrawnCheck(size: 16, color: colors.success)
+          : installing
+          ? const _InstallClock()
           : OutlinedButton(
+              key: const ValueKey('desktop-install-dsh'),
               style: _AgentRow._small(theme),
-              onPressed: () => unawaited(presence.install()),
-              child: Text(l10n.agentSettingsInstall),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.maybeOf(context);
+                final result = await ref.read(dshPresenceProvider.notifier).install();
+                // The user may already have advanced to phone pairing or chat.
+                if (result == null || context.mounted || messenger == null || !messenger.mounted) return;
+                final message = result.hasError
+                    ? _installError(l10n, result.error!)
+                    : l10n.agentBackendInstalled(l10n.agentBackendDsh);
+                messenger.showSnackBar(SnackBar(content: Text(message)));
+              },
+              child: Text(failure == null ? l10n.agentSettingsInstall : l10n.commonRetry),
             ),
     );
   }
+
+  // npm can print private registry URLs or local paths. Only display known causes.
+  static String _installError(L10n l10n, Object error) => switch (error) {
+    DshNotDetected() => l10n.desktopDshNotDetected,
+    DshClosedException() || DshTransportException() || TimeoutException() => l10n.desktopDshDisconnected,
+    DshHttpException(:final message) when message.contains('EACCES') || message.contains('EPERM') =>
+      l10n.desktopDshNoWrite,
+    DshHttpException(:final message) when message.contains('ENOSPC') => l10n.desktopDshNoSpace,
+    _ => l10n.desktopDshInstallFailed,
+  };
+}
+
+class _InstallClock extends StatefulWidget {
+  const _InstallClock();
+
+  @override
+  State<_InstallClock> createState() => _InstallClockState();
+}
+
+class _InstallClockState extends State<_InstallClock> {
+  final _since = runClock();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 10,
+    children: [
+      LiveElapsed(
+        since: _since,
+        builder: (context, elapsed) =>
+            Text(formatClock(elapsed!), style: AppType.tabular(Theme.of(context).textTheme.labelMedium!)),
+      ),
+      if (!AppMotion.reduced(context)) const AgentRowSpinner(),
+    ],
+  );
 }
 
 /// One agent the host found: ready, wanting a sign-in, or one it can install.
@@ -581,11 +621,15 @@ class _AgentRow extends ConsumerWidget {
     final (tone, state) = agentBackendStatus(l10n, backend, job: job);
     final showBroken = backend.isBroken && !backend.stale;
     final updatable = !backend.isChecking && backend.stale && agentBackendCanInstall(backend);
-    final installable = !backend.installed && !backend.isChecking && !showBroken && !backend.stale && backend.installVersion != null;
+    final installable =
+        !backend.installed && !backend.isChecking && !showBroken && !backend.stale && backend.installVersion != null;
     final signIn = backend.installed && backend.signInMissing;
     final String about;
     if (backend.isChecking) {
-      about = [state, if (backend.executablePath != null) truncateCliPath(backend.executablePath!, maxChars: 34)].join(' · ');
+      about = [
+        state,
+        if (backend.executablePath != null) truncateCliPath(backend.executablePath!, maxChars: 34),
+      ].join(' · ');
     } else if (backend.stale) {
       about = [?backend.version, state].join(' · ');
     } else if (showBroken) {
@@ -682,7 +726,9 @@ class _Ready extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n, theme = Theme.of(context);
-    final dsh = ref.watch(dshPresenceProvider).value;
+    final dsh = ref.watch(activeConnectionProvider).value?.toolsAddress == null
+        ? ref.watch(dshPresenceProvider).value
+        : null;
     final hideAcpDsh = dsh != null && dsh.installed;
     final backends = ref.watch(agentBackendsProvider).value?.backends ?? const <AgentBackendInfo>[];
     final ready = backends

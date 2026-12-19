@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -152,4 +153,53 @@ test('native DSH opens, streams, cancels, previews, resumes, forks and deletes t
   assert.equal((await hub.sessions('dsh')).filter(s => s.id === row.id).length,1);
   await hub.organize('dsh',row.id,{action:'delete'});
   assert.equal(engine.endpoint,null);
+});
+
+test('native DSH uses the selected channel before first launch and after a gateway switch', {
+  skip: !prefix, timeout: 60000,
+}, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'pua-dsh-'));
+  const preload = join(dir, 'offline.mjs'), patch = join(dir, 'bridge.patch.yml');
+  await writeFile(preload, offline);
+  await writeFile(patch, '- insert:\n    - id: dsh-go-bridge\n      name: ' + JSON.stringify(bridge) + '\n');
+  const oldHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = join(dir, '.dsh');
+  const engine = new DshEngine(['--import='+preload, join(prefix,'node_modules/@deepseek-ai/dsh/lib/bin.js'),
+    'web','--patch',patch,'--host','127.0.0.1','--port','0','--no-open']);
+  const hub = new AgentHub({ dataRoot: dir, adapters: [new DshBackend(engine)], peers: [] });
+  const requests = new Map();
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const { model } = JSON.parse(body);
+    requests.get(model)?.resolve(req.headers.authorization === 'Bearer fixture-' + model);
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const chunk = { id: 'test', object: 'chat.completion.chunk', created: 1, model };
+    for (const delta of [{role: 'assistant', content: 'OK'}, {}]) {
+      const choices = [{ index: 0, delta, finish_reason: delta.content ? null : 'stop' }];
+      res.write('data: ' + JSON.stringify({ ...chunk, choices }) + '\n\n');
+    }
+    res.end('data: [DONE]\n\n');
+  });
+  t.after(async () => {
+    await hub.dispose();
+    server.close();
+    if (oldHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = oldHome;
+    await rm(dir, { recursive: true, force: true });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const endpoints = { openai: 'http://127.0.0.1:' + server.address().port + '/v1' };
+  for (const transport of ['direct', 'gateway']) {
+    const model = 'test-' + transport;
+    const { channel } = await hub.saveChannel({ name: transport, transport, endpoints, models: [model], key: 'fixture-' + model });
+    assert.ok(channel.fits.includes('dsh'));
+    assert.ok(!channel.fits.includes('acp:dsh'));
+    await hub.useChannel(channel.id, 'dsh', true);
+    const key = await hub.start({backendId:'dsh',target:{kind:'create',cwd:dir}});
+    const request = Promise.withResolvers();
+    requests.set(model, request);
+    await hub.submit(key,{clientMessageId:randomUUID(), text:'say OK'});
+    assert.ok(await request.promise);
+  }
 });

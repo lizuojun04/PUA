@@ -136,7 +136,7 @@ ThemeData _build(
 ]) {
   // iOS 式水平推入,上一页左移变暗;系统预测返回与边缘右滑都跟手
   // (见 page_transitions.dart)。全平台同一套,二级页的观感只此一处。
-  final pages = instantPages
+  final pages = instantPages || isDesktop
       ? const AppPageTransitionsBuilder.instant()
       : fluid
       ? const AppPageTransitionsBuilder.fluid()

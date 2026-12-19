@@ -30,7 +30,7 @@ export class DshEngine {
     const port = await freePort();
     args[args.indexOf('--port') + 1] = String(port);
     const child = this.#child = spawn(process.execPath, args, {
-      env: { ...process.env, DSH_GO_MOBILE_CHILD: '1' },
+      env: { ...process.env, DSH_GO_MOBILE_CHILD: '1', PUA_DSH_API_KEY: 'session-channel' },
       serialization: 'advanced', stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     return new Promise((resolve, reject) => {

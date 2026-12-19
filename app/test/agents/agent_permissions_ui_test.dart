@@ -34,6 +34,7 @@ import 'package:dsh_app/ui/chat/tool_view.dart';
 import 'package:dsh_app/ui/chat/widgets/approval_card.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';
 import 'package:dsh_app/ui/remote/agent_settings_page.dart';
+import 'package:dsh_app/ui/remote/model_channels_page.dart';
 import 'package:dsh_app/ui/session/agent_conversation_panel.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +66,12 @@ class _FixedHost extends ActiveHostController {
 
 class _RecordedRemoval extends AgentInstalls {
   final calls = <String>[];
+
+  @override
+  Future<String?> toggleExternal(AgentBackendInfo backend) async {
+    calls.add('${backend.id}/${!backend.externalEnabled!}');
+    return null;
+  }
 
   @override
   Future<String?> uninstall(AgentBackendInfo backend, String target) async {
@@ -609,61 +616,135 @@ void main() {
     expect(asleepController.setModeCalls, isEmpty);
   });
 
-  testWidgets('Agent uninstall requires confirmation for the component on this Host', (tester) async {
-    usePhoneView(tester);
-    final removal = _RecordedRemoval();
-    const host = HostRef.ssh('pc-settings-risk');
-    SharedPreferences.setMockInitialValues({
-      'agent_defaults.ssh.pc-settings-risk.claude': jsonEncode({'mode': 'default'}),
-    });
-    const snapshot = AgentBackendsSnapshot(
-      backends: [
-        AgentBackendInfo(
-          id: 'claude',
-          label: 'Claude Agent',
-          acp: false,
-          installed: true,
-          uninstallTarget: 'Claude Agent SDK',
-          auth: 'ok',
-          version: '2.1.0',
-        ),
-      ],
-      live: [],
-    );
-
-    await tester.pumpWidget(
-      testApp(
-        overrides: [
-          activeHostProvider.overrideWith(() => _FixedHost(host)),
-          activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
-          agentBackendsProvider.overrideWith((ref) async => snapshot),
-          modelChannelsProvider.overrideWith((ref) async => null),
-          agentApiKeysProvider.overrideWith((ref, id) async => null),
-          agentInventoryProvider.overrideWith((ref, id) async => null),
-          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('claude')),
-          agentInstallsProvider.overrideWith(() => removal),
+  for (final enabled in [true, false]) {
+    testWidgets('External OpenCode has a reversible toggle, enabled=$enabled', (tester) async {
+      usePhoneView(tester);
+      final actions = _RecordedRemoval();
+      final snapshot = AgentBackendsSnapshot.fromJson({
+        'backends': [
+          {'id': 'acp:opencode', 'label': 'OpenCode', 'kind': 'acp', 'installed': enabled, 'externalEnabled': enabled},
         ],
-        const AgentSettingsPage(backendId: 'claude'),
-      ),
-    );
-    await pumpFrames(tester);
+      });
+      await tester.pumpWidget(
+        testApp(
+          overrides: [
+            activeHostProvider.overrideWith(() => _FixedHost(const HostRef.ssh('computer'))),
+            activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+            agentBackendsProvider.overrideWith((ref) async => snapshot),
+            modelChannelsProvider.overrideWith((ref) async => null),
+            agentApiKeysProvider.overrideWith((ref, id) async => null),
+            agentInventoryProvider.overrideWith((ref, id) async => null),
+            agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
+            agentInstallsProvider.overrideWith(() => actions),
+          ],
+          const AgentSettingsPage(backendId: 'acp:opencode'),
+        ),
+      );
+      await pumpFrames(tester);
+      final toggle = find.byKey(const ValueKey('agent-external-toggle'));
+      await tester.scrollUntilVisible(toggle, 220);
+      expect(find.byKey(const ValueKey('agent-uninstall')), findsNothing);
+      await tester.tap(toggle);
+      await pumpFrames(tester);
+      expect(actions.calls, ['acp:opencode/${!enabled}']);
+    });
+  }
 
-    final button = find.byKey(const ValueKey('agent-uninstall'));
-    await tester.scrollUntilVisible(button, 220);
-    await tester.tap(button);
-    await pumpFrames(tester);
-    expect(find.textContaining('Claude Agent SDK').last, findsOneWidget);
-    expect(find.textContaining('保留对话记录'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await pumpFrames(tester);
-    expect(removal.calls, isEmpty);
-    await tester.tap(button);
-    await pumpFrames(tester);
-    await tester.tap(find.byKey(const ValueKey('agent-uninstall-confirm')));
-    await pumpFrames(tester);
-    expect(removal.calls, ['claude/Claude Agent SDK']);
-    expect(find.text('已卸载「Claude Agent」'), findsOneWidget);
-  });
+  for (final id in ['dsh', 'acp:dsh']) {
+    testWidgets('$id opens its own tab in shared model channels from Agent settings', (tester) async {
+      usePhoneView(tester);
+      SharedPreferences.setMockInitialValues({});
+      final backend = AgentBackendInfo(
+        id: id,
+        label: 'DSH',
+        installed: true,
+        acp: id == 'acp:dsh',
+        settingsPage: id == 'dsh' ? 'providers' : null,
+      );
+      await tester.pumpWidget(
+        testApp(
+          overrides: [
+            activeHostProvider.overrideWith(() => _FixedHost(const HostRef.ssh('pc-settings'))),
+            activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+            agentBackendsProvider.overrideWith((ref) async => AgentBackendsSnapshot(backends: [backend], live: [])),
+            agentBackendChoiceProvider.overrideWith(() => _FixedChoice(id)),
+            agentInventoryProvider.overrideWith((ref, id) async => null),
+            modelChannelsProvider.overrideWith(
+              (ref) async => ModelChannels(targets: [ModelChannelTarget(backend: id, label: 'DSH', installed: true)]),
+            ),
+          ],
+          AgentSettingsPage(backendId: id),
+        ),
+      );
+      await pumpFrames(tester);
+      await tester.tap(find.byKey(const ValueKey('agent-settings-channels')));
+      await pumpFrames(tester);
+      expect(tester.widget<ModelChannelsPage>(find.byType(ModelChannelsPage)).backendId, id);
+      expect(find.byKey(const ValueKey('channel-official')), findsOneWidget);
+    });
+  }
+
+  for (final (id, label, target) in [
+    ('claude', 'Claude Agent', 'Claude Agent SDK'),
+    ('dsh', 'DSH', '@deepseek-ai/dsh'),
+  ]) {
+    testWidgets('$id uninstall requires confirmation for the component on this Host', (tester) async {
+      usePhoneView(tester);
+      final removal = _RecordedRemoval();
+      const host = HostRef.ssh('pc-settings-risk');
+      SharedPreferences.setMockInitialValues({
+        'agent_defaults.ssh.pc-settings-risk.claude': jsonEncode({'mode': 'default'}),
+      });
+      final snapshot = AgentBackendsSnapshot(
+        backends: [
+          AgentBackendInfo(
+            id: id,
+            settingsPage: id == 'dsh' ? 'providers' : null,
+            label: label,
+            acp: false,
+            installed: true,
+            uninstallTarget: target,
+            auth: 'ok',
+            version: '2.1.0',
+          ),
+        ],
+        live: [],
+      );
+
+      await tester.pumpWidget(
+        testApp(
+          overrides: [
+            activeHostProvider.overrideWith(() => _FixedHost(host)),
+            activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+            agentBackendsProvider.overrideWith((ref) async => snapshot),
+            modelChannelsProvider.overrideWith((ref) async => null),
+            agentApiKeysProvider.overrideWith((ref, id) async => null),
+            agentInventoryProvider.overrideWith((ref, id) async => null),
+            agentBackendChoiceProvider.overrideWith(() => _FixedChoice(id)),
+            agentInstallsProvider.overrideWith(() => removal),
+          ],
+          AgentSettingsPage(backendId: id),
+        ),
+      );
+      await pumpFrames(tester);
+
+      final button = find.byKey(const ValueKey('agent-uninstall'));
+      await tester.scrollUntilVisible(button, 220);
+      await tester.tap(button);
+      await pumpFrames(tester);
+      expect(find.textContaining(target).last, findsOneWidget);
+      expect(find.textContaining('保留对话记录'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await pumpFrames(tester);
+      expect(removal.calls, isEmpty);
+      await tester.tap(button);
+      await pumpFrames(tester);
+      await tester.tap(find.byKey(const ValueKey('agent-uninstall-confirm')));
+      await pumpFrames(tester);
+      expect(removal.calls, ['$id/$target']);
+      expect(find.text('已卸载「$label」'), findsOneWidget);
+    });
+  }
 
   testWidgets('AgentSettingsPage requires RiskNotices.fullAccess before saving bypass default', (tester) async {
     usePhoneView(tester);

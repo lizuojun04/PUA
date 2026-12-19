@@ -58,7 +58,7 @@ async function suggest(row, endpoint) {
   if (row.name !== 'xiaohongshu-mcp') return { command: '', cwd: '', args: [], env: {} };
   const root = join(homedir(), 'workspace');
   const project = join(root, 'xiaohongshu-mcp');
-  const names = ['xiaohongshu-mcp', 'xiaohongshu-mcp-linux-arm64'];
+  const names = ['xiaohongshu-mcp', 'xiaohongshu-mcp-linux-' + (process.arch === 'x64' ? 'amd64' : process.arch)];
   let command = '';
   for (const folder of [project, join(project, 'bin'), root, '/usr/local/bin']) {
     for (const name of names) {
@@ -71,7 +71,7 @@ async function suggest(row, endpoint) {
     if (command) break;
   }
   const cwd = command && dirname(command) === root ? root : project;
-  const env = { XHS_BROWSER_BIN: '/opt/chrome-for-testing/chrome-linux-arm64/chrome' };
+  const env = process.arch === 'arm64' ? { XHS_BROWSER_BIN: '/opt/chrome-for-testing/chrome-linux-arm64/chrome' } : {};
   // Inspect paths only. Never read or copy browser login data.
   for (const file of [join(cwd, 'cookies.json'), join(project, 'cookies.json'), join(root, 'cookies.json')]) {
     if (await stat(file).then(s => s.isFile(), () => false)) { env.COOKIES_PATH = file; break; }

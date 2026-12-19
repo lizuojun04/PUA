@@ -1,8 +1,9 @@
-// `dsh/files` on Windows: what the engine made, opened or saved. The phone's guest file system,
+// `dsh/files` on the desktop: what the engine made, opened or saved. The phone's guest file system,
 // its output scan and its PDF renderer have no desktop version.
 
 import 'dart:io';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:path_provider/path_provider.dart';
 
 import '../channels.dart';
@@ -35,12 +36,34 @@ String _extension(String path) {
   return dot < 0 || path.lastIndexOf(RegExp(r'[\\/]')) > dot ? '' : path.substring(dot).toLowerCase();
 }
 
+Future<String> linuxOpenTarget(File file) async {
+  final path = await file.resolveSymbolicLinks();
+  final stat = await FileStat.stat(path);
+  if (stat.type == FileSystemEntityType.directory) return path;
+  final extension = _extension(path);
+  if (stat.type != FileSystemEntityType.file ||
+      stat.mode & 0x49 != 0 ||
+      _runnable.contains(extension) ||
+      const {'.desktop', '.sh', '.appimage', '.run'}.contains(extension)) {
+    return File(path).parent.path;
+  }
+  return path;
+}
+
 Future<Object?> handleFilesChannel(String method, Object? arguments) async {
   final args = arguments is Map ? arguments : const {};
   switch (method) {
     case 'open':
       final path = args['path'] as String;
-      if (_runnable.contains(_extension(path))) {
+      if (Platform.isLinux) {
+        try {
+          final target = await linuxOpenTarget(File(path));
+          final result = await Process.run('xdg-open', [target]);
+          if (result.exitCode != 0) throw PlatformException(code: 'open_failed', message: result.stderr as String);
+        } on IOException catch (error) {
+          throw PlatformException(code: 'open_failed', message: error.toString());
+        }
+      } else if (_runnable.contains(_extension(path))) {
         await Process.run('explorer.exe', ['/select,$path']);
       } else {
         // explorer answers 1 even when it worked; the file's own program opens it.
@@ -48,7 +71,9 @@ Future<Object?> handleFilesChannel(String method, Object? arguments) async {
       }
       return null;
     case 'saveToDownloads':
-      final folder = Directory('${(await getDownloadsDirectory())!.path}\\DSH-Go');
+      final downloads = await getDownloadsDirectory();
+      if (downloads == null) throw PlatformException(code: 'downloads_unavailable');
+      final folder = Directory('${downloads.path}${Platform.pathSeparator}${Platform.isLinux ? 'PUA' : 'DSH-Go'}');
       await folder.create(recursive: true);
       final name = (args['name'] as String).split(RegExp(r'[\\/]')).last;
       return saveDownload(File(args['path'] as String), folder, name);

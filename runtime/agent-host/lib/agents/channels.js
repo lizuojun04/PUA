@@ -18,18 +18,16 @@ import { AgentError } from './errors.js';
 import {
   activeApiKey, apiKeyRows, backupPiOAuth, checkedKey, checkedUrl, credentialScopeOf,
   deactivateApiKey, piFile, piHasOAuth, piKey, putApiKey, putPiEndpoint, readPiJson,
-  removeApiKey, restorePiOAuth, storeFailed, writeJson,
+  prepareChannelCredentials, removeApiKey, restorePiOAuth, storeFailed, writeJson,
 } from './api-keys.js';
-import { syncAcpChannelFiles } from './acp-env.js';
+import { PI_APIS, syncAcpChannelFiles } from './acp-env.js';
 
 const ONE_ROUTE_NATIVE = ['claude', 'codex', 'acp:agy'];
-const ACP_BOUND_BUILTIN = ['acp:gemini', 'acp:opencode', 'acp:qwen', 'acp:kimi', 'acp:zcode'];
+const ACP_BOUND_BUILTIN = ['acp:gemini', 'acp:opencode', 'acp:qwen', 'acp:kimi', 'acp:zcode', 'acp:dsh', 'dsh'];
 export const CHANNEL_TARGETS = [...ONE_ROUTE_NATIVE, 'acp:pi', ...ACP_BOUND_BUILTIN];
 
 // Native direct protocol each single-protocol agent speaks without the gateway.
-const ROUTE = { claude: 'anthropic', codex: 'responses', 'acp:agy': 'gemini', 'acp:gemini': 'gemini', 'acp:qwen': 'openai', 'acp:kimi': 'openai', 'acp:zcode': 'openai' };
-// pi's protocol per address, in the order a custom endpoint prefers them.
-const PI_APIS = { openai: 'openai-completions', anthropic: 'anthropic-messages', responses: 'openai-responses', gemini: 'google-generative-ai' };
+const ROUTE = { claude: 'anthropic', codex: 'responses', 'acp:agy': 'gemini', 'acp:gemini': 'gemini', 'acp:qwen': 'openai', 'acp:kimi': 'openai', 'acp:zcode': 'openai', 'acp:dsh': 'openai', dsh: 'openai' };
 const PROTOCOL_OF = Object.fromEntries(Object.entries(PI_APIS).map(([protocol, api]) => [api, protocol]));
 export const PROTOCOLS = ['anthropic', 'openai', 'responses', 'gemini'];
 const MODEL_SLOTS = ['default', 'opus', 'sonnet', 'haiku', 'fast', 'subagent'];
@@ -96,6 +94,7 @@ function fitsOf(channel, offers, targetIds, auth) {
   const isGateway = channel.transport === 'gateway';
   return targetIds.filter(backend => {
     if (backend === 'acp:pi') return piRoute(channel, offers, auth) !== undefined;
+    if (backend === 'acp:dsh' || backend === 'dsh') return Boolean(primaryModelOf(channel)) && hasEndpoints;
     if (backend === 'acp:kimi' || backend === 'acp:zcode') {
       return Boolean(primaryModelOf(channel)) && (isGateway ? hasEndpoints : channel.endpoints.openai !== undefined);
     }
@@ -439,6 +438,7 @@ export class ModelChannels {
 
   #storeKey(id, key) {
     const ref = this.#scopedRef(id);
+    prepareChannelCredentials();
     this.#tokens.write(ref, key);
     if (this.#tokens.read(ref) !== key) throw storeFailed();
   }

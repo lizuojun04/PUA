@@ -9,6 +9,7 @@ import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/ui/providers/new_chat_defaults_card.dart';
 import 'package:dsh_app/ui/providers/providers_page.dart';
+import 'package:dsh_app/ui/remote/model_channels_page.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -296,8 +297,8 @@ void main() {
     expect(find.text(appL10n.viewModelManageProviders), findsOneWidget);
     await tester.tap(find.text(appL10n.viewModelManageProviders));
     await flush(tester);
-    expect(find.byType(ProvidersPage), findsOneWidget);
-    expect(find.byType(ProvidersPage, skipOffstage: false), findsNWidgets(2));
+    expect(find.byType(ModelChannelsPage), findsOneWidget);
+    expect(find.byType(ProvidersPage, skipOffstage: false), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await settle(tester);

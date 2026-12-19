@@ -38,10 +38,7 @@ String _toolName(L10n l10n, AgentMcpAccess row) => row.source == 'official'
       };
 
 Future<void> editAccess(BuildContext context, WidgetRef ref, AgentMcpAccess row) async {
-  final labels = {
-    for (final a in ref.read(knownAgentsProvider))
-      if (a.id != acpDshBackendId && a.id != 'dsh') a.id: a.label,
-  };
+  final labels = {for (final a in ref.read(knownAgentsProvider)) a.id: a.label};
   final saved = await showAppSheet<bool>(
     context,
     isScrollControlled: true,
@@ -69,10 +66,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final access = ref.watch(agentMcpAccessProvider);
-    final labels = {
-      for (final a in ref.watch(knownAgentsProvider))
-        if (a.id != acpDshBackendId && a.id != 'dsh') a.id: a.label,
-    };
+    final labels = {for (final a in ref.watch(knownAgentsProvider)) a.id: a.label};
     if (access.hasError) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 24),
@@ -189,7 +183,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
     if (!mounted || confirm != true) return;
     setState(() => saving = true);
     try {
-      final data = await ref.read(mobileRuntimeProvider)!.request('mcp-update', {
+      final data = await ref.read(applicationRuntimeProvider)!.request('mcp-update', {
         'name': row.name,
         'revision': row.revision,
       });
@@ -235,8 +229,9 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                       .any((s) => s.id == widget.server.source && s.raw != null) ==
                   true);
     final labels = {
-      if (const {'mobile', 'builtin', 'official'}.contains(widget.server.source)) 'dsh': l10n.agentBackendDsh,
-      ...widget.labels,
+      for (final agent in widget.labels.entries)
+        if (agent.key != 'dsh' || const {'mobile', 'builtin', 'official'}.contains(widget.server.source))
+          agent.key: agent.value,
       for (final id in widget.server.agents)
         if (id != 'dsh') id: widget.labels[id] ?? peerName(id),
     };
@@ -313,7 +308,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                 onTap: () => Navigator.of(context).pushReplacement(AgentsPage.route()),
               ),
             if (widget.server.source == 'mobile') ...[
-              if (widget.server.localHttp && ref.watch(activeConnectionProvider).value?.isLocal == true)
+              if (widget.server.localHttp && ref.watch(applicationRuntimeProvider) != null)
                 ListPageRow(
                   icon: AppIcons.power,
                   title: l10n.mcpLocalService,
@@ -321,7 +316,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                   onTap: saving
                       ? null
                       : () {
-                          final runtime = ref.read(mobileRuntimeProvider);
+                          final runtime = ref.read(applicationRuntimeProvider);
                           if (runtime == null) {
                             ScaffoldMessenger.of(context).showBriefNotice(l10n.commonFailedTryAgain);
                             return;
@@ -350,7 +345,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                 onTap: saving
                     ? null
                     : () async {
-                        final runtime = ref.read(mobileRuntimeProvider)!;
+                        final runtime = ref.read(applicationRuntimeProvider)!;
                         final row = widget.server;
                         try {
                           final data = await runtime.request('mcp-settings', {
@@ -392,7 +387,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                         );
                         if (!mounted || ok != true) return;
                         try {
-                          await ref.read(mobileRuntimeProvider)!.request('mcp', {
+                          await ref.read(applicationRuntimeProvider)!.request('mcp', {
                             'name': widget.server.name,
                             'revision': widget.server.revision,
                           });

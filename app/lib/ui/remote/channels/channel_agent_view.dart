@@ -81,7 +81,7 @@ class _ChannelAgentViewState extends ConsumerState<ChannelAgentView> {
 
   /// Signs in on its own page; its state is read again on the way back.
   Future<void> _signIn() async {
-    await Navigator.of(context).push(AgentSignInPage.route(_backend));
+    await openAgentSignIn(context, ref, _backend);
     if (mounted) ref.invalidate(modelChannelsProvider);
   }
 

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../remote/computer/computer_road.dart';
 import '../runtime/runtime_state.dart';
 import 'settings_state.dart';
+import 'connection_state.dart';
 
 const bundledAgentId = 'dsh';
 
@@ -26,6 +27,18 @@ final mobileRuntimeProvider = Provider<MobileRuntime?>((ref) {
   ref.listen(settingsProvider.select((s) => s.apiKey), (_, next) {
     unawaited(service.request('init', {'searchKey': next}).catchError((_) => <String, dynamic>{}));
   });
+  return service;
+});
+
+// A desktop loopback and a paired computer advertise this separately from the
+// optional web settings surface. Never use this phone's tools for another host.
+final applicationRuntimeProvider = Provider<MobileRuntime?>((ref) {
+  final connection = ref.watch(activeConnectionProvider).value;
+  if (connection?.isLocal == true) return ref.watch(mobileRuntimeProvider);
+  final address = connection?.toolsAddress;
+  if (address == null) return null;
+  final service = MobileRuntime(address);
+  ref.onDispose(service.close);
   return service;
 });
 

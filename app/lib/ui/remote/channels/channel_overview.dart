@@ -26,7 +26,6 @@ import '../../common/list_page_row.dart';
 import '../../common/status_chip.dart';
 import '../../features/feature_widgets.dart';
 import '../../providers/provider_widgets.dart' show Monogram, ProviderDot;
-import '../../providers/providers_page.dart';
 import '../../theme/app_icons.dart';
 import '../agent_settings_page.dart';
 import 'channel_bits.dart';
@@ -99,13 +98,6 @@ class ChannelOverview extends ConsumerWidget {
                     ? () => onPickAgent(target.backend)
                     : () => push(AgentSettingsPage.route(target.backend)),
               ),
-            ListPageRow(
-              leading: const AgentMark.dsh(),
-              title: 'DSH',
-              subtitle: l10n.modelChannelsDshHint,
-              chevron: true,
-              onTap: () => push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage())),
-            ),
           ],
         ),
         FeatureNote(l10n.channelAccountsNote),
@@ -119,7 +111,6 @@ class ChannelOverview extends ConsumerWidget {
     final users = [
       for (final target in all.targets)
         if (channel.uses.contains(target.backend)) target.label,
-      if (channel.dsh != null) 'DSH',
     ];
     return [channelSummary(channel), users.isEmpty ? l10n.modelChannelsUnused : users.join('、')].join(' · ');
   }

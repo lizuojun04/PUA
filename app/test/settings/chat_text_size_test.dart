@@ -55,6 +55,16 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
+  testWidgets('desktop zoom persists independently of the chat text size', (tester) async {
+    final container = await _pump(tester);
+    expect(container.read(settingsProvider).desktopScale, 100);
+    await container.read(settingsProvider.notifier).setDesktopScale(125);
+    container.invalidate(settingsProvider);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).desktopScale, 125);
+    expect(container.read(settingsProvider).chatTextScale, 1);
+  });
+
   testWidgets('old ratios, limits and malformed preferences load without rewriting the key', (tester) async {
     final container = await _pump(tester);
     final prefs = await SharedPreferences.getInstance();

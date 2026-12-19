@@ -1,4 +1,9 @@
 {
+  "agentExternalDisable": "Disable in PUA",
+  "agentExternalEnable": "Enable in PUA",
+  "agentExternalDisabled": "Disabled",
+  "agentExternalHint": "This agent was installed outside PUA. Disabling it leaves the program, accounts and conversations intact.",
+  "agentExternalUpdating": "Updating…",
   "mcpThirdPartyPopular": "Popular third-party connectors",
   "mcpXiaohongshu": "Xiaohongshu",
   "mcpWeixin": "WeChat Official Accounts",

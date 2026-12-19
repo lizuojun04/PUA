@@ -37,7 +37,6 @@ import '../bots/bots_page.dart' show BotTag;
 import '../chat/agent/agent_mark.dart';
 import '../chat/agent/agent_mode_sheet.dart' show agentModeSubtitle;
 import '../chat/agent/agent_model_sheet.dart' show agentShortModel;
-import '../providers/providers_page.dart';
 import '../chat/model_sheet.dart' show effortLabel;
 import '../common/app_dialog.dart';
 import '../common/list_page_row.dart';
@@ -62,6 +61,8 @@ import 'model_channels_page.dart';
 
 /// The host sheet's dot and word for [backend].
 (StatusTone, String) agentBackendStatus(L10n l10n, AgentBackendInfo backend, {AgentMaintenance? job}) {
+  if (job != null && backend.externalEnabled != null) return (StatusTone.busy, l10n.agentExternalUpdating);
+  if (backend.externalEnabled == false) return (StatusTone.idle, l10n.agentExternalDisabled);
   if (job?.removing == true) return (StatusTone.busy, l10n.agentUninstalling);
   if (job != null) return (StatusTone.busy, l10n.agentBackendInstalling);
   if (backend.isChecking) return (StatusTone.busy, l10n.agentBackendChecking);
@@ -99,7 +100,9 @@ Future<void> installAgentWithNotice(BuildContext context, WidgetRef ref, AgentBa
         ],
       ),
     );
-    if (confirmed != true || !context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+    if (confirmed != true || !context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) {
+      return;
+    }
   }
   final failure = await ref.read(agentInstallsProvider.notifier).install(backend);
   if (!context.mounted) return;
@@ -212,7 +215,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
       );
     }
 
-    if (backend.settingsPage == 'providers') return const ProvidersPage();
+    final providers = backend.settingsPage == 'providers';
     final keys = agentTakesKeys(_id) ? ref.watch(agentApiKeysProvider(_id)).value : null;
     final signIn = agentSignInSummary(l10n, backend, keys: keys);
     final job = ref.watch(agentInstallsProvider)[_id];
@@ -222,9 +225,9 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     final (tone, state) = agentBackendStatus(l10n, backend, job: job);
     final keyHint = agentApiKeyHint(l10n, _id);
     final channels = ref.watch(modelChannelsProvider).value;
-    final current = ref.watch(agentBackendChoiceProvider) == _id;
+    final current = ref.watch(activeAgentBackendProvider) == _id;
     final canInstall = agentBackendCanInstall(backend);
-    final allowOverride = !_id.startsWith('acp:custom-');
+    final allowOverride = !providers && !_id.startsWith('acp:custom-');
     final source = agentSourceLabel(l10n, backend.source);
     final isStale = backend.stale;
     final showBrokenCard = backend.isBroken && !isStale;
@@ -289,7 +292,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               ),
               gap,
             ],
-            if (!backend.installed && !removing) ...[
+            if (backend.externalEnabled != false && !backend.installed && !removing) ...[
               // Nothing else applies until it is on the Host.
               if (isStale && canInstall)
                 ListPageCard(
@@ -355,7 +358,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               ],
               if (!showBrokenCard && !backend.isChecking && !isStale) FeatureNote(l10n.agentsAfterInstall),
               gap,
-              AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
+              if (!providers) AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
             ] else if (backend.installed) ...[
               ListPageCard(
                 title: l10n.agentSettingsSignInGroup,
@@ -366,7 +369,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                     subtitle: signIn.text,
                     trailing: ProviderDot(signIn.tone),
                     chevron: true,
-                    onTap: () => push(AgentSignInPage.route(_id)),
+                    onTap: () => openAgentSignIn(context, ref, _id),
                   ),
                   // The Host's shared channels, where it has them; else the agent's own keys.
                   if (channels?.targets.where((target) => target.backend == _id).firstOrNull case final target?)
@@ -405,6 +408,8 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                     ),
                 ],
               ),
+            ],
+            if (backend.installed) ...[
               gap,
               _NewChatDefaults(backendId: _id, label: backend.label),
               AgentInventoryCard(backendId: _id),
@@ -425,7 +430,40 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                 ],
               ),
               gap,
-              AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
+              if (!providers) AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
+            ],
+            if (backend.externalEnabled case final enabled? when connection != null) ...[
+              gap,
+              ListPageCard(
+                children: [
+                  ListPageRow(
+                    key: const ValueKey('agent-external-toggle'),
+                    icon: AppIcons.power,
+                    title: installing
+                        ? state
+                        : enabled
+                        ? l10n.agentExternalDisable
+                        : l10n.agentExternalEnable,
+                    subtitle: l10n.agentExternalHint,
+                    subtitleMaxLines: 4,
+                    chevron: false,
+                    trailing: installing ? const AgentRowSpinner() : null,
+                    onTap: installing
+                        ? null
+                        : () async {
+                            final failure = await ref.read(agentInstallsProvider.notifier).toggleExternal(backend);
+                            if (!context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) {
+                              return;
+                            }
+                            if (failure != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure)));
+                            } else {
+                              Feel.finished();
+                            }
+                          },
+                  ),
+                ],
+              ),
             ],
             if (backend.uninstallTarget case final target? when connection != null && !backend.isChecking) ...[
               gap,

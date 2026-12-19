@@ -92,19 +92,13 @@ class DrawerFilterBar extends ConsumerWidget {
 
 /// Compact frosted filter capsule sized so all four filters fit inside the 256px desktop sidebar.
 class _DesktopFilterChip extends StatelessWidget {
-  const _DesktopFilterChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
+  const _DesktopFilterChip({super.key, required this.label, required this.selected, required this.onSelected});
 
   final String label;
   final bool selected;
   final VoidCallback onSelected;
 
   static const _radius = BorderRadius.all(Radius.circular(999));
-  static const _hoverDuration = Duration(milliseconds: 120);
 
   @override
   Widget build(BuildContext context) {
@@ -118,9 +112,7 @@ class _DesktopFilterChip extends StatelessWidget {
         : surfaces != null
         ? surfaces.pill.fill.withValues(alpha: dark ? 0.055 : 0.48)
         : (dark ? Colors.white.withValues(alpha: 0.055) : scheme.onSurface.withValues(alpha: 0.045));
-    final border = selected
-        ? BorderSide(color: scheme.onSurface, width: 0.5)
-        : BorderSide(color: hairline, width: 0.5);
+    final border = selected ? BorderSide(color: scheme.onSurface, width: 0.5) : BorderSide(color: hairline, width: 0.5);
     final hoverBorder = BorderSide(color: scheme.onSurface.withValues(alpha: dark ? 0.16 : 0.13), width: 0.5);
     return DesktopHover(
       onTap: () => Feel.unlessFelt(onSelected, Haptic.tick),
@@ -129,7 +121,6 @@ class _DesktopFilterChip extends StatelessWidget {
       rest: rest,
       border: border,
       hoverBorder: hoverBorder,
-      duration: _hoverDuration,
       cursor: SystemMouseCursors.click,
       child: SizedBox(
         height: 26,

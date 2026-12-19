@@ -75,10 +75,7 @@ class _FixedComputerHost extends ActiveHostController {
 }
 
 class _FakeSessionHostCarrier extends DshCarrier {
-  _FakeSessionHostCarrier({
-    required this.onListSessions,
-    this.failWorkspaces = false,
-  });
+  _FakeSessionHostCarrier({required this.onListSessions, this.failWorkspaces = false});
 
   final Future<List<Map<String, Object?>>> Function() onListSessions;
   final bool failWorkspaces;
@@ -193,58 +190,56 @@ void main() {
   tearDown(thawClocks);
 
   for (final locale in const [AppLocale.zhCN, AppLocale.en]) {
-    testWidgets('all 4 DrawerFilterBar chips fit inside 256px DesktopSidebar without clipping (${locale.languageCode})', (
-      tester,
-    ) async {
-      useDesktop(tester, const Size(1180, 760));
-      mockClipboard(tester);
-      await tester.pumpWidget(
-        desktopApp(
-          locale: locale,
-          overrides: desktopOverrides(
-            layout: const DesktopLayout(loaded: true, sidebarWidth: 256),
+    testWidgets(
+      'all 4 DrawerFilterBar chips fit inside 256px DesktopSidebar without clipping (${locale.languageCode})',
+      (tester) async {
+        useDesktop(tester, const Size(1180, 760));
+        mockClipboard(tester);
+        await tester.pumpWidget(
+          desktopApp(
+            locale: locale,
+            overrides: desktopOverrides(layout: const DesktopLayout(loaded: true, sidebarWidth: 256)),
           ),
-        ),
-      );
-      await _settle(tester);
-
-      final sidebarRect = tester.getRect(find.byType(DesktopSidebar));
-      expect(sidebarRect.width, closeTo(256.0, 0.5));
-
-      Rect? previous;
-      for (final filter in DrawerFilter.values) {
-        final chipFinder = find.byKey(ValueKey('drawer-filter-${filter.name}'));
-        expect(chipFinder, findsOneWidget, reason: 'chip ${filter.name} must exist in ${locale.languageCode}');
-        final chipRect = tester.getRect(chipFinder);
-        expect(
-          chipRect.left,
-          greaterThanOrEqualTo(sidebarRect.left),
-          reason: '${filter.name} left edge must stay inside sidebar',
         );
-        expect(
-          chipRect.right,
-          lessThanOrEqualTo(sidebarRect.right),
-          reason: '${filter.name} right edge (${chipRect.right}) must not clip past 256px sidebar (${sidebarRect.right})',
-        );
-        if (previous != null) {
-          expect(chipRect.left, greaterThan(previous.right), reason: 'chips must not overlap');
+        await _settle(tester);
+
+        final sidebarRect = tester.getRect(find.byType(DesktopSidebar));
+        expect(sidebarRect.width, closeTo(256.0, 0.5));
+
+        Rect? previous;
+        for (final filter in DrawerFilter.values) {
+          final chipFinder = find.byKey(ValueKey('drawer-filter-${filter.name}'));
+          expect(chipFinder, findsOneWidget, reason: 'chip ${filter.name} must exist in ${locale.languageCode}');
+          final chipRect = tester.getRect(chipFinder);
+          expect(
+            chipRect.left,
+            greaterThanOrEqualTo(sidebarRect.left),
+            reason: '${filter.name} left edge must stay inside sidebar',
+          );
+          expect(
+            chipRect.right,
+            lessThanOrEqualTo(sidebarRect.right),
+            reason:
+                '${filter.name} right edge (${chipRect.right}) must not clip past 256px sidebar (${sidebarRect.right})',
+          );
+          if (previous != null) {
+            expect(chipRect.left, greaterThan(previous.right), reason: 'chips must not overlap');
+          }
+          previous = chipRect;
         }
-        previous = chipRect;
-      }
 
-      // Clicking the last chip (unread / 未读) selects it cleanly.
-      final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
-      await tester.tap(find.byKey(const ValueKey('drawer-filter-unread')));
-      await _settle(tester, 8);
-      expect(container.read(drawerFilterProvider), DrawerFilter.unread);
-      expect(tester.takeException(), isNull);
-    });
+        // Clicking the last chip (unread / 未读) selects it cleanly.
+        final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
+        await tester.tap(find.byKey(const ValueKey('drawer-filter-unread')));
+        await _settle(tester, 8);
+        expect(container.read(drawerFilterProvider), DrawerFilter.unread);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   group('DrawerSessionList skeleton settlement', () {
-    Widget harness({
-      required List<Override> overrides,
-    }) {
+    Widget harness({required List<Override> overrides}) {
       return ProviderScope(
         overrides: overrides,
         child: MaterialApp(
@@ -253,69 +248,62 @@ void main() {
           supportedLocales: AppLocale.supported,
           localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
           home: Scaffold(
-            body: SizedBox(
-              width: 256,
-              height: 600,
-              child: DrawerSessionList(onClose: () {}),
-            ),
+            body: SizedBox(width: 256, height: 600, child: DrawerSessionList(onClose: () {})),
           ),
         ),
       );
     }
 
-    testWidgets('settles promptly from skeleton to empty state on an empty connected DSH host even without workspace baseline', (
-      tester,
-    ) async {
-      useDesktop(tester, const Size(1180, 760));
-      final listCompleter = Completer<List<Map<String, Object?>>>();
-      final carrier = _FakeSessionHostCarrier(onListSessions: () => listCompleter.future);
-      final client = DshClient.withCarrier(carrier);
-      addTearDown(client.close);
-      final conn = HostConnection(
-        client: client,
-        isLocal: false,
-        kind: HostKind.computer,
-        hostId: HostRef.thisComputer.id,
-        hasDsh: true,
-      );
-      final connProvider = NotifierProvider<_MutableConnection, AsyncValue<HostConnection?>>(
-        () => _MutableConnection(AsyncData(conn)),
-      );
+    testWidgets(
+      'settles promptly from skeleton to empty state on an empty connected DSH host even without workspace baseline',
+      (tester) async {
+        useDesktop(tester, const Size(1180, 760));
+        final listCompleter = Completer<List<Map<String, Object?>>>();
+        final carrier = _FakeSessionHostCarrier(onListSessions: () => listCompleter.future);
+        final client = DshClient.withCarrier(carrier);
+        addTearDown(client.close);
+        final conn = HostConnection(
+          client: client,
+          isLocal: false,
+          kind: HostKind.computer,
+          hostId: HostRef.thisComputer.id,
+          hasDsh: true,
+        );
+        final connProvider = NotifierProvider<_MutableConnection, AsyncValue<HostConnection?>>(
+          () => _MutableConnection(AsyncData(conn)),
+        );
 
-      await tester.pumpWidget(
-        harness(
-          overrides: [
-            activeHostProvider.overrideWith(_FixedComputerHost.new),
-            activeConnectionProvider.overrideWith((ref) => ref.watch(connProvider)),
-            hostLinkStatusProvider(HostRef.thisComputer).overrideWith(
-              (ref) => Stream.value(const HostLinkStatus(HostLinkPhase.connected)),
-            ),
-          ],
-        ),
-      );
-      await _settle(tester, 6);
+        await tester.pumpWidget(
+          harness(
+            overrides: [
+              activeHostProvider.overrideWith(_FixedComputerHost.new),
+              activeConnectionProvider.overrideWith((ref) => ref.watch(connProvider)),
+              hostLinkStatusProvider(HostRef.thisComputer)
+                  .overrideWith((ref) => Stream.value(const HostLinkStatus(HostLinkPhase.connected))),
+            ],
+          ),
+        );
+        await _settle(tester, 6);
 
-      // While session/list is in flight, the skeleton placeholder is visible.
-      expect(find.bySemanticsLabel('正在加载对话'), findsOneWidget);
+        // While session/list is in flight, the skeleton placeholder is visible.
+        expect(find.bySemanticsLabel('正在加载对话'), findsOneWidget);
 
-      // Host confirms 0 conversations (and workspace/follow still has no baseline).
-      listCompleter.complete(const []);
-      await _settle(tester, 15);
+        // Host confirms 0 conversations (and workspace/follow still has no baseline).
+        listCompleter.complete(const []);
+        await _settle(tester, 15);
 
-      expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
-      expect(find.text('还没有对话'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
+        expect(find.text('还没有对话'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('self-heals stale selected workspace and settles empty host to empty state', (tester) async {
       useDesktop(tester, const Size(1180, 760));
       SharedPreferences.setMockInitialValues({
         WorkspacePrefsController.keyFor(HostRef.thisComputer): '{"selected":"ws-deleted"}',
       });
-      final carrier = _FakeSessionHostCarrier(
-        onListSessions: () async => const [],
-        failWorkspaces: true,
-      );
+      final carrier = _FakeSessionHostCarrier(onListSessions: () async => const [], failWorkspaces: true);
       final client = DshClient.withCarrier(carrier);
       addTearDown(client.close);
       final conn = HostConnection(
@@ -331,9 +319,8 @@ void main() {
           overrides: [
             activeHostProvider.overrideWith(_FixedComputerHost.new),
             activeConnectionProvider.overrideWithValue(AsyncData(conn)),
-            hostLinkStatusProvider(HostRef.thisComputer).overrideWith(
-              (ref) => Stream.value(const HostLinkStatus(HostLinkPhase.connected)),
-            ),
+            hostLinkStatusProvider(HostRef.thisComputer)
+                .overrideWith((ref) => Stream.value(const HostLinkStatus(HostLinkPhase.connected))),
           ],
         ),
       );
@@ -346,237 +333,229 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('transitions cleanly from agents-only (hasDsh=false) to live DSH (hasDsh=true) without stuck skeleton', (
-      tester,
-    ) async {
-      useDesktop(tester, const Size(1180, 760));
-      final agentsCarrier = _FakeSessionHostCarrier(onListSessions: () async => const []);
-      final agentsClient = DshClient.withCarrier(agentsCarrier);
-      final dshCarrier = _FakeSessionHostCarrier(onListSessions: () async => const []);
-      final dshClient = DshClient.withCarrier(dshCarrier);
-      addTearDown(() async {
-        await agentsClient.close();
-        await dshClient.close();
-      });
+    testWidgets(
+      'transitions cleanly from agents-only (hasDsh=false) to live DSH (hasDsh=true) without stuck skeleton',
+      (tester) async {
+        useDesktop(tester, const Size(1180, 760));
+        final agentsCarrier = _FakeSessionHostCarrier(onListSessions: () async => const []);
+        final agentsClient = DshClient.withCarrier(agentsCarrier);
+        final dshCarrier = _FakeSessionHostCarrier(onListSessions: () async => const []);
+        final dshClient = DshClient.withCarrier(dshCarrier);
+        addTearDown(() async {
+          await agentsClient.close();
+          await dshClient.close();
+        });
 
-      final agentsConn = HostConnection(
-        client: agentsClient,
-        isLocal: false,
-        kind: HostKind.computer,
-        hostId: HostRef.thisComputer.id,
-        hasDsh: false,
-      );
-      final dshConn = HostConnection(
-        client: dshClient,
-        isLocal: false,
-        kind: HostKind.computer,
-        hostId: HostRef.thisComputer.id,
-        hasDsh: true,
-      );
-      final connProvider = NotifierProvider<_MutableConnection, AsyncValue<HostConnection?>>(
-        () => _MutableConnection(AsyncData(agentsConn)),
-      );
+        final agentsConn = HostConnection(
+          client: agentsClient,
+          isLocal: false,
+          kind: HostKind.computer,
+          hostId: HostRef.thisComputer.id,
+          hasDsh: false,
+        );
+        final dshConn = HostConnection(
+          client: dshClient,
+          isLocal: false,
+          kind: HostKind.computer,
+          hostId: HostRef.thisComputer.id,
+          hasDsh: true,
+        );
+        final connProvider = NotifierProvider<_MutableConnection, AsyncValue<HostConnection?>>(
+          () => _MutableConnection(AsyncData(agentsConn)),
+        );
 
-      await tester.pumpWidget(
-        harness(
-          overrides: [
-            activeHostProvider.overrideWith(_FixedComputerHost.new),
-            activeConnectionProvider.overrideWith((ref) => ref.watch(connProvider)),
-            hostLinkStatusProvider(HostRef.thisComputer).overrideWith(
-              (ref) => Stream.value(const HostLinkStatus(HostLinkPhase.connected)),
-            ),
-          ],
-        ),
-      );
-      await _settle(tester, 15);
-
-      // Agents-only host must never query DSH session/list and must not show skeleton.
-      expect(agentsCarrier.listCalls, 0);
-      expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
-      expect(find.text('启动 DSH 后，对话会列在这里'), findsOneWidget);
-
-      // Upgrading to a live DSH client on the same HostRef settles cleanly to empty state.
-      final container = ProviderScope.containerOf(tester.element(find.byType(DrawerSessionList)));
-      container.read(connProvider.notifier).set(AsyncData(dshConn));
-      await _settle(tester, 20);
-
-      expect(dshCarrier.listCalls, greaterThanOrEqualTo(1));
-      expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
-      expect(find.text('还没有对话'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  testWidgets('DesktopTitleBar close hover/press uses Windows 11 red + white icon, search pill has hairline, double-click maximizes', (
-    tester,
-  ) async {
-    useDesktop(tester, const Size(1180, 760));
-    final window = _RecordingWindow();
-    addTearDown(window.maximized.dispose);
-    var searchTapped = 0;
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [windowControlsProvider.overrideWithValue(window)],
-        child: MaterialApp(
-          theme: testTheme(Brightness.light),
-          locale: AppLocale.zhCN,
-          supportedLocales: AppLocale.supported,
-          localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
-          home: Scaffold(
-            body: DesktopTitleBar(
-              folded: false,
-              onFold: () {},
-              onSearch: () => searchTapped++,
-              searchKeys: 'Ctrl K',
-            ),
-          ),
-        ),
-      ),
-    );
-    await _settle(tester, 10);
-
-    // Search pill: 0.5px hairline border, hover border, click cursor.
-    final searchHover = tester.widget<DesktopHover>(find.byKey(const ValueKey('desktop-title-search')));
-    expect(searchHover.border?.width, 0.5);
-    expect(searchHover.hoverBorder, isNotNull);
-    expect(searchHover.cursor, SystemMouseCursors.click);
-    await tester.tap(find.byKey(const ValueKey('desktop-title-search')));
-    await tester.pump();
-    expect(searchTapped, 1);
-
-    // Close button hover -> #E81123 fill + pure white glyph.
-    final closeFinder = find.byKey(const ValueKey('desktop-window-close'));
-    final closeCenter = tester.getCenter(closeFinder);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-    addTearDown(mouse.removePointer);
-
-    await mouse.moveTo(closeCenter);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 160));
-
-    Color buttonFill(Finder button) {
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(of: button, matching: find.byType(DecoratedBox)).first,
-      );
-      return (box.decoration as BoxDecoration).color!;
-    }
-
-    expect(buttonFill(closeFinder), const Color(0xFFE81123));
-
-    final hoveredPaint = tester.widget<CustomPaint>(
-      find.descendant(of: closeFinder, matching: find.byType(CustomPaint)).first,
-    );
-    final hoverPixel = await tester.runAsync(() => _centerPixelOf(hoveredPaint.painter!, const Size(46, 40)));
-    expect(hoverPixel, Colors.white);
-
-    // Close button pressed -> #C42B1C fill + pure white glyph.
-    await mouse.down(closeCenter);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 160));
-
-    expect(buttonFill(closeFinder), const Color(0xFFC42B1C));
-    final pressedPaint = tester.widget<CustomPaint>(
-      find.descendant(of: closeFinder, matching: find.byType(CustomPaint)).first,
-    );
-    final pressedPixel = await tester.runAsync(() => _centerPixelOf(pressedPaint.painter!, const Size(46, 40)));
-    expect(pressedPixel, Colors.white);
-    await mouse.up();
-    await tester.pump(const Duration(milliseconds: 160));
-    expect(window.calls, contains('close'));
-
-    // Minimize hover -> neutral translucent fill (never red).
-    final minFinder = find.byKey(const ValueKey('desktop-window-minimize'));
-    await mouse.moveTo(tester.getCenter(minFinder));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 160));
-    final minColor = buttonFill(minFinder);
-    expect(minColor.a, greaterThan(0));
-    expect(minColor, isNot(const Color(0xFFE81123)));
-
-    // Double-clicking the empty draggable title-bar area toggles maximize/restore.
-    final dragArea = find.byKey(const ValueKey('desktop-title-drag-area'));
-    final emptyPoint = Offset(160, tester.getCenter(dragArea).dy);
-    await tester.tapAt(emptyPoint);
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tapAt(emptyPoint);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(window.maximized.value, isTrue);
-
-    await tester.tapAt(emptyPoint);
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tapAt(emptyPoint);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(window.maximized.value, isFalse);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('DesktopSidebar dividers and refined agent switcher render cleanly in open (256px) and folded (68px) states', (
-    tester,
-  ) async {
-    for (final brightness in Brightness.values) {
-      useDesktop(tester, const Size(1180, 760));
-      mockClipboard(tester);
-      await tester.pumpWidget(
-        desktopApp(
-          brightness: brightness,
-          overrides: desktopOverrides(
-            layout: const DesktopLayout(loaded: true, sidebarWidth: 256),
-            knownAgents: const [
-              KnownAgent(id: 'claude', label: 'Claude Code'),
-              KnownAgent(id: 'codex', label: 'Codex'),
-              KnownAgent(id: 'acp:agy', label: 'Antigravity'),
+        await tester.pumpWidget(
+          harness(
+            overrides: [
+              activeHostProvider.overrideWith(_FixedComputerHost.new),
+              activeConnectionProvider.overrideWith((ref) => ref.watch(connProvider)),
+              hostLinkStatusProvider(HostRef.thisComputer)
+                  .overrideWith((ref) => Stream.value(const HostLinkStatus(HostLinkPhase.connected))),
             ],
           ),
-        ),
-      );
-      await _settle(tester);
+        );
+        await _settle(tester, 15);
 
-      // Open 256px: all three 0.5px dividers present.
-      for (final key in const [
-        ValueKey('desktop-sidebar-nav-divider'),
-        ValueKey('desktop-sidebar-switcher-divider'),
-        ValueKey('desktop-sidebar-footer-divider'),
-      ]) {
-        final divider = find.byKey(key);
-        expect(divider, findsOneWidget, reason: '$key must render in ${brightness.name}');
-        expect(tester.getSize(divider).height, closeTo(0.5, 0.01));
-      }
+        // Agents-only host must never query DSH session/list and must not show skeleton.
+        expect(agentsCarrier.listCalls, 0);
+        expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
+        expect(find.text('还没有能继续的会话'), findsOneWidget);
 
-      // Unselected agent pills carry crisp 0.5px hairline borders + hover borders.
-      final claudeHover = tester.widget<DesktopHover>(
-        find.descendant(
-          of: find.byKey(const ValueKey('desktop-agent-pill-claude')),
-          matching: find.byType(DesktopHover),
-        ),
-      );
-      expect(claudeHover.border?.width, 0.5);
-      expect(claudeHover.hoverBorder?.width, 0.5);
-      expect(claudeHover.cursor, SystemMouseCursors.click);
+        // Upgrading to a live DSH client on the same HostRef settles cleanly to empty state.
+        final container = ProviderScope.containerOf(tester.element(find.byType(DrawerSessionList)));
+        container.read(connProvider.notifier).set(AsyncData(dshConn));
+        await _settle(tester, 20);
 
-      // Fold to 68px and verify zero overflow + cleanly constrained dividers.
-      final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
-      await container.read(desktopLayoutProvider.notifier).setFolded(true);
-      await _settle(tester, 35);
-
-      final foldedRect = tester.getRect(find.byType(DesktopSidebar));
-      expect(foldedRect.width, closeTo(68.0, 0.5));
-      for (final key in const [
-        ValueKey('desktop-sidebar-nav-divider'),
-        ValueKey('desktop-sidebar-footer-divider'),
-      ]) {
-        final rect = tester.getRect(find.byKey(key));
-        expect(rect.right, lessThanOrEqualTo(foldedRect.right));
-      }
-
-      // Unfold back to 256px cleanly.
-      await container.read(desktopLayoutProvider.notifier).setFolded(false);
-      await _settle(tester, 35);
-      expect(tester.getRect(find.byType(DesktopSidebar)).width, closeTo(256.0, 0.5));
-      expect(tester.takeException(), isNull);
-    }
+        expect(dshCarrier.listCalls, greaterThanOrEqualTo(1));
+        expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
+        expect(find.text('还没有对话'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
+
+  testWidgets(
+    'DesktopTitleBar close hover/press uses Windows 11 red + white icon, search pill has hairline, double-click maximizes',
+    (tester) async {
+      useDesktop(tester, const Size(1180, 760));
+      final window = _RecordingWindow();
+      addTearDown(window.maximized.dispose);
+      var searchTapped = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [windowControlsProvider.overrideWithValue(window)],
+          child: MaterialApp(
+            theme: testTheme(Brightness.light),
+            locale: AppLocale.zhCN,
+            supportedLocales: AppLocale.supported,
+            localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
+            home: Scaffold(
+              body: DesktopTitleBar(folded: false, onFold: () {}, onSearch: () => searchTapped++, searchKeys: 'Ctrl K'),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester, 10);
+
+      // Search pill: 0.5px hairline border, hover border, click cursor.
+      final searchHover = tester.widget<DesktopHover>(find.byKey(const ValueKey('desktop-title-search')));
+      expect(searchHover.border?.width, 0.5);
+      expect(searchHover.hoverBorder, isNotNull);
+      expect(searchHover.cursor, SystemMouseCursors.click);
+      await tester.tap(find.byKey(const ValueKey('desktop-title-search')));
+      await tester.pump();
+      expect(searchTapped, 1);
+
+      // Close button hover -> #E81123 fill + pure white glyph.
+      final closeFinder = find.byKey(const ValueKey('desktop-window-close'));
+      final closeCenter = tester.getCenter(closeFinder);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      await mouse.moveTo(closeCenter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+
+      Color buttonFill(Finder button) {
+        final box = tester.widget<DecoratedBox>(find.descendant(of: button, matching: find.byType(DecoratedBox)).first);
+        return (box.decoration as BoxDecoration).color!;
+      }
+
+      expect(buttonFill(closeFinder), const Color(0xFFE81123));
+
+      final hoveredPaint = tester.widget<CustomPaint>(
+        find.descendant(of: closeFinder, matching: find.byType(CustomPaint)).first,
+      );
+      final hoverPixel = await tester.runAsync(() => _centerPixelOf(hoveredPaint.painter!, const Size(46, 40)));
+      expect(hoverPixel, Colors.white);
+
+      // Close button pressed -> #C42B1C fill + pure white glyph.
+      await mouse.down(closeCenter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+
+      expect(buttonFill(closeFinder), const Color(0xFFC42B1C));
+      final pressedPaint = tester.widget<CustomPaint>(
+        find.descendant(of: closeFinder, matching: find.byType(CustomPaint)).first,
+      );
+      final pressedPixel = await tester.runAsync(() => _centerPixelOf(pressedPaint.painter!, const Size(46, 40)));
+      expect(pressedPixel, Colors.white);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(window.calls, contains('close'));
+
+      // Minimize hover -> neutral translucent fill (never red).
+      final minFinder = find.byKey(const ValueKey('desktop-window-minimize'));
+      await mouse.moveTo(tester.getCenter(minFinder));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      final minColor = buttonFill(minFinder);
+      expect(minColor.a, greaterThan(0));
+      expect(minColor, isNot(const Color(0xFFE81123)));
+
+      // Double-clicking the empty draggable title-bar area toggles maximize/restore.
+      final dragArea = find.byKey(const ValueKey('desktop-title-drag-area'));
+      final emptyPoint = Offset(160, tester.getCenter(dragArea).dy);
+      await tester.tapAt(emptyPoint);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(emptyPoint);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(window.maximized.value, isTrue);
+
+      await tester.tapAt(emptyPoint);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(emptyPoint);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(window.maximized.value, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'DesktopSidebar dividers and refined agent switcher render cleanly in open (256px) and folded (68px) states',
+    (tester) async {
+      for (final brightness in Brightness.values) {
+        useDesktop(tester, const Size(1180, 760));
+        mockClipboard(tester);
+        await tester.pumpWidget(
+          desktopApp(
+            brightness: brightness,
+            overrides: desktopOverrides(
+              layout: const DesktopLayout(loaded: true, sidebarWidth: 256),
+              knownAgents: const [
+                KnownAgent(id: 'claude', label: 'Claude Code'),
+                KnownAgent(id: 'codex', label: 'Codex'),
+                KnownAgent(id: 'acp:agy', label: 'Antigravity'),
+              ],
+            ),
+          ),
+        );
+        await _settle(tester);
+
+        // Open 256px: all three 0.5px dividers present.
+        for (final key in const [
+          ValueKey('desktop-sidebar-nav-divider'),
+          ValueKey('desktop-sidebar-switcher-divider'),
+          ValueKey('desktop-sidebar-footer-divider'),
+        ]) {
+          final divider = find.byKey(key);
+          expect(divider, findsOneWidget, reason: '$key must render in ${brightness.name}');
+          expect(tester.getSize(divider).height, closeTo(0.5, 0.01));
+        }
+
+        // Unselected agent pills carry crisp 0.5px hairline borders + hover borders.
+        final claudeHover = tester.widget<DesktopHover>(
+          find.descendant(
+            of: find.byKey(const ValueKey('desktop-agent-pill-claude')),
+            matching: find.byType(DesktopHover),
+          ),
+        );
+        expect(claudeHover.border?.width, 0.5);
+        expect(claudeHover.hoverBorder?.width, 0.5);
+        expect(claudeHover.cursor, SystemMouseCursors.click);
+
+        // Fold to 68px and verify zero overflow + cleanly constrained dividers.
+        final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
+        await container.read(desktopLayoutProvider.notifier).setFolded(true);
+        await _settle(tester, 35);
+
+        final foldedRect = tester.getRect(find.byType(DesktopSidebar));
+        expect(foldedRect.width, closeTo(68.0, 0.5));
+        for (final key in const [ValueKey('desktop-sidebar-nav-divider'), ValueKey('desktop-sidebar-footer-divider')]) {
+          final rect = tester.getRect(find.byKey(key));
+          expect(rect.right, lessThanOrEqualTo(foldedRect.right));
+        }
+
+        // Unfold back to 256px cleanly.
+        await container.read(desktopLayoutProvider.notifier).setFolded(false);
+        await _settle(tester, 35);
+        expect(tester.getRect(find.byType(DesktopSidebar)).width, closeTo(256.0, 0.5));
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('DesktopSidebar features key aligns beside settings at 256px and stacks above settings at 68px', (
     tester,
@@ -587,9 +566,7 @@ void main() {
       await tester.pumpWidget(
         desktopApp(
           brightness: brightness,
-          overrides: desktopOverrides(
-            layout: const DesktopLayout(loaded: true, sidebarWidth: 256),
-          ),
+          overrides: desktopOverrides(layout: const DesktopLayout(loaded: true, sidebarWidth: 256)),
         ),
       );
       await _settle(tester);

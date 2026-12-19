@@ -19,7 +19,7 @@ const _agents = [KnownAgent(id: 'codex', label: 'Codex'), KnownAgent(id: 'acp:ag
 
 class _Known extends KnownAgents {
   @override
-  List<KnownAgent> build() => _agents;
+  List<KnownAgent> build() => const [KnownAgent(id: 'dsh', label: 'DSH'), ..._agents];
 }
 
 class _Runtime extends MobileRuntime {

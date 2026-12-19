@@ -6,6 +6,7 @@
 // a 1280 window, light and dark.
 
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/agent_live_state.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
@@ -257,10 +258,10 @@ void main() {
       );
     });
 
-    test('DSH\'s own adapter has no channels; machine words for the sign-in are not shown', () {
+    test('DSH ACP supports model channels; machine words for the sign-in are not shown', () {
       const dsh = AgentBackendInfo(id: 'acp:dsh', label: 'DSH', acp: true, installed: true, oauth: 'unknown');
       const claude = AgentBackendInfo(id: 'claude', label: 'Claude', acp: false, installed: true, oauth: 'ok');
-      expect(agentHasChannels(dsh), isFalse);
+      expect(agentHasChannels(dsh), isTrue);
       expect(agentHasChannels(claude), isTrue);
       expect(channelOauthSource(appL10n, 'keychain'), appL10n.channelOauthFromKeychain);
       expect(channelOauthSource(appL10n, 'credentials-file'), appL10n.channelOauthFromFile);
@@ -338,6 +339,26 @@ void main() {
       expect(find.text('128 ms · /models 返回 12 个模型'), findsOneWidget);
     });
   });
+
+  for (final id in ['dsh', 'acp:dsh']) {
+    testWidgets('$id has a single channel target and uses the shared switch', (tester) async {
+      final target = ModelChannelTarget(backend: id, label: 'DSH', installed: true, nativeProtocol: 'openai');
+      final all = ModelChannels(channels: const [], targets: [target]);
+      final host = _Host()..state = all;
+      await _pump(tester, const ModelChannelsPage(), _overrides(host));
+      expect(find.byWidgetPredicate((w) => w is ListPageRow && w.title == 'DSH'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('channel-target-$id')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('channel-official')), findsOneWidget);
+      await _pump(tester, ModelChannelPage(all: all, forBackend: id), _overrides(host));
+      final row = find.byKey(ValueKey('channel-user-$id'));
+      expect(row, findsOneWidget);
+      expect(tester.widget<Switch>(find.descendant(of: row, matching: find.byType(Switch))).value, isTrue);
+      expect(find.byWidgetPredicate((w) => w is ListPageRow && w.title == 'DSH'), findsOneWidget);
+      final typed = tester.widget<TextField>(find.byKey(const ValueKey('channel-model-typed')));
+      expect(typed.decoration!.hintStyle!.fontFamily, typed.style!.fontFamily);
+    });
+  }
 
   testWidgets('all channels: each agent\'s route, then the gateway; an agent opens its choice', (tester) async {
     final host = _Host()..state = _state(claudeOn: 'ds');

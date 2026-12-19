@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises';
@@ -68,7 +69,7 @@ async function binary(folder, pkg) {
 export async function preparePackage(dir, pkg, signal) {
   const folder = root(dir, pkg);
   if (pkg.kind === 'pypi') {
-    await promisify(execFile)('python3', ['-I', py, pkg.name, pkg.version], {
+    await promisify(execFile)('python3', ['-I', fileURLToPath(new URL('./pypi_mcp.py', import.meta.url)), pkg.name, pkg.version], {
       signal, env: { ...process.env, DSH_GO_PREPARE_MCP: '1' },
     });
     return;
@@ -89,6 +90,7 @@ export async function preparePackage(dir, pkg, signal) {
 
 export async function launchSettings(dir, settings) {
   const pkg = packageOf(settings);
+  if (pkg?.kind === 'pypi') return { ...settings, args: ['-I', fileURLToPath(new URL('./pypi_mcp.py', import.meta.url)), ...settings.args.slice(2)] };
   if (pkg?.kind !== 'npm') return settings;
   const command = await preparePackage(dir, pkg, AbortSignal.timeout(settings.startupTimeoutMs ?? 120000));
   return { ...settings, command, args: pkg.args };

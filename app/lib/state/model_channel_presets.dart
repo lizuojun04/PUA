@@ -5,6 +5,8 @@
 
 import 'package:dsh_client/dsh_client.dart';
 
+import 'agent_known_state.dart' show acpDshBackendId;
+
 /// Where a well-known service answers, per protocol, and what its key is to
 /// pi. [models]: what Claude Code is told to ask it for (its own guide's
 /// name, context tag included); the service's other agents know its models.
@@ -113,8 +115,9 @@ bool channelCouldServe(
   // pi holds the channel as one of its providers: through the gateway by the
   // models named (its own provider name is not used there), directly also by
   // that name.
+  final named = models.isNotEmpty || (modelSlots['default']?.isNotEmpty ?? false);
+  if (target.backend == acpDshBackendId || target.backend == 'dsh') return named;
   if (target.many) {
-    final named = models.isNotEmpty || (modelSlots['default']?.isNotEmpty ?? false);
     return transport == 'gateway' ? named : piProvider != null || named;
   }
   if (transport == 'gateway' || target.nativeProtocol == 'multi') return true;

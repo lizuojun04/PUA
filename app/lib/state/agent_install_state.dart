@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/l10n.dart';
 import 'agent_backend_state.dart';
 import 'agent_settings_state.dart';
+import 'agent_known_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'primary_agent.dart';
@@ -35,10 +36,12 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
 
   Future<String?> uninstall(AgentBackendInfo backend, String target) => _run(backend, target: target);
 
-  Future<String?> _run(AgentBackendInfo backend, {String? target}) async {
+  Future<String?> toggleExternal(AgentBackendInfo backend) => _run(backend, enable: !backend.externalEnabled!);
+
+  Future<String?> _run(AgentBackendInfo backend, {String? target, bool? enable}) async {
     final connection = ref.read(activeConnectionProvider).value;
     if (connection == null || state.containsKey(backend.id)) {
-      return target == null ? null : appL10n.agentUninstallChanged;
+      return target == null && enable == null ? null : appL10n.agentUninstallChanged;
     }
     final host = _host;
     void put(String? line) {
@@ -51,23 +54,39 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
     put('');
     String? failure;
     try {
-      if (target == null) {
+      if (target == null && enable == null) {
         failure = await installAgentBackend(connection.client, backend.id, onLine: put);
+        if (failure == null &&
+            ref.mounted &&
+            identical(host, _host) &&
+            ref.read(knownAgentsProvider).isEmpty &&
+            ref.read(agentBackendChoiceProvider) == null) {
+          await ref.read(agentBackendChoiceProvider.notifier).select(backend.id);
+        }
       } else {
         final channel = connection.client.openAgentChannel();
         try {
-          await channel.uninstallBackend(backend.id, target);
+          if (enable != null) {
+            await channel.setExternalEnabled(backend.id, enable);
+          } else {
+            await channel.uninstallBackend(backend.id, target!);
+          }
         } finally {
           unawaited(channel.dispose());
         }
-        if (ref.mounted && identical(host, _host)) {
+        if (enable != true && ref.mounted && identical(host, _host)) {
           final primary = await ref.read(primaryAgentProvider.future);
           if (ref.mounted && identical(host, _host) && primary == backend.id) {
             await ref.read(primaryAgentProvider.notifier).select(null);
           }
         }
-        if (ref.mounted && identical(host, _host) && ref.read(agentBackendChoiceProvider) == backend.id) {
-          await ref.read(agentBackendChoiceProvider.notifier).select(null);
+        if (enable != true &&
+            ref.mounted &&
+            identical(host, _host) &&
+            (ref.read(agentBackendChoiceProvider) == backend.id ||
+                ref.read(activeAgentBackendProvider) == backend.id)) {
+          final next = ref.read(knownAgentsProvider).where((agent) => agent.id != backend.id).firstOrNull;
+          await ref.read(agentBackendChoiceProvider.notifier).replaceSelection(next?.id);
         }
       }
     } catch (error) {

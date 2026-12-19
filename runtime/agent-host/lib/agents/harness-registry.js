@@ -1,7 +1,7 @@
 import { AgentError } from './errors.js';
 import { bundledClaude, claudeSdkInstalledVersion, useInstalledClaudeSdk } from './claude-sdk.js';
-import { agyApiKeyEnv } from './api-keys.js';
-import { attachPresetAcpChannel, resolveAcpChannelEnv, resolveQwenArgs } from './acp-env.js';
+import { agyApiKeyEnv, prepareChannelCredentials } from './api-keys.js';
+import { attachPresetAcpChannel, resolveAcpChannelEnv, resolveDshArgs, resolveQwenArgs } from './acp-env.js';
 
 const policies = new Map([
   ['claude', { command: 'claude', executable: 'CLAUDE_CODE_EXECUTABLE', hostLogin: 'claude login',
@@ -47,15 +47,20 @@ export function presetCommand(spec, { env, channelEnv, channels, gateway, module
       if (channel.transport === 'gateway' && !gatewayEndpoint) return base;
       return { ...base, ...resolveAcpChannelEnv({ dataRoot: root, backendId, channel, key: keys.GEMINI_API_KEY, gatewayEndpoint }) };
     }
-    return ['gemini','opencode','kimi','zcode','qwen'].includes(spec.key) ? { ...base, ...channelEnv() } : base;
+    return ['gemini','opencode','kimi','zcode','qwen','dsh'].includes(spec.key) ? { ...base, ...channelEnv() } : base;
   };
   const resolveArgs = args => {
     if (typeof module.fileChannelTokens !== 'function') return [...args];
     const channel = channels().resolveForBackend(backendId)?.channel;
-    if (channel?.transport === 'gateway' && !gateway()) return [...args];
+    const endpoint = channel?.transport === 'gateway' ? gateway() : undefined;
+    if (channel?.transport === 'gateway' && !endpoint) return [...args];
+    if (spec.key === 'dsh') {
+      prepareChannelCredentials({ create: false });
+      return resolveDshArgs(args, root, channel, endpoint);
+    }
     return resolveQwenArgs(args, channel);
   };
-  return attachPresetAcpChannel(spec, { resolveEnv, ...(spec.key === 'qwen' && { resolveArgs }) });
+  return attachPresetAcpChannel(spec, { resolveEnv, ...(['qwen', 'dsh'].includes(spec.key) && { resolveArgs }) });
 }
 
 export async function bundledHarnesses() {

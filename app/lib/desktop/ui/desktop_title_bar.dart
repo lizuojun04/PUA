@@ -92,13 +92,9 @@ class _SearchField extends StatelessWidget {
     final theme = Theme.of(context), scheme = theme.colorScheme, colors = DshColors.of(context);
     final dark = theme.brightness == Brightness.dark;
     final hairline =
-        DshSurfaces.maybeOf(context)?.card.hairline ??
-        scheme.outlineVariant.withValues(alpha: dark ? 0.30 : 0.45);
+        DshSurfaces.maybeOf(context)?.card.hairline ?? scheme.outlineVariant.withValues(alpha: dark ? 0.30 : 0.45);
     final restFill = dark ? Colors.white.withValues(alpha: 0.055) : Colors.white.withValues(alpha: 0.56);
-    final hoverBorderColor = Color.alphaBlend(
-      scheme.primary.withValues(alpha: dark ? 0.28 : 0.22),
-      hairline,
-    );
+    final hoverBorderColor = Color.alphaBlend(scheme.primary.withValues(alpha: dark ? 0.28 : 0.22), hairline);
     final width = (MediaQuery.sizeOf(context).width * 0.32).clamp(220.0, 380.0);
     return Tooltip(
       message: '$label  $keys',
@@ -111,7 +107,6 @@ class _SearchField extends StatelessWidget {
         rest: restFill,
         border: BorderSide(color: hairline, width: 0.5),
         hoverBorder: BorderSide(color: hoverBorderColor, width: 0.5),
-        duration: const Duration(milliseconds: 120),
         cursor: SystemMouseCursors.click,
         child: SizedBox(
           width: width,
@@ -221,9 +216,7 @@ class _WindowKeyState extends State<_WindowKey> {
           );
     final ink = widget.closing && (_hover || _down)
         ? Colors.white
-        : scheme.onSurface.withValues(
-            alpha: (_hover || _down) ? (dark ? 0.96 : 0.94) : (dark ? 0.84 : 0.80),
-          );
+        : scheme.onSurface.withValues(alpha: (_hover || _down) ? (dark ? 0.96 : 0.94) : (dark ? 0.84 : 0.80));
     return Tooltip(
       message: widget.tooltip,
       waitDuration: const Duration(milliseconds: 600),

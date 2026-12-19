@@ -10,10 +10,9 @@ import '../../l10n/l10n.dart';
 import '../../runtime/local_footprint.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/account_state.dart';
+import '../remote/model_channels_page.dart';
 import '../../state/android_features.dart';
 import '../../state/ask_ai.dart' show askAiAvailableProvider;
-import '../../state/balance_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/features_state.dart';
@@ -26,9 +25,6 @@ import '../../state/slim_mode_state.dart';
 import '../../state/system_actions_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../state/update_state.dart';
-import '../account/account_page.dart';
-import '../account/account_widgets.dart';
-import '../chat/balance_widgets.dart' show formatMoney;
 import '../common/ask_ai.dart';
 import '../common/overview_card.dart';
 import '../common/search_capsule.dart';
@@ -36,19 +32,18 @@ import '../common/status_chip.dart';
 import '../engine/engine_screen.dart';
 import '../engine/engine_status.dart';
 import '../engine_settings/engine_settings_hub.dart';
+import '../engine_settings/field_sheets.dart';
 import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
 import '../features/feature_catalog.dart' show communityPage;
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
-import '../onboarding/api_key_page.dart' show maskApiKey;
 import '../pets/pet_settings_page.dart';
 import '../phone/phone_control_screen.dart';
 import '../phone/system_actions_page.dart';
 import '../plugins/plugins_screen.dart';
 import '../plugins/seats/plugin_settings_tiles.dart';
 import '../plugins/seats/seat_probe.dart';
-import '../providers/providers_page.dart';
 import '../remote/agents_page.dart';
 import '../remote/host_status.dart';
 import '../remote/remote_screen.dart';
@@ -84,7 +79,7 @@ abstract final class SettingsHues {
   static const help = 7;
 }
 
-/// Settings hub: search, the overview card (account, balance, engine), then
+/// Settings hub: search, the active remote host, then
 /// six groups by what people come to do — AI, 能力, 外观, 通用, 主机, 帮助与
 /// 关于. Every row that opens a page says
 /// where it stands; nothing here loosens a safeguard or deletes anything:
@@ -160,7 +155,7 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => Navigator.of(context).push(SettingsSearchPage.route()),
                 ),
         ),
-        const SettingsOverview(),
+        if (!desktop) const SettingsOverview(),
         SettingsSection(
           title: l10n.hubGroupAi,
           children: [
@@ -168,7 +163,7 @@ class SettingsScreen extends ConsumerWidget {
               icon: AppIcons.providers,
               tint: SettingsHues.ai,
               spot: SettingsIndex.entry(SettingsPageId.models),
-              onTap: () => _push(context, const ProvidersPage()),
+              onTap: () => _push(context, const ModelChannelsPage()),
             ),
             // Which agent chats run on, and everything about the others.
             SettingsTile(
@@ -176,7 +171,7 @@ class SettingsScreen extends ConsumerWidget {
               tint: SettingsHues.ai,
               spot: Spots.agents,
               value: text(switch (ref.watch(activeAgentBackendProvider)) {
-                null => l10n.agentBackendDsh,
+                null => ref.watch(activeConnectionProvider).value?.hasDsh == true ? l10n.agentBackendDsh : null,
                 final id =>
                   ref.watch(agentBackendsProvider).value?.backends.where((b) => b.id == id).firstOrNull?.label,
               }),
@@ -255,6 +250,20 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             const AppearanceEntryTile(tint: SettingsHues.appearance),
             const ChatTextSizeTile(tint: SettingsHues.appearance),
+            if (desktop)
+              SettingsTile(
+                icon: AppIcons.fullscreen,
+                tint: SettingsHues.appearance,
+                spot: Spots.desktopScale,
+                value: Text('${settings.desktopScale}%'),
+                onTap: () => showChoiceSheet(
+                  context,
+                  title: l10n.desktopScale,
+                  options: [for (final percent in AppSettings.desktopScales) (percent, '$percent%')],
+                  selected: settings.desktopScale,
+                  onSelect: (value) => unawaited(notifier.setDesktopScale(value! as int)),
+                ),
+              ),
             SettingsSwitchTile(
               icon: AppIcons.foldTurns,
               tint: SettingsHues.appearance,
@@ -389,10 +398,9 @@ class SettingsScreen extends ConsumerWidget {
     );
     final themedPage = desktop
         ? Theme(
-            data: Theme.of(context).copyWith(
-              hoverColor: desktopHoverFill(context),
-              highlightColor: desktopHoverFill(context, pressed: true),
-            ),
+            data: Theme.of(
+              context,
+            ).copyWith(hoverColor: desktopHoverFill(context), highlightColor: desktopHoverFill(context, pressed: true)),
             child: page,
           )
         : page;
@@ -424,122 +432,27 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// The hub's overview card: who is paying (DeepSeek account or API Key) and
-/// the balance, with the engine's state underneath. The card opens 账号, the
-/// engine line opens 引擎. With no runtime on this phone and a remote host in
-/// use there is nothing here to sign in to: the card shows that host and
-/// opens 远程主机.
-class SettingsOverview extends ConsumerStatefulWidget {
+/// When the phone runtime is absent, keep the active remote computer reachable.
+class SettingsOverview extends ConsumerWidget {
   const SettingsOverview({super.key});
 
   @override
-  ConsumerState<SettingsOverview> createState() => _SettingsOverviewState();
-}
-
-class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
-  @override
-  void initState() {
-    super.initState();
-    // Opening settings counts as "open": refresh the balance (throttled).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(balanceProvider.notifier).refresh();
-    });
-  }
-
-  void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final account = ref.watch(accountProvider);
-    final settings = ref.watch(settingsProvider);
-    final balance = ref.watch(balanceProvider);
-    final wallets = ref.watch(accountWalletBalanceProvider);
-    final runtime = ref.watch(localRuntimeProvider);
-    final engine = EngineStatusView.of(runtime);
-    final colors = DshColors.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeHostProvider);
-    final remoteOnly = runtime.status.runtimeMissing && !active.isLocal;
-
-    // The account's wallets when signed in; otherwise the key's balance.
-    final money = account.signedIn && wallets != null ? balanceFromAccount(wallets) : balance.balance;
-    final low = !account.signedIn && balance.isLow;
-    final balanceLine = money == null
-        ? null
-        : low
-        ? l10n.hubSettingsBalanceLow(formatMoney(money))
-        : l10n.hubSettingsBalance(formatMoney(money));
-
-    final Widget leading;
-    final String title;
-    final String subtitle;
-    var warn = false;
-    var mono = false;
-    // Set when the card shows the remote host: its link state.
-    String? hostLink;
-    switch (account.phase) {
-      case AccountPhase.signedIn:
-        leading = AccountAvatar(profile: account.profile, size: OverviewCard.avatarSize);
-        title = account.profile?.displayName ?? l10n.hubSettingsAccount;
-        subtitle = balanceLine ?? account.profile?.contact ?? l10n.commonSignedIn;
-      case AccountPhase.signingIn:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsAccount;
-        subtitle = l10n.hubSettingsSigningIn;
-      case _ when remoteOnly:
-        final link = HostStatusView.ofLink(ref.watch(hostLinkStatusProvider(active)).value ?? HostLinkStatus.idle);
-        leading = OverviewGlyph(hostKindIcon(active.kind), tint: hostKindTint(active.kind));
-        title = ref.watch(hostNameProvider(active)) ?? l10n.commonRemoteHost;
-        subtitle = [l10n.commonRemoteHost, link.label].join(' · ');
-        warn = link.tone == StatusTone.error || link.tone == StatusTone.warn;
-        hostLink = link.label;
-      case _ when settings.hasApiKey:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsApiKey;
-        if (balance.status == BalanceStatus.invalidKey) {
-          subtitle = l10n.hubSettingsInvalidKey;
-          warn = true;
-        } else {
-          subtitle = balanceLine ?? maskApiKey(settings.apiKey);
-          mono = balanceLine == null;
-          warn = low;
-        }
-      case AccountPhase.unsupported:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsNoApiKey;
-        subtitle = l10n.hubSettingsApiKeyHint;
-      case AccountPhase.signedOut || AccountPhase.unknown:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsSignInAccount;
-        subtitle = l10n.hubSettingsOrApiKey;
-    }
-    final dsh = runtime.status.dshVersion;
-    // The card is 账号's way in (its title is whoever is signed in).
-    return SpotAnchor(
-      spot: SettingsIndex.entry(SettingsPageId.account),
-      child: OverviewCard(
-        leading: leading,
-        title: Text(title),
-        subtitle: Text(
-          subtitle,
-          style: mono
-              ? AppType.monoLabel(color: Theme.of(context).colorScheme.onSurfaceVariant).copyWith(fontSize: 13)
-              : warn
-              ? TextStyle(color: colors.warning)
-              : null,
-        ),
-        semanticLabel: hostLink != null
-            ? l10n.hubSettingsHostSemantics(title, hostLink)
-            : l10n.hubSettingsAccountSemantics(title, subtitle),
-        onTap: () => _push(hostLink != null ? const RemoteScreen() : const AccountPage()),
-        footer: isDesktop
-            ? null
-            : OverviewFooter(
-                tone: engine.tone,
-                text: [l10n.hubSettingsEngine, engine.label, if (dsh != null) 'DSH $dsh'].join(' · '),
-              ),
-        onFooterTap: isDesktop ? null : () => _push(const EngineScreen()),
-      ),
+    final runtime = ref.watch(localRuntimeProvider);
+    if (active.isLocal || !runtime.status.runtimeMissing) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final link = HostStatusView.ofLink(ref.watch(hostLinkStatusProvider(active)).value ?? HostLinkStatus.idle);
+    final title = ref.watch(hostNameProvider(active)) ?? l10n.commonRemoteHost;
+    final engine = EngineStatusView.of(runtime);
+    return OverviewCard(
+      leading: OverviewGlyph(hostKindIcon(active.kind), tint: hostKindTint(active.kind)),
+      title: Text(title),
+      subtitle: Text([l10n.commonRemoteHost, link.label].join(' · ')),
+      semanticLabel: l10n.hubSettingsHostSemantics(title, link.label),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemoteScreen())),
+      footer: OverviewFooter(tone: engine.tone, text: [l10n.hubSettingsEngine, engine.label].join(' · ')),
+      onFooterTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EngineScreen())),
     );
   }
 }

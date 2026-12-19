@@ -51,6 +51,33 @@ export function writeJson(file, data) {
   }
 }
 
+// The bundled channel writer only manages refs. DSH 0.3 also requires
+// the version header, including when a channel is saved before first launch.
+export function prepareChannelCredentials({ create = true } = {}) {
+  const home = process.env.DSH_HOME || join(homedir(), '.dsh');
+  const file = join(home, '.credentials.yaml');
+  let body;
+  try { body = readFileSync(file, 'utf8'); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw storeFailed();
+    if (!create) return;
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    try { writeFileSync(file, 'version: 1\n', { flag: 'wx', mode: 0o600 }); }
+    catch (err) { if (err.code !== 'EEXIST') throw storeFailed(); }
+    return;
+  }
+  // Only upgrade the legacy refs-only document produced by the channel writer.
+  if (!/^refs:\s*\n  CHANNEL_DSH_GO_/.test(body) || /\n[^\s#]/.test(body)) return;
+  const temporary = file + '.' + randomUUID() + '.tmp';
+  try {
+    writeFileSync(temporary, 'version: 1\n' + body, { flag: 'wx', mode: 0o600 });
+    renameSync(temporary, file);
+  } catch {
+    rmSync(temporary, { force: true });
+    throw storeFailed();
+  }
+}
+
 // agy takes an official Gemini key, not a Claude/Codex relay URL or model.
 function agyMetadata(dir) {
   const file = join(dir, 'api-keys.json');
@@ -486,6 +513,7 @@ export function putApiKey(module, backend, dir, { id, name, key, url, model, mod
   if (typeof key !== 'string' || !key) throw new AgentError('missing-key', 'the channel API key is missing on this host');
   const stores = storesOf(module, backend, dir, debug, scope);
   const tokenRef = stores.ref(id);
+  prepareChannelCredentials();
   stores.tokens.write(tokenRef, key);
   if (stores.tokens.read(tokenRef) !== key) throw storeFailed();
   let row;

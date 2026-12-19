@@ -38,6 +38,7 @@ class HostConnection {
     this.name,
     this.workingDirectory,
     this.hasDsh = true,
+    this.toolsAddress,
   });
 
   final DshClient client;
@@ -45,6 +46,7 @@ class HostConnection {
   /// False for a computer that has agents but no DSH: [client] then reaches its agents alone, and
   /// what needs DSH (conversations, files) says so.
   final bool hasDsh;
+  final AgentsAddress? toolsAddress;
 
   /// A fixed label (tests); null builds it from [kind] and [name].
   final String? _label;
@@ -381,6 +383,7 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
       kind: host.kind,
       hostId: host.id,
       workingDirectory: link is SshHostLink ? link.resolvedWorkingDirectory : null,
+      toolsAddress: link is ComputerLink ? link.toolsAddress : null,
       hasDsh: link is! ComputerLink || link.hasDsh,
     );
 

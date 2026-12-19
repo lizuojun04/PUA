@@ -6,15 +6,33 @@ import { randomUUID } from 'node:crypto';
 import { mcpEntries } from '../agents/mcp-access.js';
 import { modelId, sessionEvent, streamEvent } from './dsh-events.js';
 
-async function open(ctx, { sessionId, resume, cwd, servers }) {
+// The SDK snapshots the launch environment once. Supply the real credential
+// only to requests for this session's route, never to child tools or settings.
+function bindChannel(scope, provider, channel) {
+  const { api, baseURL } = channel.provider;
+  scope.get('piAiProviders').register(provider, channel.provider);
+  scope.on('llm-pi-ai/request-headers', (request, headers, next) => {
+    const result = next();
+    if (request.provider !== provider || request.baseURL !== baseURL) return result;
+    if (api === 'anthropic-messages') result.set('x-api-key', channel.token);
+    else if (api === 'google-generative-ai') result.set('x-goog-api-key', channel.token);
+    else result.set('authorization', 'Bearer ' + channel.token);
+    return result;
+  });
+}
+
+async function open(ctx, { sessionId, resume, cwd, servers, channel }) {
   const require = createRequire(ctx.get('profileContext').installAnchor);
   const sdk = name => import(require.resolve('@deepseek-ai/dsh-' + name));
   const { installModelSelection } = await sdk('agent');
   const presets = ctx.get('agentPresets');
   const preset = !resume && presets ? (await presets.resolve()).id : undefined;
+  const provider = 'pua-session-' + sessionId;
+  const selection = channel ? { provider, model: channel.model } : ctx.get('agentDefaultModel').currentSelection();
   const options = {
-    agentOptions: ctx.get('agentDefaultModel').currentSelection(),
+    agentOptions: selection,
     async setup(scope, agent) {
+      if (channel) bindChannel(scope, provider, channel);
       installModelSelection(scope);
       if (presets) await presets.mount(scope, preset ?? presets.presetForSession(agent.session) ?? (await presets.resolve()).id);
       if (!servers.length) return;
@@ -26,7 +44,15 @@ async function open(ctx, { sessionId, resume, cwd, servers }) {
     },
   };
   const agents = ctx.get('agents');
-  if (resume) return agents.resume({ ...options, resumeSessionId: sessionId });
+  if (resume) {
+    const handle = await agents.resume({ ...options, resumeSessionId: sessionId });
+    const current = handle.agent.model.current();
+    if (channel || current?.provider?.startsWith('pua-session-')) {
+      const keep = current?.provider === provider && channel?.provider.models.some(m => m.id === current.model);
+      if (!keep) handle.agent.model.select(selection);
+    }
+    return handle;
+  }
   return agents.create({ ...options, sessionId, meta: { cwd, agentPreset: preset } });
 }
 
@@ -128,7 +154,7 @@ export function mountMobileChild(ctx, skips = () => false) {
       try {
         if (skips(agent) || agent.session.header.origin === 'subagent') throw new Error('not a chat session');
         const selection = agent.model.current();
-        const model = modelId(selection);
+        const model = msg.channel ? 'pua/' + selection.model : modelId(selection);
         const effort = await effortOptions(ctx, selection);
         const cwd = agent.session.header.cwd;
         const events = [{ type: 'session.ready', model, cwd, effort: effort.current }];
@@ -136,7 +162,7 @@ export function mountMobileChild(ctx, skips = () => false) {
           const converted = sessionEvent(event);
           if (converted) events.push(converted);
         }
-        live.set(sessionId, { handle, pending: new Map() });
+        live.set(sessionId, { handle, pending: new Map(), channel: msg.channel?.provider });
         return { model, cwd, events, effort };
       } catch (error) { await handle.dispose(); throw error; }
     }
@@ -154,16 +180,26 @@ export function mountMobileChild(ctx, skips = () => false) {
       case 'answer': return item.pending.get(msg.requestId)?.(msg.value);
       case 'models': {
         const llm = ctx.get('llm');
-        const groups = await Promise.all(llm.listProviders().map(async provider =>
+        if (item.channel) return item.channel.models.map(m => ({ id: 'pua/' + m.id, label: m.id }));
+        const groups = await Promise.all(llm.listProviders().filter(p => !p.id.startsWith('pua-session-')).map(async provider =>
           (await llm.listModels(provider.id)).map(m => ({ id: provider.id + '/' + m.id, label: m.name ?? m.id }))));
         return groups.flat();
       }
       case 'effort':
       case 'model': {
         const next = op === 'effort' ? { ...item.handle.agent.model.current(), reasoningEffort: msg.effort } : parseModel(msg.model);
-        const { selected } = await controller().selectModel({ sessionId, ...next });
+        // Session routes must not overwrite the engine's persisted default.
+        let selected;
+        if (item.channel) {
+          if (op === 'model' && (next.provider !== 'pua' || !item.channel.models.some(m => m.id === next.model))) throw new Error('invalid-model');
+          item.handle.agent.model.select({ ...next, provider: 'pua-session-' + sessionId });
+          selected = item.handle.agent.model.current();
+        } else {
+          if (next.provider.startsWith('pua-session-')) throw new Error('invalid-model');
+          ({ selected } = await controller().selectModel({ sessionId, ...next }));
+        }
         const effort = await effortOptions(ctx, selected);
-        emit(sessionId, { type: 'model.changed', model: modelId(selected) },
+        emit(sessionId, { type: 'model.changed', model: item.channel ? 'pua/' + selected.model : modelId(selected) },
           { type: 'effort.changed', effort: effort.current, levels: effort.levels });
         return;
       }

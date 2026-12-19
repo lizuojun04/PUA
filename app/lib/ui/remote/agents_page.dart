@@ -31,7 +31,6 @@ import '../features/feature_widgets.dart';
 import '../hive/hive_entry.dart';
 import '../plugins/connectors_page.dart';
 import '../providers/provider_widgets.dart' show FormSmallButton, ProviderDot;
-import '../providers/providers_page.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -105,12 +104,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       );
     }
 
-    final mobile = connection.isLocal ? ref.watch(mobileRuntimeProvider) : null;
-    final choice = ref.watch(agentBackendChoiceProvider);
+    final mobile = ref.watch(applicationRuntimeProvider);
+    final choice = mobile == null ? ref.watch(agentBackendChoiceProvider) : ref.watch(activeAgentBackendProvider);
     final installs = ref.watch(agentInstallsProvider);
-    final hasNativeDsh = mobile != null || hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
-    final acpDshInstalled = backends.any((b) => b.id == acpDshBackendId && b.installed);
-    final showNativeDsh = mobile == null && (hasNativeDsh || !acpDshInstalled) && !backends.any((b) => b.id == 'dsh');
+    final hasNativeDsh = mobile == null && hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
+    final showNativeDsh = hasNativeDsh && !backends.any((b) => b.id == 'dsh');
     final visibleBackends = [
       for (final b in backends)
         if (!showNativeDsh || b.id != acpDshBackendId) b,
@@ -154,7 +152,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           !backend.isNeedsComponent;
       final String about;
       final showBroken = backend.isBroken && !backend.stale;
-      if (builtin) {
+      if (backend.externalEnabled == false) {
+        about = state;
+      } else if (builtin && showNativeDsh) {
         about = l10n.agentBackendDshSubtitle;
       } else if (installing) {
         about = progress.isEmpty ? state : progress;
@@ -263,21 +263,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             !showUpdatePill &&
             (backend.installed || backend.installVersion == null || showBroken),
         onTap: () async {
-          if (backend.settingsPage != 'providers' && !(builtin && showNativeDsh)) {
+          if (builtin && showNativeDsh) {
+            push(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage()));
+          } else {
             push(AgentSettingsPage.route(backend.id));
-            return;
           }
-          if (mobile != null && !connection.hasDsh) {
-            try {
-              await mobile.request('focus', {'agent': backend.id});
-            } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.commonFailedTryAgain)));
-              }
-              return;
-            }
-          }
-          if (context.mounted) push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage()));
         },
       );
       return path == null ? tile : Tooltip(message: path, child: tile);
@@ -310,7 +300,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                       hasNativeDsh: hasNativeDsh,
                     ),
             ),
-            if (hasNativeDsh)
+            if (mobile != null || hasNativeDsh)
               ListPageRow(
                 leading: const AgentMark.icon(AppIcons.plugin),
                 title: l10n.connectorsTitle,
@@ -462,9 +452,7 @@ class _DesktopAgentPillButtonState extends State<_DesktopAgentPillButton> {
               widget.onPressed();
             },
             child: RepaintBoundary(
-              child: AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.quick),
-                curve: AppMotion.std,
+              child: Container(
                 constraints: const BoxConstraints(minHeight: 28),
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                 decoration: ShapeDecoration(

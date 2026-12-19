@@ -21,6 +21,9 @@
 
 import 'dart:async';
 
+import '../../state/mobile_runtime.dart';
+import '../account/account_page.dart';
+
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -89,6 +92,21 @@ String agentApiKeyHint(L10n l10n, String backend) => switch (backend) {
   'acp:agy' => l10n.agentApiKeyGeminiHint,
   _ => l10n.agentApiKeyCodexHint,
 };
+
+Future<void> openAgentSignIn(BuildContext context, WidgetRef ref, String backend) async {
+  if (backend != 'dsh') {
+    await Navigator.of(context).push(AgentSignInPage.route(backend));
+    return;
+  }
+  try {
+    await ref.read(applicationRuntimeProvider)?.request('focus', {'agent': backend});
+    if (context.mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountPage()));
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.commonFailedTryAgain)));
+    }
+  }
+}
 
 class AgentSignInPage extends ConsumerStatefulWidget {
   const AgentSignInPage({super.key, required this.backendId, this.choose = false});

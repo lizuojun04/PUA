@@ -24,8 +24,26 @@ abstract class DshPresenceController extends AsyncNotifier<DshPresence?> {
   /// `{"action":"start"}`: finds it and starts it (or uses the one running).
   Future<void> start();
 
-  /// `{"action":"install"}`.
-  Future<void> install();
+  /// Keep the last known row visible while the host installs and checks the CLI.
+  Future<AsyncValue<DshPresence>?> install() async {
+    if (state.isLoading || state.value?.installed != false) return null;
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(() async {
+      final found = await installOnComputer();
+      if (!found.installed) throw const DshNotDetected();
+      return found;
+    });
+    if (!ref.mounted) return null;
+    state = result;
+    return result;
+  }
+
+  @protected
+  Future<DshPresence> installOnComputer();
+}
+
+class DshNotDetected implements Exception {
+  const DshNotDetected();
 }
 
 /// The desktop app gives the real one, reading the host; elsewhere nothing is known.
@@ -39,5 +57,5 @@ class _Unknown extends DshPresenceController {
   Future<void> start() async {}
 
   @override
-  Future<void> install() async {}
+  Future<DshPresence> installOnComputer() async => const DshPresence();
 }

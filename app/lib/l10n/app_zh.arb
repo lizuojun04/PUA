@@ -1294,7 +1294,6 @@
   "modelChannelsAccountsNote": "账号登录是各家自己的，不能共用；点一下去登录或换渠道。",
   "modelChannelsAccount": "账号登录",
   "modelChannelsAll": "管理全部渠道",
-  "modelChannelsDshHint": "DSH 自己的渠道和订阅",
   "modelChannelsRunsOn": "走 {name} 渠道",
   "@modelChannelsRunsOn": {
     "placeholders": {
@@ -1327,8 +1326,6 @@
   "modelChannelUsers": "给谁用",
   "modelChannelNoUsers": "按现在填的，还没有 Agent 能用这条渠道",
   "modelChannelSwitches": "打开后，它的新对话改走这条渠道",
-  "modelChannelDshNote": "DSH 自己保管 Key：要打开，先在上面再填一次这个 Key",
-  "modelChannelDshNeedsKey": "给 DSH 用需要再填一次这个 Key",
   "modelChannelGiveFailed": "渠道已保存，但没能交给 {names}",
   "@modelChannelGiveFailed": {
     "placeholders": {
@@ -2199,6 +2196,11 @@
   "peersWorkAdd": "列出要做的事",
   "peersWorkStep": "报了进度",
   "peersWorkLook": "看看群里的任务",
+  "agentExternalDisable": "在 PUA 中停用",
+  "agentExternalEnable": "在 PUA 中启用",
+  "agentExternalDisabled": "已停用",
+  "agentExternalHint": "此 Agent 由外部安装。停用只影响 PUA，保留系统中的程序、账号和会话。",
+  "agentExternalUpdating": "正在更新…",
   "mcpThirdPartyPopular": "第三方常用连接器",
   "mcpXiaohongshu": "小红书",
   "mcpWeixin": "微信公众号",
@@ -5137,6 +5139,8 @@
   "computerRemoveBody": "移除后这台设备不再连它；要再连需要重新配对。电脑那边的记录不会自动删除。",
   "computerRemove": "移除",
   "computerRename": "名称",
+  "desktopScale": "界面缩放",
+  "desktopScaleKeywords": "比例 放大 缩小 显示大小",
   "desktopChats": "对话",
   "desktopDevices": "设备",
   "desktopAgents": "Agent",
@@ -5223,8 +5227,20 @@
   "desktopHiveActivity": "动态",
   "desktopDshRunning": "在运行",
   "desktopDshFound": "已找到",
+  "desktopDshNotDetected": "安装后未检测到 DSH",
+  "desktopDshDisconnected": "连接中断，请检查本机服务",
+  "desktopDshInstallFailed": "安装失败，请检查网络或 npm 配置",
+  "desktopDshNoWrite": "安装失败，目录没有写入权限",
+  "desktopDshNoSpace": "安装失败，磁盘空间不足",
   "desktopNeedsPart": "还差一个运行组件",
-  "desktopWelcome": "欢迎使用 DSH Go",
+  "desktopWelcome": "欢迎使用 {appName}",
+  "@desktopWelcome": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
   "desktopWelcomeText": "先看看这台电脑上有什么，再连上手机",
   "desktopStepComputer": "这台电脑",
   "desktopStepPhone": "手机",

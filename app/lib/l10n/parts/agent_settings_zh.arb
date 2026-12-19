@@ -1,4 +1,9 @@
 {
+  "agentExternalDisable": "在 PUA 中停用",
+  "agentExternalEnable": "在 PUA 中启用",
+  "agentExternalDisabled": "已停用",
+  "agentExternalHint": "此 Agent 由外部安装。停用只影响 PUA，保留系统中的程序、账号和会话。",
+  "agentExternalUpdating": "正在更新…",
   "mcpThirdPartyPopular": "第三方常用连接器",
   "mcpXiaohongshu": "小红书",
   "mcpWeixin": "微信公众号",

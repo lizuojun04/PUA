@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../settings/index/spot_anchor.dart' show anchorSpot;
@@ -141,6 +142,7 @@ class ListPageRow extends StatelessWidget {
             style: resolvedTitleStyle,
           );
     Widget row(double maxValueWidth) => InkWell(
+      hoverDuration: isDesktop ? Duration.zero : null,
       onTap: feelTap(onTap),
       splashFactory: rowSplash(context),
       child: ConstrainedBox(
@@ -227,8 +229,11 @@ class ListPageRow extends StatelessWidget {
     );
     // Only rows with a value need their width (a LayoutBuilder can't report
     // intrinsics, which dialogs ask for).
-    if (value == null || value!.isEmpty) return anchorSpot(spot, row(double.infinity));
-    return anchorSpot(spot, LayoutBuilder(builder: (context, c) => row(c.maxWidth * 0.45)));
+    final content = value == null || value!.isEmpty
+        ? row(double.infinity)
+        : LayoutBuilder(builder: (context, c) => row(c.maxWidth * 0.45));
+    // Ink highlights paint on the card. Moving the mouse must not repaint every row.
+    return anchorSpot(spot, isDesktop ? RepaintBoundary(child: content) : content);
   }
 }
 

@@ -1,7 +1,5 @@
 // Model channels: an API key entered once on the Host and handed to whichever
-// agents can use it. The Host keeps them and writes each agent's own store;
-// the DSH engine's routes are the App's to write, so giving a channel to DSH
-// happens here, while the key is still in hand.
+// agents can use it. AgentHub owns assignments and credentials.
 
 import 'dart:async';
 
@@ -9,8 +7,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_state.dart';
-import 'model_channel_presets.dart';
-import 'providers_state.dart';
 
 export 'model_channel_presets.dart';
 
@@ -30,26 +26,6 @@ final modelChannelsProvider = FutureProvider.autoDispose<ModelChannels?>((ref) a
     unawaited(channel.dispose());
   }
 }, retry: (_, _) => null);
-
-/// The DSH engine speaks these; the first one a channel has is the route's.
-ProviderApi? dshApiOf(Map<String, String> endpoints) => switch (endpoints) {
-  {'openai': final url} when url.isNotEmpty => ProviderApi.openaiCompletions,
-  {'anthropic': final url} when url.isNotEmpty => ProviderApi.anthropicMessages,
-  {'responses': final url} when url.isNotEmpty => ProviderApi.openaiResponses,
-  _ => null,
-};
-
-String _dshProtocol(ProviderApi api) => switch (api) {
-  ProviderApi.openaiCompletions => 'openai',
-  ProviderApi.anthropicMessages => 'anthropic',
-  ProviderApi.openaiResponses => 'responses',
-};
-
-/// Whether DSH can be given the channel as a route of its own: an address of
-/// the person's own, whose models they named. A known service goes into DSH
-/// on its own channels page, which asks the service for its models.
-bool channelFitsDsh(Map<String, String> endpoints, List<String> models) =>
-    presetOfEndpoints(endpoints) == null && dshApiOf(endpoints) != null && models.isNotEmpty;
 
 /// What the App does to channels on the active Host. Each call opens its own
 /// agent channel; the listing is read again after anything that changes it.
@@ -159,46 +135,7 @@ class ModelChannelActions {
 
   Future<AgentGatewayStatus> gatewayStatus() => _ask((channel) => channel.gatewayStatus(), changes: false);
 
-  Future<void> remove(ModelChannel channel) async {
-    if (channel.dsh != null) await _dropDshRoute(channel.dsh!);
-    await _ask((host) => host.removeModelChannel(channel.id));
-  }
-
-  /// Gives [channel] to DSH as a route of its own, with [key] (the engine
-  /// keeps its keys itself, so it has to be typed for this), or updates the
-  /// route it already has.
-  Future<ModelChannel> giveToDsh(ModelChannel channel, String key) async {
-    final api = dshApiOf(channel.endpoints)!;
-    final actions = _ref.read(providerActionsProvider);
-    final existing = _dshRoute(channel.dsh);
-    final route = await actions.save(
-      ProviderDraft(
-        name: channel.name,
-        api: api,
-        baseUrl: normalizeBaseUrl(channel.endpoints[_dshProtocol(api)]!, api),
-        apiKey: key,
-        // Claude Code's context tag (「[1m]」) is not part of the model's name.
-        models: [
-          for (final model in channel.models) ProviderModelSpec(id: model.replaceFirst(RegExp(r'\[[^\]]*\]$'), '')),
-        ],
-      ),
-      existing: existing,
-    );
-    return _ask((host) => host.noteModelChannelDsh(channel.id, route));
-  }
-
-  Future<ModelChannel> takeFromDsh(ModelChannel channel) async {
-    if (channel.dsh != null) await _dropDshRoute(channel.dsh!);
-    return _ask((host) => host.noteModelChannelDsh(channel.id, null));
-  }
-
-  CustomProvider? _dshRoute(String? id) =>
-      id == null ? null : _ref.read(customProvidersProvider).value?.providers.where((p) => p.id == id).firstOrNull;
-
-  Future<void> _dropDshRoute(String id) async {
-    final route = _dshRoute(id);
-    if (route != null) await _ref.read(providerActionsProvider).delete(route);
-  }
+  Future<void> remove(ModelChannel channel) => _ask((host) => host.removeModelChannel(channel.id));
 }
 
 final modelChannelActionsProvider = Provider<ModelChannelActions>(ModelChannelActions.new);

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PUA
+Comment=Manage local AI agents, conversations and workspaces
+Comment[zh_CN]=管理本机 AI 助手、会话与工作区
+Exec=pua
+Icon=io.github.lizuojun04.pua
+Terminal=false
+Categories=Development;
+StartupWMClass=io.github.lizuojun04.pua

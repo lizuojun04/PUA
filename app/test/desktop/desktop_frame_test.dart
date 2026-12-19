@@ -2,14 +2,19 @@
 // sidebar folding and resizing, a right click standing in for a long press, and a phone
 // taking the pairing code.
 
+import 'dart:async';
+
+import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
+import 'package:dsh_app/desktop/ui/desktop_startup.dart';
 import 'package:dsh_app/desktop/ui/first_run.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/phone_state.dart' show phoneChannelProvider;
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
+import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
 import 'package:dsh_app/ui/hive/hive_page.dart';
@@ -94,6 +99,9 @@ void main() {
     await _pump(tester);
     await _command(tester, LogicalKeyboardKey.comma);
     expect(_onScreen(tester, find.byType(SettingsScreen)), isTrue);
+    final route = ModalRoute.of(tester.element(find.byType(SettingsScreen)))!;
+    expect(route.transitionDuration, Duration.zero);
+    expect(route.reverseTransitionDuration, Duration.zero);
     // The sidebar stays where it was, beside the page.
     expect(_onScreen(tester, find.byType(DesktopSidebar)), isTrue);
     expect(tester.getTopLeft(find.byType(SettingsScreen)).dx, greaterThanOrEqualTo(_sidebarWidth(tester)));
@@ -237,6 +245,68 @@ void main() {
     expect(find.text('已连上'), findsNothing);
   });
 
+  for (final returning in [false, true]) {
+    testWidgets('startup mounts only the saved destination from the first frame (returning=$returning)', (
+      tester,
+    ) async {
+      useDesktop(tester, const Size(1280, 800));
+      mockClipboard(tester);
+      if (returning) SharedPreferences.setMockInitialValues({DesktopFirstRunController.key: true});
+      // Keep the actual asynchronous preference read. A fixed test override misses the first frame.
+      await tester.pumpWidget(desktopApp(overrides: desktopOverrides(firstRunDone: null)));
+      expect(find.byType(DesktopStartup), findsOneWidget);
+      expect(find.byType(DesktopSidebar), findsNothing);
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.byType(DesktopFirstRun), findsNothing);
+      for (final ms in [0, 16, 80, 144, 240]) {
+        await tester.pump(Duration(milliseconds: ms));
+        expect(find.byType(DesktopStartup), findsNothing);
+        expect(find.byType(DesktopFirstRun), returning ? findsNothing : findsOneWidget);
+        expect(find.byType(DesktopSidebar), returning ? findsOneWidget : findsNothing);
+        expect(find.byType(ChatScreen), returning ? findsOneWidget : findsNothing);
+      }
+      await _settle(tester);
+    });
+  }
+
+  testWidgets('install shows live elapsed time, ignores a second click and allows retry after failure', (tester) async {
+    useDesktop(tester, const Size(1280, 800));
+    await tester.pumpWidget(desktopApp(overrides: desktopOverrides(firstRunDone: false, dsh: const DshPresence())));
+    await _settle(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(DesktopFirstRun)));
+    final host = container.read(dshPresenceProvider.notifier) as FakeDsh;
+    final pending = Completer<DshPresence>();
+    host.installResponse = pending.future;
+    final install = find.byKey(const ValueKey('desktop-install-dsh'));
+    await tester.tap(install);
+    await tester.tap(install);
+    await tester.pump();
+    expect(host.calls, ['install']);
+    expect(install, findsNothing);
+    expect(find.text('正在安装…'), findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
+    final start = runClock();
+    runClock = () => start.add(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('0:03'), findsOneWidget);
+
+    pending.completeError(const DshHttpException(502, 'EACCES private diagnostic'));
+    await tester.pump();
+    expect(find.textContaining('private diagnostic'), findsNothing);
+    expect(find.textContaining('没有写入权限'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.text('0:03'), findsNothing);
+    host.installResponse = Future.value(const DshPresence());
+    await tester.tap(install);
+    await tester.pump();
+    expect(find.text('安装后未检测到 DSH'), findsOneWidget);
+    host.installResponse = null;
+    await tester.tap(install);
+    await tester.pump();
+    expect(find.text('0.3.0 · 已安装'), findsOneWidget);
+    expect(install, findsNothing);
+  });
+
   testWidgets('the first run goes through its three steps, the phone skippable', (tester) async {
     final container = await _pump(tester, firstRunDone: false);
     expect(find.byType(DesktopFirstRun), findsOneWidget);
@@ -249,10 +319,16 @@ void main() {
     expect(find.text('安装'), findsOneWidget);
 
     await tester.tap(find.text('下一步'));
+    await tester.pump();
+    expect(find.text('这台电脑上的 Agent'), findsNothing);
+    expect(find.text('连上手机'), findsOneWidget);
     await _settle(tester);
     await tester.tap(find.text('跳过'));
     await _settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, '开始'));
+    await tester.pump();
+    expect(find.byType(DesktopFirstRun), findsNothing);
+    expect(find.byType(DesktopSidebar), findsOneWidget);
     await _settle(tester);
     expect(container.read(desktopFirstRunDoneProvider), isTrue);
     expect(find.byType(DesktopSidebar), findsOneWidget);
@@ -316,6 +392,9 @@ void main() {
     await tester.tap(find.text('跳过'));
     await _settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, '开始'));
+    await tester.pump();
+    expect(find.byType(DesktopFirstRun), findsNothing);
+    expect(find.byType(DesktopSidebar), findsOneWidget);
     await _settle(tester);
     expect(find.byType(DesktopSidebar), findsOneWidget);
 

@@ -1,6 +1,28 @@
 # DSH Go 桌面版
 
-装上就是一台主机：找到或装好这台电脑上的 DSH、Claude、Codex、agy 等 Agent，手机扫一下码就连上，几台设备上的 Agent 可以进同一个群（[蜂巢](agent-hive.md)）。和手机 App 是同一份 Flutter 代码，先做 Windows，macOS、Linux 之后跟上。
+装上就是一台主机：找到或装好这台电脑上的 DSH、Claude、Codex、agy 等 Agent，手机扫一下码就连上，几台设备上的 Agent 可以进同一个群（[蜂巢](agent-hive.md)）。和手机 App 是同一份 Flutter 代码，支持 Windows 与 Linux。
+
+## Linux x86_64
+
+运行环境需要 GTK 3、OpenGL、libpulse、D-Bus 桌面会话、xdg-utils、tar 和 xz。保存凭据需要系统密钥环提供 Secret Service。AppImage 直接启动需要 FUSE，tar.gz 通过 `PUA/pua` 运行。Linux 默认关闭窗口退出界面，主机可以继续运行。
+
+两个包共用 `tooling/desktop/linux/AppRun`。首次启动将随包的 Node.js 、npm 和连接器运行库解到 `$XDG_DATA_HOME/pua/`（默认 `~/.local/share/pua/`）下的版本目录，约需 280 MB。启动器通过 `PUA_NODE_BIN` 告知 Dart 可执行文件的位置。主机程序与数据沿用 `~/.dsh-go/host` 和 `~/.dsh-go/agents`，不依赖 AppImage 临时挂载点。
+
+Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /dsh-go/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。系统已有的 CLI 可通过 `external-enabled` 停用或重新启用，主机在 `disabled-agents/` 保存选择，停用期间跳过扫描并拒绝创建会话。
+
+发布包以 Ubuntu 22.04 为构建基线。在该系统准备项目的 Flutter SDK、JDK 和下列工具，再从仓库根目录打包。
+
+```sh
+sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+  libstdc++-11-dev libayatana-appindicator3-dev libsecret-1-dev libpulse-dev \
+  libjsoncpp-dev librsvg2-bin patchelf squashfs-tools curl xz-utils
+bash tooling/build-linux.sh
+(cd dist && sha256sum -c PUA-*-linux-x86_64.sha256)
+```
+
+在较新 Ubuntu 上可先设置 `PUA_LINUX_SYSROOT` 为含上述开发库、头文件和版权文件的 Ubuntu 22.04 根目录绝对路径。切换根目录后先在 `app/` 执行 `flutter clean` 清除 CMake 缓存。发布脚本会检查 GLIBC 2.35 和 GLIBCXX 3.4.30 上限。普通开发可直接在 `app/` 用 `flutter run -d linux`，此时本机主机需要系统 Node.js。
+
+启动时 `RootGate` 并行读取设置和首次引导状态。等待期间只显示可跳过的鲸鱼动画，开启减少动画时改为静态图标。状态就绪后直接进入引导或主页，两个页面互斥。首次引导先绘制卡片，再异步发现本机 Agent，结果逐项更新。
 
 ## 三块
 
@@ -21,7 +43,7 @@
 
 到达之后走的是同一套 HTTP 和 WebSocket 接口，所以对话、Agent、蜂巢不区分它们。
 
-DSH 是可选的：`GET /dsh-go/v1/dsh` 说它在不在；`POST {"action":"start"}` 找到并启动（`dsh web --host 127.0.0.1 --port 0 --no-open`，已经在跑的就用它），回 `{v:1, installed, version, running, port, token}`；`{"action":"install"}` 装上。没有 DSH 的电脑照样能用其他 Agent。用户自己的 DSH 设置和密钥不改。
+未声明 `applicationTools` 的旧版主机通过 `GET /dsh-go/v1/dsh` 说它在不在；`POST {"action":"start"}` 找到并启动（`dsh web --host 127.0.0.1 --port 0 --no-open`，已经在跑的就用它），回 `{v:1, installed, version, running, port, token}`；`{"action":"install"}` 装上。没有 DSH 的电脑照样能用其他 Agent。用户自己的 DSH 设置和密钥不改。
 
 ## 网关
 

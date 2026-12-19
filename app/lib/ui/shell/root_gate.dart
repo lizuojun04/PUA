@@ -11,6 +11,7 @@ import '../../launch/startup_trace.dart';
 import '../../runtime/local_footprint.dart';
 import '../../desktop/platform.dart';
 import '../../desktop/ui/desktop_layout_state.dart';
+import '../../desktop/ui/desktop_startup.dart';
 import '../../desktop/window.dart';
 import '../../diagnostics/diagnostics_publish.dart';
 import '../../diagnostics/automatic_diagnostics.dart';
@@ -422,7 +423,9 @@ class _RootGateState extends ConsumerState<RootGate> {
     }
 
     final Widget child;
-    final loaded = settingsLoaded && runtimeLoaded && prefsLoaded;
+    // Resolve the initial desktop page alongside settings, before mounting any chat widgets.
+    final desktopReady = !isDesktop || ref.watch(desktopFirstRunDoneProvider.select((done) => done != null));
+    final loaded = settingsLoaded && runtimeLoaded && prefsLoaded && desktopReady;
     final RuntimeStatus? runtimeStatus = !_decided && loaded ? ref.read(localRuntimeProvider).status : null;
     final OnboardingPrefs? onboardingPrefs = !_decided && loaded ? ref.read(onboardingPrefsProvider) : null;
     final pendingStep = _decided
@@ -498,6 +501,7 @@ class _RootGateState extends ConsumerState<RootGate> {
         launch.ready();
       });
     }
+    if (isDesktop) return child is _Splash ? const DesktopStartup() : child;
     return AnimatedSwitcher(
       duration: AppMotion.of(context, AppMotion.page),
       switchInCurve: AppMotion.enter,

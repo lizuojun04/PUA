@@ -92,13 +92,10 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   Future<void> init() async {
     if (!isDesktop) return;
     final prefs = _prefs = await SharedPreferences.getInstance();
-    closeToTray.value = prefs.getBool(_closeToTrayKey) ?? true;
+    closeToTray.value = prefs.getBool(_closeToTrayKey) ?? !Platform.isLinux;
     // Resolve startup language before creating the tray menu so English systems never start with Chinese labels.
     AppLocale.use(
-      AppLocale.resolve(
-        AppLanguageController.initial.locale,
-        WidgetsBinding.instance.platformDispatcher.locales,
-      ),
+      AppLocale.resolve(AppLanguageController.initial.locale, WidgetsBinding.instance.platformDispatcher.locales),
     );
     await windowManager.ensureInitialized();
     await windowManager.setPreventClose(true);
@@ -242,8 +239,8 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     }
 
     try {
-      await trayManager.setIcon(_trayIcon);
-      await trayManager.setToolTip(appL10n.desktopWindowTrayTip);
+      await trayManager.setIcon(Platform.isLinux ? 'desktop/app_icon.png' : _trayIcon);
+      if (!Platform.isLinux) await trayManager.setToolTip(appL10n.desktopWindowTrayTip);
       await _setTrayMenu(appL10n);
       trayManager.addListener(this);
       _nativeWindowsTray = false;
@@ -294,7 +291,7 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
           'items': _nativeMenuItems(l10n),
         });
       } else {
-        await trayManager.setToolTip(l10n.desktopWindowTrayTip);
+        if (!Platform.isLinux) await trayManager.setToolTip(l10n.desktopWindowTrayTip);
         await _setTrayMenu(l10n);
       }
     } on Object {

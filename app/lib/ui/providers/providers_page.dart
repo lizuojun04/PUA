@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../remote/model_channels_page.dart';
 import '../../state/account_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/models_state.dart';
@@ -425,7 +426,7 @@ class _ProviderRow extends StatelessWidget {
 
 /// For callers outside this page (the model sheet, onboarding).
 void openProviders(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage()));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage()));
 
 /// A remote engine's catalog lists DeepSeek models (account or API Key).
 bool catalogHasDeepSeek(ModelCatalog? catalog) =>

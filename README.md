@@ -2,15 +2,17 @@
 
 简体中文 · [English](README.en.md)
 
-PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动端多 Agent 客户端。本仓库基于 [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go) 继续开发，主要面向 Android 和支持安装 APK 的鸿蒙设备。应用内仍有部分界面和包名沿用 DSH Go 的名称。
+PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的多 Agent 客户端。本仓库基于 [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go) 继续开发，面向 Linux 桌面、Android 和支持安装 APK 的鸿蒙设备。应用内仍有部分界面和包名沿用 DSH Go 的名称。
 
 **你可以选择谁来处理新对话，也可以决定每个 Agent 能使用哪些工具。** 例如，先用 Codex 修改项目，再把会话摘要交给 Claude Agent 审查。两者可以使用同一个工作区和同一套搜索工具，只有获得授权的一方能通过应用调用你的飞书账号。
 
 ## 如何使用
 
-1. 在「Agent」页安装需要的引擎，按提示登录或配置模型渠道。DSH 随应用提供，是首次使用时的默认主代理。可将 Codex、Claude Agent、Antigravity、Kimi Code、ZCode 等设为新对话的默认主代理，也可以接入自定义 ACP Agent。
+1. 在「Agent」页安装需要的引擎，按提示登录或配置模型渠道。Android 版随包提供 DSH，默认用它开始新对话。Linux 版会先扫描本机 Agent。可将 Codex、Claude Agent、Antigravity、Kimi Code、ZCode 等设为新对话的默认主代理，也可以接入自定义 ACP Agent。
 2. 打开「连接器与 MCP → 添加 MCP」，选择官方连接器、第三方常用连接器、MCP Registry 或 npm 中的服务，也可以手动填写配置。小红书需要连接已部署并登录的 `xiaohongshu-mcp` 服务，微信公众号搜索在保存后安装 `weixin-search-mcp`。两者均未预装。
 3. 回到「管理」，按 Agent 分配访问权限。官方连接器需要先登录，再按账号授权。新增授权在新会话生效，撤销后应用会立即拒绝后续调用。
+
+在「Agent」中打开引擎详情，可卸载由 PUA 管理的安装，保留会话、登录信息和设置。Android 还会保留 DSH 的离线安装包。对系统中已有的命令行工具，可选择「在 PUA 中停用」，在同一位置重新启用。卸载或停用前请先关闭该 Agent 的运行中会话。
 
 ## 管理会话
 
@@ -24,11 +26,11 @@ PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动�
 
 ```mermaid
 flowchart TD
-    UI["Flutter 界面与 Dart 客户端"] --> Host["本机应用服务 · Kotlin / PRoot / Node.js"]
+    UI["Flutter 界面与 Dart 客户端"] --> Host["本机服务 · Android 或 Linux"]
     Host --> Hub["AgentHub · 生命周期、会话与工作区"]
-    Hub --> DSH["DSH 原生适配器"]
+    Hub --> DSH["Android 原生 DSH 适配器"]
     Hub --> Native["Codex / Claude 原生适配器"]
-    Hub --> ACP["ACP 适配器 · AGY / Kimi Code / ZCode 等"]
+    Hub --> ACP["ACP 适配器 · Linux DSH / AGY / Kimi Code / ZCode 等"]
     Host --> MCP["应用级 MCP 管理与授权"]
     Hub --> MCP
     MCP --> Connectors["官方连接器与账号"]
@@ -58,6 +60,26 @@ flowchart TD
 - **共享工作区**。MCP 授权只约束经应用转发的调用。各 Agent 可访问同一工作区及有权限读取的 CLI 文件，方便迁移会话。文件系统没有按 Agent 隔离，请只安装可信的引擎和工具，并在设置中输入密钥。
 
 更多实现细节见[架构与源码索引](docs/architecture.md)。[iOS](app/ios/README.md) 和[原生鸿蒙](app/ohos/README.md) 使用各自的运行时，以上架构描述的是 Android APK 的常规启动路径。
+
+## Linux 桌面版
+
+面向 x86_64 的 Ubuntu 22.04 及更新版本、Debian 13、Mint 22、Arch Linux 和 Manjaro，支持 Wayland 和 X11。两个包都带有 Node.js 和本机 AgentHub。首次打开时可选择已有 Agent，也可按引导安装。手机配对可以跳过。
+
+在下载目录选择一种方式启动。优先使用 AppImage，系统需要允许 FUSE 挂载。
+
+```sh
+chmod +x PUA-2.1.0-linux-x86_64.AppImage
+./PUA-2.1.0-linux-x86_64.AppImage
+```
+
+无需 FUSE 时使用压缩包，保留解压后的整个目录。
+
+```sh
+tar -xzf PUA-2.1.0-linux-x86_64.tar.gz
+./PUA/pua
+```
+
+从源码构建请参考[桌面版构建环境](docs/design/desktop.md)，在仓库根目录执行 `bash tooling/build-linux.sh`。两种包及 SHA-256 校验文件位于 `dist/`。
 
 ## 构建 Android APK
 

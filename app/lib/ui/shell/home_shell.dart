@@ -23,11 +23,11 @@ import '../../state/hive_state.dart' show hiveAcrossBridgeProvider;
 import '../../state/quick_panel_state.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/mobile_runtime.dart';
-import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../bots/bot_alerts.dart';
 import '../common/fluid_bits.dart' show FluidFadeIn;
 import '../chat/agent_chat_screen.dart';
+import '../remote/agents_page.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
 import '../engine/engine_screen.dart';
@@ -338,7 +338,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final engine = ref.watch(activeAgentBackendProvider);
     final external = engine != null;
     ref.listen(currentSessionProvider, (previous, next) {
-      if (ref.read(activeHostProvider).isLocal && ref.read(mobileRuntimeProvider) != null) return;
+      if (ref.read(applicationRuntimeProvider) != null) return;
       if (next != null && next != previous && ref.read(activeAgentBackendProvider) != null) {
         unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));
       }
@@ -351,6 +351,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
           key: ValueKey(engine ?? ''),
           child: external
               ? FluidFadeIn(child: AgentChatScreen(onOpenDrawer: _onMenu))
+              : ref.watch(applicationRuntimeProvider) != null
+              ? const AgentsPage()
               : ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
         );
     // The floating pet outside the app hears every pet state.

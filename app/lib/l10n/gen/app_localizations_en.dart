@@ -2195,9 +2195,6 @@ class L10nEn extends L10n {
   String get modelChannelsAll => 'Manage all channels';
 
   @override
-  String get modelChannelsDshHint => 'DSH\'s own channels and subscriptions';
-
-  @override
   String modelChannelsRunsOn(String name) {
     return 'Runs on $name';
   }
@@ -2235,12 +2232,6 @@ class L10nEn extends L10n {
 
   @override
   String get modelChannelSwitches => 'Turned on, its new chats run on this channel';
-
-  @override
-  String get modelChannelDshNote => 'DSH keeps its own keys: to turn this on, type the key above again first';
-
-  @override
-  String get modelChannelDshNeedsKey => 'Type the key again to give it to DSH';
 
   @override
   String modelChannelGiveFailed(String names) {
@@ -3617,6 +3608,22 @@ class L10nEn extends L10n {
 
   @override
   String get peersWorkLook => 'Looked at the room';
+
+  @override
+  String get agentExternalDisable => 'Disable in PUA';
+
+  @override
+  String get agentExternalEnable => 'Enable in PUA';
+
+  @override
+  String get agentExternalDisabled => 'Disabled';
+
+  @override
+  String get agentExternalHint =>
+      'This agent was installed outside PUA. Disabling it leaves the program, accounts and conversations intact.';
+
+  @override
+  String get agentExternalUpdating => 'Updating…';
 
   @override
   String get mcpThirdPartyPopular => 'Popular third-party connectors';
@@ -8644,6 +8651,12 @@ class L10nEn extends L10n {
   String get computerRename => 'Name';
 
   @override
+  String get desktopScale => 'Interface scale';
+
+  @override
+  String get desktopScaleKeywords => 'zoom enlarge display size';
+
+  @override
   String get desktopChats => 'Chats';
 
   @override
@@ -8832,10 +8845,27 @@ class L10nEn extends L10n {
   String get desktopDshFound => 'Found';
 
   @override
+  String get desktopDshNotDetected => 'DSH was not detected after installation';
+
+  @override
+  String get desktopDshDisconnected => 'Connection lost. Check the local host.';
+
+  @override
+  String get desktopDshInstallFailed => 'Install failed. Check your network or npm settings.';
+
+  @override
+  String get desktopDshNoWrite => 'Install failed. No write access to the folder.';
+
+  @override
+  String get desktopDshNoSpace => 'Install failed. Not enough disk space.';
+
+  @override
   String get desktopNeedsPart => 'Needs one component';
 
   @override
-  String get desktopWelcome => 'Welcome to DSH Go';
+  String desktopWelcome(String appName) {
+    return 'Welcome to $appName';
+  }
 
   @override
   String get desktopWelcomeText => 'First what this computer has, then your phone';

@@ -113,7 +113,7 @@ class DesktopSidebar extends ConsumerWidget {
       ),
     );
     final collapsedNewChat = DesktopKey(icon: AppIcons.newChat, tooltip: l10n.commonNewChat, onPressed: onNewChat);
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
@@ -147,10 +147,7 @@ class DesktopSidebar extends ConsumerWidget {
                     Positioned(
                       top: 0,
                       left: iconCentre - DesktopKey.defaultSize / 2,
-                      child: Opacity(
-                        opacity: ((f - 0.5) * 2).clamp(0.0, 1.0),
-                        child: collapsedNewChat,
-                      ),
+                      child: Opacity(opacity: ((f - 0.5) * 2).clamp(0.0, 1.0), child: collapsedNewChat),
                     ),
                 ],
               );
@@ -165,6 +162,13 @@ class DesktopSidebar extends ConsumerWidget {
           onSettings: onSettings,
         ),
       ],
+    );
+    // High zoom leaves less height than the navigation, filters and footer combined.
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxHeight >= 520) return column;
+        return SingleChildScrollView(child: SizedBox(height: 520, child: column));
+      },
     );
   }
 }
@@ -210,10 +214,7 @@ class _Nav extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: sessionSelectionColor(context),
                 borderRadius: AppShape.radiusSm,
-                border: Border.all(
-                  color: scheme.primary.withValues(alpha: dark ? 0.22 : 0.14),
-                  width: 0.5,
-                ),
+                border: Border.all(color: scheme.primary.withValues(alpha: dark ? 0.22 : 0.14), width: 0.5),
               ),
             ),
           ),
@@ -277,10 +278,7 @@ class _NavRow extends StatelessWidget {
           ),
         ),
         if (count case final count?)
-          Text(
-            count,
-            style: AppType.tabular(theme.textTheme.labelSmall!.copyWith(color: colors.textTertiary)),
-          ),
+          Text(count, style: AppType.tabular(theme.textTheme.labelSmall!.copyWith(color: colors.textTertiary))),
       ],
     );
     final row = DesktopHover(
@@ -390,10 +388,7 @@ class _Chats extends ConsumerWidget {
               ],
             ),
           ),
-          if (!external) ...[
-            const SizedBox(height: 6),
-            const DrawerFilterBar(),
-          ],
+          if (!external) ...[const SizedBox(height: 6), const DrawerFilterBar()],
           const SizedBox(height: 4),
           Expanded(
             child: ScrollEdgeFade(child: DrawerSessionList(onClose: onChatShown)),
@@ -418,9 +413,7 @@ class DesktopAgentSwitcher extends ConsumerWidget {
     // populates without requiring a visit to AgentsPage first.
     final backends = ref.watch(agentBackendsProvider.select((s) => s.value?.backends));
     final known = ref.watch(knownAgentsProvider);
-    final effectiveKnown = known.isNotEmpty
-        ? known
-        : knownAgentsFromBackends(backends ?? const <AgentBackendInfo>[]);
+    final effectiveKnown = known.isNotEmpty ? known : knownAgentsFromBackends(backends ?? const <AgentBackendInfo>[]);
     final hasNativeDsh = hostHasNativeDsh(
       connectionHasDsh: ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh)),
     );
@@ -431,7 +424,7 @@ class DesktopAgentSwitcher extends ConsumerWidget {
     );
     if (options.isEmpty) return const SizedBox.shrink();
 
-    final choice = ref.watch(agentBackendChoiceProvider);
+    final choice = ref.watch(activeAgentBackendProvider);
     final chosen = backends?.where((b) => b.id == choice).firstOrNull;
     final live = TickerMode.valuesOf(context).enabled
         ? ref.watch(agentLiveProvider).value ?? const <AgentLiveSession>[]
@@ -501,22 +494,13 @@ class _SidebarDivider extends StatelessWidget {
         Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: DesktopSidebar.edge),
-      child: SizedBox(
-        height: 0.5,
-        child: ColoredBox(color: hairline),
-      ),
+      child: SizedBox(height: 0.5, child: ColoredBox(color: hairline)),
     );
   }
 }
 
 class _DesktopAgentPill extends StatelessWidget {
-  const _DesktopAgentPill({
-    super.key,
-    required this.option,
-    required this.selected,
-    required this.onTap,
-    this.tone,
-  });
+  const _DesktopAgentPill({super.key, required this.option, required this.selected, required this.onTap, this.tone});
 
   final AgentEngineOption option;
   final bool selected;
@@ -532,10 +516,8 @@ class _DesktopAgentPill extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final surfaces = DshSurfaces.maybeOf(context);
     final pillSurface =
-        surfaces?.pill.fill ??
-        (dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.72));
-    final hairline =
-        surfaces?.pill.hairline ?? scheme.outlineVariant.withValues(alpha: dark ? 0.34 : 0.55);
+        surfaces?.pill.fill ?? (dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.72));
+    final hairline = surfaces?.pill.hairline ?? scheme.outlineVariant.withValues(alpha: dark ? 0.34 : 0.55);
     final ink = selected ? scheme.surface : scheme.onSurface.withValues(alpha: dark ? 0.84 : 0.78);
     final rest = selected
         ? scheme.onSurface
@@ -560,7 +542,6 @@ class _DesktopAgentPill extends StatelessWidget {
       rest: rest,
       border: border,
       hoverBorder: hoverBorder,
-      duration: const Duration(milliseconds: 120),
       cursor: SystemMouseCursors.click,
       child: SizedBox(
         height: 27,

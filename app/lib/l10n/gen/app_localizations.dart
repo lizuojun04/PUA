@@ -3956,12 +3956,6 @@ abstract class L10n {
   /// **'管理全部渠道'**
   String get modelChannelsAll;
 
-  /// No description provided for @modelChannelsDshHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'DSH 自己的渠道和订阅'**
-  String get modelChannelsDshHint;
-
   /// No description provided for @modelChannelsRunsOn.
   ///
   /// In zh, this message translates to:
@@ -4027,18 +4021,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'打开后，它的新对话改走这条渠道'**
   String get modelChannelSwitches;
-
-  /// No description provided for @modelChannelDshNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'DSH 自己保管 Key：要打开，先在上面再填一次这个 Key'**
-  String get modelChannelDshNote;
-
-  /// No description provided for @modelChannelDshNeedsKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'给 DSH 用需要再填一次这个 Key'**
-  String get modelChannelDshNeedsKey;
 
   /// No description provided for @modelChannelGiveFailed.
   ///
@@ -6451,6 +6433,36 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'看看群里的任务'**
   String get peersWorkLook;
+
+  /// No description provided for @agentExternalDisable.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 PUA 中停用'**
+  String get agentExternalDisable;
+
+  /// No description provided for @agentExternalEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 PUA 中启用'**
+  String get agentExternalEnable;
+
+  /// No description provided for @agentExternalDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停用'**
+  String get agentExternalDisabled;
+
+  /// No description provided for @agentExternalHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 Agent 由外部安装。停用只影响 PUA，保留系统中的程序、账号和会话。'**
+  String get agentExternalHint;
+
+  /// No description provided for @agentExternalUpdating.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在更新…'**
+  String get agentExternalUpdating;
 
   /// No description provided for @mcpThirdPartyPopular.
   ///
@@ -15092,6 +15104,18 @@ abstract class L10n {
   /// **'名称'**
   String get computerRename;
 
+  /// No description provided for @desktopScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面缩放'**
+  String get desktopScale;
+
+  /// No description provided for @desktopScaleKeywords.
+  ///
+  /// In zh, this message translates to:
+  /// **'比例 放大 缩小 显示大小'**
+  String get desktopScaleKeywords;
+
   /// No description provided for @desktopChats.
   ///
   /// In zh, this message translates to:
@@ -15440,6 +15464,36 @@ abstract class L10n {
   /// **'已找到'**
   String get desktopDshFound;
 
+  /// No description provided for @desktopDshNotDetected.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装后未检测到 DSH'**
+  String get desktopDshNotDetected;
+
+  /// No description provided for @desktopDshDisconnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接中断，请检查本机服务'**
+  String get desktopDshDisconnected;
+
+  /// No description provided for @desktopDshInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装失败，请检查网络或 npm 配置'**
+  String get desktopDshInstallFailed;
+
+  /// No description provided for @desktopDshNoWrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装失败，目录没有写入权限'**
+  String get desktopDshNoWrite;
+
+  /// No description provided for @desktopDshNoSpace.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装失败，磁盘空间不足'**
+  String get desktopDshNoSpace;
+
   /// No description provided for @desktopNeedsPart.
   ///
   /// In zh, this message translates to:
@@ -15449,8 +15503,8 @@ abstract class L10n {
   /// No description provided for @desktopWelcome.
   ///
   /// In zh, this message translates to:
-  /// **'欢迎使用 DSH Go'**
-  String get desktopWelcome;
+  /// **'欢迎使用 {appName}'**
+  String desktopWelcome(String appName);
 
   /// No description provided for @desktopWelcomeText.
   ///

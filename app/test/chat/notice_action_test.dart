@@ -10,7 +10,8 @@ import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/widgets/notice_row.dart';
 import 'package:dsh_app/ui/chat/widgets/stream_row.dart';
 import 'package:dsh_app/ui/onboarding/api_key_page.dart';
-import 'package:dsh_app/ui/providers/providers_page.dart';
+import 'package:dsh_app/state/model_channels_state.dart';
+import 'package:dsh_app/ui/remote/model_channels_page.dart';
 import 'package:dsh_app/update/version.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -368,12 +369,12 @@ void main() {
               item: notice(code: 'MISSING_CREDENTIAL', message: pi ? 'llm-pi-ai missing' : 'missing'),
             ),
           ),
-          overrides: harness.overrides,
+          overrides: [...harness.overrides, modelChannelsProvider.overrideWith((ref) async => null)],
         ),
       );
       await tester.tap(find.text('去设置'));
       await pumpFrames(tester, 5);
-      expect(find.byType(pi ? ProvidersPage : ApiKeyPage), findsOneWidget);
+      expect(find.byType(pi ? ModelChannelsPage : ApiKeyPage), findsOneWidget);
     });
   }
   testWidgets('raw failure details are disclosed only on request', (tester) async {

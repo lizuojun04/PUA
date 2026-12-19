@@ -8,7 +8,7 @@ import '../../../state/subscriptions_state.dart' show subscriptionLabel;
 import '../../common/brief_notice.dart';
 import '../../common/expand_reveal.dart';
 import '../../onboarding/api_key_page.dart';
-import '../../providers/providers_page.dart';
+import '../../remote/model_channels_page.dart';
 import '../../providers/subscription_sheet.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
@@ -114,7 +114,7 @@ class _NoticeRowState extends State<NoticeRow> {
       action = (
         label: l10n.chatGoToSettings,
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => pi ? const ProvidersPage() : const ApiKeyPage(onboarding: false)),
+          MaterialPageRoute<void>(builder: (_) => pi ? const ModelChannelsPage() : const ApiKeyPage(onboarding: false)),
         ),
       );
     } else {

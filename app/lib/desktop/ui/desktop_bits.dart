@@ -34,7 +34,6 @@ class DesktopHover extends StatefulWidget {
     this.rest,
     this.border,
     this.hoverBorder,
-    this.duration,
     this.cursor,
   });
 
@@ -56,8 +55,6 @@ class DesktopHover extends StatefulWidget {
   /// Optional border when hovered or pressed while enabled and unselected.
   final BorderSide? hoverBorder;
 
-  /// Hover/press transition duration; defaults to [AppMotion.quick].
-  final Duration? duration;
   final MouseCursor? cursor;
 
   @override
@@ -105,9 +102,7 @@ class _DesktopHoverState extends State<DesktopHover> {
               : null,
           onSecondaryTapUp: widget.onSecondary == null ? null : (d) => widget.onSecondary!(d.globalPosition),
           child: RepaintBoundary(
-            child: AnimatedContainer(
-              duration: AppMotion.of(context, widget.duration ?? AppMotion.quick),
-              curve: AppMotion.std,
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 color: fill,
                 borderRadius: widget.borderRadius,

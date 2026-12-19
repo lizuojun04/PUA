@@ -41,7 +41,7 @@ class _FullscreenDraftState extends State<FullscreenDraft> {
                 groupId: widget.groupId,
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AppSpace.floatingWidth),
+                    constraints: BoxConstraints(maxWidth: AppSpace.chatDockWidth),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Column(

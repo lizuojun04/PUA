@@ -198,6 +198,7 @@ void main() {
           tester,
           const AllFeaturesPage(),
           brightness: brightness,
+          extra: _hub,
           seats: seatOverrides(inventory: seatInventory(occupancy: fullOccupancy)),
         );
         await _reveal(tester, find.text('探针面板'));

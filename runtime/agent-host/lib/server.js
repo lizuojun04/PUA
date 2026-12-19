@@ -10,7 +10,9 @@ import { claimHost, DEFAULT_DATA_ROOT, lastHost } from './instance.js';
 import { readAutostart, setAutostart } from './service/autostart.js';
 import { readInstalled, RUNNER } from './service/install.js';
 import { AgentHub } from './agents/hub.js';
-import { dshMcpServers } from './agents/dsh-ask.js';
+import { applicationTools } from './managed/application-tools.js';
+import { managedPrefix } from './agents/managed-prefix.js';
+import { join } from 'node:path';
 import { AGENTS_CHANNEL_PATH, createAgentRoutes } from './agents/routes.js';
 
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -29,12 +31,12 @@ function send(res, status, body) {
   res.end(bytes);
 }
 
-async function readJson(req) {
+async function readJson(req, limit = 4096) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    if ((bytes += buffer.length) > 4096) return {};
+    if ((bytes += buffer.length) > limit) return {};
     chunks.push(buffer);
   }
   try { return Object(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { return {}; }
@@ -47,7 +49,7 @@ function error(res, status, code, message) { send(res, status, { error: { code, 
  * is then called once it has closed to let the installed version take over. [gateway] and [dsh] are for tests:
  * options of the Gateway (gateway/gateway.js) and of createDsh (dsh.js).
  */
-export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = DEFAULT_DATA_ROOT, logger, build, onRestart, gateway: gatewayOptions, dsh: dshOptions } = {}) {
+export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = DEFAULT_DATA_ROOT, logger, build, onRestart, gateway: gatewayOptions, dsh: dshOptions, toolsAnchor } = {}) {
   await mkdir(dataRoot, { recursive: true });
   const last = await lastHost(dataRoot), lastPort = Number(last?.url?.split(':').at(-1));
   const token = last?.token ?? randomBytes(32).toString('base64url');
@@ -62,11 +64,14 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       return cookie.startsWith(`${COOKIE}=`) && matches(cookie.slice(COOKIE.length + 1));
     });
   const diagnosticLog = createDiagnosticLog(dataRoot, logger);
-  const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpServers: dshMcpServers, peers: [] });
+  const origin = () => 'http://127.0.0.1:' + server.address().port;
+  const anchor = toolsAnchor ?? (managedPrefix && join(managedPrefix, 'pua-tools/package.json'));
+  const tools = anchor && await applicationTools({ dir: dataRoot, anchor, origin });
+  const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
   const routes = createAgentRoutes({ send, getHub: () => hub });
   const startedAt = Date.now();
   let closing, release, restarting, gateway, autostartReading;
-  const dsh = createDsh({ dataRoot, ...dshOptions });
+  const dsh = tools ? { endpoint: async () => null } : createDsh({ dataRoot, ...dshOptions });
 
   const server = createServer((req, res) => {
     void handle(req, res).catch(() => {
@@ -90,6 +95,8 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       res.end();
       return;
     }
+    if (tools && req.method === 'GET' && /^\/mcp\/oauth\/callback\/[a-f0-9]{64}$/.test(url.pathname) &&
+        'http://' + req.headers.host === origin()) return tools.callback(req, res);
     if (!authenticated(req)) return error(res, 401, 'unauthorized', 'authentication required');
     if (closing) return error(res, 503, 'disposed', 'agent host is closing');
     if (url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -98,7 +105,20 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     }
     if (url.pathname === SERVICE_PATH) return service(req, res, url);
     if (url.pathname === GATEWAY_PATH) return gateway.handle(req, res, url, { send, readJson, error });
-    if (url.pathname === DSH_PATH) return dshRoute(req, res);
+    if (tools && url.pathname === '/runtime' && req.method === 'POST') {
+      if (req.headers.origin || !matches(req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1])) {
+        return error(res, 403, 'owner-required', 'owner required');
+      }
+      try {
+        const result = await tools.request(await readJson(req, 8 * 1024 * 1024));
+        return send(res, 200, result);
+      } catch (failure) {
+        if (failure.message === 'invalid-action') return send(res, 400, { error: failure.message });
+        const code = /^(mcp-[a-z-]+|connector-operation-failed)$/.test(failure.message) ? failure.message : 'agent-runtime-failed';
+        return send(res, code === 'agent-runtime-failed' ? 500 : 409, { error: code });
+      }
+    }
+    if (!tools && url.pathname === DSH_PATH) return dshRoute(req, res);
     if (!await routes.handle(req, res, url.pathname, url)) error(res, 404, 'not-found', 'no such route');
   }
 
@@ -122,7 +142,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     } else if (req.method !== 'GET') return error(res, 405, 'method-not-allowed', 'method not allowed');
     else if (url.searchParams.get('ping') === '1') {
       // Liveness probes only check reachability: avoid spawning OS login-item tools (reg.exe on Windows).
-      return send(res, 200, { v: 1, version: VERSION, build, program: process.execPath, startedAt, restarting: restarting !== undefined });
+      return send(res, 200, { v: 1, version: VERSION, ...(tools && { applicationTools: true }), build, program: process.execPath, startedAt, restarting: restarting !== undefined });
     }
     const readCurrentAutostart = () => {
       if (!build) return Promise.resolve({ supported: false, on: false });
@@ -173,7 +193,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     routes.dispose();
     gateway?.close();
     const stopped = new Promise((resolve, reject) => server.close(failure => failure ? reject(failure) : resolve()));
-    try { await Promise.all([hub.dispose().finally(() => diagnosticLog.close()), stopped]); }
+    try { await Promise.all([hub.dispose().finally(() => tools?.close()).finally(() => diagnosticLog.close()), stopped]); }
     // Left in place for the one that takes over.
     finally { if (!restart) await release?.(); }
   })();

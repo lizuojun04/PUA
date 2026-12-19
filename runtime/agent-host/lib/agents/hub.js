@@ -29,8 +29,8 @@ import { reviewWith } from './session-review.js';
 // prompt at a time, so the hub keeps that queue for it (#hold, #drain) and
 // announces it with the same `pending.changed` events the native queues emit.
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { HarnessRegistry, bundledHarnesses, presetCommand, loginOptions, multiProviderRoute } from './harness-registry.js';
@@ -363,7 +363,7 @@ export class AgentHub {
   // The hub owns its lifetime. The app never starts a harness directly.
   async focus(id) {
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
-    await Promise.all(this.#registry.all().map(adapter => adapter.focus?.(adapter.id === id)));
+    await Promise.all(this.#registry.all().map(adapter => adapter.focus?.(adapter.id === id && !this.#installing.has(id))));
   }
 
   async refreshMcpSources() {
@@ -396,6 +396,14 @@ export class AgentHub {
     return join(this.#dataRoot, 'backends', backendId.replace(/[^A-Za-z0-9._-]/g, '-'));
   }
 
+  #disabledFile(id) {
+    return join(this.#dataRoot, 'disabled-agents', encodeURIComponent(id) + '.flag');
+  }
+
+  #checkEnabled(id) {
+    if (existsSync(this.#disabledFile(id))) throw new AgentError('agent-disabled', 'Enable this agent in PUA first');
+  }
+
   #debug = message => this.#logger?.debug?.(`agents: ${cleanAgentDiagnostic(message)}`);
 
   #host(backendId, cwd, locale, mcpServers, { envSnapshot } = {}) {
@@ -424,7 +432,16 @@ export class AgentHub {
       dataDir: this.#dataDir(backendId),
       appVersion: this.#appVersion,
       locale: () => (locale === 'en' ? 'en' : 'zh'),
-      // The DSH credential store, opened when a backend asks: Codex reads an API key's token (api-keys.js) here.
+      modelChannel() {
+        if (!hub.#registry.policy(backendId).sessionChannel) return null;
+        const route = hub.#channels?.resolveForBackend(backendId);
+        if (!route) return null;
+        const { channel, token } = route;
+        if (channel.transport !== 'gateway') return { channel, token };
+        const gatewayEndpoint = hub.#gateway?.endpointFor(backendId);
+        if (!gatewayEndpoint) throw new AgentError('gateway-unavailable', 'Channel gateway is unavailable');
+        return { channel, token: gatewayEndpoint.token, gatewayEndpoint };
+      },
       get tokenStore() { return hub.#tokens ??= hub.#vendor.fileChannelTokens(undefined, hub.#debug); },
       debug: this.#debug,
       warn: message => logger?.warn?.(`agents: ${cleanAgentDiagnostic(message)}`),
@@ -581,13 +598,17 @@ export class AgentHub {
       : Promise.resolve(undefined);
 
     const rowsPromise = Promise.all([...backends.values()].map(async backend => {
+      if (existsSync(this.#disabledFile(backend.id))) {
+        return { id: backend.id, label: backend.descriptor.label, kind: kindOf(backend.id),
+          installed: false, status: 'not-installed', externalEnabled: false };
+      }
       const host = this.#host(backend.id, cwd, locale, undefined, { envSnapshot });
       const lang = host.locale();
       const cached = this.#detected.get(backend.id);
       const selected = only === undefined || only.includes(backend.id);
       const cacheFresh = cached !== undefined && !refresh && cached.cwd === cwd && cached.locale === lang
         && Date.now() - cached.at < DETECT_TTL_MS;
-      let detection = backend.bundled ? { installed: true, status: 'ready' } : cached?.detection;
+      let detection = backend.bundled ? (backend.distribution?.detect() ?? { installed: true, status: 'ready' }) : cached?.detection;
       if (selected && !cacheFresh && !backend.bundled) {
         if (fast) {
           detection = this.#locateFast(backend, module, envSnapshot);
@@ -595,8 +616,9 @@ export class AgentHub {
           detection = await this.#detect(backend, host, { refresh, cwd, locale: lang, envSnapshot, module });
         }
       }
-      const uninstall = uninstallPlan(backend.id, this.#dataRoot);
-      const install = detection?.installed === false && detection?.status !== 'checking' && installationOf(backend.id, module);
+      const uninstall = backend.distribution?.uninstall() ?? uninstallPlan(backend.id, this.#dataRoot);
+      const install = detection?.installed === false && detection?.status !== 'checking' && (backend.distribution
+        ? { kind: 'bundled', version: 'APK' } : installationOf(backend.id, module));
       const apiKey = API_KEY_BACKENDS.has(backend.id) ? activeApiKey(this.#dataDir(backend.id), backend.id) : undefined;
       const activeChannel = activeChannelSummary(join(this.#dataRoot, 'model-channels.json'), id => this.#dataDir(id), backend.id);
       const oauth = detectOAuth(backend.id, {
@@ -615,7 +637,8 @@ export class AgentHub {
         // Claude's in-session login needs a browser callback on the host and pi's a terminal,
         // which the App cannot give: it signs them in on the host (login.js).
         ...(this.#registry.policy(backend.id).loginInSession === false ? { loginInSession: false } : {}),
-        ...(uninstall ? { uninstallTarget: uninstall.target } : {}),
+        ...(uninstall ? { uninstallTarget: uninstall.target }
+          : detection?.installed && !backend.bundled && !backend.id.startsWith('acp:custom-') ? { externalEnabled: true } : {}),
         ...(install ? { install: { kind: install.kind, version: install.version } } : {}),
         // What new sessions run on instead of the account sign-in.
         ...(apiKey ? { apiKey } : {}),
@@ -647,6 +670,7 @@ export class AgentHub {
 
   /** Persists or clears a custom CLI executable override, clears caches, and re-detects that backend. */
   async setBackendPath(backendId, rawPath, { locale, cwd = process.cwd() } = {}) {
+    this.#checkEnabled(backendId);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     const { backends } = await this.#backends();
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -1047,7 +1071,15 @@ export class AgentHub {
     }
   }
 
+  async setExternalEnabled(backendId, enabled) {
+    return this.#removeOrToggle(backendId, { enabled });
+  }
+
   async uninstall(backendId, target) {
+    return this.#removeOrToggle(backendId, { target });
+  }
+
+  async #removeOrToggle(backendId, { target, enabled }) {
     const { module, backends } = await this.#backends();
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (!backends.has(backendId)) throw new AgentError('unsupported', 'Unknown agent');
@@ -1060,9 +1092,26 @@ export class AgentHub {
       if (this.#liveCount(backendId) || this.#login.signingIn(backendId)) {
         throw new AgentError('agent-busy', 'Close active sessions and finish sign-in first');
       }
-      const plan = uninstallPlan(backendId, this.#dataRoot);
+      const adapter = backends.get(backendId);
+      const plan = adapter.distribution?.uninstall() ?? uninstallPlan(backendId, this.#dataRoot);
+      if (enabled !== undefined) {
+        if (!enabled && (plan || adapter.bundled || backendId.startsWith('acp:custom-'))) {
+          throw new AgentError('uninstall-unavailable', 'This agent is managed separately');
+        }
+        try {
+          if (enabled) await rm(this.#disabledFile(backendId), { force: true });
+          else {
+            await mkdir(join(this.#dataRoot, 'disabled-agents'), { recursive: true, mode: 0o700 });
+            await writeFile(this.#disabledFile(backendId), '', { mode: 0o600 });
+          }
+        } catch { throw new AgentError('agent-setting-failed', 'Cannot save agent availability'); }
+        this.#catalogs.delete(backendId);
+        this.#invalidateDetection(backendId);
+        return { enabled };
+      }
       if (!plan || plan.target !== target) throw new AgentError('uninstall-unavailable', 'Installation changed or not managed');
       try {
+        await adapter.focus?.(false);
         await plan.remove(AbortSignal.any([this.#stopInstall.signal, AbortSignal.timeout(60000)]));
         this.#registry.policy(backendId).afterRemove?.(module);
         return { removed: true };
@@ -1080,9 +1129,10 @@ export class AgentHub {
 
   /** Each backend owns one install job; joining callers share only that job's progress. */
   async install(backendId, onProgress) {
+    this.#checkEnabled(backendId);
     const { module, backends } = await this.#backends();
     const backend = backends.get(backendId);
-    if (!backend || !installationOf(backendId, module)) throw new AgentError('unsupported', `${backendId} has nothing to install`);
+    if (!backend || (!backend.distribution && !installationOf(backendId, module))) throw new AgentError('unsupported', `${backendId} has nothing to install`);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     let job = this.#installing.get(backendId);
     if (job?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
@@ -1104,6 +1154,11 @@ export class AgentHub {
   }
 
   async #installBackend(backend, module, job) {
+    if (backend.distribution) {
+      try { return await backend.distribution.install(); }
+      catch (error) { throw new AgentError('install-failed', cleanAgentDiagnostic(error.message)); }
+      finally { this.#invalidateDetection(backend.id); }
+    }
     const result = await installAgent(backend.id, module, this.#dataRoot, {
       signal: this.#stopInstall.signal,
       installTimeoutMs: this.#installTimeoutMs,
@@ -1172,6 +1227,7 @@ export class AgentHub {
   }
 
   async preview(backendId, sessionId, { cwd, limit } = {}) {
+    this.#checkEnabled(backendId);
     const backend = (await this.#backends()).backends.get(backendId);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (backend === undefined) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
@@ -1191,6 +1247,7 @@ export class AgentHub {
 
   /** The backend's own session catalog (resume picker), when it has one. */
   async sessions(backendId, { cwd, locale, cached = false, onRefresh, signal } = {}) {
+    this.#checkEnabled(backendId);
     const backend = (await this.#backends()).backends.get(backendId);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (backend === undefined) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
@@ -1279,6 +1336,7 @@ export class AgentHub {
   }
 
   async #start({ backendId, target, locale, mode, waitForSlot = false, requesterKey }) {
+    this.#checkEnabled(backendId);
     if (this.#installing.get(backendId)?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
     // Removing a registration only prevents future processes, not reattachment.
     const requestedKey = target.kind === 'resume' ? `${backendId}/${target.sessionId}` : undefined;
@@ -1911,6 +1969,7 @@ export class AgentHub {
 
   /** Signs a backend's CLI in on this host, before any session (login.js). */
   async authBackend(backend, action, loginId, force = false, code = undefined, provider = undefined, type = undefined) {
+    this.#checkEnabled(backend);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (this.#installing.get(backend)?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
     const result = await this.#login.auth(backend, action, loginId, force, code, provider, type);

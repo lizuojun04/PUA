@@ -19,12 +19,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../state/agent_backend_state.dart';
 import '../../../state/model_channels_state.dart';
 import '../../common/app_sheet.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../features/feature_widgets.dart';
-import '../../providers/providers_page.dart';
 import '../../theme/app_icons.dart';
 import '../agent_sign_in_page.dart' show AgentRowSpinner;
 import '../model_channels_page.dart';
@@ -32,10 +30,6 @@ import 'channel_agent_view.dart';
 
 /// Opens the quick switch for [backendId], read fresh from the Host.
 Future<void> showAgentChannelSheet(BuildContext context, WidgetRef ref, String backendId) {
-  final backend = ref.read(agentBackendsProvider).value?.backends.where((b) => b.id == backendId).firstOrNull;
-  if (backend?.settingsPage == 'providers') {
-    return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage()));
-  }
   ref.invalidate(modelChannelsProvider);
   return showAppSheet<void>(
     context,

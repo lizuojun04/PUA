@@ -1,17 +1,13 @@
 // Android's normal launch. Safe mode still starts the rescue profile directly.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AgentHub } from '../agents/hub.js';
 import { createAgentRoutes, AGENTS_CHANNEL_PATH } from '../agents/routes.js';
 import { mobileHarnesses } from './harnesses.js';
-import { mobileConnectors } from './connectors.js';
-import { importServers } from './import-servers.js';
-import { mobileCatalog } from './catalog.js';
-import { mcpManager, updatedSettings } from './mcp-manager.js';
+import { applicationTools } from './application-tools.js';
 
 const opt = fileURLToPath(new URL('../../../../', import.meta.url));
 const web = {
@@ -38,12 +34,8 @@ const web = {
 
 export async function createMobileHost({ dir, adapters = [], phone, token, anchor = join(opt, 'dsh/package.json') }) {
   const origin = () => 'http://127.0.0.1:' + server.address().port;
-  const connectors = await mobileConnectors({ dir, anchor, origin });
-  const access = await mobileCatalog({ dir, phone, web, anchor, connectors });
-  access.manager = mcpManager(access, connectors);
-  void access.restore().catch(() => console.error('[agents] local MCP restore failed'));
-  const workspaces = new Set([process.cwd()]);
-  access.observeWorkspace = cwd => workspaces.add(cwd);
+  const tools = await applicationTools({ dir, anchor, origin, phone, web });
+  const access = tools.access;
   let generation = 0;
   const send = (res, status, body) => res.writeHead(status, {
     'content-type': 'application/json', 'cache-control': 'no-store',
@@ -64,7 +56,7 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
   const server = createServer(async (req, res) => {
     try {
       if (req.method === 'GET' && /^\/mcp\/oauth\/callback\/[a-f0-9]{64}(?:\?|$)/.test(req.url) &&
-          'http://' + req.headers.host === origin()) return await connectors.callback(req, res);
+          'http://' + req.headers.host === origin()) return await tools.callback(req, res);
       if (!owner(req)) return send(res, 401, { error: 'owner-required' });
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/runtime' && req.method === 'POST') {
@@ -76,13 +68,6 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
         }
         const request = JSON.parse(body);
         switch (request.action) {
-          case 'handoff': {
-            const folder = join(dir, 'handoffs');
-            await mkdir(folder, { recursive: true, mode: 0o700 });
-            const path = join(folder, randomBytes(16).toString('hex') + '.md');
-            await writeFile(path, request.text, { mode: 0o400, flag: 'wx' });
-            return send(res, 200, { path });
-          }
           case 'init':
             if (typeof request.searchKey === 'string') web.key = request.searchKey;
             if (!initialized && typeof request.agent === 'string') {
@@ -92,21 +77,6 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
             }
             break;
           case 'focus': await hub.focus(request.agent); break;
-          case 'connectors':
-            try { return send(res, 200, await connectors.manage(request)); }
-            catch { return send(res, 500, { error: 'connector-operation-failed' }); }
-          case 'mcp-import': return send(res, 200, await importServers({ dir, anchor, access, workspaces }, request.pick));
-          case 'mcp-update': {
-            const { name, revision } = request;
-            const { settings } = await access.settings(request);
-            const next = await updatedSettings(settings, undefined, AbortSignal.timeout(20000));
-            if (JSON.stringify(next.args) === JSON.stringify(settings.args)) return send(res, 200, { current: true });
-            await access.edit({ name, revision, settings: next });
-            return send(res, 200, { current: false });
-          }
-          case 'mcp-service': return send(res, 200, await access.service(request));
-          case 'mcp-settings': return send(res, 200, await access.settings(request));
-          case 'mcp': await access.edit(request); break;
           case 'wait':
             if (request.generation === generation) {
               waiting.add(res);
@@ -114,12 +84,14 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
               return;
             }
             break;
-          default: return send(res, 400, { error: 'invalid-action' });
+          default: return send(res, 200, await tools.request(request));
         }
         return status(res);
       }
       if (!await routes.handle(req, res, url.pathname, url)) send(res, 404, { error: 'not-found' });
     } catch (error) {
+      if (error.message === 'invalid-action') return send(res, 400, { error: error.message });
+      if (error.message === 'connector-operation-failed') return send(res, 500, { error: error.message });
       if (/^mcp-(conflict|duplicate|invalid|denied|unsupported|package|launch-failed|timeout|offline)$/.test(error.message)) {
         return send(res, 409, { error: error.message });
       }
@@ -137,8 +109,7 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
       server.close();
       server.closeAllConnections();
       await hub.dispose();
-      await access.shutdown();
-      await connectors.close();
+      await tools.close();
     },
   };
 }
@@ -149,7 +120,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const token = 'ag1_' + randomBytes(32).toString('base64url');
   const dir = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'agents');
   const overlay = args.indexOf('/opt/dsh-app/phone/phone.patch.yml');
-  const adapters = mobileHarnesses(opt, args);
+  const adapters = await mobileHarnesses(opt, args, dir);
   const phone = overlay >= 0 ? {
     transport: 'stdio', command: process.execPath, args: ['/opt/dsh-app/phone/relay.cjs', '/var/lib/dsh-app/phone/bridge.json'],
     env: { NODE_OPTIONS: (process.env.NODE_OPTIONS || '').split(/\s+/).filter(arg => !arg.endsWith('proot-dns.mjs')).join(' ') },

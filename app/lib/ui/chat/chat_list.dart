@@ -1060,7 +1060,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
               // 浮层与阅读列边缘、与输入条之间都是 12(和顶栏、输入条同一层);
               // 手机上阅读列就是整屏宽。
               Positioned(
-                right: math.max(0.0, (constraints.maxWidth - AppSpace.readingWidth) / 2) + AppSpace.floatInset,
+                right: math.max(0.0, (constraints.maxWidth - AppSpace.chatWidth) / 2) + AppSpace.floatInset,
                 bottom: widget.bottomInset + 12,
                 child: _jumpButton(s),
               ),
@@ -1684,7 +1684,7 @@ Widget _chatRowFrame(
     key: ValueKey<String>(row.key),
     child: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSpace.readingWidth),
+        constraints: BoxConstraints(maxWidth: AppSpace.chatWidth),
         // 撑满阅读宽度:否则短行(用户气泡、提示行)会被 Center 居中。
         child: row is AssistantRow
             // 等待和思考算过程行,正文不算:接上正文时间距缓缓让开,回复不跳。

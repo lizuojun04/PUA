@@ -7,6 +7,7 @@ import 'package:dsh_app/desktop/ui/desktop_bits.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/devices_page.dart';
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/agent/agent_empty_state.dart';
 import 'package:dsh_app/ui/chat/chat_header.dart';
 import 'package:dsh_app/ui/chat/chat_list.dart';
@@ -45,6 +46,56 @@ void main() {
 
   tearDown(thawClocks);
 
+  testWidgets('chat fills the available column during live window resize and zoom', (tester) async {
+    useDesktop(tester, const Size(1780, 900));
+    mockClipboard(tester);
+    await tester.pumpWidget(desktopApp(overrides: desktopOverrides(panelOpen: false)));
+    await _settle(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(ChatList)), listen: false);
+    for (final (width, height, percent) in [(1780, 900, 100), (1480, 800, 100), (1600, 900, 125), (880, 600, 150)]) {
+      tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
+      await container.read(settingsProvider.notifier).setDesktopScale(percent);
+      await _settle(tester);
+      final chat = tester.getRect(find.byType(ChatList));
+      expect(chat.right, closeTo(width, 1));
+      for (final item in [find.byKey(const ValueKey('chat-header-bar')), find.byType(Composer)]) {
+        final rect = tester.getRect(item);
+        expect(rect.left - chat.left, closeTo(12 * percent / 100, 1));
+        expect(chat.right - rect.right, closeTo(12 * percent / 100, 1));
+      }
+    }
+  });
+
+  testWidgets('appearance changes the interface scale without leaving settings or changing chat size', (tester) async {
+    useDesktop(tester, const Size(1480, 980));
+    mockClipboard(tester);
+    await tester.pumpWidget(desktopApp(overrides: desktopOverrides()));
+    await _settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await _settle(tester);
+    final tile = find.text('界面缩放');
+    await tester.ensureVisible(tile);
+    await _settle(tester);
+    await tester.tap(tile);
+    await _settle(tester);
+    await tester.tap(find.text('125%'));
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)), listen: false);
+    expect(container.read(settingsProvider).desktopScale, 125);
+    expect(container.read(settingsProvider).chatTextScale, 1);
+    expect((await SharedPreferences.getInstance()).getInt('desktop_ui_scale'), 125);
+    await tester.ensureVisible(tile);
+    await _settle(tester);
+    await tester.tap(tile);
+    await _settle(tester);
+    await tester.tap(find.text('100%'));
+    await _settle(tester);
+    expect(container.read(settingsProvider).desktopScale, 100);
+  });
+
   group('Desktop ChatHeader, ChatList & ActivityStrip non-overlap geometry', () {
     for (final (size, panelOpen) in [
       (const Size(1180, 760), true),
@@ -57,14 +108,16 @@ void main() {
           useDesktop(tester, size);
           mockClipboard(tester);
           await tester.pumpWidget(
-            desktopApp(overrides: desktopOverrides(session: 's1', panelOpen: panelOpen)),
+            desktopApp(
+              overrides: desktopOverrides(session: 's1', panelOpen: panelOpen),
+            ),
           );
           await _settle(tester);
           expect(tester.takeException(), isNull);
 
           final headerRect = tester.getRect(find.byKey(const ValueKey('chat-header-bar')));
           final titlePillRect = tester.getRect(find.byKey(const ValueKey('chat-title-pill')));
-          final newChatRect = tester.getRect(find.byKey(const ValueKey('chat-new-chat')));
+          final panelButton = find.byKey(ValueKey(panelOpen ? 'panel-collapse' : 'chat-panel-key'));
           final listRect = tester.getRect(find.byType(ChatList));
           final stripRect = tester.getRect(find.byType(ActivityStrip));
           final composerRect = tester.getRect(find.byType(Composer));
@@ -73,13 +126,19 @@ void main() {
           // scrolled turn footnotes / metrics can never bleed behind header action pills.
           expect(listRect.top, greaterThanOrEqualTo(headerRect.bottom - 0.1));
           expect(listRect.top, greaterThanOrEqualTo(titlePillRect.bottom));
-          expect(listRect.top, greaterThanOrEqualTo(newChatRect.bottom));
-          expect(titlePillRect.overlaps(newChatRect), isFalse);
+          // A narrow desktop with the sidebar expanded has no room for the detail panel.
+          if (size.width == 880) {
+            expect(panelButton, findsNothing);
+          } else {
+            final panelRect = tester.getRect(panelButton);
+            expect(listRect.top, greaterThanOrEqualTo(panelRect.bottom));
+            expect(titlePillRect.overlaps(panelRect), isFalse);
+            expect(stripRect.overlaps(panelRect), isFalse);
+          }
 
           // ActivityStrip sits cleanly above Composer and strictly below ChatHeader.
           expect(stripRect.top, greaterThanOrEqualTo(headerRect.bottom));
           expect(stripRect.overlaps(headerRect), isFalse);
-          expect(stripRect.overlaps(newChatRect), isFalse);
           expect(stripRect.bottom, lessThanOrEqualTo(composerRect.top + 0.5));
 
           // ActivityStrip text and clock fit inside its pill bounds with zero clipping.
@@ -158,12 +217,7 @@ void main() {
           overrides: desktopOverrides(session: null, panelOpen: false),
           child: testApp(
             Scaffold(
-              body: AgentEmptyState(
-                backendId: 'claude',
-                label: 'Claude Code',
-                opening: false,
-                onSuggestion: (_) {},
-              ),
+              body: AgentEmptyState(backendId: 'claude', label: 'Claude Code', opening: false, onSuggestion: (_) {}),
             ),
           ),
         ),
@@ -186,10 +240,7 @@ void main() {
         testApp(
           const Scaffold(
             body: Center(
-              child: SizedBox(
-                width: 520,
-                child: TipLine(tips: ['第一条桌面提示文案', '第二条快捷键提示文案'], start: 0),
-              ),
+              child: SizedBox(width: 520, child: TipLine(tips: ['第一条桌面提示文案', '第二条快捷键提示文案'], start: 0)),
             ),
           ),
         ),
@@ -218,46 +269,47 @@ void main() {
 
   group('DevicesPage cohesive frosted glass cards & hover feedback', () {
     for (final size in [const Size(1180, 760), const Size(880, 600)]) {
-      testWidgets('unifies firewall banner, pair pane and device list onto GlassTier.card with zero overflow at ${size.width.toInt()}x${size.height.toInt()}', (
-        tester,
-      ) async {
-        useDesktop(tester, size);
-        mockClipboard(tester);
-        final fake = FakeComputer(
-          ThisComputer(
-            phase: ThisComputerPhase.ready,
-            gateway: sampleGateway(pairing: samplePairing(), firewall: 'missing'),
-          ),
-        );
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: desktopOverrides(fake: fake),
-            child: testApp(const DevicesPage()),
-          ),
-        );
-        await _settle(tester);
-        expect(tester.takeException(), isNull);
+      testWidgets(
+        'unifies firewall banner, pair pane and device list onto GlassTier.card with zero overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          useDesktop(tester, size);
+          mockClipboard(tester);
+          final fake = FakeComputer(
+            ThisComputer(
+              phase: ThisComputerPhase.ready,
+              gateway: sampleGateway(pairing: samplePairing(), firewall: 'missing'),
+            ),
+          );
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: desktopOverrides(fake: fake),
+              child: testApp(const DevicesPage()),
+            ),
+          );
+          await _settle(tester);
+          expect(tester.takeException(), isNull);
 
-        for (final key in ['devices-firewall-notice', 'devices-pair-pane', 'devices-list-card']) {
-          final surface = tester.widget<GlassSurface>(find.byKey(ValueKey(key)));
-          expect(surface.tier, GlassTier.card, reason: key);
-          expect(surface.borderRadius, AppShape.radiusXl, reason: key);
-        }
-        // Zero live BackdropFilter blur passes on DevicesPage (GlassTier.card has blurSigma == 0).
-        expect(find.byType(BackdropFilter), findsNothing);
+          for (final key in ['devices-firewall-notice', 'devices-pair-pane', 'devices-list-card']) {
+            final surface = tester.widget<GlassSurface>(find.byKey(ValueKey(key)));
+            expect(surface.tier, GlassTier.card, reason: key);
+            expect(surface.borderRadius, AppShape.radiusXl, reason: key);
+          }
+          // Zero live BackdropFilter blur passes on DevicesPage (GlassTier.card has blurSigma == 0).
+          expect(find.byType(BackdropFilter), findsNothing);
 
-        // QR plate stays pure white for reliable camera scanning.
-        final qrPlate = tester.widget<Container>(
-          find.ancestor(of: find.byType(QrCodeView), matching: find.byType(Container)).first,
-        );
-        expect((qrPlate.decoration! as ShapeDecoration).color, Colors.white);
+          // QR plate stays pure white for reliable camera scanning.
+          final qrPlate = tester.widget<Container>(
+            find.ancestor(of: find.byType(QrCodeView), matching: find.byType(Container)).first,
+          );
+          expect((qrPlate.decoration! as ShapeDecoration).color, Colors.white);
 
-        // Side-by-side at >=720px aligns pair pane and device list cards flush at top.
-        final pairRect = tester.getRect(find.byKey(const ValueKey('devices-pair-pane')));
-        final listRect = tester.getRect(find.byKey(const ValueKey('devices-list-card')));
-        expect(pairRect.top, closeTo(listRect.top, 0.5));
-        expect(pairRect.overlaps(listRect), isFalse);
-      });
+          // Side-by-side at >=720px aligns pair pane and device list cards flush at top.
+          final pairRect = tester.getRect(find.byKey(const ValueKey('devices-pair-pane')));
+          final listRect = tester.getRect(find.byKey(const ValueKey('devices-list-card')));
+          expect(pairRect.top, closeTo(listRect.top, 0.5));
+          expect(pairRect.overlaps(listRect), isFalse);
+        },
+      );
     }
 
     testWidgets('DevicesPage remove icon shows red-tinted hover and click cursor; empty list renders cleanly', (

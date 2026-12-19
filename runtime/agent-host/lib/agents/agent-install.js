@@ -3,6 +3,7 @@
 // /usr/local, kept across engine upgrades), agy from its release manifest the
 // way its official install.sh does, in Node because a phone has no curl. No
 // login, session or input here.
+import { managedPrefix } from './managed-prefix.js';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,12 +34,14 @@ function agyPlatform() {
 export const agyRelease = {
   manifests: 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests',
   platform: agyPlatform(),
-  dir: '/usr/local/bin',
+  dir: managedPrefix ? join(managedPrefix, 'bin') : '/usr/local/bin',
 };
 
 /** What installing `id` puts on this host, when the bridge can install it. */
 export function installationOf(id, module) {
   if (id === 'claude') return { kind: 'claude-sdk', version: module.CLAUDE_SDK_VERSION };
+  if (id === 'acp:dsh' && managedPrefix) return { kind: 'npm-global', version: '0.3.0-rc.4',
+    packages: [{ name: '@deepseek-ai/dsh', version: '0.3.0-rc.4' }] };
   if (id === 'codex') return { kind: 'npm-global', version: CODEX_VERSION, packages: [{ name: '@openai/codex', version: CODEX_VERSION }] };
   if (id === 'acp:kimi') return { kind: 'npm-global', version: KIMI_VERSION, packages: [{ name: '@moonshot-ai/kimi-code', version: KIMI_VERSION }] };
   if (id === 'acp:zcode') {
@@ -145,7 +148,7 @@ export async function installAgent(id, module, dataRoot, { signal: shutdown, ins
   try {
     const result = spec.kind === 'agy-release'
       ? await installAgy({ signal, onProgress })
-      : await installPackages(spec.packages, { global: true, signal, onProgress });
+      : await installPackages(spec.packages, { global: true, prefix: managedPrefix, signal, onProgress });
     let ok = result.code === 0 && !signal.aborted;
     if (ok) {
       const detected = await verifyUntilStopped(verify, signal);

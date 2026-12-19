@@ -174,7 +174,7 @@ class ChatChrome extends StatelessWidget {
           id: _Slot.palette,
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppSpace.floatingWidth),
+              constraints: BoxConstraints(maxWidth: AppSpace.chatDockWidth),
               child: palette,
             ),
           ),
@@ -190,7 +190,7 @@ class ChatChrome extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: AppSpace.floatingWidth),
+                  constraints: BoxConstraints(maxWidth: AppSpace.chatDockWidth),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

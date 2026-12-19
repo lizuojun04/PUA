@@ -251,7 +251,6 @@ class ChatEmptyState extends StatelessWidget {
 
   /// Same side margin and width cap as the header pills and the composer.
   static const sideMargin = AppSpace.floatInset;
-  static const maxWidth = AppSpace.floatingWidth;
 
   /// Subtitle → the pill or chip under it.
   static const slotGap = 12.0;
@@ -346,7 +345,7 @@ class ChatEmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: sideMargin),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: maxWidth),
+          constraints: BoxConstraints(maxWidth: AppSpace.chatDockWidth),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

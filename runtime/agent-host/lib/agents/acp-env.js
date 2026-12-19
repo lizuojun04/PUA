@@ -14,6 +14,8 @@ import { writeJson } from './api-keys.js';
 const GOOGLE_GEMINI_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta';
 const OPENAI_DEFAULT = 'https://api.openai.com/v1';
 const ANTHROPIC_DEFAULT = 'https://api.anthropic.com';
+// pi's protocol per address, in the order a custom endpoint prefers them.
+export const PI_APIS = { openai: 'openai-completions', anthropic: 'anthropic-messages', responses: 'openai-responses', gemini: 'google-generative-ai' };
 const OPENCODE_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'responses'];
 
 const BUILTIN_SLUGS = {
@@ -26,6 +28,7 @@ const BUILTIN_SLUGS = {
   'acp:qwen': 'qwen',
   'acp:kimi': 'kimi',
   'acp:zcode': 'zcode',
+  'acp:dsh': 'dsh',
 };
 
 /** Deterministic short slug (<16 chars), matching gateway.js's `backendSlugFor`. */
@@ -74,7 +77,7 @@ export function attachCustomAcpEnv(spec, resolver) {
   return wrapped;
 }
 
-/** Wraps a built-in ACP preset spec with dynamic `env` (and dynamic `args` for `acp:qwen`). */
+/** Wraps a built-in ACP preset spec with dynamic `env` (and optional dynamic `args`). */
 export function attachPresetAcpChannel(spec, { resolveEnv, resolveArgs } = {}) {
   const wrapped = { ...spec };
   if (resolveEnv) {
@@ -171,13 +174,44 @@ export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpo
     return;
   }
   if (!channel) {
-    if (backendId === 'acp:gemini' || backendId === 'acp:opencode') cleanChannelHome(dataRoot, backendId);
+    if (backendId === 'acp:gemini' || backendId === 'acp:opencode' || backendId === 'acp:dsh') cleanChannelHome(dataRoot, backendId);
     return;
   }
   // Never rewrite isolated configs into direct mode while a gateway channel awaits gateway startup.
   if (channel.transport === 'gateway' && !gatewayEndpoint) return;
   if (backendId === 'acp:gemini') ensureGeminiHome(dataRoot);
   else if (backendId === 'acp:opencode') ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
+}
+
+// Keep the user's ACP profile and session directory intact. Only the child
+// environment carries the credential, including the loopback token in gateway mode.
+export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint) {
+  if (!channel || (channel.transport === 'gateway' && !gatewayEndpoint)) return [...baseArgs];
+  const { provider, model } = dshChannelProfile(channel, gatewayEndpoint);
+  const file = join(channelHomeDir(dataRoot, 'acp:dsh'), 'channel.yml');
+  writeJson(file, [
+    { id: 'llm-pi-ai', config: { providers: { pua: provider } } },
+    { id: 'acp', config: { provider: 'pua', model } },
+    { id: 'agent-default-model', config: { provider: 'pua', model } },
+  ]);
+  return [...baseArgs, '--patch', file];
+}
+
+export function dshChannelProfile(channel, gatewayEndpoint) {
+  // Claude's context suffix is not part of the API model id.
+  const idOf = name => name.replace(/\[1m\]$/i, '');
+  const model = idOf(primaryModelOf(channel));
+  const protocol = gatewayEndpoint ? 'openai' : Object.keys(PI_APIS).find(p => channel.endpoints[p] !== undefined);
+  const defaults = { anthropic: ANTHROPIC_DEFAULT, gemini: GOOGLE_GEMINI_DEFAULT };
+  const baseURL = gatewayEndpoint?.v1Url || channel.endpoints[protocol] || defaults[protocol] || OPENAI_DEFAULT;
+  const provider = {
+    displayName: channel.name,
+    apiKeyEnv: 'PUA_DSH_API_KEY',
+    api: PI_APIS[protocol],
+    baseURL,
+    models: [...new Set([model, ...channel.models.map(idOf)])].map(id => ({ id })),
+  };
+  return { provider, model };
 }
 
 /** Resolves dynamic spawn `args` for `acp:qwen` without touching user `~/.qwen/settings.json`. */
@@ -204,6 +238,8 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
   if (!effectiveKey) return {};
   const primaryModel = primaryModelOf(channel);
   const extra = channel.extraEnv ?? {};
+
+  if (backendId === 'acp:dsh') return { ...extra, PUA_DSH_API_KEY: effectiveKey };
 
   if (backendId === 'acp:agy') {
     const baseUrl = isGateway ? gatewayEndpoint.rootUrl : (channel.endpoints?.gemini || undefined);

@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+root=$(dirname "$(readlink -f "$0")")
+# The agent service may outlive the GUI. Never start it from a temporary
+# AppImage mount, or a later restart will have no Node executable.
+base=${XDG_DATA_HOME:-"$HOME/.local/share"}/pua
+node="$base/@NODE@"
+if [ ! -x "$node/bin/node" ]; then
+    mkdir -p "$base"
+    tmp=$(mktemp -d "$base/.install-XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    tar -xJf "$root/usr/data/node.tar.xz" -C "$tmp" --strip-components=1
+    # Another launch can finish extraction while this one is starting.
+    mv -Tn "$tmp" "$node"
+    test -x "$node/bin/node"
+    rm -rf "$tmp"
+    trap - EXIT
+fi
+sdk="$node/tools-@SDK@"
+if [ ! -f "$sdk/package.json" ]; then
+    tmp=$(mktemp -d "$node/.tools-XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    tar -xzf "$root/usr/data/tools.tar.gz" -C "$tmp"
+    mv -Tn "$tmp" "$sdk"
+    rm -rf "$tmp"
+    trap - EXIT
+fi
+if [ "$(readlink "$node/pua-tools" || true)" != "$sdk" ]; then
+    ln -s "$sdk" "$node/.tools-link-$$"
+    mv -Tf "$node/.tools-link-$$" "$node/pua-tools"
+fi
+export PUA_NODE_BIN="$node/bin/node"
+export PATH="$node/bin:$PATH"
+unset APPIMAGE APPDIR OWD ARGV0
+exec "$root/usr/pua" "$@"

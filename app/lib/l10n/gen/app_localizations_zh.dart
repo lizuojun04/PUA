@@ -2114,9 +2114,6 @@ class L10nZh extends L10n {
   String get modelChannelsAll => '管理全部渠道';
 
   @override
-  String get modelChannelsDshHint => 'DSH 自己的渠道和订阅';
-
-  @override
   String modelChannelsRunsOn(String name) {
     return '走 $name 渠道';
   }
@@ -2154,12 +2151,6 @@ class L10nZh extends L10n {
 
   @override
   String get modelChannelSwitches => '打开后，它的新对话改走这条渠道';
-
-  @override
-  String get modelChannelDshNote => 'DSH 自己保管 Key：要打开，先在上面再填一次这个 Key';
-
-  @override
-  String get modelChannelDshNeedsKey => '给 DSH 用需要再填一次这个 Key';
 
   @override
   String modelChannelGiveFailed(String names) {
@@ -3502,6 +3493,21 @@ class L10nZh extends L10n {
 
   @override
   String get peersWorkLook => '看看群里的任务';
+
+  @override
+  String get agentExternalDisable => '在 PUA 中停用';
+
+  @override
+  String get agentExternalEnable => '在 PUA 中启用';
+
+  @override
+  String get agentExternalDisabled => '已停用';
+
+  @override
+  String get agentExternalHint => '此 Agent 由外部安装。停用只影响 PUA，保留系统中的程序、账号和会话。';
+
+  @override
+  String get agentExternalUpdating => '正在更新…';
 
   @override
   String get mcpThirdPartyPopular => '第三方常用连接器';
@@ -8227,6 +8233,12 @@ class L10nZh extends L10n {
   String get computerRename => '名称';
 
   @override
+  String get desktopScale => '界面缩放';
+
+  @override
+  String get desktopScaleKeywords => '比例 放大 缩小 显示大小';
+
+  @override
   String get desktopChats => '对话';
 
   @override
@@ -8409,10 +8421,27 @@ class L10nZh extends L10n {
   String get desktopDshFound => '已找到';
 
   @override
+  String get desktopDshNotDetected => '安装后未检测到 DSH';
+
+  @override
+  String get desktopDshDisconnected => '连接中断，请检查本机服务';
+
+  @override
+  String get desktopDshInstallFailed => '安装失败，请检查网络或 npm 配置';
+
+  @override
+  String get desktopDshNoWrite => '安装失败，目录没有写入权限';
+
+  @override
+  String get desktopDshNoSpace => '安装失败，磁盘空间不足';
+
+  @override
   String get desktopNeedsPart => '还差一个运行组件';
 
   @override
-  String get desktopWelcome => '欢迎使用 DSH Go';
+  String desktopWelcome(String appName) {
+    return '欢迎使用 $appName';
+  }
 
   @override
   String get desktopWelcomeText => '先看看这台电脑上有什么，再连上手机';

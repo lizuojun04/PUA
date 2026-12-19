@@ -231,12 +231,13 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
                 key: const ValueKey('channel-model-typed'),
                 controller: _typed,
                 enabled: enabled,
-                style: AppType.mono(size: 14, color: theme.colorScheme.onSurface, height: 1.4),
+                style: theme.textTheme.bodyLarge,
                 autocorrect: false,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _addTyped(),
                 decoration: InputDecoration(
                   hintText: l10n.channelModelTypeHint,
+                  hintStyle: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   suffixIcon: IconButton(
                     tooltip: l10n.channelModelAdd,
                     icon: const Icon(AppIcons.add, size: 20),

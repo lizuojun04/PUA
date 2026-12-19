@@ -27,7 +27,7 @@ import '../common/read_list_status.dart';
 import '../common/ui_trace.dart';
 import '../onboarding/api_key_page.dart';
 import '../providers/provider_form_page.dart';
-import '../providers/providers_page.dart';
+import '../remote/model_channels_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
@@ -757,7 +757,7 @@ class ManageModelsLink extends StatelessWidget {
     final l10n = context.l10n;
     return Center(
       child: TextButton(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage())),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage())),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1177,7 +1177,7 @@ class _EmptyCatalog extends StatelessWidget {
       action: FilledButton(
         onPressed: () =>
             Navigator.of(context)
-                .pushReplacement<void, void>(MaterialPageRoute<void>(builder: (_) => const ProvidersPage())),
+                .pushReplacement<void, void>(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage())),
         child: Text(l10n.viewModelManageProviders),
       ),
     );

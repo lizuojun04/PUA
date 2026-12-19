@@ -189,10 +189,7 @@ class SessionsDrawer extends ConsumerWidget {
                       // 模式 (网页界面 is in it), quietly: the one solid element stays 新对话.
                       // When even the lockup's room is not enough, 新对话
                       // keeps its glyph and lets its words go.
-                      NewChatButton(
-                        onTap: newChat,
-                        compact: NewChatButton.widthOf(context) > box.maxWidth,
-                      ),
+                      NewChatButton(onTap: newChat, compact: NewChatButton.widthOf(context) > box.maxWidth),
                     ],
                   ),
                 ),
@@ -480,6 +477,12 @@ class DrawerSessionList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     if (ref.watch(activeAgentBackendProvider) != null) return AgentSessionDrawerList(onClose: onClose);
+    if (ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh == false))) {
+      final scanning = ref.watch(agentBackendsScanProvider.select((s) => s.loading || s.isRescanning));
+      return _Centered(
+        child: EmptyView(compact: true, title: scanning ? l10n.agentBackendDetecting : l10n.agentBackendHistoryEmpty),
+      );
+    }
     final sessions = ref.watch(sessionsProvider);
     if (TickerMode.valuesOf(context).enabled && ModalRoute.isCurrentOf(context) != false) {
       ref.watch(sessionListRefreshProvider(SessionArchiveFilter.active));
@@ -490,10 +493,6 @@ class DrawerSessionList extends ConsumerWidget {
     // arrived (rather than flash every conversation).
     final scope = ref.watch(drawerScopeProvider);
     if (scope == null) {
-      // A computer whose DSH does not run has no conversations to list: that is no failure.
-      if (ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh == false))) {
-        return _Centered(child: EmptyView(compact: true, title: l10n.computerNoChatsYet));
-      }
       final liveConn = ref.watch(readListLiveConnectionProvider);
       if (liveConn == null && !sessions.isLoading) return const _EmptyState();
       if (sessions.hasError) {
@@ -515,8 +514,7 @@ class DrawerSessionList extends ConsumerWidget {
         final staleWorkspace =
             prefs.loaded &&
             prefs.selected != null &&
-            (registry.status == WorkspacesStatus.failed ||
-                (registryCurrent && registry.ready && workspace == null));
+            (registry.status == WorkspacesStatus.failed || (registryCurrent && registry.ready && workspace == null));
         if (staleWorkspace) {
           final staleId = prefs.selected;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -671,7 +669,13 @@ class DrawerSessionList extends ConsumerWidget {
         // drawer closes (maintainState) / desktop sidebar folds; never pass
         // an active chat's composer since the tile may be another session.
         unawaited(
-          runNativeAction(context, ref, action, scope: DshGoScope(sessionId: s.sessionId), onReveal: onClose),
+          runNativeAction(
+            context,
+            ref,
+            action,
+            scope: DshGoScope(sessionId: s.sessionId),
+            onReveal: onClose,
+          ),
         );
       }
       return;
@@ -1059,8 +1063,7 @@ class _RemoteEmptyState extends ConsumerWidget {
       ),
     );
     void retry() => ref.read(remoteConnectionProvider(host).notifier).retry();
-    final effectivePhase =
-        status.phase == HostLinkPhase.idle && liveConnected ? HostLinkPhase.connected : status.phase;
+    final effectivePhase = status.phase == HostLinkPhase.idle && liveConnected ? HostLinkPhase.connected : status.phase;
     final view = switch (effectivePhase) {
       HostLinkPhase.connected => EmptyView(
         compact: true,

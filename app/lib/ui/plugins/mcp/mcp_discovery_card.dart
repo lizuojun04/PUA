@@ -12,7 +12,7 @@ import '../../common/list_page_row.dart';
 import '../../theme/app_icons.dart';
 
 final _discovery = FutureProvider.autoDispose<List<Map>>((ref) async {
-  final runtime = ref.watch(mobileRuntimeProvider);
+  final runtime = ref.watch(applicationRuntimeProvider);
   if (runtime == null) return [];
   final data = await runtime.request('mcp-import');
   return (data['found'] as List? ?? []).cast<Map>();
@@ -48,7 +48,7 @@ class _McpDiscoveryCardState extends ConsumerState<McpDiscoveryCard> {
 
   Future<void> _move(Map row, String label) async {
     final l10n = context.l10n;
-    final runtime = ref.read(mobileRuntimeProvider);
+    final runtime = ref.read(applicationRuntimeProvider);
     final merge = row['merge'] as String?;
     final action = merge == null ? l10n.mcpTakeOver : l10n.mcpMergeAccess;
     final ok = await showDialog<bool>(
@@ -74,7 +74,7 @@ class _McpDiscoveryCardState extends ConsumerState<McpDiscoveryCard> {
         ],
       ),
     );
-    if (!mounted || ok != true || runtime == null || runtime != ref.read(mobileRuntimeProvider)) return;
+    if (!mounted || ok != true || runtime == null || runtime != ref.read(applicationRuntimeProvider)) return;
     setState(() => _busy = true);
     var message = l10n.commonSaved;
     try {
