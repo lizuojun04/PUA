@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DshBackend } from '../bridge/dsh-go-bridge/lib/mobile/dsh-backend.js';
 import { DshEngine } from '../bridge/dsh-go-bridge/lib/mobile/dsh.js';
 import { createMobileHost } from '../bridge/dsh-go-bridge/lib/mobile/host.js';
 import { mobileCatalog } from '../bridge/dsh-go-bridge/lib/mobile/catalog.js';
@@ -36,7 +37,7 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
   const { engine, dir } = await setup(t);
   await writeFile(join(dir, 'session-settings.json'), JSON.stringify({ idleMinutes: 0, maxLive: 2 }));
   const token = randomUUID();
-  const host = await createMobileHost({ dir, engine, token });
+  const host = await createMobileHost({ dir, adapters: [new DshBackend(engine)], token });
   try {
     host.server.listen(0, '127.0.0.1');
     await once(host.server, 'listening');
@@ -52,8 +53,8 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
     assert.equal((await fetch(url + '/mcp/oauth/callback/other')).status, 401);
     assert.deepEqual(await post({ action: 'connectors', op: 'list' }), { installed: [] });
     assert.equal((await fetch(url + '/runtime', { headers: { ...headers, origin: 'https://example.org' } })).status, 401);
-    const initial = await post({ action: 'init', dsh: false });
-    assert.equal(initial.dsh, null);
+    const initial = await post({ action: 'init', agent: 'codex' });
+    assert.deepEqual(initial.extensions, {});
     const path = '/dsh-go/v1/agent-backends/channel';
     const ws = new WebSocket(url.replace('http:', 'ws:') + path, { headers });
     await once(ws, 'open');
@@ -65,19 +66,21 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
     };
     assert.deepEqual((await catalog()).map(row => row.name), ['peers']);
     const next = post({ action: 'wait', generation: 0 });
-    const first = await post({ action: 'start' });
+    const first = await post({ action: 'focus', agent: 'dsh' });
     assert.equal((await next).generation, first.generation);
     assert.ok((await catalog()).some(row => row.name === 'old'));
-    assert.equal((await post({ action: 'stop' })).dsh, null);
+    assert.deepEqual((await post({ action: 'focus', agent: 'codex' })).extensions, {});
     assert.ok((await catalog()).some(row => row.name === 'old'));
-    const second = await post({ action: 'start' });
-    assert.ok(first.dsh.token !== second.dsh.token);
+    const second = await post({ action: 'focus', agent: 'dsh' });
+    assert.ok(first.extensions.dsh.settings.token !== second.extensions.dsh.settings.token);
     const text = '会话记录'.repeat(120000);
-    const activity = await post({ action: 'activity' });
-    assert.deepEqual(activity, { count: 0, busy: false });
+    for (const action of ['start','stop','activity']) {
+      const response = await fetch(url + '/runtime', { method: 'POST', headers, body: JSON.stringify({ action }) });
+      assert.equal(response.status, 400);
+    }
     const stopped = post({ action: 'wait', generation: second.generation });
     await post({ action: 'focus', agent: 'codex' });
-    assert.equal((await stopped).dsh, null);
+    assert.deepEqual((await stopped).extensions, {});
     assert.ok((await catalog()).some(row => row.name === 'old'));
     const file = await post({ action: 'handoff', text });
     assert.equal((await stat(file.path)).mode & 0o777, 0o400);
@@ -88,7 +91,7 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
 
 test('MCP is opt-in for DSH, CLI and delegation, revocable across process lifetimes', async t => {
   const { engine, dir } = await setup(t);
-  const make = () => mobileCatalog({ dir, engine, web: {} });
+  const make = () => mobileCatalog({ dir, web: {} });
   const settings = { transport: 'stdio', command: 'node' };
   let access = await make();
   const controller = new AbortController();
@@ -108,7 +111,7 @@ test('MCP is opt-in for DSH, CLI and delegation, revocable across process lifeti
     assert.deepEqual((await access.lend('dsh', controller.signal)).servers,['local']);
     await save('peers', ['dsh']);
     assert.ok(!(await loan.permits('peers')));
-    assert.equal((await engine.driver.agents())[0].id, 'dsh');
+    assert.equal(await (await access.lend('dsh', controller.signal)).permits('peers'), true);
     await engine.stop();
     await access.shutdown();
     access = await make();
@@ -122,7 +125,7 @@ test('MCP is opt-in for DSH, CLI and delegation, revocable across process lifeti
 
 test('CLI instances keep a common workspace and distinct temp directories without inherited provider keys', async t => {
   const { dir, engine } = await setup(t);
-  const access = await mobileCatalog({ dir, engine, web: {} });
+  const access = await mobileCatalog({ dir, web: {} });
   const received = {};
   const backend = id => ({
     id, descriptor: { id, label: id },
@@ -132,7 +135,7 @@ test('CLI instances keep a common workspace and distinct temp directories withou
         history:async()=>[], subscribe:()=>()=>{}, async dispose(){} };
     },
   });
-  const hub = new AgentHub({ dataRoot:dir, mcpAccess:access, peers:[engine.driver],
+  const hub = new AgentHub({ dataRoot:dir, mcpAccess:access, peers:[], adapters:[new DshBackend(engine)],
     cliEnv: { resolve: async () => ({env:{ PATH:process.env.PATH, ANTHROPIC_API_KEY:'fixture', OPENAI_API_KEY:'fixture' }}) },
     load:async()=>({ claudeBackend:backend('claude'), codexBackend:backend('codex'), ACP_PRESETS:[] }) });
   try {
@@ -155,7 +158,7 @@ test('local migration rechecks the preview and grants only the original agent', 
   const previous = [process.env.CODEX_HOME, process.env.CLAUDE_CONFIG_DIR];
   process.env.CODEX_HOME = process.env.CLAUDE_CONFIG_DIR = dir;
   const anchor = join(process.env.DSH_PREFIX, 'package.json');
-  const access = await mobileCatalog({ dir, engine, web: {}, anchor });
+  const access = await mobileCatalog({ dir, web: {}, anchor });
   t.after(async () => {
     ['CODEX_HOME','CLAUDE_CONFIG_DIR'].forEach((key, i) => {
       if (previous[i] == null) delete process.env[key]; else process.env[key] = previous[i];
@@ -179,4 +182,36 @@ test('local migration rechecks the preview and grants only the original agent', 
   await importServers(options, next.found[0].id);
   assert.equal(await readFile(file,'utf8'), '');
   assert.equal(engine.endpoint, null);
+});
+
+test('another native harness owns its session and settings while DSH is dormant', async t => {
+  const { engine, dir } = await setup(t);
+  const released = [];
+  const adapter = {
+    id: 'sample', descriptor: { label: 'Sample' }, bundled: true,
+    async focus(active) { this.extension = active ? { settings: 'sample' } : undefined; },
+    async open({ cwd }) {
+      return {
+        ref: { backendId: this.id, sessionId: 'one' }, status: 'idle', capabilities: {}, cwd,
+        subscribe: () => () => {}, history: async () => [],
+        async dispose() { released.push('session'); },
+      };
+    },
+    async dispose() { released.push('adapter'); },
+  };
+  const hub = new AgentHub({ dataRoot: dir, adapters: [new DshBackend(engine), adapter], peers: [] });
+  try {
+    await hub.focus('sample');
+    assert.deepEqual(hub.extensions(), { sample: { settings: 'sample' } });
+    const key = await hub.start({ backendId: 'sample', target: { kind: 'create', cwd: dir } });
+    assert.equal(key, 'sample/one');
+    assert.equal(await hub.workspaceRoot(key), dir);
+    await hub.focus('codex');
+    assert.deepEqual(hub.extensions(), {});
+    assert.equal(engine.endpoint, null);
+    assert.deepEqual(released, []);
+  } finally {
+    await hub.dispose();
+  }
+  assert.deepEqual(released, ['session','adapter']);
 });

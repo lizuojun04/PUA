@@ -45,7 +45,7 @@ async function setup(t) {
   const port = server.address().port;
   await new Promise(resolve => server.close(resolve));
   const open = async () => {
-    const access = await mobileCatalog({ dir, anchor, engine: { catalog: () => null }, web: {} });
+    const access = await mobileCatalog({ dir, anchor, web: {} });
     access.manager = mcpManager(access);
     t.after(async () => { await access.shutdown(); await access.close(); });
     return access;

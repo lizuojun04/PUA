@@ -16,30 +16,29 @@ PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动�
 
 ```mermaid
 flowchart TD
-    UI["Flutter 界面与 Dart 客户端"] --> Sessions["会话适配层 · 发送、停止、轨迹、工作区"]
-    Sessions --> Host["本机应用服务 · Kotlin / PRoot / Node.js"]
-    Host --> Hub["AgentHub"]
-    Host --> DSH["DSH 原生会话服务"]
-    Hub -.->|协作驱动| DSH
+    UI["Flutter 界面与 Dart 客户端"] --> Host["本机应用服务 · Kotlin / PRoot / Node.js"]
+    Host --> Hub["AgentHub · 生命周期、会话与工作区"]
+    Hub --> DSH["DSH 原生适配器"]
     Hub --> Native["Codex / Claude 原生适配器"]
     Hub --> ACP["ACP 适配器 · AGY / Kimi Code / ZCode 等"]
     Host --> MCP["应用级 MCP 管理与授权"]
-    DSH -.-> MCP
-    Hub -.-> MCP
+    Hub --> MCP
     MCP --> Connectors["官方连接器与账号"]
     MCP --> Servers["本机工具包与远程 MCP 服务"]
 ```
 
-**DSH 在 AgentHub 中扮演什么角色？** 本机服务把 [DSH 的驱动](runtime/bridge/dsh-go-bridge/lib/mobile/dsh.js) 注册到 AgentHub 的协作层。获得授权后，DSH 和其他 Agent 可以相互委托。DSH 保留原生会话接口，按需启动，其他 Agent 的对话和文件访问无需经过它。
+**所有本机对话都由 AgentHub 管理。** [DSH 适配器](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) 按需启动引擎，把 SDK 事件转换到 Codex、Claude 和 ACP Agent 共用的会话通道。DSH 通过可选扩展提供模型渠道和插件设置。关闭 DSH 后，其他 Agent 和官方连接器可以独立运行。
 
-在已有对话的侧栏点击「工作区」即可浏览文件。DSH 按原生会话 ID 访问目录，其他 Agent 使用主机上的 Agent 会话标识定位工作区。两条路径共用文件浏览、搜索和预览界面。
+点击会话侧栏的「工作区」即可浏览文件。AgentHub 根据后端和会话 ID 定位目录，DSH 也走这条路径。不同引擎可以共享同一目录，各自保留对话历史。
+
+**接入新 harness。** 支持 ACP 的命令行工具可以直接注册为自定义 Agent。需要原生协议时，在 [harnesses.js](runtime/bridge/dsh-go-bridge/lib/mobile/harnesses.js) 注册适配器，提供标识、描述、检测和打开会话的方法，再按引擎能力接入历史和设置。AgentHub 提供会话通道和已授权的 MCP 工具。
 
 [会话适配层](app/lib/state/session_hub.dart) 统一处理普通消息发送、排队、停止和轨迹读取。点击回复下方的统计可查看该轮步骤，点击工作区图片链接可预览当前版本。待办条只显示本轮正在执行的清单，「进度」保留 Agent 最后上报的状态。扩展、后台任务和上下文信息取决于引擎实际提供的能力。
 
 | 模块 | 职责 |
 | --- | --- |
 | [Flutter 应用](app/lib) 和 [Dart 客户端](packages/dsh_client) | 管理会话、模型渠道与主代理选择。交接任务时，可将摘要或对话记录带到另一个 Agent 的新会话。 |
-| [本机应用服务](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | 在 Android 的 PRoot 环境中运行，管理 DSH 子进程、AgentHub 和连接器。其他 Agent 和官方连接器可以在 DSH 引擎未启动时运行。 |
+| [本机应用服务](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | 在 Android 的 PRoot 环境中启动 AgentHub 和 MCP 管理服务。 |
 | [AgentHub](runtime/bridge/dsh-go-bridge/lib/agents/hub.js) | 通过原生适配器或 Agent Client Protocol（ACP）接入不同引擎，管理各自的会话。跨 Agent 委托和手机操控分别授权。 |
 | [MCP 管理服务](runtime/bridge/dsh-go-bridge/lib/mobile/mcp-manager.js) | 统一处理界面和会话中的工具安装请求，按包名和版本复用安装文件，按 Agent 和账号检查调用权限。 |
 | [远程主机](runtime/agent-host) | 可选。电脑端单独运行 AgentHub，手机通过 [SSH 连接模块](app/lib/remote/ssh/agent_host_link.dart) 接入。 |

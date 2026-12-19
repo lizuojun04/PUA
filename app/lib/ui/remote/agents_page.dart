@@ -110,7 +110,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final installs = ref.watch(agentInstallsProvider);
     final hasNativeDsh = mobile != null || hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
     final acpDshInstalled = backends.any((b) => b.id == acpDshBackendId && b.installed);
-    final showNativeDsh = hasNativeDsh || !acpDshInstalled;
+    final showNativeDsh = mobile == null && (hasNativeDsh || !acpDshInstalled) && !backends.any((b) => b.id == 'dsh');
     final visibleBackends = [
       for (final b in backends)
         if (!showNativeDsh || b.id != acpDshBackendId) b,
@@ -137,7 +137,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
     Widget row(AgentBackendInfo backend) {
       final builtin = backend.id == 'dsh';
-      final id = builtin ? null : backend.id;
+      final id = builtin && showNativeDsh ? null : backend.id;
       final job = installs[backend.id];
       final progress = job?.line;
       final installing = progress != null;
@@ -263,13 +263,13 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             !showUpdatePill &&
             (backend.installed || backend.installVersion == null || showBroken),
         onTap: () async {
-          if (!builtin) {
+          if (backend.settingsPage != 'providers' && !(builtin && showNativeDsh)) {
             push(AgentSettingsPage.route(backend.id));
             return;
           }
           if (mobile != null && !connection.hasDsh) {
             try {
-              await mobile.request('start');
+              await mobile.request('focus', {'agent': backend.id});
             } catch (_) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.commonFailedTryAgain)));
@@ -302,7 +302,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         ListPageCard(
           children: [
             PrimaryAgentRow(
-              options: hasNativeDsh && !backends.any((backend) => backend.installed)
+              options: showNativeDsh && !backends.any((backend) => backend.installed)
                   ? [AgentEngineOption(backendId: null, iconId: 'dsh', label: l10n.agentBackendDsh)]
                   : resolveAgentEngineOptions(
                       known: knownAgentsFromBackends(backends),

@@ -8,6 +8,7 @@ import 'agent_backend_state.dart';
 import 'agent_known_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
+import 'mobile_runtime.dart';
 import 'sessions_state.dart';
 
 /// A new chat and returning to a previous chat are different choices.
@@ -37,6 +38,7 @@ void startPrimaryChat(WidgetRef ref) {
   final current = ref.read(activeAgentBackendProvider);
   final connection = ref.read(activeConnectionProvider).value;
   final target = switch (selected) {
+    'dsh' when connection?.isLocal == true && ref.read(mobileRuntimeProvider) != null => bundledAgentId,
     'dsh' when connection?.hasDsh == true || connection?.isLocal == true => null,
     final id?
         when connection?.client.canReachAgentBackends == true &&

@@ -67,6 +67,18 @@ List<AgentEngineOption> resolveAgentEngineOptions({
   required bool hasNativeDsh,
 }) {
   if (known.isEmpty) return const [];
+  if (known.any((agent) => agent.id == 'dsh')) {
+    return [
+      for (final agent in known)
+        if (agent.id != acpDshBackendId)
+          AgentEngineOption(
+            backendId: agent.id,
+            iconId: agent.id,
+            label: agent.label,
+            signInMissing: agent.signInMissing,
+          ),
+    ];
+  }
   KnownAgent? acpDsh;
   final others = <KnownAgent>[];
   for (final agent in known) {
@@ -79,21 +91,11 @@ List<AgentEngineOption> resolveAgentEngineOptions({
   if (others.isEmpty && (hasNativeDsh || acpDsh == null)) return const [];
   return [
     if (!hasNativeDsh && acpDsh != null)
-      AgentEngineOption(
-        backendId: acpDsh.id,
-        iconId: acpDsh.id,
-        label: dshLabel,
-        signInMissing: acpDsh.signInMissing,
-      )
+      AgentEngineOption(backendId: acpDsh.id, iconId: acpDsh.id, label: dshLabel, signInMissing: acpDsh.signInMissing)
     else
       AgentEngineOption(backendId: null, iconId: 'dsh', label: dshLabel),
     for (final agent in others)
-      AgentEngineOption(
-        backendId: agent.id,
-        iconId: agent.id,
-        label: agent.label,
-        signInMissing: agent.signInMissing,
-      ),
+      AgentEngineOption(backendId: agent.id, iconId: agent.id, label: agent.label, signInMissing: agent.signInMissing),
   ];
 }
 

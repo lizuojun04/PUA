@@ -37,6 +37,7 @@ import '../bots/bots_page.dart' show BotTag;
 import '../chat/agent/agent_mark.dart';
 import '../chat/agent/agent_mode_sheet.dart' show agentModeSubtitle;
 import '../chat/agent/agent_model_sheet.dart' show agentShortModel;
+import '../providers/providers_page.dart';
 import '../chat/model_sheet.dart' show effortLabel;
 import '../common/app_dialog.dart';
 import '../common/list_page_row.dart';
@@ -211,6 +212,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
       );
     }
 
+    if (backend.settingsPage == 'providers') return const ProvidersPage();
     final keys = agentTakesKeys(_id) ? ref.watch(agentApiKeysProvider(_id)).value : null;
     final signIn = agentSignInSummary(l10n, backend, keys: keys);
     final job = ref.watch(agentInstallsProvider)[_id];
@@ -374,7 +376,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                       title: l10n.agentSettingsChannels,
                       // What new chats run on now: the official sign-in or a channel.
                       subtitle: !target.many
-                          ? agentRouteLabel(l10n, backend.activeChannel)
+                          ? agentRouteLabel(l10n, backend)
                           : switch ([
                               for (final channel in channels!.channels)
                                 if (channel.uses.contains(_id)) channel.name,

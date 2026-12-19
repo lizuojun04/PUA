@@ -420,6 +420,7 @@ export function createAgentCommands(hub, {
     },
     async 'mcp-access'() {
       if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
+      await hub.refreshMcpSources?.();
       return hub.mcpAccess.list();
     },
     async 'mcp-access-set'(message) {

@@ -19,10 +19,9 @@ const call = async (loan, name, input) => {
 
 async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), 'mobile-mcp-'));
-  const engine = { catalog: () => null };
   const catalogs = [];
   const open = async () => {
-    const access = await mobileCatalog({ dir, engine, anchor, web: {} });
+    const access = await mobileCatalog({ dir, anchor, web: {} });
     access.manager = mcpManager(access);
     catalogs.push(access);
     return access;
@@ -31,7 +30,7 @@ async function setup(t) {
     for (const access of catalogs) { await access.shutdown(); await access.close(); }
     await rm(dir, { recursive: true, force: true });
   });
-  return { dir, engine, access: await open(), open };
+  return { dir, access: await open(), open };
 }
 
 test('session identity, private ownership, collision, sharing, and durable revoke', async t => {
@@ -60,8 +59,8 @@ test('session identity, private ownership, collision, sharing, and durable revok
   assert.equal(await (await (await open()).lend('codex', end())).permits('notes'), false);
 });
 
-test('stdio manager is available on every adapter, including DSH during re-registration', { skip: !anchor }, async t => {
-  const { dir, access, engine } = await setup(t);
+test('all adapters use session-scoped MCP loans, including native DSH', { skip: !anchor }, async t => {
+  const { dir, access } = await setup(t);
   const server = new PeerServer({}, dir);
   try {
     for (const id of ['codex','claude','acp:agy','acp:kimi','acp:zcode','acp:custom-example']) {
@@ -70,11 +69,9 @@ test('stdio manager is available on every adapter, including DSH during re-regis
       assert.ok(!loan.servers[0].trusted);
       loan.end();
     }
-    let specs;
-    engine.endpoint = true;
-    engine.register = async list => { specs = list; };
-    await access.onChange();
-    const client = await connectMcp(anchor, { ...specs[0], transport: 'stdio' });
+    const loan = await server.lend(access, 'dsh');
+    const names = async () => (await access.lend('dsh', end())).servers;
+    const client = await connectMcp(anchor, { ...loan.servers[0], transport: 'stdio' });
     try {
       assert.ok((await client.listTools()).tools.some(t => t.name === 'mcp_install'));
       const run = async (name, args) => {
@@ -82,9 +79,9 @@ test('stdio manager is available on every adapter, including DSH during re-regis
         assert.ok(!result.isError);
       };
       await run('mcp_install', install);
-      assert.deepEqual(specs.map(s => s.name), ['notes','dsh_go_mcp']);
+      assert.deepEqual(await names(), ['notes','dsh_go_mcp']);
       await run('mcp_uninstall', { name: 'notes' });
-      assert.deepEqual(specs.map(s => s.name), ['dsh_go_mcp']);
+      assert.deepEqual(await names(), ['dsh_go_mcp']);
     } finally { await client.close(); }
   } finally { await server.close(); }
 });

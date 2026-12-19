@@ -16,30 +16,29 @@ PUA is a mobile client for multiple AI agents, forked from [DSH-Go](https://gith
 
 ```mermaid
 flowchart TD
-    UI["Flutter UI and Dart client"] --> Sessions["Session adapters · Send, stop, timeline, workspace"]
-    Sessions --> Host["Mobile host · Kotlin / PRoot / Node.js"]
-    Host --> Hub["AgentHub"]
-    Host --> DSH["Native DSH session service"]
-    Hub -.->|Peer driver| DSH
-    Hub --> Native["Native Codex / Claude adapters"]
-    Hub --> ACP["ACP adapters · AGY / Kimi Code / ZCode and others"]
-    Host --> MCP["App-wide MCP management and access control"]
-    DSH -.-> MCP
-    Hub -.-> MCP
+    UI["Flutter UI and Dart client"] --> Host["Mobile host · Kotlin / PRoot / Node.js"]
+    Host --> Hub["AgentHub · lifecycle, sessions and workspaces"]
+    Hub --> DSH["Native DSH adapter"]
+    Hub --> Native["Native Codex and Claude adapters"]
+    Hub --> ACP["ACP adapter · AGY, Kimi Code, ZCode and others"]
+    Host --> MCP["App-wide MCP management and grants"]
+    Hub --> MCP
     MCP --> Connectors["Official connectors and accounts"]
     MCP --> Servers["Local packages and remote MCP servers"]
 ```
 
-**How does DSH participate in AgentHub?** The mobile host registers the [DSH driver](runtime/bridge/dsh-go-bridge/lib/mobile/dsh.js) with AgentHub for peer collaboration. With permission, DSH and other agents can delegate to each other. DSH keeps its native session API and starts on demand. Other agents can chat and browse files independently.
+**AgentHub owns every local chat.** The [DSH adapter](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) starts its engine on demand and translates SDK events into the same channel used by Codex, Claude and ACP agents. DSH exposes provider and plugin settings through an optional extension. Other agents and official connectors work with DSH stopped.
 
-Tap **Workspace** in the sidebar of an existing conversation to browse files. DSH resolves its root by native session ID. Other agents use the agent session key on their host. Both paths share the same browser, search and preview UI.
+Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves the directory by backend and session ID for every engine, including DSH. Engines can share a directory while keeping separate conversation histories.
+
+**Adding a harness.** Register an ACP command for an ACP-compatible CLI. For a native integration, register an adapter in [harnesses.js](runtime/bridge/dsh-go-bridge/lib/mobile/harnesses.js). Provide an ID, descriptor, detection and session opening. Implement history and settings according to the engine’s capabilities. AgentHub supplies the session channel and authorized MCP tools.
 
 [Session adapters](app/lib/state/session_hub.dart) share the interface for regular messages, queueing, stopping and reading turn traces. Tap the metrics below a reply to inspect that turn or a workspace image link to preview its latest version. The composer shows only the active turn’s plan. Progress keeps the latest status reported by the agent. Extensions, background tasks and context details depend on the capabilities of each engine.
 
 | Component | Responsibility |
 | --- | --- |
 | [Flutter app](app/lib) and [Dart client](packages/dsh_client) | Manage conversations, model providers and the default agent. A handoff can bring a summary or transcript into a new session with another agent. |
-| [Mobile host](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | Runs inside Android's PRoot environment and manages the DSH child process, AgentHub and connectors. Other agents and official connectors can run while the DSH engine is stopped. |
+| [Mobile host](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | Runs AgentHub and the MCP service inside Android’s PRoot environment. |
 | [AgentHub](runtime/bridge/dsh-go-bridge/lib/agents/hub.js) | Manages sessions through native adapters and the Agent Client Protocol (ACP). Delegation between agents and phone control have separate permissions. |
 | [MCP management](runtime/bridge/dsh-go-bridge/lib/mobile/mcp-manager.js) | Handles installation requests from the UI and chat, reuses installed files by package and version, and checks access by agent and account. |
 | [Remote host](runtime/agent-host) | Optionally runs AgentHub on a computer. The phone connects through the [SSH client](app/lib/remote/ssh/agent_host_link.dart). |

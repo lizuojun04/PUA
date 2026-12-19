@@ -22,7 +22,10 @@ import 'hosts_state.dart';
 String get _scanLang => appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
 
 /// Clock used for scan cooldown checks; overridable in tests.
-final agentScanClockProvider = Provider<DateTime Function()>((_) => () => clock.now());
+final agentScanClockProvider = Provider<DateTime Function()>(
+  (_) =>
+      () => clock.now(),
+);
 
 /// Container-scoped in-memory SWR snapshot cache keyed by `<hostKind>.<hostId>`.
 final _agentBackendsMemoryCacheProvider = Provider<Map<String, AgentBackendsSnapshot>>((_) => {});
@@ -270,11 +273,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
         if (!ref.mounted || gen != _generation) return;
       }
 
-      state = state.copyWith(
-        loading: state.snapshot == null,
-        rescanning: true,
-        clearError: state.snapshot == null,
-      );
+      state = state.copyWith(loading: state.snapshot == null, rescanning: true, clearError: state.snapshot == null);
 
       final phase1 = await _fetchPhase1(connection, force: force);
       if (!ref.mounted || gen != _generation) return;
@@ -411,12 +410,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     required int generation,
   }) async {
     try {
-      final response = await connection.client.agentBackends(
-        lang: _scanLang,
-        refresh: force,
-        only: [id],
-        wsl: false,
-      );
+      final response = await connection.client.agentBackends(lang: _scanLang, refresh: force, only: [id], wsl: false);
       if (!ref.mounted || generation != _generation) return;
       final current = state.snapshot;
       if (current == null) return;
@@ -424,8 +418,8 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       final item = rawItem == null
           ? null
           : (rawItem.wslMatches.isEmpty && current.wsl?.enabled == true
-              ? _withWslMatches(rawItem, _matchesForBackend(current.wsl, rawItem.id))
-              : rawItem);
+                ? _withWslMatches(rawItem, _matchesForBackend(current.wsl, rawItem.id))
+                : rawItem);
       var updated = item != null ? _replaceBackend(current, item) : _markProbeFailed(current, id, null);
       if (response.wsl case final wsl?) {
         updated = _applyWslSnapshot(updated, wsl);
@@ -434,12 +428,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
         updated = updated.copyWith(live: response.live);
       }
       final nextProbing = {...state.probingIds}..remove(id);
-      state = state.copyWith(
-        snapshot: updated,
-        probingIds: nextProbing,
-        fromCache: false,
-        clearError: true,
-      );
+      state = state.copyWith(snapshot: updated, probingIds: nextProbing, fromCache: false, clearError: true);
       ref.read(knownAgentsProvider.notifier).keep(updated.backends);
     } catch (error) {
       if (!ref.mounted || generation != _generation) return;
@@ -448,22 +437,14 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       final detail = error is DshException ? error.message : '$error';
       final updated = _markProbeFailed(current, id, detail);
       final nextProbing = {...state.probingIds}..remove(id);
-      state = state.copyWith(
-        snapshot: updated,
-        probingIds: nextProbing,
-        fromCache: false,
-      );
+      state = state.copyWith(snapshot: updated, probingIds: nextProbing, fromCache: false);
     }
   }
 
   /// Dedicated Phase 2 WSL scan (`only: [], wsl: true`) so running distros are
   /// refreshed even when no native CLI needs probing and without blocking
   /// per-backend CLI probes. Rebuilds `wslMatches` across ALL backends.
-  Future<void> _probeWsl(
-    HostConnection connection, {
-    required bool force,
-    required int generation,
-  }) async {
+  Future<void> _probeWsl(HostConnection connection, {required bool force, required int generation}) async {
     try {
       final response = await connection.client.agentBackends(
         lang: _scanLang,
@@ -511,29 +492,30 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       for (final distro in wsl.distros) {
         for (final cli in distro.clis) {
           if (cli.backendId.isEmpty) continue;
-          byBackend.putIfAbsent(cli.backendId, () => []).add(
-            AgentWslMatch(
-              distro: distro.name,
-              executablePath: cli.executablePath,
-              version: cli.version,
-              source: cli.source,
-              state: distro.state,
-            ),
-          );
+          byBackend
+              .putIfAbsent(cli.backendId, () => [])
+              .add(
+                AgentWslMatch(
+                  distro: distro.name,
+                  executablePath: cli.executablePath,
+                  version: cli.version,
+                  source: cli.source,
+                  state: distro.state,
+                ),
+              );
         }
       }
     }
     return snapshot.copyWith(
       wsl: wsl,
-      backends: [
-        for (final backend in snapshot.backends) _withWslMatches(backend, byBackend[backend.id] ?? const []),
-      ],
+      backends: [for (final backend in snapshot.backends) _withWslMatches(backend, byBackend[backend.id] ?? const [])],
     );
   }
 
   static AgentBackendInfo _withWslMatches(AgentBackendInfo backend, List<AgentWslMatch> matches) => AgentBackendInfo(
     id: backend.id,
     label: backend.label,
+    settingsPage: backend.settingsPage,
     acp: backend.acp,
     installed: backend.installed,
     auth: backend.auth,
@@ -595,6 +577,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     final broken = AgentBackendInfo(
       id: existing.id,
       label: existing.label,
+      settingsPage: existing.settingsPage,
       acp: existing.acp,
       installed: existing.installed,
       auth: existing.auth,
@@ -631,6 +614,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
             AgentBackendInfo(
               id: b.id,
               label: b.label,
+              settingsPage: b.settingsPage,
               acp: b.acp,
               installed: b.installed,
               auth: b.auth,

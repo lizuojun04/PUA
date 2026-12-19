@@ -40,7 +40,7 @@ String _toolName(L10n l10n, AgentMcpAccess row) => row.source == 'official'
 Future<void> editAccess(BuildContext context, WidgetRef ref, AgentMcpAccess row) async {
   final labels = {
     for (final a in ref.read(knownAgentsProvider))
-      if (a.id != acpDshBackendId) a.id: a.label,
+      if (a.id != acpDshBackendId && a.id != 'dsh') a.id: a.label,
   };
   final saved = await showAppSheet<bool>(
     context,
@@ -71,7 +71,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
     final access = ref.watch(agentMcpAccessProvider);
     final labels = {
       for (final a in ref.watch(knownAgentsProvider))
-        if (a.id != acpDshBackendId) a.id: a.label,
+        if (a.id != acpDshBackendId && a.id != 'dsh') a.id: a.label,
     };
     if (access.hasError) {
       return Padding(

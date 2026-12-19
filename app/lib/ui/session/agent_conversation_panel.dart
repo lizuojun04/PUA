@@ -753,7 +753,7 @@ class _Basics extends ConsumerWidget {
                 key: const ValueKey('agent-overview-channel'),
                 icon: AppIcons.apiKey,
                 title: l10n.channelCurrent,
-                value: agentRouteLabel(l10n, backendInfo!.activeChannel),
+                value: agentRouteLabel(l10n, backendInfo),
                 onTap: () => unawaited(showAgentChannelSheet(context, ref, view.backendId)),
               ),
             if (modelName != null)

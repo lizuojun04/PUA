@@ -2,7 +2,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { packageOf, preparePackage, launchSettings, removePackage } from './mcp-packages.js';
-import { PeerServer } from '../agents/peer-server.js';
 import { LocalMcpServices, localEndpoint, profile } from './local-mcp.js';
 import { McpAccess, connectMcp, supported, mcpFailure } from '../agents/mcp-access.js';
 
@@ -22,7 +21,7 @@ function entry(name, settings, source = 'mobile') {
     revision: createHash('sha256').update(JSON.stringify([source, settings])).digest('hex') };
 }
 
-export async function mobileCatalog({ dir, engine, phone, anchor, web, connectors }) {
+export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const services = new LocalMcpServices();
   const cache = join(dir, 'dsh-mcp.json'), file = join(dir, 'mobile-mcp.json');
@@ -33,12 +32,14 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
     tail = result.catch(() => {});
     return result;
   };
-  async function entries() {
-    const rows = await engine.catalog();
+  async function refreshSources(catalogs) {
+    const rows = catalogs.some(Boolean) ? catalogs.filter(Boolean).flat() : null;
     if (rows && JSON.stringify(rows) !== JSON.stringify(mirror)) {
       await store(cache, rows);
       mirror = rows;
     }
+  }
+  async function entries() {
     const all = new Map(mirror.map(row => [row.name, row]));
     for (const row of own) {
       const pkg = packageOf(row.settings);
@@ -67,6 +68,8 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
       close: () => lifetime.abort(),
     };
   });
+  // A sleeping or busy harness cannot block tool calls from another one.
+  access.refreshSources = catalogs => serialize(() => refreshSources(catalogs));
   access.restrictPeers = true;
   access.prepare = row => {
     if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
@@ -86,43 +89,8 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
     }
   }
   access.restore = restore;
-  const relay = new PeerServer(null, dir, 'dsh-relay');
-  let loan, managerLoan, sync = Promise.resolve();
-  access.detach = () => { loan?.end(); managerLoan?.end(); loan = managerLoan = null; };
-  access.shutdown = () => { access.detach(); return Promise.all([relay.close(), services.close()]); };
-  access.onChange = (restoreServices = true) => {
-    const changed = sync.then(async () => {
-      if (restoreServices) await restore();
-      loan?.end();
-      if (!engine.endpoint) return;
-      // Refreshing DSH tool registrations must not kill the management call
-      // that initiated the change. Its relay lives as long as the engine.
-      if (access.manager && !managerLoan) {
-        managerLoan = await relay.lend({
-          restrictPeers: true,
-          lend: async (id, signal) => {
-            const mcp = await access.lend(id, signal);
-            return { servers: ['dsh_go_mcp'], permits: () => false, request: (name, ...args) => {
-              if (name !== 'dsh_go_mcp') throw new Error('mcp-denied');
-              return mcp.request(name, ...args);
-            } };
-          },
-        }, 'dsh');
-      }
-      loan = await relay.lend(access, 'dsh');
-      const servers = loan.servers.map(server => {
-        if (server.name === 'dsh_go_mcp') return managerLoan.servers[0];
-        if (server.name === 'phone') return { name: 'phone', ...phone };
-        const settings = own.find(row => row.name === server.name)?.settings;
-        if (!settings) return server;
-        const { toolLoading, toolCallTimeoutMs, startupTimeoutMs, closeTimeoutMs, reconnect } = settings;
-        return { ...server, toolLoading, toolCallTimeoutMs, startupTimeoutMs, closeTimeoutMs, reconnect };
-      });
-      await engine.register(servers, Boolean(loan.server));
-    });
-    sync = changed.catch(() => {});
-    return changed;
-  };
+  access.shutdown = () => services.close();
+  access.onChange = restore;
   if (connectors) connectors.changed = name => {
     void access.release(name).then(access.onChange).catch(() => console.error('[agents] connector refresh failed'));
   };
@@ -165,7 +133,6 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
       return { enabled: true, status: mcpFailure(error) };
     } finally {
       await client?.close().catch(() => {});
-      await access.onChange(false);
     }
   };
   let edits = Promise.resolve();
@@ -221,7 +188,7 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
     });
     edits = edit.catch(() => {});
     return edit.then(async row => {
-      if (!actor || actor === 'dsh') await access.onChange();
+      await access.onChange();
       return row;
     });
   };

@@ -167,9 +167,7 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
             '${l10n.agentHandoffLead(widget.sessionId == null ? ref.read(agentChatProvider).backendId : "DSH")}\n${file["path"]}\n${l10n.agentHandoffAsk}';
       }
       if (!mounted) return;
-      if (target == 'dsh') {
-        if (connection?.hasDsh == false) await service!.request('start');
-        if (!mounted) return;
+      if (target == 'dsh' && service == null) {
         ref.read(composerInsertProvider.notifier).request(ComposerInsert(token: text, sessionId: null));
         await ref.read(agentBackendChoiceProvider.notifier).select(null);
       } else {
@@ -193,7 +191,7 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
     final current = widget.sessionId == null ? ref.watch(agentChatProvider.select((v) => v.backendId)) : 'dsh';
     final connection = ref.watch(activeConnectionProvider).value;
     final native =
-        connection?.hasDsh == true || (connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null);
+        connection?.hasDsh == true && !(connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null);
     final backends = ref.watch(agentBackendsProvider).value?.backends ?? const <AgentBackendInfo>[];
     final source = backends.where((b) => b.id == current).firstOrNull?.label ?? current;
     final targets = [

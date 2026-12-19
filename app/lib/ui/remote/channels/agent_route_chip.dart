@@ -28,10 +28,11 @@ class AgentRouteChip extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final colors = DshColors.of(context);
-    final active = ref.watch(
-      agentBackendsProvider.select((s) => s.value?.backends.where((b) => b.id == backendId).firstOrNull?.activeChannel),
+    final backend = ref.watch(
+      agentBackendsProvider.select((s) => s.value?.backends.where((b) => b.id == backendId).firstOrNull),
     );
-    final label = agentRouteLabel(l10n, active);
+    final active = backend?.activeChannel;
+    final label = agentRouteLabel(l10n, backend);
     final ink = active == null ? colors.textTertiary : scheme.onSurfaceVariant;
     void open() => unawaited(showAgentChannelSheet(context, ref, backendId));
     return Semantics(

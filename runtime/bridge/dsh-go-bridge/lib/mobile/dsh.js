@@ -16,7 +16,7 @@ async function freePort() {
 export class DshEngine {
   #child; #start; #args; #pending = new Map();
   endpoint = null;
-  generation = 0;
+  onEvents = () => {};
   onChange = () => {};
   constructor(args) { this.#args = args; }
 
@@ -41,8 +41,7 @@ export class DshEngine {
         this.#child = undefined;
         this.endpoint = null;
         for (const done of this.#pending.values()) done({ error: true });
-        this.#detach();
-        this.onChange(++this.generation);
+        this.onChange();
         reject(new Error('dsh-exit'));
       };
       child.once('error', ended);
@@ -50,7 +49,7 @@ export class DshEngine {
       child.on('message', msg => {
         if (child !== this.#child) return;
         if (msg?.op === 'response') this.#pending.get(msg.id)?.(msg);
-        else this.#event(msg);
+        else if (msg?.op === 'events') this.onEvents(msg.sessionId, msg.events);
       });
       for (const input of [child.stdout, child.stderr]) {
         createInterface({ input }).on('line', line => {
@@ -59,7 +58,7 @@ export class DshEngine {
             if (Number(token[1]) !== port || this.#child !== child || this.endpoint) return;
             clearTimeout(timer);
             this.endpoint = { baseUrl: 'http://127.0.0.1:' + port, token: token[2] };
-            this.onChange(++this.generation);
+            this.onChange();
             resolve(this.endpoint);
           } else if (!line.includes('token=')) console.error(line);
         });
@@ -67,73 +66,19 @@ export class DshEngine {
     });
   }
 
-  #sessions = [];
-  #calls = new Map();
-  #delegation = false;
-  getPeers;
-  #detach() {
-    for (const abort of this.#calls.values()) abort.abort();
-    this.#calls.clear();
-    for (const row of this.#sessions) this.getPeers().gone(row.key);
-    this.#sessions = [];
-    this.#delegation = false;
-  }
+  catalog() { return this.endpoint ? this.request({ op: 'catalog' }) : null; }
 
-  #event(msg) {
-    if (!this.#delegation) return;
-    if (msg.op === 'cancel') return this.#calls.get(msg.id)?.abort();
-    if (msg.op !== 'event' && msg.op !== 'call') return;
-    this.#sessions = msg.sessions;
-    const peers = this.getPeers();
-    if (msg.op === 'event') {
-      if (['alive','started','took','said','doing','planned','ended','rested','gone','asking'].includes(msg.name)) {
-        peers[msg.name](...msg.args);
-      }
-      return;
-    }
-    if (!msg.key?.startsWith('dsh/')) return;
-    const abort = new AbortController(), child = this.#child;
-    this.#calls.set(msg.id, abort);
-    const reply = payload => {
-      this.#calls.delete(msg.id);
-      if (child.connected) child.send({ op: 'reply', id: msg.id, ...payload });
-    };
-    peers.call(msg.key, msg.tool, msg.args, abort.signal).then(result => reply({ result }),
-      () => reply({ error: 'peer-call-failed' }));
-  }
-
-  driver = {
-    owns: key => key.startsWith('dsh/'),
-    agents: async () => this.#delegation ? [{ id: 'dsh', label: 'DSH' }] : [],
-    sessions: () => this.#sessions,
-    describe: key => this.#sessions.find(row => row.key === key),
-    idle: key => !this.driver.describe(key)?.busy,
-    ...Object.fromEntries(['open','deliver','stop','answer','read','setMode'].map(name =>
-      [name, (...args) => this.#request({ op: 'driver', name, args })])),
-  };
-
-  async register(servers, peers) {
-    if (!this.endpoint) return;
-    if (!peers && this.#delegation) this.#detach();
-    this.#sessions = await this.#request({ op: 'register', servers, peers });
-    this.#delegation = peers;
-  }
-
-  activity() { return this.#request({ op: 'activity' }); }
-
-  catalog() { return this.endpoint ? this.#request({ op: 'catalog' }) : null; }
-
-  #request(message) {
+  request(message) {
     if (!this.#child?.connected) return Promise.reject(new Error('dsh-disconnected'));
     return new Promise((resolve, reject) => {
       const id = randomUUID();
       const done = ({ result, error }) => {
         clearTimeout(timer);
         this.#pending.delete(id);
-        if (error) reject(new Error('dsh-' + message.op));
+        if (error) reject(new Error(typeof error === 'string' ? error : 'dsh-' + message.op));
         else resolve(result);
       };
-      const timeout = { driver: 65000, catalog: 15000 }[message.op] ?? 5000;
+      const timeout = { open: 120000, prompt: 65000, close: 30000 }[message.op] ?? 15000;
       const timer = setTimeout(() => done({ error: true }), timeout);
       this.#pending.set(id, done);
       this.#child.send({ ...message, id }, error => { if (error) done({ error }); });
@@ -141,6 +86,7 @@ export class DshEngine {
   }
 
   async stop() {
+    if (this.#start && !this.#child) await this.#start.catch(() => {});
     const child = this.#child;
     if (!child) return;
     const exited = once(child, 'exit');

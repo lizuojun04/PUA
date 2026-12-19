@@ -22,6 +22,8 @@ import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
 import '../../state/hive_state.dart' show hiveAcrossBridgeProvider;
 import '../../state/quick_panel_state.dart';
 import '../../state/agent_backend_state.dart';
+import '../../state/mobile_runtime.dart';
+import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../bots/bot_alerts.dart';
 import '../common/fluid_bits.dart' show FluidFadeIn;
@@ -336,6 +338,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final engine = ref.watch(activeAgentBackendProvider);
     final external = engine != null;
     ref.listen(currentSessionProvider, (previous, next) {
+      if (ref.read(activeHostProvider).isLocal && ref.read(mobileRuntimeProvider) != null) return;
       if (next != null && next != previous && ref.read(activeAgentBackendProvider) != null) {
         unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));
       }

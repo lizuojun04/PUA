@@ -26,26 +26,28 @@ export 'agent_backends_scan_state.dart'
 
 String get _lang => appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
 
-/// The agent engine the chat uses on the active Host: null is DSH itself,
-/// else an external backend id (`claude`, `codex`, `acp:agy`…). Kept per Host.
+/// Every Hub chat has a backend id. Null selects a legacy standalone web host.
 class AgentBackendChoiceController extends Notifier<String?> {
   static String keyFor(HostRef host) => 'agent_backend.${host.kind.name}.${host.id}';
   String _key = '';
   int _seq = 0;
+  String? _defaultId;
 
   @override
   String? build() {
     final key = keyFor(ref.watch(activeHostProvider));
     _key = key;
+    final hub = key == keyFor(HostRef.local) && ref.watch(mobileRuntimeProvider.select((s) => s != null));
+    _defaultId = hub ? bundledAgentId : null;
     unawaited(_load(key, ++_seq));
-    return null;
+    return _defaultId;
   }
 
   Future<void> _load(String key, int seq) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final primary = key == keyFor(HostRef.local) ? prefs.getString('primary_agent.local.local') : null;
-      final stored = primary == 'dsh' ? null : primary ?? prefs.getString(key);
+      final stored = primary == 'dsh' ? _defaultId : primary ?? prefs.getString(key);
       if (ref.mounted && _key == key && _seq == seq && stored != null && stored.isNotEmpty) state = stored;
     } catch (_) {}
   }
@@ -53,8 +55,9 @@ class AgentBackendChoiceController extends Notifier<String?> {
   Future<void> select(String? backendId) async {
     ++_seq;
     final key = _key;
+    backendId ??= _defaultId;
     state = backendId;
-    if (key == keyFor(HostRef.local)) {
+    if (backendId != null && key == keyFor(HostRef.local)) {
       final service = ref.read(mobileRuntimeProvider);
       if (service != null) unawaited(service.focus(backendId));
     }
@@ -101,7 +104,7 @@ final agentBackendsProvider = FutureProvider.autoDispose<AgentBackendsSnapshot?>
 // The DSH mux may restart while a CLI turn is streaming. Its lifetime
 // cannot own the agent channel or the in-flight prompt.
 final _chatConnectionProvider = Provider<HostConnection?>((ref) {
-  if (ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal)) == true) {
+  if (ref.watch(activeHostProvider.select((host) => host.isLocal))) {
     final service = ref.watch(mobileRuntimeProvider);
     if (service != null) {
       final client = DshClient(service.agents.connect());

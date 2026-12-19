@@ -52,6 +52,7 @@ class AgentBackendInfo {
     required this.label,
     required this.acp,
     required this.installed,
+    this.settingsPage,
     this.auth,
     this.version,
     this.hint,
@@ -83,6 +84,7 @@ class AgentBackendInfo {
       label: asString(map['label']) ?? id,
       acp: map['kind'] == 'acp',
       installed: asBool(map['installed']) ?? false,
+      settingsPage: asString(map['settingsPage']),
       auth: asString(map['auth']),
       version: asString(map['version']),
       hint: asString(map['hint']),
@@ -115,6 +117,7 @@ class AgentBackendInfo {
   /// Reached through the generic ACP client rather than a native adapter.
   final bool acp;
   final bool installed;
+  final String? settingsPage;
 
   /// `ok` / `missing` / `unknown`, when detection could tell.
   final String? auth;
@@ -200,6 +203,7 @@ class AgentBackendInfo {
     'label': label,
     'kind': acp ? 'acp' : 'native',
     'installed': installed,
+    'settingsPage': ?settingsPage,
     'auth': ?auth,
     'version': ?version,
     'hint': ?hint,

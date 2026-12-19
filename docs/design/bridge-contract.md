@@ -627,20 +627,19 @@ id 由主机分配为 `acp:custom-<uuid>`，重启后不变，不能用此接口
 
 ## Android 本机服务
 
-普通启动时，Android 在原运行时的回环端口运行 AgentHub 和 MCP 管理服务。救援模式和没有 `lib/mobile/host.js` 的旧镜像沿用原启动方式。原生启动握手只向应用返回带 `ag1_` 前缀的本机凭据。应用通过 owner 通道访问 `/dsh-go/v1/agent-backends` 和 WebSocket，不把本机凭据作为 DSH Web 登录凭据。DSH 在独立端口上运行，使用自己的凭据。
+普通启动时，Android 在原运行时的回环端口运行 AgentHub 和 MCP 管理服务。救援模式和没有 `lib/mobile/host.js` 的旧镜像沿用原启动方式。原生启动握手只向应用返回带 `ag1_` 前缀的本机凭据。应用通过 owner 通道访问 `/dsh-go/v1/agent-backends` 和 WebSocket，不把本机凭据作为 DSH Web 登录凭据。AgentHub 统一持有 DSH、Codex、Claude 和 ACP 适配器。本机 DSH 会话使用 `dsh/<sessionId>`，创建、恢复、发送、停止、工作区和关闭均走 AgentChannel。后端描述可用 `settingsPage: "providers"` 声明渠道设置入口。DSH 适配器按需启动 SDK 子进程，其可选设置服务使用独立端口和凭据。
 
 `POST /runtime` 使用 owner Bearer 认证，拒绝网页 Origin。请求体为 JSON，`action` 可取以下值。
 
 | 动作 | 参数及结果 |
 | --- | --- |
-| `init` | 启动决策 `dsh` 只在首次初始化生效。可单独更新内存中的 DeepSeek 搜索密钥 `searchKey`。 |
-| `focus`、`activity` | 切换当前 Agent，按需启动对应服务，读取原生会话的数量与忙碌状态。切换后按同一空闲回收设置处理 DSH，运行中的会话继续执行。 |
-| `start`、`stop` | 仅控制 DSH，返回 `{generation,dsh}`。停机时 `dsh` 为空，运行时包含登录地址和临时凭据。 |
-| `wait` | 传入 `generation`，变化时返回新状态，断开即结束等待。 |
+| `init` | 仅首次指定 `agent` 时选择初始后端。可独立更新内存中的搜索密钥 `searchKey`。 |
+| `focus` | 传入 `agent`，由 AgentHub 通知适配器切换。已有会话继续执行，按统一策略回收。 |
+| `wait` | 传入 `generation`，变化时返回 `{generation,extensions}`，断开即结束等待。可选的 `extensions.dsh.settings` 提供模型渠道与插件设置地址和临时凭据。 |
 | `mcp` | 通过 `name`、`settings` 添加独立服务器。删除时传入原 `revision` 并省略设置。名称冲突或旧版本写入会失败。 |
 | `handoff` | 将 `text` 写为本机私有、只读的会话副本，返回文件路径。用户确认发送前只填入草稿。 |
 
-本机服务通过父子进程 IPC 同步 DSH 的可共享服务器定义，保存在 `dsh-go/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。手机操控沿用 Android 原生确认流程，关闭授权时注销对应客户端。DSH 通过 MCP Manager 接收带会话凭据的代理命令。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
+读取 `mcp-access` 时通过适配器同步 DSH 的可共享服务器定义，保存在 `dsh-go/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。AgentHub 向各适配器提供带会话凭据的 MCP 代理命令。DSH 在会话内挂载客户端，关闭会话时销毁。手机操控沿用 Android 原生确认流程。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
 
 `dsh_go_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。会话可通过 `mcp_tools` 和 `mcp_call` 使用已挂载或本会话刚安装的服务，每次请求复核授权和定义版本。新增授权在新会话中生效，手机操控与跨 Agent 委托仍由专用工具处理。
 

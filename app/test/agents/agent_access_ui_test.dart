@@ -1,3 +1,5 @@
+import 'package:dsh_app/remote/computer/computer_road.dart';
+import 'package:dsh_app/state/mobile_runtime.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_app/state/agent_known_state.dart';
@@ -20,6 +22,14 @@ class _Known extends KnownAgents {
   List<KnownAgent> build() => _agents;
 }
 
+class _Runtime extends MobileRuntime {
+  _Runtime() : super(AgentsAddress(uri: Uri.parse('http://127.0.0.1:1'), token: 'fixture'));
+  final choices = <String>[];
+
+  @override
+  Future<void> focus(String id) async => choices.add(id);
+}
+
 class _Chat extends AgentChatController {
   final List<String> created = [];
   @override
@@ -30,6 +40,19 @@ class _Chat extends AgentChatController {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('a registered native backend takes precedence over its ACP fallback', () {
+    final choices = resolveAgentEngineOptions(
+      known: const [
+        KnownAgent(id: 'dsh', label: 'DSH'),
+        KnownAgent(id: 'acp:dsh', label: 'DSH CLI'),
+        ..._agents,
+      ],
+      dshLabel: 'DSH',
+      hasNativeDsh: false,
+    );
+    expect(choices.map((option) => option.backendId), ['dsh', 'codex', 'acp:agy']);
+  });
 
   testWidgets('new chat selects the primary engine before resetting the conversation', (tester) async {
     final client = DshClient.withCarrier(FakePluginCarrier());
@@ -59,6 +82,47 @@ void main() {
     await pumpFrames(tester);
     expect(chat.created, ['codex']);
     expect(container.read(activeAgentBackendProvider), 'codex');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Android selects DSH through the same agent controller as Codex', (tester) async {
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    final runtime = _Runtime();
+    addTearDown(runtime.close);
+    final chat = _Chat();
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: Consumer(
+            builder: (_, ref, _) {
+              ref.watch(primaryAgentProvider);
+              return TextButton(onPressed: () => startPrimaryChat(ref), child: const Text('Start'));
+            },
+          ),
+        ),
+        overrides: [
+          ...pluginOverrides(fakeHost(client)),
+          mobileRuntimeProvider.overrideWithValue(runtime),
+          knownAgentsProvider.overrideWith(_Known.new),
+          agentChatProvider.overrideWith(() => chat),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    final container = ProviderScope.containerOf(tester.element(find.text('Start')));
+    expect(container.read(activeAgentBackendProvider), 'dsh');
+    await container.read(primaryAgentProvider.notifier).select('codex');
+    await tester.tap(find.text('Start'));
+    await pumpFrames(tester);
+    expect(chat.created, ['codex']);
+    expect(container.read(activeAgentBackendProvider), 'codex');
+    await container.read(primaryAgentProvider.notifier).select('dsh');
+    await tester.tap(find.text('Start'));
+    await pumpFrames(tester);
+    expect(chat.created, ['codex', 'dsh']);
+    expect(runtime.choices, ['codex', 'dsh']);
+    expect(container.read(activeAgentBackendProvider), 'dsh');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

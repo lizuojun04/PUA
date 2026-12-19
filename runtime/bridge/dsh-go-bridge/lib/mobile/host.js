@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AgentHub } from '../agents/hub.js';
 import { createAgentRoutes, AGENTS_CHANNEL_PATH } from '../agents/routes.js';
-import { DshEngine } from './dsh.js';
+import { mobileHarnesses } from './harnesses.js';
 import { mobileConnectors } from './connectors.js';
 import { importServers } from './import-servers.js';
 import { mobileCatalog } from './catalog.js';
@@ -36,48 +36,31 @@ const web = {
   },
 };
 
-export async function createMobileHost({ dir, engine, phone, token, anchor = join(opt, 'dsh/package.json') }) {
+export async function createMobileHost({ dir, adapters = [], phone, token, anchor = join(opt, 'dsh/package.json') }) {
   const origin = () => 'http://127.0.0.1:' + server.address().port;
   const connectors = await mobileConnectors({ dir, anchor, origin });
-  const access = await mobileCatalog({ dir, engine, phone, web, anchor, connectors });
+  const access = await mobileCatalog({ dir, phone, web, anchor, connectors });
   access.manager = mcpManager(access, connectors);
   void access.restore().catch(() => console.error('[agents] local MCP restore failed'));
   const workspaces = new Set([process.cwd()]);
   access.observeWorkspace = cwd => workspaces.add(cwd);
-  let hub;
+  let generation = 0;
   const send = (res, status, body) => res.writeHead(status, {
     'content-type': 'application/json', 'cache-control': 'no-store',
   }).end(JSON.stringify(body));
-  const getHub = () => hub ??= new AgentHub({ dataRoot: dir, peers: [engine.driver], mcpAccess: access });
-  engine.getPeers = () => getHub().peers;
+  const hub = new AgentHub({ dataRoot: dir, adapters, peers: [], mcpAccess: access, onExtensionChange });
+  const getHub = () => hub;
   const routes = createAgentRoutes({ send, getHub });
   const owner = req => !req.headers.origin && (req.headers.authorization === 'Bearer ' + token ||
     req.headers.cookie?.split(/; */).includes('dsh-go-agents-auth=' + token));
   const waiting = new Set();
-  const status = res => send(res, 200, { dsh: engine.endpoint, generation: engine.generation });
-  engine.onChange = () => {
-    if (!engine.endpoint) access.detach();
-    else void access.onChange().catch(() => {
-      if (engine.endpoint) console.error('[agents] failed to register shared tools');
-    });
-    for (const res of waiting) status(res); waiting.clear(); };
-  let initialized = false, idle;
-  async function focus(id) {
-    clearTimeout(idle);
-    if (id === 'dsh') return engine.start();
-    if (!engine.endpoint) return;
-    const { idleMinutes } = await getHub().settings();
-    const check = async () => {
-      if (!engine.endpoint) return;
-      try {
-        if (!(await engine.activity()).busy) return await engine.stop();
-      } catch { if (!engine.endpoint) return; }
-      idle = setTimeout(check, 30000);
-      idle.unref();
-    };
-    idle = setTimeout(check, idleMinutes * 60000);
-    idle.unref();
+  const status = res => send(res, 200, { extensions: hub.extensions(), generation });
+  function onExtensionChange() {
+    generation++;
+    for (const res of waiting) status(res);
+    waiting.clear();
   }
+  let initialized = false;
   const server = createServer(async (req, res) => {
     try {
       if (req.method === 'GET' && /^\/mcp\/oauth\/callback\/[a-f0-9]{64}(?:\?|$)/.test(req.url) &&
@@ -102,15 +85,13 @@ export async function createMobileHost({ dir, engine, phone, token, anchor = joi
           }
           case 'init':
             if (typeof request.searchKey === 'string') web.key = request.searchKey;
-            if (!initialized && typeof request.dsh === 'boolean') {
+            if (!initialized && typeof request.agent === 'string') {
               initialized = true;
-              if (request.dsh) await engine.start();
+              // A failed optional settings surface must leave the agent channel reachable.
+              await hub.focus(request.agent).catch(() => console.error('[agents] settings unavailable'));
             }
             break;
-          case 'focus': await focus(request.agent); break;
-          case 'activity': return send(res, 200, engine.endpoint ? await engine.activity() : {});
-          case 'start': await focus('dsh'); break;
-          case 'stop': await engine.stop(); break;
+          case 'focus': await hub.focus(request.agent); break;
           case 'connectors':
             try { return send(res, 200, await connectors.manage(request)); }
             catch { return send(res, 500, { error: 'connector-operation-failed' }); }
@@ -127,7 +108,7 @@ export async function createMobileHost({ dir, engine, phone, token, anchor = joi
           case 'mcp-settings': return send(res, 200, await access.settings(request));
           case 'mcp': await access.edit(request); break;
           case 'wait':
-            if (request.generation === engine.generation) {
+            if (request.generation === generation) {
               waiting.add(res);
               res.once('close', () => waiting.delete(res));
               return;
@@ -152,12 +133,11 @@ export async function createMobileHost({ dir, engine, phone, token, anchor = joi
   return {
     server,
     async close() {
-      clearTimeout(idle);
       routes.dispose();
       server.close();
       server.closeAllConnections();
-      await engine.stop();
-      await Promise.all([access.shutdown(), hub?.dispose() ?? access.close()]);
+      await hub.dispose();
+      await access.shutdown();
       await connectors.close();
     },
   };
@@ -169,15 +149,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const token = 'ag1_' + randomBytes(32).toString('base64url');
   const dir = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'agents');
   const overlay = args.indexOf('/opt/dsh-app/phone/phone.patch.yml');
-  if (overlay >= 0) args[overlay] = '/opt/dsh-app/phone/agent-presets.patch.yml';
-  const engine = new DshEngine(['--import=' + join(opt, 'dsh-go/local-web.mjs'),
-    join(opt, 'dsh/node_modules/@deepseek-ai/dsh/lib/bin.js'), ...args]);
+  const adapters = mobileHarnesses(opt, args);
   const phone = overlay >= 0 ? {
     transport: 'stdio', command: process.execPath, args: ['/opt/dsh-app/phone/relay.cjs', '/var/lib/dsh-app/phone/bridge.json'],
     env: { NODE_OPTIONS: (process.env.NODE_OPTIONS || '').split(/\s+/).filter(arg => !arg.endsWith('proot-dns.mjs')).join(' ') },
     toolCallTimeoutMs: 660000,
   } : null;
-  const runtime = await createMobileHost({ dir, engine, phone, token });
+  const runtime = await createMobileHost({ dir, adapters, phone, token });
   runtime.server.listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/?token=' + token));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void runtime.close().finally(() => process.exit()));
 }

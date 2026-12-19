@@ -9,6 +9,8 @@ import '../remote/computer/computer_road.dart';
 import '../runtime/runtime_state.dart';
 import 'settings_state.dart';
 
+const bundledAgentId = 'dsh';
+
 typedef LocalDsh = ({String baseUrl, String token});
 
 final mobileRuntimeProvider = Provider<MobileRuntime?>((ref) {
@@ -33,9 +35,9 @@ class MobileRuntime {
   final _http = HttpClient()..findProxy = (_) => 'DIRECT';
   void close() => _http.close(force: true);
 
-  Future<void> focus(String? id) async {
+  Future<void> focus(String id) async {
     try {
-      await request('focus', {'agent': id ?? 'dsh'});
+      await request('focus', {'agent': id});
     } on IOException {
       // A replaced local runtime has its own selection at initialization.
     } on StateError {
@@ -57,6 +59,7 @@ class MobileRuntime {
   }
 }
 
+/// Optional provider and plugin settings. Agent sessions always use the Hub.
 final localDshProvider = StreamProvider<LocalDsh?>((ref) async* {
   final service = ref.watch(mobileRuntimeProvider);
   if (service == null) {
@@ -68,11 +71,12 @@ final localDshProvider = StreamProvider<LocalDsh?>((ref) async* {
   if (!ref.mounted) return;
   final selected = prefs.getString('primary_agent.local.local') ?? prefs.getString('agent_backend.local.local');
   var state = await service.request('init', {
-    'dsh': selected == null || selected == 'dsh',
+    'agent': selected ?? bundledAgentId,
     'searchKey': ref.read(settingsProvider).apiKey,
   });
   while (ref.mounted) {
-    final dsh = state['dsh'] as Map?;
+    final extensions = state['extensions'] as Map;
+    final dsh = extensions[bundledAgentId]?['settings'] as Map?;
     yield dsh == null ? null : (baseUrl: dsh['baseUrl'] as String, token: dsh['token'] as String);
     if (!ref.mounted) break;
     state = await service.request('wait', {'generation': state['generation']});

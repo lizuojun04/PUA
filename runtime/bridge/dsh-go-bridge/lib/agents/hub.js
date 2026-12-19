@@ -217,7 +217,8 @@ export class AgentHub {
   #peers; // how its sessions talk to each other, when the host lets them
   #peerServer;
   #peerDefaults; // what sessions opened for each other start with
-  #dshAgent = false; // DSH takes part as an agent process of its own
+  #adapters;
+  #fallbacks = [];
   #neighbours;
   /** This host among the nodes it is linked to; each live session is its feed `s/<key>`. */
   node = (() => {
@@ -233,9 +234,11 @@ export class AgentHub {
 
   /**
    * `mcpServers(cwd, key)`: MCP servers a session opened in `cwd` gets (ask_dsh); `key` survives reopening it in this hub.
+   * `adapters`: extra native backends with id, descriptor, detect(host) and open(target, host).
+   * Optional catalog, focus, extension and dispose hooks belong to the backend, not its sessions.
    * `peers`: its sessions may talk to each other, and to those of these further drivers (peers.js).
    */
-  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, peers, cliEnv, wslScanner } = {}) {
+  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, adapters = [], onExtensionChange, peers, cliEnv, wslScanner } = {}) {
     // Native phone launchers set these paths; an observer's platform cannot identify this host.
     this.#phone = Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
     // Phone launchers run inside the OS app sandbox, even when parent Node has a non-root UID
@@ -265,10 +268,16 @@ export class AgentHub {
     this.#gatewayFactory = gatewayFactory ?? (() => import('./gateway.js'));
     this.#mcpServers = mcpServers;
     this.mcpAccess = mcpAccess;
+    this.#adapters = adapters;
+    for (const adapter of adapters) {
+      if (adapter.focus) adapter.onExtensionChange = onExtensionChange;
+    }
+
     if (peers) {
-      this.#peers = new Peers([this.#driver(), ...peers], { logger });
+      this.#peers = new Peers([this.#driver(peers), ...peers], { logger });
       this.#peerDefaults = new PeerDefaults(dataRoot);
-      this.#dshAgent = !peers.some(driver => driver.owns('dsh/'));
+      this.#fallbacks = [DSH_AGENT].filter(spec =>
+        !adapters.some(a => a.id === spec.key) && !peers.some(driver => driver.owns(spec.key + '/')));
       this.#peerServer = new PeerServer(this.#peers, dataRoot);
       this.#peers.rooms = new Rooms({ node: this.node, peers: this.#peers, dataRoot, logger, phone: this.#phone });
       this.#peers.folder = path => this.#folder(path);
@@ -402,22 +411,37 @@ export class AgentHub {
     return wrapped;
   }
 
+  // An adapter may offer a settings surface in addition to its sessions.
+  // The hub owns its lifetime. The app never starts a harness directly.
+  async focus(id) {
+    if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
+    await Promise.all(this.#adapters.map(adapter => adapter.focus?.(adapter.id === id)));
+  }
+
+  async refreshMcpSources() {
+    if (!this.mcpAccess?.refreshSources) return;
+    const sources = this.#adapters.filter(adapter => adapter.mcpCatalog);
+    await this.mcpAccess.refreshSources(await Promise.all(sources.map(adapter => adapter.mcpCatalog())));
+  }
+
+  extensions() {
+    return Object.fromEntries(this.#adapters.flatMap(adapter =>
+      adapter.extension ? [[adapter.id, adapter.extension]] : []));
+  }
+
   async #backends() {
     this.#module ??= this.#load().then(async module => {
       this.#vendor = module;
       useInstalledClaudeSdk(module, this.#dataRoot);
       const customSpecs = await this.#custom.list();
-      const dshSpec = this.#dshAgent
-        ? this.#applyCommandOverride(attachPresetAcpChannel(DSH_AGENT, { resolveEnv: () => this.#cliEnvDelta('acp:dsh') }), 'acp:dsh', true)
-        : undefined;
-      if (dshSpec) this.#specs.set('acp:dsh', dshSpec);
       const specs = [
         ...module.ACP_PRESETS.map(spec => this.#wrapPresetSpec(module, spec)),
-        ...dshSpec ? [dshSpec] : [],
+        ...this.#fallbacks.map(spec => this.#wrapPresetSpec(module, spec)),
         ...customSpecs.map(spec => this.#wrapCustomSpec(module, spec)),
       ];
-      const backends = [module.claudeBackend, module.codexBackend, ...specs.map(spec => module.createAcpBackend(spec))];
+      const backends = [...this.#adapters, module.claudeBackend, module.codexBackend, ...specs.map(spec => module.createAcpBackend(spec))];
       const map = new Map(backends.map(backend => [backend.id, backend]));
+      if (map.size !== backends.length) throw new AgentError('duplicate-backend', 'Duplicate agent id');
       this.#backendMap = map;
       return { module, backends: map };
     }).catch(error => {
@@ -649,8 +673,8 @@ export class AgentHub {
       const selected = only === undefined || only.includes(backend.id);
       const cacheFresh = cached !== undefined && !refresh && cached.cwd === cwd && cached.locale === lang
         && Date.now() - cached.at < DETECT_TTL_MS;
-      let detection = cached?.detection;
-      if (selected && !cacheFresh) {
+      let detection = backend.bundled ? { installed: true, status: 'ready' } : cached?.detection;
+      if (selected && !cacheFresh && !backend.bundled) {
         if (fast) {
           detection = this.#locateFast(backend, module, envSnapshot);
         } else {
@@ -669,6 +693,7 @@ export class AgentHub {
       return {
         id: backend.id,
         label: backend.descriptor.label,
+        ...optional('settingsPage', backend.descriptor.settingsPage),
         kind: kindOf(backend.id),
         ...(backend.id.startsWith('acp:custom-') ? { custom: true } : {}),
         ...(detection ?? { unknown: true }),
@@ -1358,7 +1383,7 @@ export class AgentHub {
       key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG }), awaited: 0, claiming: Boolean(waitForSlot), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.#peers?.asking()),
       instructionFiles: new Map(),
-      queue: [], // ACP only: inputs waiting for the turn to end, oldest first ({input, staged, sent})
+      queue: [], // For backends without their own queue: inputs waiting for the turn to end, oldest first ({input, staged, sent})
       model: null, title: null,
       desiredMode: undefined, autoApprove: false, syntheticBypass: false, autoApprovedIds: new Set(), pendingPermissions: new Map(), modeEvents: 0,
       instanceId: randomUUID(), turnToken: 0, activeTurn: null, openTurns: new Map(), cancellation: undefined,
@@ -1462,7 +1487,7 @@ export class AgentHub {
     return {
       ...Object.fromEntries(FLAGS.map(name => [name, capabilities[name] !== undefined])),
       ...Object.fromEntries(Object.entries(METHODS).map(([flag, [name, method]]) => [flag, typeof capabilities[name]?.[method] === 'function'])),
-      // Input sent while a turn runs waits for it: Claude and Codex queue it themselves, ACP in this hub.
+      // Claude and Codex queue internally. Other adapters can use the Hub queue.
       queues: true,
       images: imageLimits(capabilities.images?.limits),
       models: capabilities.models === undefined ? null : {
@@ -1564,7 +1589,8 @@ export class AgentHub {
     }
     if (this.#live.get(live.key) !== live) return refuse('this session is no longer running on the host', staged);
     if (live.cancellation) return refuse('a cancellation is still unsettled for this session', staged);
-    if (kindOf(live.backendId) === 'acp' && (placement === 'followup' || placement === 'steer')) {
+    const acp = kindOf(live.backendId) === 'acp';
+    if ((placement === 'followup' && (acp || live.session.queueInHub)) || (acp && placement === 'steer')) {
       if (live.queue.length > 0 || live.session.status !== 'idle') {
         if (live.queue.length >= MAX_QUEUED) return refuse('too many messages are already waiting for this turn', staged);
         live.claiming = false;
@@ -1734,7 +1760,7 @@ export class AgentHub {
   }
 
   async setMode(key, mode) {
-    if (!this.#live.has(key) && key.startsWith('dsh/') && this.#peers?.describe(key)) {
+    if (!this.#live.has(key) && this.#peers?.describe(key)) {
       const result = await this.#peers.setMode(key, mode);
       if (result !== undefined) return result;
       throw new AgentError('unsupported', 'this session has no modes');
@@ -1960,6 +1986,7 @@ export class AgentHub {
     await Promise.all([this.#opening, this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#sessionModes.pending, this.#peerDefaults?.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
     await Promise.all(this.#closing);
     await this.#gateway?.close().catch(() => {});
+    await Promise.all(this.#adapters.map(adapter => adapter.dispose?.()));
     await this.#peerServer?.close();
     await this.mcpAccess?.close();
     await this.#peers?.rooms.dispose();
@@ -2248,7 +2275,7 @@ export class AgentHub {
   }
 
   /** This hub's sessions as peers. */
-  #driver() {
+  #driver(peers) {
     const live = key => this.#live.get(key);
     const agents = async () => {
       // Detecting an agent may start it, so what was last seen is good enough.
@@ -2275,7 +2302,7 @@ export class AgentHub {
       this.#notifySlot();
     };
     return {
-      owns: key => !key.startsWith('dsh/'),
+      owns: key => !peers.some(driver => driver.owns(key)),
       agents,
       open: async (backendId, cwd, sessionId, { mode, requesterKey } = {}) => {
         const key = await this.start({

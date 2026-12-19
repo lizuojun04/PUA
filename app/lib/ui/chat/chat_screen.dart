@@ -1720,7 +1720,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         final messenger = ScaffoldMessenger.maybeOf(context);
         try {
           if (service != null) {
-            await service.request('start');
+            await service.focus(bundledAgentId);
           } else {
             await (link as ComputerLink).useDsh(install: install);
           }

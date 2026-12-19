@@ -1,0 +1,154 @@
+// One DSH runtime can serve several independent Hub sessions. Only this
+// adapter knows its IPC protocol and the optional web settings surface.
+import { randomUUID } from 'node:crypto';
+
+export class DshBackend {
+  id = 'dsh';
+  descriptor = { label: 'DSH', settingsPage: 'providers' };
+  bundled = true;
+  #engine;
+  #sessions = new Map();
+  #focused = false;
+  #closing;
+  #opening = 0;
+  #closed = false;
+
+  constructor(engine) {
+    this.#engine = engine;
+    engine.onEvents = (id, events) => this.#sessions.get(id)?.receive(events);
+    engine.onChange = () => {
+      if (!engine.endpoint) {
+        for (const session of this.#sessions.values()) session.ended();
+        this.#sessions.clear();
+      }
+      this.onExtensionChange?.();
+    };
+  }
+
+  get extension() { return this.#engine.endpoint && { settings: this.#engine.endpoint }; }
+  mcpCatalog() { return this.#engine.catalog(); }
+  async detect() { return { installed: true }; }
+
+  async #ready() {
+    await this.#closing;
+    if (this.#closed) throw new Error('adapter-closed');
+    return this.#engine.start();
+  }
+
+  async #release() {
+    if (this.#focused || this.#sessions.size || this.#opening || this.#closed) return;
+    if (!this.#closing) this.#closing = this.#engine.stop().finally(() => { this.#closing = undefined; });
+    await this.#closing;
+  }
+
+  async focus(selected) {
+    this.#focused = selected;
+    if (selected) await this.#ready();
+    else await this.#release();
+  }
+
+  // Inventory scans of other agents must never start a dormant runtime.
+  catalog = {
+    preview: async (sessionId, { limit }) => this.#engine.endpoint
+      ? this.#engine.request({ op: 'preview', sessionId, limit }) : undefined,
+    list: async ({ cwd }) => this.#engine.endpoint ? this.#engine.request({ op: 'list', cwd }) : [],
+  };
+
+  async open(target, host) {
+    this.#opening++;
+    const sessionId = target.kind === 'resume' ? target.sessionId : randomUUID();
+    try {
+      await this.#ready();
+      const info = await this.#engine.request({
+        op: 'open', sessionId, resume: target.kind === 'resume', cwd: target.cwd ?? host.cwd,
+        servers: host.mcpServers ?? [],
+      });
+      const session = new DshSession(sessionId, info, message => this.#engine.request({ ...message, sessionId }), async () => {
+        if (this.#sessions.get(sessionId) !== session) return;
+        this.#sessions.delete(sessionId);
+        try { await this.#engine.request({ op: 'close', sessionId }); }
+        finally { await this.#release(); }
+      });
+      this.#sessions.set(sessionId, session);
+      return session;
+    } finally {
+      this.#opening--;
+      await this.#release();
+    }
+  }
+
+  async dispose() {
+    this.#closed = true;
+    await (this.#closing ?? this.#engine.stop());
+  }
+}
+
+class DshSession {
+  queueInHub = true;
+  #listeners = new Set();
+  #seed;
+  #request;
+  #release;
+  #model;
+  #effort;
+  constructor(sessionId, { cwd, events, model, effort }, request, release) {
+    this.ref = { backendId: 'dsh', sessionId };
+    this.cwd = cwd;
+    this.status = 'idle';
+    this.#seed = events;
+    this.#model = model;
+    this.#effort = effort;
+    this.#request = request;
+    this.#release = release;
+    const answer = (requestId, value) => request({ op: 'answer', requestId, value })
+      .catch(() => this.receive([{ type: 'notice', level: 'error', text: 'dsh-answer-failed' }]));
+    this.capabilities = {
+      images: { limits: { mediaTypes: ['image/jpeg','image/png','image/webp','image/gif'],
+        maxImagesPerMessage: 20, maxImageBytes: 2097152, maxMessageImageBytes: 2097152 } },
+      permissions: { respond: answer },
+      questions: { respond: answer, cancel: id => answer(id, null) },
+      rename: { rename: title => request({ op: 'rename', title }) },
+      effort: {
+        current: () => this.#effort.current,
+        levels: () => this.#effort.levels,
+        set: effort => request({ op: 'effort', effort }),
+      },
+      models: {
+        current: () => ({ model: this.#model }),
+        list: () => request({ op: 'models' }),
+        set: ({ model }) => request({ op: 'model', model }),
+      },
+    };
+  }
+  async history() {
+    const events = this.#seed;
+    this.#seed = [];
+    return events;
+  }
+  subscribe(listener) {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+  receive(events) {
+    for (const event of events) {
+      if (event.type === 'session.status') this.status = event.status;
+      if (event.type === 'model.changed') this.#model = event.model;
+      if (event.type === 'effort.changed') this.#effort = { current: event.effort, levels: event.levels };
+    }
+    for (const listener of this.#listeners) listener(events);
+  }
+  async submit({ text, clientMessageId, images = [] }, placement) {
+    const content = [{ type: 'text', text }];
+    for (const image of images) content.push({
+      type: 'image', mediaType: image.mediaType, name: image.name, data: (await image.read()).toString('base64'),
+    });
+    return this.#request({ op: 'prompt', requestId: clientMessageId, mode: placement === 'steer' ? 'steer' : 'queue', content });
+  }
+  cancel() { return this.#request({ op: 'cancel' }); }
+  ended() { this.receive([{ type: 'session.status', status: 'disposed' }]); }
+  async dispose() {
+    this.#listeners.clear();
+    this.status = 'disposed';
+    await this.#release();
+  }
+}
