@@ -13,9 +13,11 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/agents_state.dart';
+import '../../state/agent_workspace.dart';
 import '../../state/app_notes.dart';
 import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
+import '../../state/session_hub.dart';
 import '../../state/features_state.dart';
 import '../../state/session_detail_state.dart';
 import '../../state/usage_state.dart';
@@ -843,15 +845,15 @@ class TrajectoryTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
+    final turns = ref.watch(sessionTimelineProvider(sessionId).select((s) => s.turns));
     final items = ref
         .watch(
-          chatProvider(sessionId)
+          sessionTimelineProvider(sessionId)
               .select((s) => _DetailItems(s.items.where((item) => item is ToolChatItem || item is UserChatItem))),
         )
         .items;
-    final more = ref.watch(chatProvider(sessionId).select((s) => (s.hasMoreHistory, s.loadingOlder)));
-    final skew = ref.watch(chatProvider(sessionId).select((s) => s.clockSkew));
+    final more = ref.watch(sessionTimelineProvider(sessionId).select((s) => (s.hasMoreHistory, s.loadingOlder)));
+    final skew = ref.watch(sessionTimelineProvider(sessionId).select((s) => s.clockSkew));
     if (turns.isEmpty && !more.$1) {
       return _Empty(l10n.hubSessionNoTurns, icon: AppIcons.trajectory, message: l10n.hubSessionTrajectoryHint);
     }
@@ -860,7 +862,11 @@ class TrajectoryTab extends ConsumerWidget {
       for (final item in items)
         if (item is UserChatItem) item,
     ];
+    // AgentTranscript places the opening prompt immediately before the
+    // turn so messages inside it can be distinguished as steering.
+    final openingPrompts = sessionId.startsWith(agentWorkspacePrefix) ? {for (final p in prompts) p.seq + 1: p} : null;
     UserChatItem? promptOf(TurnTrace trace) {
+      if (openingPrompts != null) return openingPrompts[trace.startSeq];
       for (final p in prompts) {
         if (p.seq >= trace.startSeq && (trace.endSeq == null || p.seq <= trace.endSeq!)) return p;
       }
@@ -886,7 +892,7 @@ class TrajectoryTab extends ConsumerWidget {
                   sessionId: sessionId,
                   trace: trace,
                   prompt: prompt == null ? null : withoutAppNotes(prompt.text),
-                  onOpen: prompt == null ? null : () => open(prompt),
+                  onOpen: openingPrompts != null || prompt == null ? null : () => open(prompt),
                   tools: tools,
                   skew: skew,
                   // A list of turns to pick from: finished ones start folded,

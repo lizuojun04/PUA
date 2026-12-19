@@ -443,8 +443,8 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
     final action = await showArtifactMenu(
       context,
       artifact: _artifact,
-      canFetch: files.canFetch,
-      officeToPdf: files.canConvertOffice,
+      canFetch: files.canFetchFor(widget.sessionId),
+      officeToPdf: files.canConvertOfficeFor(widget.sessionId),
     );
     if (action != null && mounted && epoch == _selectionEpoch) await _act(action);
   }
@@ -482,7 +482,7 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
     final l10n = context.l10n;
     // Only Office files depend on the connection (can the Host convert?).
     final office = isOfficePath(_artifact.path);
-    final convert = office && ref.watch(artifactFilesProvider).canConvertOffice;
+    final convert = office && ref.watch(artifactFilesProvider).canConvertOfficeFor(widget.sessionId);
     var mode = previewModeOf(_artifact.path, officeToPdf: convert);
     if (mode == PreviewMode.table && _asText) mode = PreviewMode.text;
     if (mode == PreviewMode.workbook && _asPdf) mode = PreviewMode.office;

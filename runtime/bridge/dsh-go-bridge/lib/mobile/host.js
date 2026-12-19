@@ -41,6 +41,7 @@ export async function createMobileHost({ dir, engine, phone, token, anchor = joi
   const connectors = await mobileConnectors({ dir, anchor, origin });
   const access = await mobileCatalog({ dir, engine, phone, web, anchor, connectors });
   access.manager = mcpManager(access, connectors);
+  void access.restore().catch(() => console.error('[agents] local MCP restore failed'));
   const workspaces = new Set([process.cwd()]);
   access.observeWorkspace = cwd => workspaces.add(cwd);
   let hub;
@@ -122,6 +123,7 @@ export async function createMobileHost({ dir, engine, phone, token, anchor = joi
             await access.edit({ name, revision, settings: next });
             return send(res, 200, { current: false });
           }
+          case 'mcp-service': return send(res, 200, await access.service(request));
           case 'mcp-settings': return send(res, 200, await access.settings(request));
           case 'mcp': await access.edit(request); break;
           case 'wait':
@@ -137,7 +139,7 @@ export async function createMobileHost({ dir, engine, phone, token, anchor = joi
       }
       if (!await routes.handle(req, res, url.pathname, url)) send(res, 404, { error: 'not-found' });
     } catch (error) {
-      if (/^mcp-(conflict|duplicate|invalid|denied|unsupported|package)$/.test(error.message)) {
+      if (/^mcp-(conflict|duplicate|invalid|denied|unsupported|package|launch-failed|timeout|offline)$/.test(error.message)) {
         return send(res, 409, { error: error.message });
       }
       send(res, 500, { error: 'agent-runtime-failed' });

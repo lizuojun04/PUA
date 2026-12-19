@@ -169,6 +169,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('managed chat installs retain their bundled connector marks', (tester) async {
+    usePhoneView(tester);
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(body: AgentMcpAccessCard()),
+        overrides: [
+          agentMcpAccessProvider.overrideWith(
+            (ref) async => [
+              for (final name in ['xiaohongshu-mcp', 'weixin_search_mcp'])
+                AgentMcpAccess.fromJson({
+                  'name': name,
+                  'source': 'host',
+                  'version': 'v1',
+                  'agents': ['acp:agy'],
+                }),
+            ],
+          ),
+          knownAgentsProvider.overrideWith(_Known.new),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.byKey(const ValueKey('mcp-logo-xiaohongshu')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mcp-logo-wechat')), findsOneWidget);
+  });
+
   testWidgets('MCP access sheet shows the explicit audience and isolates edits until save', (tester) async {
     usePhoneView(tester);
     final row = AgentMcpAccess.fromJson({

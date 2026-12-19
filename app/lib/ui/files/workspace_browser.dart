@@ -852,8 +852,8 @@ Future<void> showWorkspaceFileMenu(
   final action = await showArtifactMenu(
     context,
     artifact: artifact,
-    canFetch: files.canFetch,
-    officeToPdf: files.canConvertOffice,
+    canFetch: files.canFetchFor(sessionId),
+    officeToPdf: files.canConvertOfficeFor(sessionId),
   );
   if (action == null || !context.mounted) return;
   await runArtifactAction(context, ref, sessionId: sessionId, artifact: artifact, action: action);

@@ -23,7 +23,9 @@ String formatBytes(int bytes) {
 /// field, path capsules and the current folder. Pull to refresh; updates itself
 /// while the agent writes files.
 class WorkspaceFilesTab extends ConsumerStatefulWidget {
-  const WorkspaceFilesTab({super.key, required this.sessionId});
+  const WorkspaceFilesTab({super.key, required this.sessionId, this.agent = false});
+
+  final bool agent;
 
   final String sessionId;
 
@@ -44,7 +46,7 @@ class _WorkspaceFilesTabState extends ConsumerState<WorkspaceFilesTab> with Auto
       header: (rel) => [
         if (rel.isEmpty) SliverToBoxAdapter(child: SessionArtifactsSection(sessionId: widget.sessionId)),
         // Uploads land at the workspace root: offered there only.
-        if (rel.isEmpty) SliverToBoxAdapter(child: WorkspaceUploadRow(sessionId: widget.sessionId)),
+        if (!widget.agent && rel.isEmpty) SliverToBoxAdapter(child: WorkspaceUploadRow(sessionId: widget.sessionId)),
       ],
       builder: (context, slivers, refresh) => RefreshIndicator(
         onRefresh: feelRefresh(refresh),

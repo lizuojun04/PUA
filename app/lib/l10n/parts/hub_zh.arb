@@ -31,6 +31,7 @@
   "hubTabTrajectory": "轨迹",
   "hubTabChanges": "改动",
   "hubTabFiles": "文件",
+  "hubLastPlan": "以下为 Agent 最后上报的进度，未勾选的项目尚未确认完成。",
   "hubTabProgress": "进度",
   "hubTabContext": "上下文",
   "hubTabSubagents": "子代理",

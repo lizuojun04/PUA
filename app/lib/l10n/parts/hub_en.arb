@@ -31,6 +31,7 @@
   "hubTabTrajectory": "Trajectory",
   "hubTabChanges": "Changes",
   "hubTabFiles": "Files",
+  "hubLastPlan": "Last progress reported by the agent. Unchecked items have no completion confirmation.",
   "hubTabProgress": "Progress",
   "hubTabContext": "Context",
   "hubTabSubagents": "Subagents",

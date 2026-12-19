@@ -4,16 +4,40 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../state/mcp_registry.dart';
 import '../official_connectors.dart';
 
+// Bundled marks are available offline, including for servers added in chat.
+Widget? connectorLogo(String name, {String? package}) {
+  for (final id in [name, ?package]) {
+    final known = OfficialConnector.values.where((c) => id == c.packageName || id.startsWith('@${c.id}/')).firstOrNull;
+    if (known != null) return ConnectorMark(asset: known.mark);
+    final brand = switch (id.toLowerCase().replaceAll('_', '-')) {
+      'xiaohongshu-mcp' || 'xiaohongshu' => ('xiaohongshu', const Color(0xFFFF2442)),
+      'weixin-search-mcp' => ('wechat', const Color(0xFF07B567)),
+      _ => null,
+    };
+    if (brand == null) continue;
+    return Container(
+      key: ValueKey('mcp-logo-${brand.$1}'),
+      width: 36,
+      height: 36,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(color: brand.$2, borderRadius: BorderRadius.circular(9)),
+      child: SvgPicture.asset(
+        'assets/connectors/${brand.$1}.svg',
+        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+      ),
+    );
+  }
+  return null;
+}
+
 class McpMark extends StatelessWidget {
   const McpMark(this.entry, {super.key});
   final McpListing entry;
 
   @override
   Widget build(BuildContext context) {
+    if (connectorLogo(entry.id) case final logo?) return logo;
     final scheme = Theme.of(context).colorScheme;
-    final brand = OfficialConnector.values.where((c) => entry.id.startsWith('@${c.id}/')).firstOrNull;
-    if (brand != null) return ConnectorMark(asset: brand.mark);
-
     final title = entry.title.replaceFirst(RegExp(r'^[@\s]+'), '');
     final fallback = Center(
       child: Text(

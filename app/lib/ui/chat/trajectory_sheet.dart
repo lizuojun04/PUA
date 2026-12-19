@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../state/chat_state.dart';
+import '../../state/session_hub.dart';
 import '../common/app_sheet.dart';
 import '../common/expand_reveal.dart';
 import '../common/scroll_edge_fade.dart';
@@ -43,9 +43,11 @@ class TrajectorySheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final trace = ref.watch(chatProvider(sessionId).select((s) => s.turns.where((t) => t.turn == turn).lastOrNull));
-    final items = ref.watch(chatProvider(sessionId).select((s) => s.items));
-    final skew = ref.watch(chatProvider(sessionId).select((s) => s.clockSkew));
+    final trace = ref.watch(
+      sessionTimelineProvider(sessionId).select((s) => s.turns.where((t) => t.turn == turn).lastOrNull),
+    );
+    final items = ref.watch(sessionTimelineProvider(sessionId).select((s) => s.items));
+    final skew = ref.watch(sessionTimelineProvider(sessionId).select((s) => s.clockSkew));
     final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
     if (trace == null) {
       return SafeArea(

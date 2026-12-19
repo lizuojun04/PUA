@@ -236,6 +236,11 @@ class AgentTranscript {
   String? cwd;
   String? backendVersion;
   List<({String content, String status})> todos = const [];
+  // A plan can outlive its turn (e.g. waiting for a QR scan). Keep it
+  // for Progress, but do not advertise it as the next turn's live work.
+  int? _todoTurn;
+  List<({String content, String status})> get activeTodos => running && _todoTurn == _openTurn ? todos : const [];
+
   int? contextUsed;
   int? contextMax;
   AgentGoal? goal;
@@ -341,6 +346,7 @@ class AgentTranscript {
     _queued = [];
     _cursor = 0;
     _openTurn = null;
+    _todoTurn = null;
   }
 
   void apply(List<JsonMap> events) {
@@ -584,6 +590,7 @@ class AgentTranscript {
         contextUsed = asInt(event['used']);
         contextMax = asInt(event['max']) ?? contextMax;
       case 'todo.write':
+        _todoTurn = asInt(event['turn']) ?? _openTurn;
         todos = [
           for (final item in asListOrEmpty(event['items']).map(asMapOrEmpty))
             (content: asString(item['content']) ?? '', status: asString(item['status']) ?? 'pending'),

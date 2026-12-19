@@ -25,6 +25,7 @@ import '../../../l10n/l10n.dart';
 import '../../../plugins/native/native_model.dart';
 import '../../../plugins/native/native_state.dart';
 import '../../../runtime/runtime_state.dart';
+import '../../../state/agent_settings_state.dart';
 import '../../../state/android_features.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/connection_state.dart';
@@ -46,6 +47,7 @@ import '../../phone/system_actions_page.dart';
 import '../../session/conversation_overview.dart' show PanelContextRow;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
+import '../agent/agent_mode_sheet.dart';
 import '../new_chat_options.dart' show effectiveNewChatPermission;
 
 /// Where a picked attachment comes from.
@@ -169,6 +171,8 @@ class _PlusRoot extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final sessionId = this.sessionId;
+    final agent = dsh ? null : ref.watch(agentChatControlsProvider).view;
+    final permission = agent != null && agentShowsMode(agent) ? AgentPermissionRow(view: agent) : null;
     final phoneOn = dsh && ref.watch(phoneProvider.select((s) => s.status.enabled));
     final tiles = [
       (AttachChoice(AttachSource.gallery), AppIcons.gallery, l10n.chatGallery, 0),
@@ -194,9 +198,9 @@ class _PlusRoot extends ConsumerWidget {
           ),
         ),
         if (dsh) const _PluginTools(),
-        if (sessionId != null || contextUse.fraction != null) ...[
+        if (permission != null || sessionId != null || contextUse.fraction != null) ...[
           const SizedBox(height: 16),
-          _ThisChatCard(sessionId: sessionId, contextUse: contextUse),
+          _ThisChatCard(sessionId: sessionId, contextUse: contextUse, permission: permission),
         ],
         if (phoneOn) ...[const SizedBox(height: 24), const _PhoneCard()],
         if (dsh &&
@@ -299,7 +303,9 @@ class PlusTile extends StatelessWidget {
 /// 本对话: how full the context is, and for a DSH session the preset (opens its
 /// page) and plan mode.
 class _ThisChatCard extends ConsumerWidget {
-  const _ThisChatCard({required this.sessionId, required this.contextUse});
+  const _ThisChatCard({required this.sessionId, required this.contextUse, this.permission});
+
+  final Widget? permission;
 
   final String? sessionId;
   final ContextUse contextUse;
@@ -323,6 +329,7 @@ class _ThisChatCard extends ConsumerWidget {
             facts: const [],
             onTap: () => Navigator.pop(context, const ContextChoice()),
           ),
+        ?permission,
         if (sessionId != null) ...[
           ListPageRow(
             title: l10n.featuresPermissions,

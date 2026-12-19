@@ -1,6 +1,4 @@
-// An external agent's permission mode: the capsule above the composer (beside
-// the run strip while a turn runs) and the sheet it opens, DSH's 「本对话的权限」.
-//
+// The permission row in the attachment panel and its mode picker.
 // ```
 //                    ───
 //   权限模式                               (×)
@@ -31,16 +29,14 @@ import '../../common/fluid_bits.dart';
 import '../../common/list_page_row.dart';
 import '../../common/risk_notice.dart';
 import '../../common/sheet_title_bar.dart';
-import '../../common/smooth_size.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
-import '../widgets/permission_pill.dart' show StripRiskChip;
 
 /// The modes that skip approvals: DSH's 「完全权限」 tone, asked before.
 bool agentModeRisky(String mode) => agentModeIsBypass(mode);
 
 /// The safe default mode for [backendId] among [modes], used as fallback display
-/// and when tapping quick-reset on a bypass capsule.
+/// and when tapping quick-reset on the permission row.
 String agentSafeDefaultMode(String backendId, [List<AgentOption> modes = const []]) {
   final preferred = backendId == 'codex' ? 'auto' : 'default';
   if (modes.any((o) => o.id == preferred)) return preferred;
@@ -94,20 +90,15 @@ String? agentModeSubtitle(L10n l10n, String backend, AgentOption option) {
 /// whenever the backend exposes modes (including default / auto).
 bool agentShowsMode(AgentChatView view) => view.capabilities.modes.isNotEmpty || view.mode != null;
 
-/// The permission mode above the composer: calm and subtle on default, accent
-/// on plan, and warning-tinted with a one-tap reset key on bypass/full-access.
-class AgentModeCapsule extends ConsumerStatefulWidget {
-  const AgentModeCapsule({super.key, required this.view});
-
+class AgentPermissionRow extends ConsumerStatefulWidget {
+  const AgentPermissionRow({super.key, required this.view});
   final AgentChatView view;
 
-  static const height = 34.0;
-
   @override
-  ConsumerState<AgentModeCapsule> createState() => _AgentModeCapsuleState();
+  ConsumerState<AgentPermissionRow> createState() => _AgentPermissionRowState();
 }
 
-class _AgentModeCapsuleState extends ConsumerState<AgentModeCapsule> {
+class _AgentPermissionRowState extends ConsumerState<AgentPermissionRow> {
   bool _resetting = false;
 
   Future<void> _resetBypass() async {
@@ -129,192 +120,21 @@ class _AgentModeCapsuleState extends ConsumerState<AgentModeCapsule> {
     final option = agentActiveModeOption(view);
     if (option == null) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
     final risky = agentModeIsBypass(option.id);
-    final calm = option.id == 'default' || (view.backendId == 'codex' && option.id == 'auto');
-    final (icon, glyph, text, chevron) = risky
-        ? (AppIcons.permissionRisky, dsh.onWarningContainer, dsh.onWarningContainer, dsh.onWarningContainer)
-        : option.id == 'plan'
-        ? (AppIcons.planMode, scheme.primary, scheme.primary, dsh.textTertiary)
-        : calm
-        ? (AppIcons.permissions, dsh.textTertiary, scheme.onSurfaceVariant, dsh.textTertiary)
-        : (AppIcons.permissions, scheme.onSurfaceVariant, scheme.onSurface, dsh.textTertiary);
-    void open() => unawaited(showAgentModeSheet(context));
-
-    final Widget capsule;
-    if (risky) {
-      final fg = dsh.onWarningContainer;
-      capsule = Material(
-        color: Color.alphaBlend(dsh.warningContainer.withValues(alpha: 0.94), scheme.surface),
-        shape: StadiumBorder(side: BorderSide(color: dsh.warning.withValues(alpha: 0.35), width: 0.5)),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          height: AgentModeCapsule.height,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Semantics(
-                  button: true,
-                  label: l10n.agentControlModeSemantics(option.label),
-                  onTap: open,
-                  excludeSemantics: true,
-                  child: InkWell(
-                    onTap: open,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 6, 0),
-                      child: SizedBox(
-                        height: AgentModeCapsule.height,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 16, color: glyph),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                option.label,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(color: text, fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Tooltip(
-                message: l10n.agentControlModeResetBypass,
-                child: Semantics(
-                  button: true,
-                  label: l10n.agentControlModeResetBypass,
-                  onTap: _resetting ? null : () => unawaited(_resetBypass()),
-                  excludeSemantics: true,
-                  child: InkWell(
-                    key: const ValueKey('agent-mode-quick-reset'),
-                    onTap: _resetting ? null : () => unawaited(_resetBypass()),
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(2, 0, 8, 0),
-                      child: SizedBox(
-                        height: AgentModeCapsule.height,
-                        child: Center(
-                          child: Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(color: fg.withValues(alpha: 0.14), shape: BoxShape.circle),
-                            child: Center(
-                              child: _resetting
-                                  ? SizedBox.square(
-                                      dimension: 10,
-                                      child: CircularProgressIndicator(strokeWidth: 1.6, color: fg),
-                                    )
-                                  : Icon(AppIcons.close, size: 11, color: fg),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    } else {
-      final content = SizedBox(
-        height: AgentModeCapsule.height,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: calm ? 15 : 16, color: glyph),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  option.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(color: text),
-                ),
-              ),
-              const SizedBox(width: 4),
-              SizedBox.square(dimension: 16, child: Icon(AppIcons.disclosure, size: 13, color: chevron)),
-            ],
-          ),
-        ),
-      );
-      capsule = Semantics(
-        button: true,
-        label: l10n.agentControlModeSemantics(option.label),
-        onTap: open,
-        excludeSemantics: true,
-        child: GlassSurface(tier: GlassTier.chrome, stadium: true, onTap: open, child: content),
-      );
-    }
-
-    return SmoothSize(
-      duration: AppMotion.of(context, AppMotion.standard),
-      curve: AppMotion.std,
-      alignment: Alignment.centerLeft,
-      child: AnimatedSwitcher(
-        duration: AppMotion.of(context, AppMotion.quick),
-        layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-        child: KeyedSubtree(key: ValueKey('${option.id}-$risky'), child: capsule),
-      ),
-    );
-  }
-}
-
-/// The mode right of the run strip while a turn runs, as high as it: DSH's
-/// 「⚠ 完全权限」 chip for the modes that skip approvals, else the mode's glyph
-/// on the strip's glass. Either opens the sheet.
-class AgentModeStripChip extends StatelessWidget {
-  const AgentModeStripChip({super.key, required this.view});
-
-  final AgentChatView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final option = agentActiveModeOption(view);
-    if (option == null) return const SizedBox.shrink();
-    final l10n = context.l10n;
-    void open() => unawaited(showAgentModeSheet(context));
-    if (agentModeIsBypass(option.id)) {
-      return StripRiskChip(
-        icon: AppIcons.permissionRisky,
-        label: option.label,
-        semanticsLabel: l10n.agentControlModeSemantics(option.label),
-        onTap: open,
-      );
-    }
-    final scheme = Theme.of(context).colorScheme;
-    final plan = option.id == 'plan';
-    return Semantics(
-      button: true,
-      label: l10n.agentControlModeSemantics(option.label),
-      onTap: open,
-      excludeSemantics: true,
-      child: GlassSurface(
-        tier: GlassTier.chrome,
-        stadium: true,
-        onTap: open,
-        child: SizedBox.square(
-          dimension: StripRiskChip.height,
-          child: Icon(
-            plan ? AppIcons.planMode : AppIcons.permissions,
-            size: StripRiskChip.glyph,
-            color: plan ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-        ),
-      ),
+    return ListPageRow(
+      key: const ValueKey('plus-agent-mode'),
+      icon: risky ? AppIcons.permissionRisky : AppIcons.permissions,
+      title: l10n.agentControlMode,
+      value: option.label,
+      onTap: view.capabilities.modes.isEmpty ? null : () => unawaited(showAgentModeSheet(context)),
+      trailing: risky && view.capabilities.modes.any((m) => !agentModeIsBypass(m.id))
+          ? IconButton(
+              key: const ValueKey('agent-mode-quick-reset'),
+              tooltip: l10n.agentControlModeResetBypass,
+              onPressed: _resetting ? null : _resetBypass,
+              icon: const Icon(AppIcons.close, size: 18),
+            )
+          : null,
     );
   }
 }
@@ -428,10 +248,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
                 padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 10),
                 child: DecoratedBox(
                   key: const ValueKey('agent-mode-error'),
-                  decoration: BoxDecoration(
-                    color: dsh.danger.withValues(alpha: 0.10),
-                    borderRadius: AppShape.radiusSm,
-                  ),
+                  decoration: BoxDecoration(color: dsh.danger.withValues(alpha: 0.10), borderRadius: AppShape.radiusSm),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                     child: Row(

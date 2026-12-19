@@ -3,7 +3,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { packageOf, preparePackage, launchSettings, removePackage } from './mcp-packages.js';
 import { PeerServer } from '../agents/peer-server.js';
-import { McpAccess, connectMcp, supported } from '../agents/mcp-access.js';
+import { LocalMcpServices, localEndpoint, profile } from './local-mcp.js';
+import { McpAccess, connectMcp, supported, mcpFailure } from '../agents/mcp-access.js';
 
 async function load(file) {
   try { return JSON.parse(await readFile(file, 'utf8')); }
@@ -23,6 +24,7 @@ function entry(name, settings, source = 'mobile') {
 
 export async function mobileCatalog({ dir, engine, phone, anchor, web, connectors }) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
+  const services = new LocalMcpServices();
   const cache = join(dir, 'dsh-mcp.json'), file = join(dir, 'mobile-mcp.json');
   let mirror = (await load(cache)).filter(row => row.source !== 'official'), own = await load(file);
   let tail = Promise.resolve();
@@ -41,6 +43,7 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
     for (const row of own) {
       const pkg = packageOf(row.settings);
       const info = {
+        ...(localEndpoint(row.settings) && { localHttp: true, supervised: !!row.service }),
         ...(row.initialAgent && { origin: row.initialAgent, manageable: row.managedByAgent }),
         ...(pkg && { packageName: pkg.name, packageVersion: pkg.version, packageKind: pkg.kind }),
       };
@@ -65,12 +68,31 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
     };
   });
   access.restrictPeers = true;
+  access.prepare = row => {
+    if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
+    return services.ensure(row);
+  };
+  async function restore() {
+    if (!own.some(row => row.service)) return;
+    const granted = (await access.list()).servers;
+    for (const row of own) {
+      if (!row.service) continue;
+      if (granted.some(r => r.name === row.name && r.revision === row.revision && r.agents.length)) {
+        // Startup must not block unrelated sessions or the Host's ready signal.
+        void services.ensure(row).catch(error => {
+          if (error.name !== 'AbortError') console.error('[agents] local MCP startup:', mcpFailure(error));
+        });
+      } else await services.stop(row.name);
+    }
+  }
+  access.restore = restore;
   const relay = new PeerServer(null, dir, 'dsh-relay');
   let loan, managerLoan, sync = Promise.resolve();
   access.detach = () => { loan?.end(); managerLoan?.end(); loan = managerLoan = null; };
-  access.shutdown = () => { access.detach(); return relay.close(); };
-  access.onChange = () => {
+  access.shutdown = () => { access.detach(); return Promise.all([relay.close(), services.close()]); };
+  access.onChange = (restoreServices = true) => {
     const changed = sync.then(async () => {
+      if (restoreServices) await restore();
       loan?.end();
       if (!engine.endpoint) return;
       // Refreshing DSH tool registrations must not kill the management call
@@ -110,6 +132,42 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
     if (!row) throw new Error('mcp-conflict');
     return { settings: row.settings };
   });
+  // Only the owner endpoint may bind a command. Keep this outside settings:
+  // mcp_install, CLI imports and network MCP metadata cannot supply it.
+  access.service = async ({ name, revision, launch }) => {
+    const current = () => {
+      const row = own.find(r => r.name === name && r.revision === revision);
+      if (!row || !localEndpoint(row.settings)) throw new Error('mcp-conflict');
+      return row;
+    };
+    const before = current();
+    if (launch === undefined) return services.inspect(before);
+    const service = launch == null ? undefined : await profile(launch);
+    const updated = await access.mutate(policy => serialize(async () => {
+      if (current() !== before) throw new Error('mcp-conflict');
+      const row = { ...before, service };
+      const next = own.map(r => r === before ? row : r);
+      await store(file, next);
+      own = next;
+      await access.release(name);
+      await services.stop(name);
+      return { row, assigned: policy(row).agents.length > 0 };
+    }));
+    if (!service) return { enabled: false };
+    if (!updated.assigned) return { enabled: true, status: 'unassigned' };
+    let client;
+    try {
+      await access.prepare(updated.row);
+      client = await connectMcp(anchor, updated.row.settings);
+      const tools = await client.listTools({}, { timeout: updated.row.settings.startupTimeoutMs ?? 30000 });
+      return { enabled: true, status: 'online', count: tools.tools.length };
+    } catch (error) {
+      return { enabled: true, status: mcpFailure(error) };
+    } finally {
+      await client?.close().catch(() => {});
+      await access.onChange(false);
+    }
+  };
   let edits = Promise.resolve();
   access.edit = ({ name, settings, revision }, { actor, migrate, signal = AbortSignal.timeout(180000) } = {}) => {
     const edit = edits.then(async () => {
@@ -143,7 +201,8 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
         signal.throwIfAborted();
         const next = own.filter(row => row.name !== name);
         const row = settings && { ...entry(name, settings), revision: randomUUID(),
-          initialAgent: actor ?? migrate?.agent, managedByAgent: Boolean(actor) };
+          initialAgent: actor ?? migrate?.agent, managedByAgent: Boolean(actor),
+          ...(!actor && previous?.service && previous.settings.url === settings.url && { service: previous.service }) };
         if (row) next.push(row);
         // Store the new entry first. A failed native rewrite must not lose the original.
         await store(file, next);
@@ -151,6 +210,7 @@ export async function mobileCatalog({ dir, engine, phone, anchor, web, connector
         catch (error) { await store(file, own); throw error; }
         own = next;
         await access.release(name);
+        if (previous?.service) await services.stop(name);
         const old = packageOf(previous?.settings);
         if (old) await removePackage(dir, old, next);
         return row;

@@ -13059,6 +13059,9 @@ class L10nEn extends L10n {
   String get hubTabFiles => 'Files';
 
   @override
+  String get hubLastPlan => 'Last progress reported by the agent. Unchecked items have no completion confirmation.';
+
+  @override
   String get hubTabProgress => 'Progress';
 
   @override
@@ -14971,6 +14974,52 @@ class L10nEn extends L10n {
 
   @override
   String get marketReactionFun => 'Fun';
+
+  @override
+  String get mcpLocalService => 'Local service';
+
+  @override
+  String get mcpLocalEnabled => 'Start automatically';
+
+  @override
+  String get mcpLocalManual => 'Manual start';
+
+  @override
+  String get mcpLocalHint =>
+      'With at least one authorized agent, the app starts an offline service at engine startup or on the next request. Existing processes keep running.';
+
+  @override
+  String get mcpLocalCommand => 'Absolute path to executable';
+
+  @override
+  String get mcpLocalTrust =>
+      'Verify the executable and working directory. Only run trusted programs. Environment variables are stored in plain text on this device. Do not enter passwords or tokens.';
+
+  @override
+  String get mcpLocalPortOpen => 'Port is listening';
+
+  @override
+  String get mcpLocalPortClosed => 'Port is closed';
+
+  @override
+  String get mcpLocalSave => 'Save and test connection';
+
+  @override
+  String get mcpLocalReady => 'Connected · tools available';
+
+  @override
+  String get mcpLocalUnassigned => 'Saved. Grant access to at least one agent to start the service.';
+
+  @override
+  String get mcpLocalInvalid => 'Enter absolute paths and check the environment variable names and format.';
+
+  @override
+  String get mcpLocalLaunchError =>
+      'Could not start. Check the executable path, execute permission and working directory.';
+
+  @override
+  String get mcpLocalCheckFailed =>
+      'Settings saved. Connection test failed. Check the arguments, dependencies and port, then retry.';
 
   @override
   String get mcpAddTitle => 'Add MCP server';

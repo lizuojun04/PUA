@@ -1,7 +1,7 @@
 // Single-agent multi-backend permission UI:
 // - Honest ApprovalCard (3 distinct external actions + real allowAlwaysLabel + DSH native preserved)
 // - ToolGroupRow per-request offersAllowAlways gating
-// - Always-visible AgentModeCapsule (calm default vs highlighted bypass with one-tap reset)
+// - Permission row inside the plus panel (calm default vs highlighted bypass with one-tap reset)
 // - Honest _ModeSheet (inline error, auto-close, asleep hint, Codex phone hint, synthetic note, risky default confirm)
 // - AgentConversationPanel watching agentChatControlsProvider for new & asleep chats
 // - AgentSettingsPage requiring fullAccess risk confirmation before saving risky default mode.
@@ -22,8 +22,17 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/agent/agent_mode_sheet.dart';
 import 'package:dsh_app/ui/chat/agent_chat_list.dart';
 import 'package:dsh_app/ui/chat/agent_chat_screen.dart';
+import 'package:dsh_app/ui/chat/artifact_preview.dart';
+import 'package:dsh_app/ui/chat/render/markdown_image.dart';
+import 'package:dsh_app/ui/chat/dock/todo_bar.dart';
+import 'package:dsh_app/ui/session/session_detail_page.dart';
+import 'package:dsh_app/state/agent_workspace.dart';
+import 'package:dsh_app/state/artifacts.dart';
+import 'package:dsh_app/state/artifact_files.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:dsh_app/ui/chat/tool_view.dart';
 import 'package:dsh_app/ui/chat/widgets/approval_card.dart';
+import 'package:dsh_app/ui/chat/widgets/attachments.dart';
 import 'package:dsh_app/ui/remote/agent_settings_page.dart';
 import 'package:dsh_app/ui/session/agent_conversation_panel.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -136,11 +145,7 @@ ApprovalRequest _extApproval(
   },
 );
 
-AgentChatView _liveView(
-  String backendId, {
-  String mode = 'default',
-  bool syntheticBypass = false,
-}) => AgentChatView(
+AgentChatView _liveView(String backendId, {String mode = 'default', bool syntheticBypass = false}) => AgentChatView(
   backendId: backendId,
   session: AgentLiveSession(
     key: '$backendId/s1',
@@ -177,11 +182,7 @@ void main() {
       testApp(
         overrides: [riskNoticeStoreProvider.overrideWithValue(_TestRiskStore())],
         Scaffold(
-          body: ApprovalCard(
-            request: dshReq,
-            onRespond: (_, _) async {},
-            onAllowAll: (_) async => nativeAllowAll++,
-          ),
+          body: ApprovalCard(request: dshReq, onRespond: (_, _) async {}, onAllowAll: (_) async => nativeAllowAll++),
         ),
       ),
     );
@@ -267,7 +268,12 @@ void main() {
   testWidgets('ToolGroupRow gates onAllowAlways per request on offersAllowAlways', (tester) async {
     usePhoneView(tester);
     final reqNoAlways = _extApproval('p1', callId: 'c1', allowAlways: false);
-    final reqWithAlways = _extApproval('p3', callId: 'c3', allowAlways: true, allowAlwaysLabel: 'Always allow npm test');
+    final reqWithAlways = _extApproval(
+      'p3',
+      callId: 'c3',
+      allowAlways: true,
+      allowAlwaysLabel: 'Always allow npm test',
+    );
     final items = <ChatItem>[
       ToolChatItem(
         callId: 'c1',
@@ -318,7 +324,113 @@ void main() {
     expect(find.byKey(const ValueKey('approval-allow-session')), findsNWidgets(2));
   });
 
-  testWidgets('AgentChatScreen always shows permission capsule and one-tap resets bypass', (tester) async {
+  testWidgets('AGY keeps unfinished steps in Progress, opens its trajectory and routes image links to its workspace', (
+    tester,
+  ) async {
+    usePhoneView(tester);
+    const path = '/root/workspace/xhs_login_qr.png';
+    final transcript = AgentTranscript()
+      ..reset([
+        {'type': 'turn.start', 'turn': 1, 'time': 1},
+        {'type': 'user.message', 'seq': 1, 'id': 'u', 'time': 1, 'text': 'Show workspace QR', 'source': 'user'},
+        {
+          'type': 'todo.write',
+          'items': [
+            {'content': 'scan', 'status': 'in_progress'},
+          ],
+        },
+        {
+          'type': 'assistant.message',
+          'seq': 2,
+          'time': 2,
+          'anchor': 'm',
+          'attemptId': 'a',
+          'canonical': true,
+          'blocks': [
+            {'type': 'text', 'text': '[xhs_login_qr.png]($path)'},
+          ],
+          'usage': {'input': 10, 'output': 4},
+        },
+        {
+          'type': 'turn.end',
+          'turn': 1,
+          'time': 3,
+          'reason': {'kind': 'completed'},
+        },
+      ]);
+    final controller = _ScriptedAgentChat(
+      AgentChatView(
+        backendId: 'acp:agy',
+        transcript: transcript,
+        session: AgentLiveSession(
+          key: 'acp:agy/s1',
+          backendId: 'acp:agy',
+          sessionId: 's1',
+          cwd: '/root/workspace',
+          status: 'idle',
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+          activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+          localConnectionProvider.overrideWith(NoLocalEngine.new),
+          sessionsProvider.overrideWith(() => FakeSessions()),
+          engineSettingsProvider.overrideWith(_NoEngineSettings.new),
+          agentBackendsProvider.overrideWith((ref) async => null),
+          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('acp:agy')),
+          artifactFilesProvider.overrideWithValue(
+            ArtifactFiles(connection: fakeConnection, channel: const FilesChannel()),
+          ),
+          agentChatProvider.overrideWith(() => controller),
+          settingsProvider.overrideWith(() => TestSettings()),
+          riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
+        ],
+        const AgentChatScreen(),
+      ),
+    );
+    await pumpFrames(tester);
+
+    final id = agentWorkspaceId(HostRef.local, 'acp:agy/s1');
+    expect(find.byType(TodoBar), findsNothing);
+    final markdown = find.byType(GptMarkdown).first;
+    final scope = MarkdownImageScope.maybeOf(tester.element(markdown));
+    expect(scope?.sessionId, id);
+    expect(scope?.baseDir, '/root/workspace');
+    final container = ProviderScope.containerOf(tester.element(markdown), listen: false);
+    expect(container.read(sessionArtifactsProvider(id)).single.files.single.path, path);
+    tester.widget<GptMarkdown>(markdown).onLinkTap!(path, '');
+    await pumpFrames(tester);
+    final preview = tester.widget<ArtifactPreviewPage>(find.byType(ArtifactPreviewPage));
+    expect(preview.sessionId, id);
+    expect(preview.artifact.path, path);
+    await tester.binding.handlePopRoute();
+    await pumpFrames(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(body: AgentConversationPanel()),
+        overrides: [
+          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+          agentBackendsProvider.overrideWith((ref) async => null),
+          agentChatProvider.overrideWith(() => _ScriptedAgentChat(controller.initial)),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    await tester.tap(find.text('轨迹').first);
+    await pumpFrames(tester);
+    expect(find.byType(TrajectoryTab), findsOneWidget);
+    expect(find.text('Show workspace QR'), findsOneWidget);
+    await tester.tap(find.text('进度').first);
+    await pumpFrames(tester);
+    expect(find.textContaining('最后上报'), findsOneWidget);
+    expect(find.text('scan'), findsOneWidget);
+  });
+
+  testWidgets('AgentChatScreen moves permissions to plus and one-tap resets bypass', (tester) async {
     usePhoneView(tester);
     final controller = _ScriptedAgentChat(_liveView('claude', mode: 'default'));
 
@@ -341,8 +453,10 @@ void main() {
     );
     await pumpFrames(tester);
 
-    // Default mode still shows the calm permission capsule (no longer hidden).
-    final capsule = find.byType(AgentModeCapsule);
+    final capsule = find.byType(AgentPermissionRow);
+    expect(capsule, findsNothing);
+    await tester.tap(find.byType(AttachButton));
+    await pumpFrames(tester);
     expect(capsule, findsOneWidget);
     expect(find.descendant(of: capsule, matching: find.text('默认')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsNothing);
@@ -382,10 +496,7 @@ void main() {
         Builder(
           builder: (context) => Scaffold(
             body: Center(
-              child: FilledButton(
-                onPressed: () => unawaited(showAgentModeSheet(context)),
-                child: const Text('open'),
-              ),
+              child: FilledButton(onPressed: () => unawaited(showAgentModeSheet(context)), child: const Text('open')),
             ),
           ),
         ),

@@ -16,9 +16,11 @@ PUA is a mobile client for multiple AI agents, forked from [DSH-Go](https://gith
 
 ```mermaid
 flowchart TD
-    UI["Flutter UI and Dart client"] --> Host["Mobile host · Kotlin / PRoot / Node.js"]
-    Host --> DSH["DSH engine · on demand"]
+    UI["Flutter UI and Dart client"] --> Sessions["Session adapters · Send, stop, timeline, workspace"]
+    Sessions --> Host["Mobile host · Kotlin / PRoot / Node.js"]
     Host --> Hub["AgentHub"]
+    Host --> DSH["Native DSH session service"]
+    Hub -.->|Peer driver| DSH
     Hub --> Native["Native Codex / Claude adapters"]
     Hub --> ACP["ACP adapters · AGY / Kimi Code / ZCode and others"]
     Host --> MCP["App-wide MCP management and access control"]
@@ -27,6 +29,12 @@ flowchart TD
     MCP --> Connectors["Official connectors and accounts"]
     MCP --> Servers["Local packages and remote MCP servers"]
 ```
+
+**How does DSH participate in AgentHub?** The mobile host registers the [DSH driver](runtime/bridge/dsh-go-bridge/lib/mobile/dsh.js) with AgentHub for peer collaboration. With permission, DSH and other agents can delegate to each other. DSH keeps its native session API and starts on demand. Other agents can chat and browse files independently.
+
+Tap **Workspace** in the sidebar of an existing conversation to browse files. DSH resolves its root by native session ID. Other agents use the agent session key on their host. Both paths share the same browser, search and preview UI.
+
+[Session adapters](app/lib/state/session_hub.dart) share the interface for regular messages, queueing, stopping and reading turn traces. Tap the metrics below a reply to inspect that turn or a workspace image link to preview its latest version. The composer shows only the active turn’s plan. Progress keeps the latest status reported by the agent. Extensions, background tasks and context details depend on the capabilities of each engine.
 
 | Component | Responsibility |
 | --- | --- |

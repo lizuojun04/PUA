@@ -1484,6 +1484,18 @@ export class AgentHub {
     return ref;
   }
 
+  // Never use a caller-supplied directory as the authority for a file read.
+  async workspaceRoot(key) {
+    const known = this.#live.get(key)?.session.cwd ?? this.#closedLogs.get(key)?.cwd;
+    if (known) return known;
+    const slash = key.indexOf('/');
+    if (slash < 1) throw new AgentError('bad-request', 'invalid workspace key');
+    const backend = key.slice(0, slash), id = key.slice(slash + 1);
+    const find = rows => rows?.find(row => row.id === id)?.cwd;
+    const cached = find(this.#catalogs.get(backend)?.get(null)?.rows);
+    return cached ?? find(await this.sessions(backend));
+  }
+
   /** Live sessions, newest activity first. */
   liveSessions() {
     return [...this.#live.values()]

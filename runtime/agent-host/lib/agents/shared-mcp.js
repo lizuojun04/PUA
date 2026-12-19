@@ -16,10 +16,14 @@ async function forward(id, method, params) {
       method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
       body: JSON.stringify({ mcp: name, method, params }), signal: abort.signal,
     });
-    if (!response.ok) throw new Error();
-    send({ id, result: await response.json() });
+    const body = await response.json();
+    if (!response.ok) {
+      send({ id, error: { code: -32000, message: body.error } });
+      return;
+    }
+    send({ id, result: body });
   } catch {
-    if (!abort.signal.aborted) send({ id, error: { code: -32000, message: 'MCP server unavailable or access revoked' } });
+    if (!abort.signal.aborted) send({ id, error: { code: -32000, message: 'mcp-relay-offline' } });
   } finally {
     calls.delete(id);
   }
@@ -31,6 +35,9 @@ createInterface({ input: process.stdin }).on('line', line => {
   const { id, method, params } = message;
   if (method === 'initialize') {
     send({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
+      ...(name === 'dsh_go_mcp' && {
+        instructions: 'For searches or app tasks, prefer a matching MCP over phone UI automation. If no direct tool matches, use mcp_list to discover granted servers, then mcp_tools and mcp_call. Do not reinstall an offline server.',
+      }),
       serverInfo: { name, version: '1.0' } } });
   } else if (method === 'tools/list' || method === 'tools/call') void forward(id, method, params);
   else if (method === 'notifications/cancelled') calls.get(params.requestId)?.abort();

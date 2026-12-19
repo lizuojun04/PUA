@@ -22790,6 +22790,12 @@ abstract class L10n {
   /// **'文件'**
   String get hubTabFiles;
 
+  /// No description provided for @hubLastPlan.
+  ///
+  /// In zh, this message translates to:
+  /// **'以下为 Agent 最后上报的进度，未勾选的项目尚未确认完成。'**
+  String get hubLastPlan;
+
   /// No description provided for @hubTabProgress.
   ///
   /// In zh, this message translates to:
@@ -26227,6 +26233,90 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'好玩有趣'**
   String get marketReactionFun;
+
+  /// No description provided for @mcpLocalService.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机服务托管'**
+  String get mcpLocalService;
+
+  /// No description provided for @mcpLocalEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动启动'**
+  String get mcpLocalEnabled;
+
+  /// No description provided for @mcpLocalManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动启动'**
+  String get mcpLocalManual;
+
+  /// No description provided for @mcpLocalHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 Agent 获得授权时，应用会在本机引擎启动或下次调用时启动离线服务。已有进程会继续运行。'**
+  String get mcpLocalHint;
+
+  /// No description provided for @mcpLocalCommand.
+  ///
+  /// In zh, this message translates to:
+  /// **'可执行文件的绝对路径'**
+  String get mcpLocalCommand;
+
+  /// No description provided for @mcpLocalTrust.
+  ///
+  /// In zh, this message translates to:
+  /// **'请核对程序和工作目录，只运行你信任的程序。环境变量明文保存在本机，请勿填入密码或令牌。'**
+  String get mcpLocalTrust;
+
+  /// No description provided for @mcpLocalPortOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到端口正在监听'**
+  String get mcpLocalPortOpen;
+
+  /// No description provided for @mcpLocalPortClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口未监听'**
+  String get mcpLocalPortClosed;
+
+  /// No description provided for @mcpLocalSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存并检测连接'**
+  String get mcpLocalSave;
+
+  /// No description provided for @mcpLocalReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接，可用工具数'**
+  String get mcpLocalReady;
+
+  /// No description provided for @mcpLocalUnassigned.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存。授权给至少一个 Agent 后才会启动。'**
+  String get mcpLocalUnassigned;
+
+  /// No description provided for @mcpLocalInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写绝对路径，并检查环境变量的名称和格式。'**
+  String get mcpLocalInvalid;
+
+  /// No description provided for @mcpLocalLaunchError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动。请检查程序路径、执行权限和工作目录。'**
+  String get mcpLocalLaunchError;
+
+  /// No description provided for @mcpLocalCheckFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置已保存，连接检测失败。请检查参数、依赖和端口后重试。'**
+  String get mcpLocalCheckFailed;
 
   /// No description provided for @mcpAddTitle.
   ///

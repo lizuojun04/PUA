@@ -20,6 +20,8 @@ import '../../theme/app_icons.dart';
 import '../../remote/agents_page.dart';
 import '../official_connectors.dart';
 import 'mcp_host_server_form_page.dart';
+import 'mcp_mark.dart';
+import 'local_mcp_service_page.dart';
 
 OfficialConnector? _official(AgentMcpAccess row) =>
     row.source == 'official' ? OfficialConnector.values.where((c) => row.name == 'official_${c.id}').firstOrNull : null;
@@ -98,6 +100,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
       ];
       return [
         names.isEmpty ? l10n.agentMcpNone : names.join(' · '),
+        if (row.supervised) l10n.mcpLocalEnabled,
         if (row.packageVersion != null) 'v${row.packageVersion}',
       ].join('  ·  ');
     }
@@ -110,11 +113,16 @@ class AgentMcpAccessCard extends ConsumerWidget {
           children: [
             for (final row in servers)
               ListPageRow(
+                icon: switch ((row.source, row.name)) {
+                  ('builtin', 'peers') => AppIcons.subagents,
+                  ('builtin', 'phone') => AppIcons.phoneStorage,
+                  ('builtin', 'web_search') => AppIcons.search,
+                  _ => AppIcons.plugin,
+                },
                 leading: switch (_official(row)) {
                   final connector? => ConnectorMark(asset: connector.mark),
-                  null => null,
+                  null => connectorLogo(row.name, package: row.packageName),
                 },
-                icon: row.source == 'official' ? null : AppIcons.permissions,
                 title: _toolName(l10n, row),
                 subtitle: summary(row),
                 subtitleMaxLines: 2,
@@ -146,6 +154,7 @@ class _AccessSheet extends ConsumerStatefulWidget {
 
 class _AccessSheetState extends ConsumerState<_AccessSheet> {
   late final agents = {...widget.server.agents};
+  late bool supervised = widget.server.supervised;
   late bool shared = widget.server.shared;
   late bool dsh = widget.server.dsh;
 
@@ -304,6 +313,35 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                 onTap: () => Navigator.of(context).pushReplacement(AgentsPage.route()),
               ),
             if (widget.server.source == 'mobile') ...[
+              if (widget.server.localHttp && ref.watch(activeConnectionProvider).value?.isLocal == true)
+                ListPageRow(
+                  icon: AppIcons.power,
+                  title: l10n.mcpLocalService,
+                  subtitle: supervised ? l10n.mcpLocalEnabled : l10n.mcpLocalManual,
+                  onTap: saving
+                      ? null
+                      : () {
+                          final runtime = ref.read(mobileRuntimeProvider);
+                          if (runtime == null) {
+                            ScaffoldMessenger.of(context).showBriefNotice(l10n.commonFailedTryAgain);
+                            return;
+                          }
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => LocalMcpServicePage(
+                                runtime: runtime,
+                                server: widget.server,
+                                onSaved: (value) {
+                                  if (!mounted) return;
+                                  setState(() => supervised = value);
+                                  ref.invalidate(agentMcpAccessProvider);
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                ),
               if (widget.server.packageName != null)
                 ListPageRow(icon: AppIcons.refresh, title: l10n.mcpPackageUpdate, onTap: saving ? null : _update),
               ListPageRow(

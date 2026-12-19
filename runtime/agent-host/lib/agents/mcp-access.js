@@ -9,6 +9,15 @@ import { AgentError } from './errors.js';
 
 const fail = (code, text) => new AgentError('mcp-' + code, text);
 const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// Only stable codes cross the relay. SDK errors can contain URLs or headers.
+export function mcpFailure(error) {
+  if (error instanceof AgentError && error.code.startsWith('mcp-')) return error.code;
+  const code = error?.cause?.code ?? error?.code;
+  if (['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ENOTFOUND', 'UND_ERR_SOCKET', -32000].includes(code)) return 'mcp-offline';
+  if (['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', -32001].includes(code) || error?.name === 'TimeoutError') return 'mcp-timeout';
+  return 'mcp-operation-failed';
+}
+
 const strings = map => Object.values(map ?? {}).every(value => typeof value === 'string' && !value.includes('${'));
 const namePattern = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -152,7 +161,12 @@ export class McpAccess {
         }
         return client;
       } catch (error) {
-        if (row.source !== 'mobile' || !retries?.enabled || attempt >= (retries.maxAttempts ?? 10)) throw error;
+        if (row.info?.localHttp || row.source !== 'mobile' || !retries?.enabled || attempt >= (retries.maxAttempts ?? 10)) {
+          if (row.info?.localHttp && mcpFailure(error) === 'mcp-operation-failed') {
+            throw fail('initialize', 'Local MCP initialization failed');
+          }
+          throw error;
+        }
         await sleep(Math.min((retries.initialDelayMs ?? 500) * 2 ** attempt, retries.maxDelayMs ?? 30000), undefined, { signal });
       }
     }
@@ -168,7 +182,8 @@ export class McpAccess {
       }
     }
     const servers = [...allowed.keys()];
-    const manager = this.manager?.(backend, (name, revision) => allowed.set(name, revision));
+    const manager = this.manager?.(backend, (name, revision) => allowed.set(name, revision),
+      row => allowed.get(row.name) === row.revision);
     if (manager) servers.push('dsh_go_mcp');
     if (servers.length) lifetime.addEventListener('abort', () => {
       void this.#release(slot => slot.owner === id);
@@ -180,7 +195,7 @@ export class McpAccess {
       if (manager && name === 'dsh_go_mcp') {
         lifetime.throwIfAborted();
         return manager(method, params, AbortSignal.any([signal, lifetime]), async (server, op, input) => {
-          if (server === 'dsh_go_mcp' || server === 'peers') throw fail('denied', 'Invalid server');
+          if (server === 'dsh_go_mcp' || server === 'peers' || server === 'phone') throw fail('denied', 'Invalid server');
           return loan.request(server, op, input, signal);
         });
       }
@@ -188,15 +203,23 @@ export class McpAccess {
       if (lifetime.aborted || !row || allowed.get(name) !== row.revision || !this.#policy(row).agents.includes(backend)) {
         throw fail('denied', 'MCP access revoked');
       }
+      let generation;
+      if (row.service) {
+        generation = await this.prepare(row);
+        signal.throwIfAborted();
+        if (!await loan.permits(name)) throw fail('denied', 'MCP access changed');
+      }
       const owner = this.#policy(row).shared ? 'shared' : id;
       const key = owner + '/' + name;
       let slot = this.#clients.get(key);
-      if (slot?.disconnected && row.settings.reconnect?.enabled !== false) {
-        clearTimeout(slot.timer);
+      if (slot && (slot.generation !== generation || slot.disconnected && row.settings.reconnect?.enabled !== false)) {
+        // Detach synchronously. Concurrent requests must see the replacement,
+        // never a second slot created after an awaited close.
+        void this.#release(item => item === slot);
         slot = null;
       }
       if (!slot) {
-        slot = { name, owner, busy: 0, abort: new AbortController(), closeMs: row.settings.closeTimeoutMs ?? 5000 };
+        slot = { name, owner, generation, busy: 0, abort: new AbortController(), closeMs: row.settings.closeTimeoutMs ?? 5000 };
         slot.client = this.#open(row, slot);
         this.#clients.set(key, slot);
       }
@@ -216,6 +239,9 @@ export class McpAccess {
           this.#clients.delete(key);
           await slot.client.then(c => c.close()).catch(() => {});
         }
+        // A lost HTTP session must be initialized afresh on the next request.
+        // Never replay a tool call whose outcome is unknown.
+        if (slot.ready && row.settings.transport === 'streamable-http' && !signal.aborted) slot.disconnected = true;
         throw error;
       } finally {
         if (!--slot.busy && this.#clients.get(key) === slot) {

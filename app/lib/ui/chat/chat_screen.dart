@@ -31,6 +31,7 @@ import '../../state/attachments.dart';
 import '../../state/balance_state.dart';
 import '../../state/chat_error_text.dart';
 import '../../state/chat_state.dart';
+import '../../state/session_hub.dart';
 import '../../state/commands_state.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/composer_insert.dart';
@@ -53,7 +54,6 @@ import '../../state/notify_state.dart' show isViewedChat, viewedChatProvider;
 import '../../state/session_search.dart' show folderLabel;
 import '../../state/reply_versions_state.dart';
 import '../../state/safe_mode_state.dart';
-import '../../state/session_modes.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/mobile_runtime.dart';
@@ -899,7 +899,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final host = ref.read(activeHostProvider);
     final index = ref.read(replyVersionsProvider).value;
     if (index == null || index.host != host || !index.needsPrompt(sessionId)) {
-      return chat.send(text, attachments: attachments, mode: mode);
+      return SessionActions.native(chat).send(text, attachments: attachments, mode: mode);
     }
     final container = ProviderScope.containerOf(context, listen: false);
     final versions = ref.read(replyVersionsProvider.notifier);
@@ -1638,7 +1638,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null) return;
     final generation = client.mux.generation;
-    final lost = await ref.read(chatProvider(sessionId).notifier).cancel();
+    final lost = await SessionActions.native(ref.read(chatProvider(sessionId).notifier)).stop();
     if (_sameConnection(client, generation)) _giveBackLost(sessionId, lost);
   }
 
@@ -2356,8 +2356,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           // It gives the activity strip its place while a reply generates.
                           if (!readOnly) ComposerStripSlot(sessionId: sessionId, visible: !running),
                         ],
-                        accessory: pillsBesideStrip
-                            ? _stripRisk(sessionId, autoApprove: chat?.autoApprove ?? false)
+                        accessory: pillsBesideStrip && (chat?.autoApprove ?? false)
+                            ? StripRiskChip.autoApprove(
+                                context,
+                                onDisable: () => ref.read(chatProvider(sessionId).notifier).setAutoApprove(false),
+                              )
                             : null,
                       ),
                     ),
@@ -2525,32 +2528,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     return UiTrace(scope: 'chat', child: screen);
   }
 
-  /// What sits on the composer's top-left edge: 「自动允许中 ×」 while this
-  /// client allows everything, else 「⚠ 完全权限 ›」 for a conversation looser
-  /// than 工作区内修改 (unless [risk] is false: they are beside the activity
-  /// strip), then the generation mode's capsule; nothing otherwise.
+  // The permission preset lives in ＋. Temporary auto-approval retains
+  // its one-tap stop control while this client is answering prompts.
   Widget? _composerPills(String? sessionId, {required bool autoApprove, GenerateParams? generate, bool risk = true}) {
     final capsule = generate == null
         ? null
         : GenerateCapsule(params: generate, onTap: () => _openGenerateSheet(generate), onExit: _exitGenerate);
-    Widget? pill;
-    if (!risk) {
-      // Beside the activity strip ([_stripRisk]).
-    } else if (sessionId != null && autoApprove) {
-      pill = AutoApprovePill(onDisable: () => ref.read(chatProvider(sessionId).notifier).setAutoApprove(false));
-    } else if (sessionId != null) {
-      final risky = ref.watch(sessionModesProvider(sessionId).select((m) => m.risky ? m.preset : null));
-      if (risky != null) {
-        // Beside the mode capsule it shrinks to its ⚠ (§4.2).
-        pill = PermissionPill(
-          preset: risky,
-          compact: capsule != null,
-          onTap: () => unawaited(showPermissionSheet(context, sessionId)),
-        );
-      }
-    }
+    if (!risk || sessionId == null || !autoApprove) return capsule;
+    final pill = AutoApprovePill(onDisable: () => ref.read(chatProvider(sessionId).notifier).setAutoApprove(false));
     if (capsule == null) return pill;
-    if (pill == null) return capsule;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2558,23 +2544,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         const SizedBox(width: GenerateCapsuleMetrics.gap),
         Flexible(child: capsule),
       ],
-    );
-  }
-
-  /// 「自动允许中」/「完全权限」 beside the activity strip while a reply generates.
-  Widget? _stripRisk(String sessionId, {required bool autoApprove}) {
-    if (autoApprove) {
-      return StripRiskChip.autoApprove(
-        context,
-        onDisable: () => ref.read(chatProvider(sessionId).notifier).setAutoApprove(false),
-      );
-    }
-    final risky = ref.watch(sessionModesProvider(sessionId).select((m) => m.risky ? m.preset : null));
-    if (risky == null) return null;
-    return StripRiskChip.permission(
-      context,
-      preset: risky,
-      onTap: () => unawaited(showPermissionSheet(context, sessionId)),
     );
   }
 

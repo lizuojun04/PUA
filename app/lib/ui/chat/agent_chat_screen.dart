@@ -13,7 +13,9 @@ import '../../l10n/l10n.dart';
 import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionText;
 import '../../speech/read_aloud.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/agent_settings_state.dart' show agentChatControlsProvider, agentChatDefaultsProvider;
+import '../../state/session_hub.dart';
+import 'render/markdown_image.dart';
+import '../../state/agent_settings_state.dart' show agentChatDefaultsProvider;
 import '../../state/engine_settings_state.dart' show FieldRef, engineSettingsProvider;
 import '../../state/android_features.dart';
 import '../../state/attachments.dart';
@@ -55,6 +57,7 @@ import 'agent/agent_mode_sheet.dart';
 import 'agent/agent_model_sheet.dart';
 import 'agent/agent_usage_sheet.dart';
 import 'agent_chat_list.dart';
+import 'trajectory_sheet.dart';
 import 'chat_chrome.dart';
 import 'chat_header.dart';
 import 'chat_list.dart' show StatusBarTop;
@@ -350,11 +353,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     _openingNew = view.conversationKey == null;
     final bool ok;
     try {
-      ok = await switch (mode) {
-        SendMode.interrupt => _controller.interruptAndSend(text, images: drafts),
-        SendMode.steer => _controller.send(text, steer: true, images: drafts),
-        _ => _controller.send(text, images: drafts),
-      };
+      ok = await SessionActions.agent(_controller).send(text, attachments: drafts, mode: mode);
     } finally {
       _openingNew = false;
     }
@@ -699,7 +698,10 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
 
   /// The strip and a turn's footnote: where the turn's steps are (DSH's open
   /// the turn's trajectory).
-  void _openProgress() => openAgentDetail(context, pane: AgentConversationPanel.progress);
+  void _openTurn(int turn) {
+    final id = ref.read(agentSessionIdProvider);
+    if (id != null) unawaited(showTrajectorySheet(context, sessionId: id, turn: turn));
+  }
 
   /// How the reply feels while this page is in front, as on DSH's chat: its
   /// words and tools, the turn ending, an approval or a question knocking.
@@ -748,6 +750,10 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     _listenFeel();
     final connection = ref.watch(activeConnectionProvider).value;
     final host = ref.watch(activeHostProvider);
+    final sessionId = ref.watch(agentSessionIdProvider);
+    Widget scoped(Widget child) => sessionId == null || view.cwd == null
+        ? child
+        : MarkdownImageScope(sessionId: sessionId, baseDir: view.cwd, child: child);
     final label = ref.watch(
       agentBackendsProvider.select(
         (s) => s.value?.backends.where((b) => b.id == view.backendId).firstOrNull?.label ?? view.backendId,
@@ -832,11 +838,6 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     // Mirrors _send: pictures and a quote stay a message while a question waits.
     final answerInComposer = _composerQuestion(view) != null && _drafts.isEmpty && quote == null;
     final toolbarOpen = _sendToolbar != null && connected && view.running && AppMotion.dynamicToolbar(context);
-    // Permission mode stays accessible above the composer (or beside the run strip)
-    // even in default/auto mode so users can always inspect or switch it.
-    final modes = ref.watch(agentChatControlsProvider).view;
-    final hasModeEntry = agentShowsMode(modes);
-    final modeBesideStrip = activity != null && !typing && hasModeEntry;
 
     final scaffold = Scaffold(
       backgroundColor: Colors.transparent,
@@ -870,29 +871,31 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                       onNotification: (n) => _onListScroll(n.depth, n.metrics),
                       child: NotificationListener<ScrollNotification>(
                         onNotification: (n) => _onListScroll(n.depth, n.metrics),
-                        child: AgentChatList(
-                          items: view.items,
-                          turns: view.turns,
-                          running: view.running,
-                          transcript: view.transcript,
-                          approvals: view.approvals,
-                          questions: view.questions,
-                          pending: view.pending,
-                          onRespond: controller.respond,
-                          onAllowAlways: controller.allowAlways,
-                          onAllowForSession: controller.allowForSession,
-                          onAnswer: controller.answer,
-                          onDismissQuestion: controller.dismissQuestion,
-                          onOpenSubagent: _openLane,
-                          onQuote: _quote,
-                          onSecondLook: ref.watch(secondLookProvider(view.backendId)).isEmpty
-                              ? null
-                              : () => unawaited(_secondLook(view.backendId)),
-                          onOpenTurn: _openProgress,
-                          toTop: _toTop,
-                          // Under the header and the composer, as DSH's list.
-                          topPadding: headerHeight,
-                          bottomPadding: ChatLayout.overlap,
+                        child: scoped(
+                          AgentChatList(
+                            items: view.items,
+                            turns: view.turns,
+                            running: view.running,
+                            transcript: view.transcript,
+                            approvals: view.approvals,
+                            questions: view.questions,
+                            pending: view.pending,
+                            onRespond: controller.respond,
+                            onAllowAlways: controller.allowAlways,
+                            onAllowForSession: controller.allowForSession,
+                            onAnswer: controller.answer,
+                            onDismissQuestion: controller.dismissQuestion,
+                            onOpenSubagent: _openLane,
+                            onQuote: _quote,
+                            onSecondLook: ref.watch(secondLookProvider(view.backendId)).isEmpty
+                                ? null
+                                : () => unawaited(_secondLook(view.backendId)),
+                            onOpenTurn: _openTurn,
+                            toTop: _toTop,
+                            // Under the header and the composer, as DSH's list.
+                            topPadding: headerHeight,
+                            bottomPadding: ChatLayout.overlap,
+                          ),
                         ),
                       ),
                     ),
@@ -968,25 +971,6 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                       ),
               ),
             ),
-            // Always show the compact permission entry above the composer when idle
-            // (calm on default, highlighted with quick-reset on bypass).
-            SmoothSize(
-              duration: AppMotion.of(context, AppMotion.standard),
-              curve: AppMotion.std,
-              alignment: Alignment.bottomLeft,
-              child: activity == null && !typing && !awaited && hasModeEntry
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: PetPerch(
-                          kind: PerchKind.banner,
-                          child: AgentModeCapsule(view: modes),
-                        ),
-                      ),
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
             // The messages waiting for the turn, then the bars as DSH's
             // deck: the todo list, the goal, tasks, compaction, limits and
             // the run strip. They fold away while a phone on its side types.
@@ -997,7 +981,10 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AgentQueuedSlot(view: view),
+                    PetPerch(
+                      kind: PerchKind.banner,
+                      child: AgentQueuedSlot(view: view),
+                    ),
                     AgentDocks(
                       view: view,
                       strip: ActivityStripRise(
@@ -1006,13 +993,18 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                         speedLevel: activity == null || activity.waiting || activity.kind == ActivityKind.stopping
                             ? 0
                             : 1,
-                        onTap: _openProgress,
+                        onTap: () {
+                          final turn = view.turns.lastOrNull;
+                          if (turn != null) {
+                            _openTurn(turn.turn);
+                          } else {
+                            openAgentDetail(context, pane: AgentConversationPanel.progress);
+                          }
+                        },
                         // The todo bar shows it, unless it is folded behind the strip.
                         todoProgress: ref.watch(dockFoldedProvider),
                         operatingSystem: ref.watch(operatingSystemProvider),
                       ),
-                      // The mode stays a tap away beside the strip, as DSH's 「完全权限」 does.
-                      accessory: modeBesideStrip ? AgentModeStripChip(view: modes) : null,
                     ),
                   ],
                 ),
@@ -1071,7 +1063,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                   maxLines: Composer.linesFor(context),
                   onSend: () => unawaited(_send()),
                   onSendOptions: _sendOptions,
-                  onStop: () => unawaited(controller.stop()),
+                  onStop: () => unawaited(SessionActions.agent(controller).stop()),
                   voice: _voice,
                   onKeyEvent: _composerKey,
                   onContentInserted: connected ? _pasteContent : null,
@@ -1174,7 +1166,7 @@ RunActivity? _activityOf(AgentChatView view) {
   if (!view.running && view.transcript.compacting == null) return null;
   final trace = view.turns.where((t) => t.end == null).lastOrNull;
   final spans = trace?.spans ?? const <TraceSpan>[];
-  final todos = view.transcript.todos;
+  final todos = view.transcript.activeTodos;
   RunActivity make(
     ActivityKind kind,
     String title, {

@@ -39,6 +39,7 @@ import '../../l10n/l10n.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_settings_state.dart';
+import '../../state/session_hub.dart';
 import '../../state/connection_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/session_search.dart' show folderLabel;
@@ -62,6 +63,9 @@ import '../chat/widgets/live_clock.dart';
 import '../common/fade_in.dart';
 import '../features/feature_format.dart' show formatWhen;
 import '../common/list_page_row.dart';
+import '../chat/agent/agent_docks.dart';
+import '../remote/agent_inventory_pages.dart';
+import '../plugins/connectors_page.dart';
 import '../common/page_hero.dart' show HeroStat;
 import '../common/sheet_title_bar.dart';
 import '../common/side_insets.dart';
@@ -79,12 +83,15 @@ import '../shell/page_frame.dart' show GlassIconButton;
 import '../shell/quick_panel.dart' show DrawerDestinationLook;
 import '../terminal/terminal_open.dart';
 import '../workspace/text_prompt.dart' show showTextPrompt;
+import '../workspace/workspace_switcher.dart' show showWorkspaceSheet;
+import '../workspace/workspaces_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_account_card.dart';
 import 'conversation_overview.dart';
 import 'conversation_panel.dart';
 import 'session_detail_page.dart';
+import 'workspace_files.dart';
 
 /// The pane showing; it comes back as it was left (信息 once that one has gone).
 class AgentPaneController extends Notifier<String> {
@@ -105,10 +112,14 @@ class AgentConversationPanel extends ConsumerWidget {
   final ValueChanged<DrawerDestination>? onOpen;
 
   static const info = 'info';
+  static const trajectory = 'trajectory';
   static const progress = 'progress';
   static const subagents = 'subagents';
   static const changes = 'changes';
+  static const workspace = 'files';
   static const usage = 'usage';
+  static const tasks = 'tasks';
+  static const plugins = 'plugins';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -132,13 +143,25 @@ class AgentConversationPanel extends ConsumerWidget {
         transcript.rateLimits.isNotEmpty ||
         transcript.cost != null ||
         (view.started && view.capabilities.context);
+    final sessionId = ref.watch(agentSessionIdProvider);
+    final scope = view.cwd == null ? null : sessionId;
     final panes = [
       (id: info, icon: AppIcons.info, label: l10n.shellPanelOverview),
+      if (sessionId != null && view.turns.isNotEmpty)
+        (id: trajectory, icon: AppIcons.trajectory, label: l10n.hubTabTrajectory),
       if (goal != null || todos.isNotEmpty || plans.isNotEmpty)
         (id: progress, icon: AppIcons.todo, label: l10n.hubTabProgress),
       if (lanes.isNotEmpty) (id: subagents, icon: AppIcons.subagents, label: l10n.hubTabSubagents),
       if (files.isNotEmpty) (id: changes, icon: AppIcons.diff, label: l10n.hubTabChanges),
-      if (hasUsage) (id: usage, icon: AppIcons.chart, label: l10n.activityUsage),
+      if (scope != null) (id: workspace, icon: AppIcons.files, label: l10n.botsFiles),
+      if (hasUsage)
+        (
+          id: usage,
+          icon: AppIcons.chart,
+          label: transcript.contextMax == null && !view.capabilities.context ? l10n.activityUsage : l10n.hubTabContext,
+        ),
+      if (transcript.tasks.any((t) => t.background)) (id: tasks, icon: AppIcons.jobs, label: l10n.agentControlTasks),
+      if (view.session != null) (id: plugins, icon: AppIcons.pluginInventory, label: l10n.shellPlugins),
     ];
     final picked = ref.watch(agentPaneProvider);
     final pane = panes.any((p) => p.id == picked) ? picked : info;
@@ -163,12 +186,32 @@ class AgentConversationPanel extends ConsumerWidget {
         ? const <DrawerDestination>[]
         : ref.watch(quickPanelProvider.select((p) => p.items));
     final body = switch (pane) {
-      progress => _ProgressPane(goal: goal, todos: todos, plans: plans),
+      trajectory => TrajectoryTab(sessionId: sessionId!),
+      progress => _ProgressPane(goal: goal, todos: todos, plans: plans, historical: transcript.activeTodos.isEmpty),
       subagents => _SubagentsPane(transcript: transcript),
+      tasks => const AgentTasksBody(sheet: false),
+      plugins => ListView(
+        padding: _paneListPadding,
+        children: [
+          ListPageCard(
+            children: [
+              ListPageRow(
+                icon: AppIcons.pluginInventory,
+                title: l10n.connectorsTitle,
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConnectorsPage())),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          AgentInventoryCard(backendId: view.backendId),
+        ],
+      ),
       usage => ListView(
         padding: _paneListPadding,
         children: [AgentUsageBody(inset: 16, onCompacting: toChat)],
       ),
+      workspace when scope != null => WorkspaceFilesTab(key: ValueKey(scope), sessionId: scope, agent: true),
       changes => ChangesList(files: files, lastTurn: changesLastTurn(files, view.turns), padding: _paneListPadding),
       _ => _Overview(
         view: view,
@@ -434,7 +477,12 @@ class _Overview extends StatelessWidget {
             files: files.length,
             onChanges: files.isEmpty ? null : () => onPane(AgentConversationPanel.changes),
           ),
-        _Basics(view: view, version: version, started: started, onHandOff: onHandOff),
+        _Basics(
+          view: view,
+          version: version,
+          onHandOff: onHandOff,
+          onFiles: () => onPane(AgentConversationPanel.workspace),
+        ),
         if (view.capabilities.account && view.session != null)
           AgentAccountCard(key: ValueKey(view.session!.key), backendId: view.backendId),
         if (goal != null || todos.isNotEmpty)
@@ -616,11 +664,12 @@ class _Figures extends StatelessWidget {
 /// instruction file and handing it to another agent. The settable ones open their
 /// sheet (model, mode, usage).
 class _Basics extends ConsumerWidget {
-  const _Basics({required this.view, required this.version, required this.started, required this.onHandOff});
+  const _Basics({required this.view, required this.version, required this.onHandOff, required this.onFiles});
+
+  final VoidCallback onFiles;
 
   final AgentChatView view;
   final String? version;
-  final bool started;
 
   /// 「换个 Agent 接着做」.
   final VoidCallback onHandOff;
@@ -631,11 +680,7 @@ class _Basics extends ConsumerWidget {
     final caps = view.capabilities;
     final transcript = view.transcript;
     // A new chat starts in the drawer's workspace when one is picked.
-    final cwd = [
-      transcript.cwd,
-      view.session?.cwd,
-      if (!started) ref.watch(selectedWorkspaceProvider)?.path,
-    ].firstWhere((c) => c?.isNotEmpty ?? false, orElse: () => null);
+    final cwd = view.conversationKey == null ? ref.watch(selectedWorkspaceProvider)?.path : view.cwd;
     final workspace = folderLabel(cwd);
     final connection = ref.watch(activeConnectionProvider).value;
     final model = view.model;
@@ -649,8 +694,7 @@ class _Basics extends ConsumerWidget {
     final modeId = controls.mode;
     final mode = switch (modeId) {
       final id? => modeOptions.where((o) => o.id == id).firstOrNull?.label ?? id,
-      null when modeOptions.isNotEmpty =>
-        agentActiveModeOption(controls)?.label ?? l10n.commonDefault,
+      null when modeOptions.isNotEmpty => agentActiveModeOption(controls)?.label ?? l10n.commonDefault,
       null => null,
     };
     AgentRateWindow? limit;
@@ -690,6 +734,13 @@ class _Basics extends ConsumerWidget {
                 icon: AppIcons.workspace,
                 title: l10n.shellPanelWorkspace,
                 value: workspace,
+                onTap: view.conversationKey != null
+                    ? onFiles
+                    : () => showWorkspaceSheet(
+                        context,
+                        onManage: () =>
+                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
+                      ),
               ),
             setting(
               icon: AppIcons.remoteHosts,
@@ -756,7 +807,7 @@ class _Basics extends ConsumerWidget {
               key: const ValueKey('agent-overview-terminal'),
               icon: AppIcons.terminal,
               title: l10n.botsTerminal,
-              onTap: () => unawaited(openTerminal(context, ref, cwd: view.transcript.cwd ?? view.session?.cwd)),
+              onTap: () => unawaited(openTerminal(context, ref, cwd: view.cwd)),
             ),
             setting(
               key: const ValueKey('agent-overview-settings'),
@@ -877,7 +928,9 @@ class _Subagents extends StatelessWidget {
 const _paneListPadding = EdgeInsets.only(top: 4, bottom: 16);
 
 class _ProgressPane extends StatelessWidget {
-  const _ProgressPane({required this.goal, required this.todos, required this.plans});
+  const _ProgressPane({required this.goal, required this.todos, required this.plans, required this.historical});
+
+  final bool historical;
 
   final AgentGoal? goal;
   final List<TodoItem> todos;
@@ -895,6 +948,11 @@ class _ProgressPane extends StatelessWidget {
           phase: goal.phase,
           blockedReason: _blockedReason(goal),
           meta: _goalMeta(context.l10n, goal),
+        ),
+      if (historical && todos.any((item) => item.status != 'completed'))
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(context.l10n.hubLastPlan, style: Theme.of(context).textTheme.bodySmall),
         ),
       if (todos.isNotEmpty) TodoListSection(todos: todos),
       for (final plan in plans) _PlanCard(key: ValueKey(plan.id), plan: plan, latest: plan == plans.first),

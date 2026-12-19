@@ -16,9 +16,11 @@ PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动�
 
 ```mermaid
 flowchart TD
-    UI["Flutter 界面与 Dart 客户端"] --> Host["本机应用服务 · Kotlin / PRoot / Node.js"]
-    Host --> DSH["DSH 引擎 · 按需启动"]
+    UI["Flutter 界面与 Dart 客户端"] --> Sessions["会话适配层 · 发送、停止、轨迹、工作区"]
+    Sessions --> Host["本机应用服务 · Kotlin / PRoot / Node.js"]
     Host --> Hub["AgentHub"]
+    Host --> DSH["DSH 原生会话服务"]
+    Hub -.->|协作驱动| DSH
     Hub --> Native["Codex / Claude 原生适配器"]
     Hub --> ACP["ACP 适配器 · AGY / Kimi Code / ZCode 等"]
     Host --> MCP["应用级 MCP 管理与授权"]
@@ -27,6 +29,12 @@ flowchart TD
     MCP --> Connectors["官方连接器与账号"]
     MCP --> Servers["本机工具包与远程 MCP 服务"]
 ```
+
+**DSH 在 AgentHub 中扮演什么角色？** 本机服务把 [DSH 的驱动](runtime/bridge/dsh-go-bridge/lib/mobile/dsh.js) 注册到 AgentHub 的协作层。获得授权后，DSH 和其他 Agent 可以相互委托。DSH 保留原生会话接口，按需启动，其他 Agent 的对话和文件访问无需经过它。
+
+在已有对话的侧栏点击「工作区」即可浏览文件。DSH 按原生会话 ID 访问目录，其他 Agent 使用主机上的 Agent 会话标识定位工作区。两条路径共用文件浏览、搜索和预览界面。
+
+[会话适配层](app/lib/state/session_hub.dart) 统一处理普通消息发送、排队、停止和轨迹读取。点击回复下方的统计可查看该轮步骤，点击工作区图片链接可预览当前版本。待办条只显示本轮正在执行的清单，「进度」保留 Agent 最后上报的状态。扩展、后台任务和上下文信息取决于引擎实际提供的能力。
 
 | 模块 | 职责 |
 | --- | --- |

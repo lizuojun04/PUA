@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 import '../runtime/local_paths.dart';
+import 'agent_workspace.dart';
+import 'session_hub.dart';
 import 'chat_state.dart';
 import 'connection_state.dart';
 import 'settings_state.dart';
@@ -792,6 +794,12 @@ final _sessionArtifactsCacheProvider = Provider.autoDispose.family<SessionArtifa
 
 /// Every finished turn's artifacts in one session ([deriveArtifacts]).
 final sessionArtifactsProvider = Provider.autoDispose.family<List<TurnArtifacts>, String>((ref, sessionId) {
+  if (sessionId.startsWith(agentWorkspacePrefix)) {
+    final workspace = ref.watch(agentWorkspaceProvider(sessionId));
+    if (workspace == null) return const [];
+    final timeline = ref.watch(sessionTimelineProvider(sessionId));
+    return _linkedArtifacts(timeline, workspace.root);
+  }
   final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
   ref.listen(chatProvider(sessionId).select((s) => s.running), (was, running) {
     if (was == true && !running) {
@@ -804,3 +812,38 @@ final sessionArtifactsProvider = Provider.autoDispose.family<List<TurnArtifacts>
       .watch(_sessionArtifactsCacheProvider(sessionId))
       .derive(events: chat.events, turns: turns, cwd: chat.header?.cwd, phoneOutputs: outputs);
 });
+
+/// Agent backends publish Markdown links instead of DSH deliverable events.
+/// Walk the ordered transcript once, and leave access checks to the Host.
+List<TurnArtifacts> _linkedArtifacts(SessionTimeline timeline, String root) {
+  final groups = <TurnArtifacts>[];
+  final replies = timeline.items.whereType<AssistantChatItem>().iterator;
+  var hasReply = replies.moveNext();
+  final prefix = root.endsWith('/') ? root : '$root/';
+  for (final turn in timeline.turns) {
+    final end = turn.endSeq;
+    if (end == null) continue;
+    final paths = <String>{};
+    while (hasReply) {
+      final reply = replies.current;
+      final seq = reply.seq;
+      if (seq != null && seq > end) break;
+      if (seq != null && seq >= turn.startSeq) {
+        paths.addAll(
+          linkedPaths(reply.text, cwd: root).where((path) => path.startsWith(prefix) && isArtifactPath(path)),
+        );
+      }
+      hasReply = replies.moveNext();
+    }
+    if (paths.isNotEmpty) {
+      groups.add(
+        TurnArtifacts(
+          turn: turn.turn,
+          endSeq: end,
+          files: [for (final path in paths) Artifact(path: path, turn: turn.turn, origin: ArtifactOrigin.linked)],
+        ),
+      );
+    }
+  }
+  return groups;
+}

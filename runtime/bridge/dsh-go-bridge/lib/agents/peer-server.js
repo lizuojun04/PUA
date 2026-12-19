@@ -8,6 +8,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mcpFailure } from './mcp-access.js';
 import { PeerError } from './peers.js';
 
 const MCP_SCRIPT = fileURLToPath(new URL('./peers-mcp.js', import.meta.url));
@@ -74,7 +75,10 @@ export class PeerServer {
       const signal = AbortSignal.any([abort.signal, caller.lifetime.signal]);
       if (mcp && caller.mcp) {
         try { reply(200, await caller.mcp.request(mcp, method, params, signal)); }
-        catch { reply(403, { error: 'MCP unavailable' }); }
+        catch (error) {
+          const code = mcpFailure(error);
+          reply(code === 'mcp-denied' ? 403 : 502, { error: code });
+        }
         return;
       }
       if (!caller.key) return reply(404, { error: 'not found' });

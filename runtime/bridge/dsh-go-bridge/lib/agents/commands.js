@@ -2,6 +2,7 @@
 // never reconnect, retry an input, or choose another backend.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { workspaceFiles } from './workspace.js';
 import { BadAnswer } from './asks.js';
 import { AgentError } from './hub.js';
 
@@ -335,6 +336,12 @@ export function createAgentCommands(hub, {
     },
     async capabilities(message) {
       return hub.capabilities(str(message.key, 1024) ?? '');
+    },
+    async workspace(message) {
+      const key = str(message.key, 1024);
+      if (!key) throw bad('key is required');
+      const cwd = await hub.workspaceRoot(key);
+      return fitting(message, await workspaceFiles(cwd, message), 'workspace-file/too-large', 'workspace');
     },
     handoff(message) {
       return fitting(message, hub.handoff(str(message.key, 1024) ?? ''), 'handoff-too-large', 'handoff');

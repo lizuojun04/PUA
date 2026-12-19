@@ -81,9 +81,7 @@ class AgentChatList extends ConsumerStatefulWidget {
   /// 「叫别的 Agent 看看」, for the last reply.
   final VoidCallback? onSecondLook;
 
-  /// A turn's footnote tapped: where the turn's steps are (DSH opens its
-  /// trajectory there).
-  final VoidCallback? onOpenTurn;
+  final ValueChanged<int>? onOpenTurn;
 
   /// As [ChatList.toTop].
   final StatusBarTop? toTop;
@@ -324,7 +322,12 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
           widget.readOnly || widget.running || !identical(widget.items.whereType<AssistantChatItem>().lastOrNull, item)
           ? null
           : widget.onSecondLook,
-      footnote: footnote == null ? null : TurnFootnote(trace: footnote, onTap: widget.onOpenTurn),
+      footnote: footnote == null
+          ? null
+          : TurnFootnote(
+              trace: footnote,
+              onTap: widget.onOpenTurn == null ? null : () => widget.onOpenTurn!(footnote.turn),
+            ),
       onTap: stamp == null ? null : () => _toggleStamp(item.key),
       stamp: stamp == null ? null : MessageStampLine(id: item.key, open: _stamp, label: stamp),
     );
@@ -368,7 +371,10 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
         horizontal: 8,
         child: Align(
           alignment: Alignment.centerLeft,
-          child: TurnFootnote(trace: trace, onTap: widget.onOpenTurn),
+          child: TurnFootnote(
+            trace: trace,
+            onTap: widget.onOpenTurn == null ? null : () => widget.onOpenTurn!(trace.turn),
+          ),
         ),
       ),
       ToolCallRow(:final item, :final card) => _withImages(

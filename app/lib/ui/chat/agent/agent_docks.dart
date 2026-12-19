@@ -52,22 +52,19 @@ String _taskName(AgentTask task) {
 /// ( ●  2 个后台任务运行中 · npm run dev            ⋯ )
 /// ( ●  正在压缩上下文…                              )
 /// ( ⚠  5 小时额度已用 86% · 重置于 今天 18:00       › )
-/// ( 🐋 跑  flutter test                     0:19 )  [accessory]
+/// ( 🐋 跑  flutter test                     0:19 )
 /// ```
 ///
 /// Each strip grows in and folds away in its own slot ([DockSlot]); with
 /// nothing to show the deck is zero high. Keep it mounted: a strip only
 /// animates in a slot that was already there.
 class AgentDocks extends ConsumerWidget {
-  const AgentDocks({super.key, required this.view, required this.strip, this.accessory});
+  const AgentDocks({super.key, required this.view, required this.strip});
 
   final AgentChatView view;
 
   /// The run strip: the deck's lowest card.
   final Widget strip;
-
-  /// Right of the front card, as high as it (the mode beside the run strip).
-  final Widget? accessory;
 
   /// A usage window this full warns above the composer.
   static const limitWarning = 0.8;
@@ -87,7 +84,7 @@ class AgentDocks extends ConsumerWidget {
     }
     final goal = transcript.goal;
     final todos = TodoDockSummary.of([
-      for (final todo in transcript.todos) TodoItem(todo.content, todo.status),
+      for (final todo in transcript.activeTodos) TodoItem(todo.content, todo.status),
     ], running: view.running);
     return DockStack(
       cards: [
@@ -113,7 +110,6 @@ class AgentDocks extends ConsumerWidget {
         ),
         strip,
       ],
-      accessory: accessory,
     );
   }
 }
@@ -358,7 +354,7 @@ class _TasksStrip extends StatelessWidget {
         : l10n.agentControlTasksEnded(tasks.length);
     final detail = _taskName(live.firstOrNull ?? tasks.last);
     void open() =>
-        unawaited(showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const _TasksSheet()));
+        unawaited(showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const AgentTasksBody()));
     return Semantics(
       button: true,
       label: '$title${l10n.viewListSeparator}$detail',
@@ -618,8 +614,9 @@ class _QueuedRow extends StatelessWidget {
 /// ```
 ///
 /// Running tasks first, then the ended ones, latest first.
-class _TasksSheet extends ConsumerWidget {
-  const _TasksSheet();
+class AgentTasksBody extends ConsumerWidget {
+  const AgentTasksBody({super.key, this.sheet = true});
+  final bool sheet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -637,7 +634,7 @@ class _TasksSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            SheetTitleBar(context.l10n.agentControlTasks),
+            if (sheet) SheetTitleBar(context.l10n.agentControlTasks),
             for (final (index, task) in ordered.indexed) ...[
               if (index > 0) const SizedBox(height: 12),
               _TaskCard(key: ValueKey(task.id), task: task, canStop: view.capabilities.tasks),

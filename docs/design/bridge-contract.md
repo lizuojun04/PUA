@@ -164,6 +164,8 @@ owner 通过 WS 命令或 Remote `agentBackends/call` 发送 `{op:'settings'}`�
 
 ## 外部 Agent 会话目录缓存
 
+`{op:'workspace',key,action,path?,query?,offset?,limit?,length?}` 供 owner 浏览 Agent 会话文件。主机按 `key` 查找会话根目录，拒绝越界路径和指向目录外的符号链接。支持 `list`、`stat`、`search`（`query`）、`read`（从第 1 行开始，`limit` 按行计）和 `bytes`（从字节 0 开始，`length` 按字节计，结果 `data` 为 Base64）。错误码为 `workspace-file/*`，旧主机的 `unknown-op` 表示不支持浏览。
+
 WS channel 的 `{op:'sessions',backend,cwd?,cached:true}` 按后端与 cwd 读取主机内存中最近一次成功的目录。命中时立即回 `{sessions}`，当前目录能力可读时同时在后台刷新；刷新成功后，向该请求所在的通道推送 `{op:'sessions',backend,cwd,sessions}`，推送一定在该请求的旧值回包之后。未给 cwd 或空字符串都表示所有项目，推送的 cwd 为 `null`；其他 cwd 保留请求原值，不做路径归一化。各后端、各 cwd 的缓存互不混用。
 
 未命中时等待一次现读，只返回该结果；同一范围正在进行的缓存请求共用这次读取。命中后的并发刷新也共用正在进行的读取。刷新失败保留已有成功值，不发送成功推送；较早开始的查询晚于较新的成功查询结束时，不覆盖较新成功值。缓存只在当前 hub 生命周期内保留；删除自定义后端、变更 API Key、登录成功或安装结束会使该后端目录失效，失效前尚未完成的查询不能重新填回旧目录。后台查询也纳入 hub 的关闭等待；通道关闭只解除它对刷新结果的观察，不取消其他观察者共用的查询。
@@ -639,3 +641,7 @@ id 由主机分配为 `acp:custom-<uuid>`，重启后不变，不能用此接口
 | `handoff` | 将 `text` 写为本机私有、只读的会话副本，返回文件路径。用户确认发送前只填入草稿。 |
 
 本机服务通过父子进程 IPC 同步 DSH 的可共享服务器定义，保存在 `dsh-go/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。手机操控沿用 Android 原生确认流程，关闭授权时注销对应客户端。DSH 通过 MCP Manager 接收带会话凭据的代理命令。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
+
+`dsh_go_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。会话可通过 `mcp_tools` 和 `mcp_call` 使用已挂载或本会话刚安装的服务，每次请求复核授权和定义版本。新增授权在新会话中生效，手机操控与跨 Agent 委托仍由专用工具处理。
+
+Android 本机控制接口 `mcp-service` 用 `name` 与 `revision` 定位显式端口的 HTTP 回环服务。省略 `launch` 时仅查看端口及启动配置，传入 `null` 关闭托管，传入 `{command,cwd,args,env}` 保存用户确认的程序、目录、参数和环境并检测工具列表。启动配置与程序摘要保存在 `mobile-mcp.json`，只由本机控制接口管理。存在有效授权时在本机启动及请求时检查服务，按需启动，程序内容变化后需重新确认。取消全部授权或关闭托管会停止应用启动的进程。连接失败时不自动重放工具调用。

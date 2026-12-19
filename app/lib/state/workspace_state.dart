@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'agent_workspace.dart';
 import 'chat_state.dart';
 import 'connection_state.dart';
 import 'sessions_state.dart';
@@ -64,6 +65,7 @@ class ClientWorkspaceSource implements WorkspaceSource {
 
 /// Workspace access for one conversation; null while not connected.
 final workspaceSourceProvider = Provider.autoDispose.family<WorkspaceSource?, String>((ref, sessionId) {
+  if (sessionId.startsWith(agentWorkspacePrefix)) return agentWorkspaceSource(ref, sessionId);
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   return client == null ? null : ClientWorkspaceSource(client, sessionId);
 });
@@ -71,6 +73,7 @@ final workspaceSourceProvider = Provider.autoDispose.family<WorkspaceSource?, St
 /// The conversation's working directory — the root the Host lists — when the
 /// app knows it. Null: paths stay relative to it, which the Host resolves.
 final workspaceRootProvider = Provider.autoDispose.family<String?, String>((ref, sessionId) {
+  if (sessionId.startsWith(agentWorkspacePrefix)) return ref.watch(agentWorkspaceProvider(sessionId))?.root;
   // Only what the app already has is asked: starting the conversation list
   // or a chat here would open the Host's streams.
   final listed = ref.exists(sessionsProvider)
@@ -264,14 +267,15 @@ class WorkspaceDirController extends Notifier<WorkspaceDir> {
     _timed.clear();
     final generation = ++_generation;
 
-    final link = ref.keepAlive();
-    Timer? release;
-    ref.onCancel(() => release = Timer(_keepFor, link.close));
-    ref.onResume(() => release?.cancel());
-    ref.onDispose(() {
-      release?.cancel();
-      _debounce?.cancel();
-    });
+    // Agent activity invalidates the whole workspace. Only refresh the visible folder.
+    if (source is! AgentWorkspaceSource) {
+      final link = ref.keepAlive();
+      Timer? release;
+      ref.onCancel(() => release = Timer(_keepFor, link.close));
+      ref.onResume(() => release?.cancel());
+      ref.onDispose(() => release?.cancel());
+    }
+    ref.onDispose(() => _debounce?.cancel());
 
     if (source == null) return _keep(const WorkspaceDir());
 

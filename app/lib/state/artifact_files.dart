@@ -15,6 +15,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../l10n/l10n.dart';
 import 'android_features.dart' show operatingSystemProvider;
+import 'agent_workspace.dart';
 import 'artifacts.dart';
 import 'connection_state.dart';
 import 'image_snapshots.dart';
@@ -70,6 +71,7 @@ class ArtifactFiles {
   ArtifactFiles({
     required this.connection,
     required this.channel,
+    this.agentKey,
     Future<void> Function(ShareParams params)? share,
     Future<Directory> Function()? cacheRoot,
     ImageSnapshots? snapshots,
@@ -81,6 +83,7 @@ class ArtifactFiles {
 
   final HostConnection? connection;
   final FilesChannel channel;
+  final String? Function(String id)? agentKey;
   final ImageSnapshots snapshots;
   final Future<void> Function(ShareParams params) _share;
   final Future<Directory> Function() _cacheRoot;
@@ -114,6 +117,11 @@ class ArtifactFiles {
     final conn = connection;
     return conn != null && (conn.isLocal || conn.client.canReadFileBytes);
   }
+
+  bool canFetchFor(String sessionId) =>
+      sessionId.startsWith(agentWorkspacePrefix) ? connection != null && agentKey?.call(sessionId) != null : canFetch;
+
+  bool canConvertOfficeFor(String sessionId) => !sessionId.startsWith(agentWorkspacePrefix) && canConvertOffice;
 
   /// Whether the Host can turn Office files into PDFs for a preview.
   bool get canConvertOffice => connection?.client.supportsEndpoint('officeToPdf/render') ?? false;
@@ -174,6 +182,25 @@ class ArtifactFiles {
     int maxBytes = maxRemoteArtifactBytes,
     bool asked = false,
   }) async {
+    if (sessionId.startsWith(agentWorkspacePrefix)) {
+      final key = agentKey?.call(sessionId);
+      final client = connection?.client;
+      if (client == null || key == null) throw const ArtifactError('offline');
+      // Keep one channel pinned across all windows, including when an
+      // external viewer outlives the chat widget that opened it.
+      final channel = client.openAgentChannel();
+      try {
+        return await _materializeCurrent(
+          sessionId,
+          artifact,
+          onProgress: onProgress,
+          maxBytes: maxBytes,
+          agent: AgentWorkspaceSource(channel, key, const Stream.empty()),
+        );
+      } finally {
+        await channel.dispose();
+      }
+    }
     if (!artifact.snapshotImage || artifact.kind != ArtifactKind.image) {
       return _materializeCurrent(sessionId, artifact, onProgress: onProgress, maxBytes: maxBytes, asked: asked);
     }
@@ -227,13 +254,14 @@ class ArtifactFiles {
     int maxBytes = maxRemoteArtifactBytes,
     bool asked = false,
     DshFileStat? prefetchedStat,
+    AgentWorkspaceSource? agent,
   }) async {
     final conn = connection;
     if (conn == null) throw const ArtifactError('offline');
     // This prefix selects a transport, not authority. The existing Session
     // file service still resolves the path and checks its workspace grant.
     final sessionCopy = conn.isLocal && _operatingSystem == 'ohos' && artifact.path.startsWith('/workspaces/');
-    if (conn.isLocal && !sessionCopy) {
+    if (agent == null && conn.isLocal && !sessionCopy) {
       if (asked) {
         // The service's answer is the grant; the bytes are then read directly.
         final stat = prefetchedStat ?? await conn.client.statFile(sessionId, artifact.path);
@@ -244,8 +272,8 @@ class ArtifactFiles {
       return File(host);
     }
     final client = conn.client;
-    if (!client.canReadFileBytes) throw const ArtifactError('unsupported');
-    final stat = prefetchedStat ?? await client.statFile(sessionId, artifact.path);
+    if (agent == null && !client.canReadFileBytes) throw const ArtifactError('unsupported');
+    final stat = prefetchedStat ?? await (agent?.stat(artifact.path) ?? client.statFile(sessionId, artifact.path));
     if (stat.bytes != null && stat.bytes! > maxBytes) throw const ArtifactError('workspace-file/too-large');
     final root = await _cacheRoot();
     final key = _fnv('${conn.hostId ?? conn.label}\n$sessionId\n${artifact.path}');
@@ -273,19 +301,40 @@ class ArtifactFiles {
     try {
       final sink = await part.open(mode: FileMode.write);
       try {
-        await client.readFile(
-          sessionId,
-          artifact.path,
-          maxBytes: maxBytes,
-          onChunk: (chunk) async {
-            received += chunk.length;
+        if (agent != null) {
+          while (true) {
+            final window = await agent.readWindow(artifact.path, offset: received, length: 256 * 1024);
+            if (window.version != stat.version || (window.data.isEmpty && !window.eof)) {
+              throw const ArtifactError('changed');
+            }
+            received += window.data.length;
             if (received > maxBytes) throw const ArtifactError('workspace-file/too-large');
-            await sink.writeFrom(chunk);
-          },
-          onProgress: onProgress == null
-              ? null
-              : (received, total) => onProgress(total == null || total == 0 ? null : received / total),
-        );
+            await sink.writeFrom(window.data);
+            final total = window.bytes;
+            onProgress?.call(
+              window.eof
+                  ? 1
+                  : total == null || total == 0
+                  ? null
+                  : received / total,
+            );
+            if (window.eof) break;
+          }
+        } else {
+          await client.readFile(
+            sessionId,
+            artifact.path,
+            maxBytes: maxBytes,
+            onChunk: (chunk) async {
+              received += chunk.length;
+              if (received > maxBytes) throw const ArtifactError('workspace-file/too-large');
+              await sink.writeFrom(chunk);
+            },
+            onProgress: onProgress == null
+                ? null
+                : (received, total) => onProgress(total == null || total == 0 ? null : received / total),
+          );
+        }
         if (sessionCopy) await sink.flush();
       } finally {
         await sink.close();
@@ -368,13 +417,14 @@ class ArtifactFiles {
     final conn = connection;
     if (conn == null) return null;
     DshFileStat? stat;
-    if (!conn.isLocal && turn == null) {
+    final agent = sessionId.startsWith(agentWorkspacePrefix);
+    if (!agent && !conn.isLocal && turn == null) {
       stat = await conn.client.statFile(sessionId, artifact.path);
       if ((stat.bytes ?? maxThumbnailBytes + 1) > maxThumbnailBytes) {
         return null;
       }
     }
-    final file = !artifact.snapshotImage
+    final file = !agent && !artifact.snapshotImage
         ? await _materializeCurrent(sessionId, artifact, maxBytes: maxThumbnailBytes, prefetchedStat: stat)
         : await materialize(sessionId, artifact, maxBytes: maxThumbnailBytes);
     if (artifact.snapshotImage) {
@@ -455,6 +505,7 @@ final artifactFilesProvider = Provider<ArtifactFiles>(
   (ref) => ArtifactFiles(
     connection: ref.watch(activeConnectionProvider).value,
     channel: ref.watch(filesChannelProvider),
+    agentKey: (id) => ref.read(agentWorkspaceProvider(id))?.key,
     snapshots: ref.watch(imageSnapshotsProvider),
     operatingSystem: ref.watch(operatingSystemProvider),
   ),

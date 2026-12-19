@@ -236,6 +236,28 @@ void main() {
       ]);
     });
 
+    test('only the current active plan is pinned, including after replay', () {
+      Event plan(String status) => {
+        'type': 'todo.write',
+        'items': [
+          {'content': 'scan', 'status': status},
+        ],
+      };
+      final first = [turnStart(), plan('in_progress')];
+      final chat = AgentTranscript()..reset(first);
+      expect(chat.activeTodos.single.status, 'in_progress');
+      chat.apply([turnEnd('completed')]);
+      expect(chat.activeTodos, isEmpty);
+      expect(chat.todos.single.status, 'in_progress');
+      chat.reset([...first, turnEnd('completed'), turnStart(2)]);
+      expect(chat.activeTodos, isEmpty);
+      chat.apply([plan('completed')]);
+      expect(chat.activeTodos.single.status, 'completed');
+      chat.apply([turnEnd('aborted', 2)]);
+      expect(chat.activeTodos, isEmpty);
+      expect(chat.todos.single.status, 'completed');
+    });
+
     test("Claude's task list is the dock's, not a row", () {
       final transcript = AgentTranscript()
         ..reset([

@@ -12473,6 +12473,9 @@ class L10nZh extends L10n {
   String get hubTabFiles => '文件';
 
   @override
+  String get hubLastPlan => '以下为 Agent 最后上报的进度，未勾选的项目尚未确认完成。';
+
+  @override
   String get hubTabProgress => '进度';
 
   @override
@@ -14290,6 +14293,48 @@ class L10nZh extends L10n {
 
   @override
   String get marketReactionFun => '好玩有趣';
+
+  @override
+  String get mcpLocalService => '本机服务托管';
+
+  @override
+  String get mcpLocalEnabled => '自动启动';
+
+  @override
+  String get mcpLocalManual => '手动启动';
+
+  @override
+  String get mcpLocalHint => '有 Agent 获得授权时，应用会在本机引擎启动或下次调用时启动离线服务。已有进程会继续运行。';
+
+  @override
+  String get mcpLocalCommand => '可执行文件的绝对路径';
+
+  @override
+  String get mcpLocalTrust => '请核对程序和工作目录，只运行你信任的程序。环境变量明文保存在本机，请勿填入密码或令牌。';
+
+  @override
+  String get mcpLocalPortOpen => '检测到端口正在监听';
+
+  @override
+  String get mcpLocalPortClosed => '端口未监听';
+
+  @override
+  String get mcpLocalSave => '保存并检测连接';
+
+  @override
+  String get mcpLocalReady => '已连接，可用工具数';
+
+  @override
+  String get mcpLocalUnassigned => '已保存。授权给至少一个 Agent 后才会启动。';
+
+  @override
+  String get mcpLocalInvalid => '请填写绝对路径，并检查环境变量的名称和格式。';
+
+  @override
+  String get mcpLocalLaunchError => '无法启动。请检查程序路径、执行权限和工作目录。';
+
+  @override
+  String get mcpLocalCheckFailed => '设置已保存，连接检测失败。请检查参数、依赖和端口后重试。';
 
   @override
   String get mcpAddTitle => '添加 MCP 服务器';
