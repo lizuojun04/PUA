@@ -46,6 +46,7 @@ class LocalComputer implements SshTransport, SshExecTransport {
 
   Map<String, String> get _environment => {
     'HOME': home.path.replaceAll(r'\', '/'),
+    'TMUX_TMPDIR': home.path,
     if (Platform.isWindows) 'USERPROFILE': home.path,
     'SHELL': '/bin/sh',
     'DSH_HOME': '${home.path}/no-dsh',

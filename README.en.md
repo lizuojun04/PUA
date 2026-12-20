@@ -2,7 +2,9 @@
 
 [简体中文](README.md) · English
 
-PUA is a client for multiple AI agents, forked from [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) via [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go). This fork targets Linux desktops, Android and HarmonyOS devices that can install APKs. Some screens and package names still use the DSH Go name.
+PUA connects phones, computers and servers as peers. Each host manages its own agents, sessions and workspace. Choose a lead agent for each task.
+
+Add an SSH host in the host switcher and choose PUA. Linux desktops can use OpenSSH aliases. The [host service and CLI](runtime/agent-host/README.md) install in your home directory and support reconnecting, tmux and background jobs. No root access is required.
 
 **Choose the agent for new conversations and decide which tools each agent can use.** For example, you can ask Codex to edit a project and hand a summary to Claude Agent for review. Both can share a workspace and search tools while only one has permission to use your Feishu account through the app.
 

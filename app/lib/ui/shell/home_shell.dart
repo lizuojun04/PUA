@@ -358,7 +358,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     // The floating pet outside the app hears every pet state.
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
     // Keep the phone's cross-device HiveNode mesh link alive while connected to a paired computer.
-    if (!desktop) ref.listen<void>(hiveAcrossBridgeProvider, (_, _) {});
+    ref.listen<void>(hiveAcrossBridgeProvider, (_, _) {});
 
     // A computer has its own window frame (no drawer or quick panel to pull):
     // skip mobile-only MediaQuery / adaptive-layout / drawer watches so resizing

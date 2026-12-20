@@ -160,12 +160,12 @@ jobs:
         run: |
           set -euo pipefail
           out=app/build/app/outputs/flutter-apk
-          rm -f "$out"/dsh-go-*.apk "$out/SHA256SUMS"
-          release_apk="dsh-go-$VERSION_NAME-arm64.apk"
+          rm -f "$out"/PUA-*.apk "$out/SHA256SUMS"
+          release_apk="PUA-$VERSION_NAME-arm64.apk"
           mv "$out/app-arm64-release.apk" "$out/$release_apk"
           debug_apk=""
           if [ "$INCLUDE_DEBUG" = "true" ]; then
-            debug_apk="dsh-go-$VERSION_NAME-arm64-debug.apk"
+            debug_apk="PUA-$VERSION_NAME-arm64-debug.apk"
             mv "$out/app-arm64-debug.apk" "$out/$debug_apk"
           fi
           (cd "$out" && sha256sum "$release_apk" ${debug_apk:+"$debug_apk"} > SHA256SUMS)
@@ -185,7 +185,7 @@ jobs:
         with:
           name: apk-${{ steps.version.outputs.name }}
           path: |
-            ${{ steps.assets.outputs.out }}/dsh-go-*.apk
+            ${{ steps.assets.outputs.out }}/PUA-*.apk
             ${{ steps.assets.outputs.out }}/SHA256SUMS
           retention-days: 14
 

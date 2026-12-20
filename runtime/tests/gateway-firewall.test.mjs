@@ -21,7 +21,7 @@ function cleanup(t) {
 }
 
 test('firewall: normalizeFirewallProgram converts slashes and preserves spaces, brackets and Unicode', () => {
-  assert.equal(normalizeFirewallProgram('C:/Program Files/DSH Go/data/node/node.exe'), 'C:\\Program Files\\DSH Go\\data\\node\\node.exe');
+  assert.equal(normalizeFirewallProgram('C:/Program Files/PUA/data/node/node.exe'), 'C:\\Program Files\\PUA\\data\\node\\node.exe');
   assert.equal(normalizeFirewallProgram('  D:/Apps/[2026]/中文目录/node.exe  '), 'D:\\Apps\\[2026]\\中文目录\\node.exe');
   assert.equal(normalizeFirewallProgram(''), null);
   assert.equal(normalizeFirewallProgram('   '), null);
@@ -48,7 +48,7 @@ test('firewall: firewallState skips non-Windows and passes normalized program on
   assert.equal(empty, null);
   assert.equal(called, 0);
 
-  const tricky = "C:/Users/张三/DSH Go [1]/'; Remove-NetFirewallRule; '/node.exe";
+  const tricky = "C:/Users/张三/PUA [1]/'; Remove-NetFirewallRule; '/node.exe";
   let seen;
   const state = await firewallState(tricky, {
     platform: 'win32',

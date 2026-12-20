@@ -15,18 +15,18 @@ class GuestAgentsModeTest {
             val file = File(root, "root/.dsh/AGENTS.md")
             GuestSetup.writeAgentsMd(root, phoneStorage = true, phoneControl = true)
             val original = file.readBytes()
-            assertTrue(file.readText().contains("# 运行环境（DSH 手机版）"))
+            assertTrue(file.readText().contains("# 运行环境（PUA 手机版）"))
 
             GuestSetup.writeAgentsMd(root, phoneStorage = true, phoneControl = true, nativeLocale = "en")
             val english = file.readText()
-            assertTrue(english.contains("# Runtime environment (DSH mobile app)"))
+            assertTrue(english.contains("# Runtime environment (PUA mobile app)"))
             assertTrue(english.contains("## Interface and skills"))
             assertTrue(english.contains("## Visual replies (dsh-ui)"))
             assertTrue(english.contains("## Phone control"))
             assertTrue(english.contains("## Local diagnostics"))
             assertTrue(english.contains("Ubuntu 24.04 environment (proot, no root required)"))
-            assertTrue(english.contains("`/sdcard/Download/DSH-Go/`"))
-            assertFalse(english.contains("# 运行环境（DSH 手机版）"))
+            assertTrue(english.contains("`/sdcard/Download/PUA/`"))
+            assertFalse(english.contains("# 运行环境（PUA 手机版）"))
 
             GuestSetup.writeAgentsMd(root, phoneStorage = true, phoneControl = true, directEngine = true, nativeLocale = "en")
             val direct = file.readText()
@@ -111,7 +111,7 @@ class GuestAgentsModeTest {
             assertEquals(modified, obj.lastModified())
             GuestSetup.writeAgentsMd(root, phoneStorage = true)
             assertFalse(Files.isSymbolicLink(file.toPath()))
-            assertTrue(file.readText().contains("`/sdcard/Download/DSH-Go/`"))
+            assertTrue(file.readText().contains("`/sdcard/Download/PUA/`"))
             assertArrayEquals(original, obj.readBytes())
             assertEquals("tawcroot:link:123", Files.readSymbolicLink(File(root, "root/agents-backup.md").toPath()).toString())
         } finally { base.deleteRecursively() }
@@ -162,7 +162,7 @@ class GuestAgentsModeTest {
 
             GuestSetup.writeAgentsMd(root, phoneStorage = true, directEngine = false)
             val updated = file.readBytes()
-            assertTrue(updated.toString(Charsets.UTF_8).contains("`/sdcard/Download/DSH-Go/`"))
+            assertTrue(updated.toString(Charsets.UTF_8).contains("`/sdcard/Download/PUA/`"))
             assertFalse(original.contentEquals(updated))
             assertEquals(intermediateTarget, Files.readSymbolicLink(backup.toPath()))
             assertEquals(backingTarget, Files.readSymbolicLink(intermediate.toPath()))
@@ -212,7 +212,7 @@ class GuestAgentsModeTest {
 
             GuestSetup.writeAgentsMd(root, phoneStorage = true, directEngine = false)
             val updated = file.readBytes()
-            assertTrue(updated.toString(Charsets.UTF_8).contains("`/sdcard/Download/DSH-Go/`"))
+            assertTrue(updated.toString(Charsets.UTF_8).contains("`/sdcard/Download/PUA/`"))
             assertFalse(original.contentEquals(updated))
             assertArrayEquals(updated, target.readBytes())
             assertEquals(wrapperTarget, Files.readSymbolicLink(file.toPath()))
@@ -266,7 +266,7 @@ class GuestAgentsModeTest {
 
             GuestSetup.writeAgentsMd(root, phoneStorage = true, directEngine = false)
             val updated = file.readBytes()
-            assertTrue(updated.toString(Charsets.UTF_8).contains("`/sdcard/Download/DSH-Go/`"))
+            assertTrue(updated.toString(Charsets.UTF_8).contains("`/sdcard/Download/PUA/`"))
             assertFalse(original.contentEquals(updated))
             assertArrayEquals(updated, target.readBytes())
             assertEquals(wrapperTarget, Files.readSymbolicLink(file.toPath()))
@@ -332,7 +332,7 @@ class GuestAgentsModeTest {
             GuestSetup.writeAgentsMd(root, phoneStorage = true)
             val text = File(root, "root/.dsh/AGENTS.md").readText()
             // The folder FilesPlugin saves into and lists, with no space to quote in shell commands.
-            assertTrue(text.contains("给用户的产出文件放到 `/sdcard/Download/DSH-Go/`。"))
+            assertTrue(text.contains("给用户的产出文件放到 `/sdcard/Download/PUA/`。"))
             assertFalse(text.contains("/sdcard/Download/DSH/"))
         } finally { root.deleteRecursively() }
     }

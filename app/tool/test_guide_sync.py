@@ -57,7 +57,7 @@ class GuideSyncTest(unittest.TestCase):
         self.write('app/lib/links/page_links.dart', PAGE_LINKS)
         self.write('app/lib/ui/settings/index/spots.dart', SPOTS)
         self.write('docs/guide/SKILL.md', SKILL)
-        self.write('docs/guide/README.md', '# Guide\n\n> dsh-go 0.9.2\n\n- [引擎](zh/01-engine.md)\n- [Engine](en/01-engine.md)\n')
+        self.write('docs/guide/README.md', '# Guide\n\n> PUA 0.9.2\n\n- [引擎](zh/01-engine.md)\n- [Engine](en/01-engine.md)\n')
         for locale, text in PAGE.items():
             self.write(f'docs/guide/{locale}/01-engine.md', text)
             self.write(f'docs/guide/{locale}/02-settings.md', '# Settings\n')
@@ -115,7 +115,7 @@ class GuideSyncTest(unittest.TestCase):
     def test_harmony_page_ships_beside_the_one_it_replaces(self):
         self.harmony_pages()
         self.write('docs/guide/harmony/SKILL.md', SKILL)
-        self.write('docs/guide/harmony/README.md', '# Guide\n\n> dsh-go 0.9.2\n\n[引擎](zh/01-engine.md)\n')
+        self.write('docs/guide/harmony/README.md', '# Guide\n\n> PUA 0.9.2\n\n[引擎](zh/01-engine.md)\n')
         self.assertEqual(guide_sync.run(self.repo, write=True), [])
         self.assertEqual(guide_sync.run(self.repo, write=False), [])
         assets = self.repo / 'app/assets/skills/dsh-go-guide'
@@ -153,8 +153,8 @@ class GuideSyncTest(unittest.TestCase):
         self.assertFails('broken link 06-pets.md')
 
     def test_harmony_skill_and_readme_are_checked_too(self):
-        self.write('docs/guide/harmony/README.md', '# Guide\n\n> dsh-go 0.1.0\n')
-        self.assertFails('harmony/README.md: want one line `> dsh-go 0.9.2`')
+        self.write('docs/guide/harmony/README.md', '# Guide\n\n> PUA 0.1.0\n')
+        self.assertFails('harmony/README.md: want one line `> PUA 0.9.2`')
         self.write('docs/guide/harmony/SKILL.md', SKILL.replace('# dsh-go:managed', '# managed'))
         self.assertFails('harmony/SKILL.md: front matter needs the # dsh-go:managed line')
 
@@ -205,7 +205,7 @@ class GuideSyncTest(unittest.TestCase):
 
     def test_version_must_match_pubspec(self):
         self.write('app/pubspec.yaml', 'version: 0.9.3+1\n')
-        self.assertFails('`> dsh-go 0.9.3`')
+        self.assertFails('`> PUA 0.9.3`')
 
     def test_both_languages_hold_the_same_pages(self):
         (self.guide / 'en/02-settings.md').unlink()

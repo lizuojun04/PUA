@@ -1,5 +1,5 @@
 // Where a share code goes — the clipboard, the Android share sheet, a `.dshgo`
-// file in Download/DSH-Go. A seam: tests record instead.
+// file in Download/PUA. A seam: tests record instead.
 
 import 'dart:io';
 
@@ -43,9 +43,9 @@ class ShareOut {
   String fileName({required bool profile, String? name}) {
     final t = _clock();
     String two(int n) => n.toString().padLeft(2, '0');
-    if (profile) return 'dsh-go-profile-${t.year}${two(t.month)}${two(t.day)}.$shareFileExtension';
+    if (profile) return 'pua-profile-${t.year}${two(t.month)}${two(t.day)}.$shareFileExtension';
     final slug = (name ?? 'plugin').split('/').last.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
-    return 'dsh-go-plugin-${slug.isEmpty ? 'plugin' : slug}.$shareFileExtension';
+    return 'pua-plugin-${slug.isEmpty ? 'plugin' : slug}.$shareFileExtension';
   }
 
   /// Writes [content] into the cache's `share_code/` (keeping the last few).
@@ -72,7 +72,7 @@ class ShareOut {
     ),
   );
 
-  /// Into `Download/DSH-Go`; returns where it landed.
+  /// Into `Download/PUA`; returns where it landed.
   Future<String> save(String name, String content) async {
     final dir = await Directory('${(await _cacheRoot()).path}/share_code').create(recursive: true);
     // A dismissed sheet may reopen while the native worker still reads its source.

@@ -76,7 +76,7 @@ Future<Object?> handleFilesChannel(String method, Object? arguments) async {
     case 'saveToDownloads':
       final downloads = await getDownloadsDirectory();
       if (downloads == null) throw PlatformException(code: 'downloads_unavailable');
-      final folder = Directory('${downloads.path}${Platform.pathSeparator}${Platform.isLinux ? 'PUA' : 'DSH-Go'}');
+      final folder = Directory('${downloads.path}${Platform.pathSeparator}PUA');
       await folder.create(recursive: true);
       final name = (args['name'] as String).split(RegExp(r'[\\/]')).last;
       return saveDownload(File(args['path'] as String), folder, name);

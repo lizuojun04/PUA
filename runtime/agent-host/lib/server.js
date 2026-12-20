@@ -5,7 +5,9 @@ import { mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createDiagnosticLog } from './diagnostic-log.js';
 import { createDsh } from './dsh.js';
-import { Gateway } from './gateway/gateway.js';
+import { createAgentCommands } from './agents/commands.js';
+import { jobs } from './service/jobs.js';
+import { Gateway, linkHive } from './gateway/gateway.js';
 import { claimHost, DEFAULT_DATA_ROOT, lastHost } from './instance.js';
 import { readAutostart, setAutostart } from './service/autostart.js';
 import { readInstalled, RUNNER } from './service/install.js';
@@ -19,7 +21,7 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 const SERVICE_PATH = '/dsh-go/v1/agent-host';
 const GATEWAY_PATH = '/dsh-go/v1/gateway';
 const DSH_PATH = '/dsh-go/v1/dsh';
-const COOKIE = 'dsh-go-agents-auth';
+const COOKIE = 'pua-auth';
 
 function send(res, status, body) {
   const bytes = Buffer.from(JSON.stringify(body));
@@ -68,6 +70,10 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const anchor = toolsAnchor ?? (managedPrefix && join(managedPrefix, 'pua-tools/package.json'));
   const tools = anchor && await applicationTools({ dir: dataRoot, anchor, origin });
   const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
+  if (process.platform === 'linux') hub.jobs = jobs(dataRoot);
+  const operations = createAgentCommands(hub);
+  const streams = new Set();
+  const owner = req => !req.headers.origin && matches(req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1]);
   const routes = createAgentRoutes({ send, getHub: () => hub });
   const startedAt = Date.now();
   let closing, release, restarting, gateway, autostartReading;
@@ -100,8 +106,29 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     if (!authenticated(req)) return error(res, 401, 'unauthorized', 'authentication required');
     if (closing) return error(res, 503, 'disposed', 'agent host is closing');
     if (url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
-      send(res, 200, { name: 'dsh-go-agent-host', version: VERSION });
+      send(res, 200, { name: 'pua-server', version: VERSION });
       return;
+    }
+    if (url.pathname === '/pua/cli' && req.method === 'POST') {
+      if (!owner(req)) return error(res, 403, 'owner-required', 'owner required');
+      const message = await readJson(req, 2 * 1024 * 1024);
+      try {
+        if (message.op === 'watch') {
+          const prepare = await hub.prepareAttachment(message.key);
+          if (res.destroyed) return;
+          const write = frame => {
+            if (!res.write(JSON.stringify(frame) + '\n') && res.writableLength > 8 * 1024 * 1024) res.destroy();
+            if (frame.op === 'closed') res.end();
+          };
+          const { detach, ...snapshot } = prepare(write);
+          streams.add(res);
+          res.once('close', () => { streams.delete(res); detach(); });
+          res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+          return write(snapshot);
+        }
+        if (!Object.hasOwn(operations, message.op)) return error(res, 400, 'unknown-op', 'unknown command');
+        return send(res, 200, await operations[message.op](message) ?? {});
+      } catch (e) { return error(res, 400, e.code || 'failed', e.message); }
     }
     if (url.pathname === SERVICE_PATH) return service(req, res, url);
     if (url.pathname === GATEWAY_PATH) return gateway.handle(req, res, url, { send, readJson, error });
@@ -179,6 +206,13 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     catch { return reject('400 Bad Request'); }
     if (!authenticated(req)) return reject('401 Unauthorized');
     if (req.headers.origin !== undefined && req.headers.origin !== `http://${req.headers.host}`) return reject('403 Forbidden');
+    if (url.pathname === '/pua/peer' && owner(req) && !closing) {
+      streams.add(socket);
+      socket.once('close', () => streams.delete(socket));
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: pua-hive\r\n\r\n');
+      if (head.length) socket.unshift(head);
+      return linkHive(hub.node, socket);
+    }
     if (url.pathname !== AGENTS_CHANNEL_PATH) return reject('404 Not Found');
     routes.upgrade(req, socket, head);
   });
@@ -190,6 +224,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
 
   const close = ({ restart = false } = {}) => closing ??= (async () => {
     clearInterval(restarting);
+    for (const stream of streams) stream.destroy();
     routes.dispose();
     gateway?.close();
     const stopped = new Promise((resolve, reject) => server.close(failure => failure ? reject(failure) : resolve()));
@@ -206,8 +241,8 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     gateway = new Gateway({
       dataRoot, version: VERSION, token: () => token, node: () => hub.node, dsh, logger: diagnosticLog,
       target: () => ({ host: local.replace(/^\[|\]$/g, ''), port: address.port }),
-      // DSH_GO_GATEWAY_HOST: where the gateway listens (default every interface); 127.0.0.1 for runs that must not meet a firewall.
-      ...process.env.DSH_GO_GATEWAY_HOST ? { listen: { host: process.env.DSH_GO_GATEWAY_HOST } } : {}, ...gatewayOptions,
+      // PUA_GATEWAY_HOST: where the gateway listens (default every interface); 127.0.0.1 for runs that must not meet a firewall.
+      ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
     release = await claimHost(dataRoot, { v: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, program: process.execPath });
   } catch (failure) {

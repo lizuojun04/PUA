@@ -17,7 +17,7 @@ const REG_INHERITED_VARS = new Set([
   'CLAUDE_CODE_EXECUTABLE', 'CODEX_EXECUTABLE',
 ]);
 const VOLATILE_SHELL_KEYS = new Set([
-  'PWD', 'OLDPWD', 'SHLVL', '_', 'DSH_GO_ENV_MARK', 'DSH_GO_SHELL_PROBE',
+  'PWD', 'OLDPWD', 'SHLVL', '_', 'PUA_ENV_MARK', 'PUA_SHELL_PROBE',
 ]);
 const SHELL_MAX_STDOUT = 256 * 1024;
 const REG_TIMEOUT_MS = 3_000;
@@ -272,7 +272,7 @@ function probePosixShell(shell, args, { env, cwd, mark, spawnImpl = spawn, timeo
     try {
       child = spawnImpl(shell, args, {
         cwd,
-        env: { ...env, DSH_GO_ENV_MARK: mark, DSH_GO_SHELL_PROBE: '1' },
+        env: { ...env, PUA_ENV_MARK: mark, PUA_SHELL_PROBE: '1' },
         stdio: ['ignore', 'pipe', 'ignore'],
         detached: true,
       });
@@ -342,7 +342,7 @@ export async function readPosixLoginShellEnv({
   const shell = ALLOWED_POSIX_SHELLS.has(name) ? rawShell : (platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   const shellName = basename(shell).toLowerCase();
   const mark = `__dsh_go_env_${randomBytes(6).toString('hex')}__`;
-  const script = `${shellSingleQuote(execPath)} -e 'process.stdout.write(process.env.DSH_GO_ENV_MARK+JSON.stringify(process.env)+process.env.DSH_GO_ENV_MARK)'`;
+  const script = `${shellSingleQuote(execPath)} -e 'process.stdout.write(process.env.PUA_ENV_MARK+JSON.stringify(process.env)+process.env.PUA_ENV_MARK)'`;
 
   const attempts = (shellName === 'zsh' || shellName === 'bash')
     ? [['-i', '-l', '-c', script], ['-l', '-c', script]]
@@ -377,7 +377,7 @@ export async function resolveCliEnvironment({
   const basePathEntries = splitPathEnv(normalizedBase[pathKey] ?? '', platform);
   const nodeDir = execPath ? (isWin ? win32.dirname(execPath) : posix.dirname(execPath)) : '';
 
-  const noProbe = getCaseInsensitive(normalizedBase, 'DSH_GO_NO_HOST_ENV_PROBE')?.trim().toLowerCase();
+  const noProbe = getCaseInsensitive(normalizedBase, 'PUA_NO_HOST_ENV_PROBE')?.trim().toLowerCase();
   if (noProbe === '1' || noProbe === 'true') {
     const env = injectNodeDir(normalizedBase, execPath, platform);
     const pKey = pathKeyOf(env, platform);

@@ -3,6 +3,14 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 
 import '../../l10n/l10n.dart';
+
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../../state/app_info.dart';
+import '../computer/computer_road.dart';
+import 'agent_host_link.dart';
+import 'agent_host_package.dart';
+import 'open_ssh_transport.dart';
 import '../link_status.dart';
 import 'local_forward.dart';
 import 'remote_bootstrap.dart';
@@ -115,6 +123,8 @@ class SshHostLink implements HostLink {
   bool _forceRestart = false;
 
   SshHostConfig get config => _config;
+  bool get standalone => _config.dshMode == SshDshMode.pua;
+  AgentsAddress? toolsAddress;
 
   /// Takes a rename, a new working directory or a re-pinned key without
   /// touching the SSH session (a new address or login needs a new link).
@@ -217,46 +227,61 @@ class SshHostLink implements HostLink {
     }
 
     at(HostLinkStep.connect, detail: _config.address);
-    final secrets = await _loadSecrets();
+    final secrets = _config.needsStoredSecrets ? await _loadSecrets() : const SshSecrets();
     _checkOpen();
-    final transport = await _transportFactory(SshConnectParams.of(_config, secrets), (key) async {
-      if (_closed) return false;
-      at(HostLinkStep.verifyHostKey, detail: '${key.shortType} ${key.fingerprint}');
-      switch (checkHostKey(_config, key)) {
-        case HostKeyVerdict.trusted:
-          return true;
-        case HostKeyVerdict.mismatch:
-          throw hostKeyMismatchError(_config, key);
-        case HostKeyVerdict.unknown:
-          final prompt = promptHostKey;
-          if (prompt == null) {
-            throw HostLinkError(
-              HostLinkErrorKind.hostKeyUnverified,
-              appL10n.remoteErrFingerprintUnconfirmed,
-              detail: '${key.shortType} ${key.fingerprint}',
-            );
-          }
-          final ok = await prompt(HostKeyPrompt(hostName: _config.name, address: _config.address, key: key));
-          if (_closed) return false;
-          if (!ok) {
-            throw HostLinkError(HostLinkErrorKind.hostKeyRejected, appL10n.remoteHostTrustCancelled);
-          }
-          _config = _config.copyWith(hostKeyType: () => key.type, hostKeyFingerprint: () => key.fingerprint);
-          await pinHostKey?.call(key);
-          if (_closed) return false;
-          return true;
-      }
-    });
+    final transport = _config.auth == SshAuthMethod.openSsh
+        ? await OpenSshTransport.connect(_config.host)
+        : await _transportFactory(SshConnectParams.of(_config, secrets), (key) async {
+            if (_closed) return false;
+            at(HostLinkStep.verifyHostKey, detail: '${key.shortType} ${key.fingerprint}');
+            switch (checkHostKey(_config, key)) {
+              case HostKeyVerdict.trusted:
+                return true;
+              case HostKeyVerdict.mismatch:
+                throw hostKeyMismatchError(_config, key);
+              case HostKeyVerdict.unknown:
+                final prompt = promptHostKey;
+                if (prompt == null) {
+                  throw HostLinkError(
+                    HostLinkErrorKind.hostKeyUnverified,
+                    appL10n.remoteErrFingerprintUnconfirmed,
+                    detail: '${key.shortType} ${key.fingerprint}',
+                  );
+                }
+                final ok = await prompt(HostKeyPrompt(hostName: _config.name, address: _config.address, key: key));
+                if (_closed) return false;
+                if (!ok) {
+                  throw HostLinkError(HostLinkErrorKind.hostKeyRejected, appL10n.remoteHostTrustCancelled);
+                }
+                _config = _config.copyWith(hostKeyType: () => key.type, hostKeyFingerprint: () => key.fingerprint);
+                await pinHostKey?.call(key);
+                if (_closed) return false;
+                return true;
+            }
+          });
     if (_closed) {
       transport.close();
       throw StateError('link closed');
     }
     // Own the authenticated connection while bootstrap/probe are pending.
     _connectingTransport = transport;
-    at(HostLinkStep.startDsh, detail: appL10n.remoteCheckingDsh);
+    at(HostLinkStep.startDsh, detail: standalone ? appL10n.puaStarting : appL10n.remoteCheckingDsh);
     try {
       final RemoteDshEndpoint endpoint;
-      if (_config.dshMode == SshDshMode.attachOnly) {
+      if (standalone) {
+        try {
+          endpoint = await AgentHostLink(() async => transport)
+              .ensurePua(await AgentHostPackage.load(rootBundle, id: AppInfo.version));
+        } on AgentHostException catch (e) {
+          throw HostLinkError(
+            HostLinkErrorKind.dshStartFailed,
+            e.kind == AgentHostFailure.noNode || e.kind == AgentHostFailure.oldNode
+                ? appL10n.puaNeedsNode
+                : appL10n.commonConnectionFailed,
+            detail: e.detail,
+          );
+        }
+      } else if (_config.dshMode == SshDshMode.attachOnly) {
         final token = secrets.attachToken?.trim();
         if (_config.remotePort < 1 || _config.remotePort > 65535 || token == null || token.isEmpty) {
           throw HostLinkError(HostLinkErrorKind.loginFailed, appL10n.remoteErrAttachSettings);
@@ -264,15 +289,16 @@ class SshHostLink implements HostLink {
         // Attach-only never executes a remote command or touches managed state.
         endpoint = RemoteDshEndpoint(port: _config.remotePort, token: token, reused: true);
       } else {
-        endpoint = await RemoteDshBootstrap(
-          transport,
-          launchCommand: _config.launchCommand,
-          workingDirectory: _config.workingDirectory,
-          environment: remoteEnvironment,
-        ).ensureRunning(
-          forceRestart: restart,
-          onDetail: (d) => at(HostLinkStep.startDsh, detail: d),
-        );
+        endpoint =
+            await RemoteDshBootstrap(
+              transport,
+              launchCommand: _config.launchCommand,
+              workingDirectory: _config.workingDirectory,
+              environment: remoteEnvironment,
+            ).ensureRunning(
+              forceRestart: restart,
+              onDetail: (d) => at(HostLinkStep.startDsh, detail: d),
+            );
       }
       _checkOpen();
 
@@ -289,7 +315,7 @@ class SshHostLink implements HostLink {
           HostLinkErrorKind.tunnelFailed,
           appL10n.remoteErrDshPort,
           detail: '$e',
-          retryable: _config.dshMode == SshDshMode.managed,
+          retryable: _config.dshMode != SshDshMode.attachOnly,
           diagnosticCode: e is TimeoutException
               ? HostLinkDiagnosticCode.sshTunnelTimedOut
               : e is TunnelRefused
@@ -318,9 +344,13 @@ class SshHostLink implements HostLink {
         HostLinkStatus(
           HostLinkPhase.connected,
           completed: HostLinkStep.values.toSet(),
-          detail: _config.dshMode == SshDshMode.attachOnly
+          detail: standalone
+              ? appL10n.puaConnected
+              : _config.dshMode == SshDshMode.attachOnly
               ? appL10n.remoteDshAttached
-              : endpoint.reused ? appL10n.remoteDshReused : appL10n.remoteDshStarted,
+              : endpoint.reused
+              ? appL10n.remoteDshReused
+              : appL10n.remoteDshStarted,
         ),
       );
       _startKeepAlive();
@@ -340,27 +370,39 @@ class SshHostLink implements HostLink {
     if (existing != null && sameServer && !_needsRelogin) {
       // Same process behind the same port: the cookie still works and the mux
       // reconnects through the forwarder by itself. Skip its backoff.
-      existing.mux.reconnect();
+      if (!standalone) existing.mux.reconnect();
       return existing;
     }
     final DshClient client;
     try {
-      client = await _connectClient(
-        baseUri: Uri(scheme: 'http', host: '127.0.0.1', port: _forwarder!.port),
-        token: endpoint.token,
-        hostHeader: endpoint.authority,
-      );
+      if (standalone) {
+        final address = AgentsAddress(
+          uri: Uri(scheme: 'http', host: '127.0.0.1', port: _forwarder!.port),
+          token: endpoint.token,
+        );
+        final connection = address.connect();
+        toolsAddress = await connection.agentHostPing() ? address : null;
+        client = DshClient(connection);
+      } else {
+        client = await _connectClient(
+          baseUri: Uri(scheme: 'http', host: '127.0.0.1', port: _forwarder!.port),
+          token: endpoint.token,
+          hostHeader: endpoint.authority,
+        );
+      }
     } on DshHttpException catch (e) {
       throw HostLinkError(
         HostLinkErrorKind.loginFailed,
         e.statusCode == 401 ? appL10n.remoteErrDshTokenRejected : appL10n.remoteErrDshSignIn,
         detail: e.statusCode == 401 ? null : '$e',
-        retryable: _config.dshMode == SshDshMode.managed && e.statusCode != 401,
+        retryable: _config.dshMode != SshDshMode.attachOnly && e.statusCode != 401,
       );
     } on DshException catch (e) {
       throw HostLinkError(
-        HostLinkErrorKind.tunnelFailed, appL10n.remoteErrDshTunnel, detail: '$e',
-        retryable: _config.dshMode == SshDshMode.managed,
+        HostLinkErrorKind.tunnelFailed,
+        appL10n.remoteErrDshTunnel,
+        detail: '$e',
+        retryable: _config.dshMode != SshDshMode.attachOnly,
       );
     }
     if (_closed) {
@@ -369,7 +411,7 @@ class SshHostLink implements HostLink {
     }
     _needsRelogin = false;
     _client = client;
-    _watchMux(client);
+    if (!standalone) _watchMux(client);
     if (existing != null) {
       _clients.add(client);
       unawaited(existing.close().catchError((_) {}));
@@ -468,6 +510,24 @@ class SshHostLink implements HostLink {
 
   Future<void> _keepAliveTick() async {
     if (!await _ping(keepAliveTimeout)) return;
+    if (standalone) {
+      final client = _client;
+      try {
+        await client?.connection.agentHostPing(timeout: keepAliveTimeout);
+      } on DshException catch (e) {
+        if (identical(client, _client)) {
+          _lost(
+            HostLinkError(
+              HostLinkErrorKind.tunnelFailed,
+              appL10n.commonConnectionFailed,
+              detail: '$e',
+              retryable: true,
+            ),
+          );
+        }
+      }
+      return;
+    }
     final mux = _client?.mux.state;
     if (mux == DshConnectionState.connecting || mux == DshConnectionState.reconnecting) await _probeDsh();
   }

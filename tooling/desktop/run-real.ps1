@@ -33,7 +33,7 @@ if (-not $Exe) {
 $nodeExe = (Get-Command node).Source
 $envNames = @(
   'PATH', 'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA',
-  'DSH_GO_GATEWAY_HOST', 'DSH_REAL_OUT', 'DSH_REAL_REPO', 'DSH_REAL_SPARE'
+  'PUA_GATEWAY_HOST', 'DSH_REAL_OUT', 'DSH_REAL_REPO', 'DSH_REAL_SPARE'
 )
 $savedEnv = @{}
 foreach ($name in $envNames) {
@@ -61,7 +61,7 @@ try {
   $env:HOME = $tempHome
   $env:APPDATA = Join-Path $tempHome 'AppData/Roaming'
   $env:LOCALAPPDATA = Join-Path $tempHome 'AppData/Local'
-  $env:DSH_GO_GATEWAY_HOST = '127.0.0.1'
+  $env:PUA_GATEWAY_HOST = '127.0.0.1'
   foreach ($dir in $env:USERPROFILE, $env:APPDATA, $env:LOCALAPPDATA, $env:DSH_REAL_SPARE) {
     New-Item -ItemType Directory -Force $dir | Out-Null
   }
@@ -85,7 +85,7 @@ try {
   try {
     if ($tempHome) {
       # What the host and the DSH it started said, for the report; then stop processes from this temp run.
-      $agents = Join-Path $tempHome '.dsh-go/agents'
+      $agents = Join-Path $tempHome '.pua/agents'
       foreach ($log in 'logs/agent-host.log', 'dsh/web.log') {
         try {
           $from = Join-Path $agents $log
@@ -117,7 +117,7 @@ try {
 
       if ($profileDir) {
         try {
-          $hostDir = Join-Path $tempHome '.dsh-go/host'
+          $hostDir = Join-Path $tempHome '.pua/host'
           if (Test-Path -LiteralPath $hostDir -PathType Container) {
             Set-Content -LiteralPath (Join-Path $hostDir 'stop') -Value '' -Encoding Ascii -ErrorAction SilentlyContinue
           }

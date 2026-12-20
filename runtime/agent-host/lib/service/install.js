@@ -1,18 +1,20 @@
 // The host's program files on this computer (docs/design/agent-host.md): versions side
-// by side under ~/.dsh-go/host, named by what is in them, and which one to run.
+// by side under ~/.pua/host, named by what is in them, and which one to run.
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { callHost, claimInstall, findHost } from '../instance.js';
+import { adoptAgents } from '../agents/pua-home.js';
+import { callHost, claimInstall, DEFAULT_DATA_ROOT, findHost } from '../instance.js';
 import { readAutostart, refreshAutostart, setAutostart } from './autostart.js';
 
 const PACKAGE = fileURLToPath(new URL('../../', import.meta.url));
 const PARTS = ['bin', 'lib', 'package.json'];
-export const PROGRAM_ROOT = process.env.DSH_GO_HOST_HOME?.trim() || join(homedir(), '.dsh-go', 'host');
+export const PROGRAM_ROOT = process.env.PUA_HOST_HOME?.trim() || join(homedir(), '.pua', 'host');
+const launcher = join(dirname(PROGRAM_ROOT), 'bin', 'pua');
 const stateFile = join(PROGRAM_ROOT, 'state.json');
 const versions = join(PROGRAM_ROOT, 'versions');
 export const RUNNER = join(PROGRAM_ROOT, 'run.mjs');
@@ -67,7 +69,7 @@ export async function install({ id, dataRoot }) {
 async function publish(id, dataRoot) {
   const hash = await contentHash(), state = await readInstalled(), target = join(versions, hash);
   const present = name => stat(join(target, name)).then(info => info.isFile(), absent);
-  if (!await present('bin/dsh-go-agents.js') || !await present('lib/server.js') || !await present('package.json')) {
+  if (!await present('bin/pua.js') || !await present('lib/server.js') || !await present('package.json')) {
     const copy = join(versions, `.${randomUUID()}`);
     try {
       for (const part of PARTS) await cp(join(PACKAGE, part), join(copy, part), { recursive: true });
@@ -75,10 +77,19 @@ async function publish(id, dataRoot) {
       await rename(copy, target);
     } finally { await rm(copy, { recursive: true, force: true }); }
   }
+  if (!dataRoot && !process.env.PUA_HOST_HOME && !state) adoptAgents(DEFAULT_DATA_ROOT, join(homedir(), '.dsh-go', 'agents'));
   const previous = state?.current.hash === hash ? state.previous : state?.current;
   const runner = await readFile(new URL('./run.mjs', import.meta.url), 'utf8');
   if (await readFile(RUNNER, 'utf8').catch(absent) !== runner) await replace(RUNNER, runner);
   await replace(stateFile, JSON.stringify({ current: { id, hash }, ...(previous ? { previous } : {}) }));
+  if (process.platform !== 'win32') {
+    const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+    await mkdir(dirname(launcher), { recursive: true, mode: 0o700 });
+    // Resolve the active build at launch time, including after runner rollback.
+    const loader = "const h=process.argv[1],v=require(h+'/state.json').current.hash;process.argv[1]=h+'/versions/'+v+'/bin/pua.js';import(require('node:url').pathToFileURL(process.argv[1]))";
+    await replace(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} -e ${quote(loader)} -- ${quote(PROGRAM_ROOT)} "$@"\n`);
+    await chmod(launcher, 0o700);
+  }
   // Best-effort refresh: a restricted registry/cron policy must not block installation.
   await refreshAutostart(RUNNER).catch(() => {});
   const running = await findHost(dataRoot);
@@ -132,5 +143,6 @@ export async function stop(dataRoot) {
 export async function uninstall(dataRoot) {
   await stop(dataRoot);
   if ((await readAutostart()).on) await setAutostart(false, RUNNER);
+  if (process.platform !== 'win32') await rm(launcher, { force: true });
   await rm(PROGRAM_ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -42,9 +42,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FLAVORS = ("arm64", "x64")
 FLAVOR_ABI = {"arm64": "arm64-v8a", "x64": "x86_64"}
 CHANNEL_PACKAGES = {"release": "io.github.ccch1mneyyy.dsh_app", "run": "io.github.ccch1mneyyy.dsh_app.run"}
-CHANNEL_PREFIX = {"release": "dsh-go", "run": "dsh-run"}
-CHANNEL_TITLE = {"release": "DSH Go", "run": "DSH Run"}
-REPO = "ccch1mneyyy/dsh-go"
+CHANNEL_PREFIX = {"release": "PUA", "run": "dsh-run"}
+CHANNEL_TITLE = {"release": "PUA", "run": "DSH Run"}
+REPO = "lizuojun04/PUA"
 VERSION_RE = re.compile(r"^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\+(\d+))?$")
 BADGING_RE = re.compile(r"^package: .*?\bversionCode='(\d*)' versionName='([^']*)'", re.MULTILINE)
 PACKAGE_RE = re.compile(r"^package: .*?\bname='([^']*)'", re.MULTILINE)
@@ -179,7 +179,7 @@ def listed(sums: pathlib.Path, name: str) -> str | None:
 def published_apk(tag: str, cache: pathlib.Path) -> pathlib.Path:
     """[tag]'s arm64 APK from its GitHub release, kept in [cache], as the
     release's SHA256SUMS says it is."""
-    name = f"dsh-go-{tag.removeprefix('v')}-arm64.apk"
+    name = f"PUA-{tag.removeprefix('v')}-arm64.apk"
     apk, sums = cache / tag / name, cache / tag / "SHA256SUMS"
     if not (apk.is_file() and listed(sums, name) == sha256(apk)):
         gh("release", "download", tag, "--pattern", name, "--pattern", "SHA256SUMS", "--dir", str(cache / tag), "--clobber")
@@ -211,7 +211,7 @@ def patch_from(
     name: str,
     out: pathlib.Path,
     *,
-    prefix: str = "dsh-go",
+    prefix: str = "PUA",
     from_label: str | None = None,
 ) -> dict | None:
     """The patch from [old] (version X.Y.Z+N) to the arm64 APK [new] of
@@ -284,7 +284,7 @@ def main() -> None:
         "--channel",
         choices=("release", "run"),
         default="release",
-        help="release (DSH Go, default) or run (standalone DSH Run preview track)",
+        help="release (PUA, default) or run (standalone DSH Run preview track)",
     )
     parser.add_argument(
         "--version",
@@ -442,7 +442,7 @@ def main() -> None:
         print(f"\nCF_TOKEN_FILE=<file> services/share-worker/scripts/publish-release.sh {args.out} --run")
     else:
         notes = f" --notes-file {args.notes}" if args.notes else ""
-        print(f"\ngh release create {tag} {args.out}/* --repo {REPO} --title 'DSH Go {name}'{notes}")
+        print(f"\ngh release create {tag} {args.out}/* --repo {REPO} --title 'PUA {name}'{notes}")
 
 
 if __name__ == "__main__":

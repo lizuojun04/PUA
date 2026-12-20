@@ -1,3 +1,4 @@
+import { mobileAgents } from '../agents/pua-home.js';
 // Android's normal launch. Safe mode still starts the rescue profile directly.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -44,7 +45,7 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
   const getHub = () => hub;
   const routes = createAgentRoutes({ send, getHub });
   const owner = req => !req.headers.origin && (req.headers.authorization === 'Bearer ' + token ||
-    req.headers.cookie?.split(/; */).includes('dsh-go-agents-auth=' + token));
+    req.headers.cookie?.split(/; */).includes('pua-auth=' + token));
   const waiting = new Set();
   const status = res => send(res, 200, { extensions: hub.extensions(), generation });
   function onExtensionChange() {
@@ -118,7 +119,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const port = Number(args[args.indexOf('--port') + 1]);
   const token = 'ag1_' + randomBytes(32).toString('base64url');
-  const dir = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'agents');
+  const dir = mobileAgents();
   const overlay = args.indexOf('/opt/dsh-app/phone/phone.patch.yml');
   const adapters = await mobileHarnesses(opt, args, dir);
   const phone = overlay >= 0 ? {

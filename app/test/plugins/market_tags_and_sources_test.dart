@@ -381,7 +381,7 @@ void main() {
     });
     tearDown(() => client.close());
 
-    testWidgets('community source failure never blocks DSH Go Market; views keep independent filters', (tester) async {
+    testWidgets('community source failure never blocks PUA Market; views keep independent filters', (tester) async {
       usePhoneView(tester);
       await tester.pumpWidget(
         testApp(
@@ -426,7 +426,7 @@ void main() {
       expect(find.widgetWithText(MarketCard, 'novel-writer'), findsNothing);
 
       // Switch back to DSH Go 市场: previous category+tag filter stayed intact; 重置筛选 restores all 5.
-      await tester.tap(find.text('DSH Go 市场'));
+      await tester.tap(find.text('PUA 市场'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(MarketCard, '生图生视频'), findsOneWidget);
       expect(find.widgetWithText(MarketCard, '天气'), findsNothing);

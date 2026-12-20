@@ -356,7 +356,7 @@ class GitHubPulls {
         ..headers.addAll({
           'accept': 'application/vnd.github+json',
           'x-github-api-version': '2022-11-28',
-          'user-agent': 'dsh-go',
+          'user-agent': 'pua',
           if (_token case final token?) 'authorization': 'Bearer $token',
           if (cached != null) 'if-none-match': cached.etag,
         });

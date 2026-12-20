@@ -189,7 +189,7 @@ test('room attachment cleanup ignores missing root and surfaces real directory e
 test('automatic retirement skips a locked upload part, removes its siblings, and retries on shutdown', async t => {
   const { hub, root, open, sessions, warnings } = fixture(t);
   const key = await open();
-  const part = name => join(root, '.dsh-go', 'uploads', `.${hub.putFile(key, { name, data: 'YQ==', more: true }).upload}.part`);
+  const part = name => join(root, '.pua', 'uploads', `.${hub.putFile(key, { name, data: 'YQ==', more: true }).upload}.part`);
   const first = part('busy'), other = part('free'), unlock = await lock(first);
   try {
     sessions[0].exit();

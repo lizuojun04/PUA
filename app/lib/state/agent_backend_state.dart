@@ -125,10 +125,13 @@ final _chatConnectionProvider = Provider<HostConnection?>((ref) {
 /// The external backend the chat shows, when one is chosen and the Host has it.
 final activeAgentBackendProvider = Provider<String?>((ref) {
   final choice = ref.watch(agentBackendChoiceProvider);
-  if (choice == null && ref.watch(activeHostProvider).kind != HostKind.computer) return null;
+  final kind = ref.watch(activeHostProvider).kind;
+  if (choice == null && kind != HostKind.computer && kind != HostKind.ssh) return null;
   final connection = ref.watch(_chatConnectionProvider);
   if (connection?.client.canReachAgentBackends != true) return null;
-  if (connection?.toolsAddress != null || (connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null)) {
+  if ((kind == HostKind.ssh && connection?.hasDsh == false) ||
+      connection?.toolsAddress != null ||
+      (connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null)) {
     final installed = ref.watch(knownAgentsProvider);
     final id = connection?.toolsAddress != null && choice == 'dsh' ? acpDshBackendId : choice;
     if (installed.any((agent) => agent.id == id)) return id;

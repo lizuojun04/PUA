@@ -57,7 +57,7 @@ export async function connectMcp(anchor, settings) {
   const require = createRequire(anchor);
   const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
   const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
-  const client = new Client({ name: 'dsh-go-agents', version: '1.0' });
+  const client = new Client({ name: 'pua', version: '1.0' });
   const transport = settings.transport === 'stdio'
     ? new StdioClientTransport({ command: settings.command, args: settings.args ?? [], cwd: settings.cwd || undefined,
         env: settings.env ?? {}, stderr: 'ignore' })

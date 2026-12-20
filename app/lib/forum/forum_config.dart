@@ -14,7 +14,7 @@ const forumAuthRedirect = 'dshgo://forum/auth';
 const forumAuthRoute = 'forum/auth';
 
 /// Shown on the Discourse approval page and in the user's API key list.
-const forumApplicationName = 'dsh-go';
+const forumApplicationName = 'pua';
 
 /// What the key may do: browse, post / like / bookmark / upload,
 /// notifications, `/session/current.json`. All four are in Discourse's

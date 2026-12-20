@@ -38,19 +38,19 @@ class LocalHostException implements Exception {
 class LocalHostPlace {
   const LocalHostPlace({required this.home, this.bundledNode, this.dataRoot, this.environment = const {}});
 
-  /// Where `.dsh-go` is.
+  /// Where `.pua` is.
   final Directory home;
 
   /// The Node that ships with the app (`<exe dir>/data/node/node`), when it is there.
   final String? bundledNode;
 
-  /// Overrides `<home>/.dsh-go/agents`, as `--data` does.
+  /// Overrides `<home>/.pua/agents`, as `--data` does.
   final Directory? dataRoot;
 
   /// Added to what the host's processes get; `HOME` and `USERPROFILE` always point at [home].
   final Map<String, String> environment;
 
-  Directory get root => Directory('${home.path}/.dsh-go');
+  Directory get root => Directory('${home.path}/.pua');
   Directory get data => dataRoot ?? Directory('${root.path}/agents');
 
   static LocalHostPlace ofThisComputer() {
@@ -82,7 +82,7 @@ class LocalHost {
   String? get program => _started?.program ?? _discoveredProgram ?? place.bundledNode;
 
   String _entry(AgentHostInstalled installed) =>
-      '${place.root.path}/host/versions/${installed.hash}/bin/dsh-go-agents.js';
+      '${place.root.path}/host/versions/${installed.hash}/bin/pua.js';
 
   /// A running host, installed and started first when there is none, and brought up to the
   /// version this app carries (it takes over itself once no agent works).
@@ -118,7 +118,7 @@ class LocalHost {
     final lines = const LineSplitter().convert(printed.trim());
     final started = AgentHostPlace.parse(lines.isEmpty ? null : lines.last);
     if (started == null || await _answers(started) == null) {
-      throw LocalHostException(LocalHostFailure.failed, printed);
+      throw const LocalHostException(LocalHostFailure.failed, 'Host did not answer');
     }
     _started = (host: started, program: node);
     return started;
@@ -188,7 +188,7 @@ class LocalHost {
       await file.writeAsBytes(value);
     }
     await _node(node, [
-      '${target.path}/bin/dsh-go-agents.js',
+      '${target.path}/bin/pua.js',
       'update',
       '--id',
       package.id,

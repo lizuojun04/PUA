@@ -20,7 +20,7 @@ class _Album extends FilesChannel {
 
   @override
   Future<String> saveToDownloads(String path, {required String name, required String mime}) {
-    expect(name, 'dsh-go-20261024-153012.png');
+    expect(name, 'pua-20261024-153012.png');
     expect(mime, 'image/png');
     return consume(File(path));
   }

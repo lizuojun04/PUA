@@ -1,4 +1,4 @@
-// Files the App hands a live session land under its folder's .dsh-go/uploads,
+// Files the App hands a live session land under its folder's .pua/uploads,
 // in one piece or in chunks, and nowhere else.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -26,7 +26,7 @@ async function fixture(t, Hub, commands, run) {
   const ops = commands(hub);
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
   await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: 'same', cwd } });
-  const uploads = join(cwd, '.dsh-go', 'uploads');
+  const uploads = join(cwd, '.pua', 'uploads');
   return { cwd, uploads, hub, put: (message = {}) => run(ops, { op: 'put-file', key: 'codex/same', ...message }) };
 }
 
@@ -36,7 +36,7 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     const first = ok(await f.put({ name: 'notes.txt', data: b64('one') }));
     assert.equal(first.path, join(f.uploads, 'notes.txt'));
     assert.equal(readFileSync(first.path, 'utf8'), 'one');
-    assert.equal(readFileSync(join(f.cwd, '.dsh-go', '.gitignore'), 'utf8'), '*\n');
+    assert.equal(readFileSync(join(f.cwd, '.pua', '.gitignore'), 'utf8'), '*\n');
     assert.equal(ok(await f.put({ name: 'notes.txt', data: b64('two') })).path, join(f.uploads, 'notes-2.txt'));
     assert.equal(readFileSync(first.path, 'utf8'), 'one');
   });
@@ -48,7 +48,7 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     for (const name of ['..', '/', 'a/..', '', 42]) fails(await f.put({ name, data: b64('x') }), 'bad-request');
     fails(await f.put({ name: 'a.txt' }), 'bad-request');
     assert.deepEqual(readdirSync(f.uploads).sort(), ['evil.sh', 'report.pdf']);
-    assert.deepEqual(readdirSync(f.cwd), ['.dsh-go']);
+    assert.deepEqual(readdirSync(f.cwd), ['.pua']);
   });
 
   test(`${name}: chunks join in order and only the last one publishes the file`, async t => {

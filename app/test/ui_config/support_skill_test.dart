@@ -31,5 +31,7 @@ void main() {
     expect(skill, contains('## 环境'));
     expect(skill, contains('复现步骤'));
     expect(skill, contains('隐私'));
+    expect(skill, contains('description: PUA'));
+    expect(skill, isNot(contains('DSH Go')));
   });
 }

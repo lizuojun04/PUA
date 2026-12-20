@@ -82,7 +82,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('share-code-share')));
     await _settle(tester);
-    expect(out.sharedText.single, contains('「读书笔记」· DSH Go 插件'));
+    expect(out.sharedText.single, contains('「读书笔记」· PUA 插件'));
     expect(out.sharedText.single, contains(link));
 
     expect(find.byKey(const ValueKey('share-code-save')), findsNothing);
@@ -176,7 +176,7 @@ void main() {
     await tester.pump();
     final link = ShareLink.parse(Uri.parse(out.copied.single))!;
     expect(link.isGist, isTrue);
-    expect(net.created.single.$2, 'dsh-go-profile-20261024.dshgo');
+    expect(net.created.single.$2, 'pua-profile-20261024.dshgo');
     await _settle(tester);
   });
 

@@ -1,4 +1,4 @@
-// Keeps the agent host running. Installed as ~/.dsh-go/host/run.mjs, the one path a
+// Keeps the agent host running. Installed as ~/.pua/host/run.mjs, the one path a
 // login item points at; it stands alone there, as the versions beside it come and go.
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -8,7 +8,7 @@ import { basename, delimiter, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const STOPPED = 0, ALREADY_RUNNING = 3, RESTART = 75; // the host's exit codes (bin/dsh-go-agents.js)
+const STOPPED = 0, ALREADY_RUNNING = 3, RESTART = 75; // the host's exit codes (bin/pua.js)
 const EARLY_MS = 30_000, STEADY_MS = 10 * 60_000, MAX_WAIT_MS = 5 * 60_000;
 const ALLOWED_SHELLS = new Set(['zsh', 'bash', 'fish', 'sh', 'dash']);
 const home = dirname(fileURLToPath(import.meta.url));
@@ -52,7 +52,7 @@ function pathKeyOf(env) {
 
 function withNodeDir(env) {
   const key = pathKeyOf(env);
-  const merged = dedupePath([...splitPath(env[key]), dirname(process.execPath)]);
+  const merged = dedupePath([join(dirname(home), 'bin'), dirname(process.execPath), join(homedir(), '.local/bin'), ...splitPath(env[key])]);
   return { ...env, [key]: merged.join(delimiter) };
 }
 
@@ -115,7 +115,7 @@ function probeShell(shell, args, mark) {
     try {
       shellProc = spawn(shell, args, {
         cwd: homedir(),
-        env: { ...process.env, DSH_GO_ENV_MARK: mark, DSH_GO_SHELL_PROBE: '1' },
+        env: { ...process.env, PUA_ENV_MARK: mark, PUA_SHELL_PROBE: '1' },
         stdio: ['ignore', 'pipe', 'ignore'],
         detached: true,
       });
@@ -137,7 +137,7 @@ function probeShell(shell, args, mark) {
       const parts = text.split(mark);
       if (parts.length < 3) return done(undefined);
       try {
-        const { PWD, OLDPWD, SHLVL, _, DSH_GO_ENV_MARK, DSH_GO_SHELL_PROBE, ...env } = JSON.parse(parts[parts.length - 2]);
+        const { PWD, OLDPWD, SHLVL, _, PUA_ENV_MARK, PUA_SHELL_PROBE, ...env } = JSON.parse(parts[parts.length - 2]);
         done(env);
       } catch { done(undefined); }
     });
@@ -147,7 +147,7 @@ function probeShell(shell, args, mark) {
 /** The environment of the user's terminal: a login item starts without its PATH, so no agent would be found. */
 async function shellEnvironment() {
   const noProbe = Object.entries(process.env)
-    .find(([k]) => k.toUpperCase() === 'DSH_GO_NO_HOST_ENV_PROBE')?.[1]?.trim().toLowerCase();
+    .find(([k]) => k.toUpperCase() === 'PUA_NO_HOST_ENV_PROBE')?.[1]?.trim().toLowerCase();
   if (noProbe === '1' || noProbe === 'true') return {};
   if (process.platform === 'win32') return windowsEnvironment();
   const raw = (process.env.SHELL ?? '').trim();
@@ -155,7 +155,7 @@ async function shellEnvironment() {
   const shellName = basename(shell).toLowerCase();
   const mark = `__dsh_go_env_${randomBytes(6).toString('hex')}__`;
   const quoted = `'${process.execPath.replace(/'/g, "'\\''")}'`;
-  const print = `${quoted} -e 'process.stdout.write(process.env.DSH_GO_ENV_MARK+JSON.stringify(process.env)+process.env.DSH_GO_ENV_MARK)'`;
+  const print = `${quoted} -e 'process.stdout.write(process.env.PUA_ENV_MARK+JSON.stringify(process.env)+process.env.PUA_ENV_MARK)'`;
   const attempts = (shellName === 'zsh' || shellName === 'bash')
     ? [['-i', '-l', '-c', print], ['-l', '-c', print]]
     : shellName === 'fish'
@@ -176,8 +176,8 @@ for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
 function run(version, env) {
   return new Promise(resolve => {
     const log = openSync(join(home, 'last-run.log'), 'w', 0o600);
-    const childEnv = withNodeDir({ ...process.env, ...env, DSH_GO_HOST_SUPERVISED: '1' });
-    child = spawn(process.execPath, [join(home, 'versions', version.hash, 'bin', 'dsh-go-agents.js'), 'serve', ...process.argv.slice(2)], {
+    const childEnv = withNodeDir({ ...process.env, ...env, PUA_HOST_SUPERVISED: '1' });
+    child = spawn(process.execPath, [join(home, 'versions', version.hash, 'bin', 'pua.js'), 'serve', ...process.argv.slice(2)], {
       env: childEnv, cwd: homedir(), windowsHide: true, stdio: ['ignore', 'ignore', log],
     });
     closeSync(log);

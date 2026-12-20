@@ -49,7 +49,7 @@ async function ask(id, { prompt = '', session_id: sessionId } = {}, progressToke
     if (body.reason === 'failed') return { content: [{ type: 'text', text: `DSH could not finish (session_id ${body.sessionId}): ${body.text}` }], isError: true };
     const again = `Call ask_dsh again with session_id ${body.sessionId} and an empty prompt to wait for it to finish.`;
     const note = body.reason === 'still-running' ? `DSH is still working. ${again}`
-      : body.reason === 'input-required' ? `DSH is waiting for the user to approve or answer something in DSH Go. ${again}`
+      : body.reason === 'input-required' ? `DSH is waiting for the user to approve or answer something in PUA. ${again}`
         : `(DSH session_id: ${body.sessionId})`;
     return { content: [{ type: 'text', text: body.text ? `${body.text}\n\n${note}` : note }] };
   } catch (error) {

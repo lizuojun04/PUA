@@ -56,7 +56,7 @@ export function writeInstructionFile(path, text, { cwd, scope, allowedPaths } = 
     path = target;
   }
   const mode = file ? file.mode & 0o777 : 0o600;
-  const temporary = join(dirname(path), `.dsh-go-instruction-${randomUUID()}.tmp`);
+  const temporary = join(dirname(path), `.pua-instruction-${randomUUID()}.tmp`);
   // The existing parent is required. Exclusive creation owns exactly this file.
   let fd = openSync(temporary, 'wx', mode);
   try {

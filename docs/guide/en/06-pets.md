@@ -35,7 +35,7 @@ Under [Phone control settings](dshgo://open/phone), pet picture in picture is op
 ## Action wheel, screenshot questions and quick ask (Android)
 
 - Action wheel: hold the floating pet to fan out round buttons, slide to an action and release to run (slide back or outside to cancel; release in place to keep open and tap). Falls back to a scrollable list on small screens or large fonts.
-- **Screenshot & ask DSH-Go**: hides the pet and wheel, captures the screen and drops the image into a new-chat draft (never sends automatically or overwrites existing drafts; stored only in private temp cache, not the gallery). Requires Android 11+ and phone control accessibility; protected screens are not bypassed.
+- **Screenshot & ask PUA**: hides the pet and wheel, captures the screen and drops the image into a new-chat draft (never sends automatically or overwrites existing drafts; stored only in private temp cache, not the gallery). Requires Android 11+ and phone control accessibility; protected screens are not bypassed.
 - Quick ask and bubble decisions: hold the pet and pick Quick ask for a floating input bar (can switch to a new chat; reopen if the host changes). Its mic uses the offline speech model only. Ordinary tool approvals and simple single-choice questions can be answered in the bubble; complex or expired requests open the app.
 
 ## Workshop

@@ -305,7 +305,7 @@ object SafeMode {
     fun renderBriefing(b: Briefing): String = buildString {
         val f = b.failure
         // l10n:keep agent repair briefing
-        appendLine("<!-- dsh-app:safe-mode — DSH App 每次进入安全模式时重写本文件，改了也会被覆盖 -->")
+        appendLine("<!-- dsh-app:safe-mode — PUA App 每次进入安全模式时重写本文件，改了也会被覆盖 -->")
         // l10n:keep agent repair briefing
         appendLine("# 你现在运行在「安全模式」")
         appendLine()
@@ -550,7 +550,7 @@ object SafeMode {
      */
     // l10n:keep agent repair briefing
     const val PLUGINS_SCRIPT = """#!/usr/bin/env node
-// dsh-app safe mode helper. The DSH App rewrites this file on every safe start.
+// dsh-app safe mode helper. The PUA App rewrites this file on every safe start.
 //   list                 plugins of the main profile (web): enabled, third-party, changed since the last good run
 //   disable <pkg>...     drop packages from dsh.profile.bundles (files stay; enable undoes it)
 //   enable <pkg>...      put installed packages back into dsh.profile.bundles

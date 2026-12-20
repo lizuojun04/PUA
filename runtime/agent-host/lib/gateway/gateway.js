@@ -1,3 +1,4 @@
+import { StringDecoder } from 'node:string_decoder';
 // The gateway of docs/design/desktop.md: who may reach this host from outside, and how. Devices (phones,
 // other computers) hold a key that the host knows; a Noise IK handshake over TCP proves it, and inside
 // that connection streams carry the host's own HTTP port (`agents`), the DSH on this computer (`dsh`)
@@ -497,34 +498,7 @@ export class Gateway extends EventEmitter {
   /** Lines of JSON: `{node}` first, then the hive node's frames, linked to this host's node. */
   #hive(device, stream) {
     const node = this.node();
-    let link, buffer = '';
-    const write = value => { if (!stream.destroyed) stream.write(`${JSON.stringify(value)}\n`); };
-    const line = raw => {
-      let value;
-      try { value = JSON.parse(raw); } catch { return stream.destroy(); }
-      if (!link) {
-        if (typeof value?.node !== 'string' || !value.node || value.node.length > 100 || value.node === node.id) return stream.destroy();
-        link = node.link(value.node, write);
-        return;
-      }
-      if (!Array.isArray(value) || typeof value[0] !== 'string') return stream.destroy();
-      // The same as a phone lets through: nothing of the person's conversations.
-      if (value[0] === 'open' && !allowedFeed(value[2])) return write(['data', value[1], null]);
-      link.receive(value);
-    };
-    stream.setEncoding('utf8');
-    stream.on('data', chunk => {
-      buffer += chunk;
-      if (buffer.length > HIVE_LINE) return stream.destroy();
-      for (let end; (end = buffer.indexOf('\n')) >= 0;) {
-        const raw = buffer.slice(0, end);
-        buffer = buffer.slice(end + 1);
-        if (raw) line(raw);
-      }
-    });
-    stream.on('close', () => link?.down());
-    stream.on('error', () => {});
-    write({ node: node.id });
+    linkHive(node, stream);
   }
 
   // ── another computer ───────────────────────────────────────────────────────
@@ -645,4 +619,35 @@ export class Gateway extends EventEmitter {
     for (const [res, done] of [...this.#watching]) { done(); res.end(); }
     this.#sync();
   }
+}
+
+export function linkHive(node, stream) {
+  let link, buffer = '';
+  const write = value => { if (!stream.destroyed) stream.write(`${JSON.stringify(value)}\n`); };
+  const line = raw => {
+    let value;
+    try { value = JSON.parse(raw); } catch { return stream.destroy(); }
+    if (!link) {
+      if (typeof value?.node !== 'string' || !value.node || value.node.length > 100 || value.node === node.id) return stream.destroy();
+      link = node.link(value.node, write);
+      return;
+    }
+    if (!Array.isArray(value) || typeof value[0] !== 'string') return stream.destroy();
+    // The same as a phone lets through: nothing of the person's conversations.
+    if (value[0] === 'open' && !allowedFeed(value[2])) return write(['data', value[1], null]);
+    link.receive(value);
+  };
+  const decoder = new StringDecoder('utf8');
+  stream.on('data', chunk => {
+    buffer += typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    if (buffer.length > HIVE_LINE) return stream.destroy();
+    for (let end; (end = buffer.indexOf('\n')) >= 0;) {
+      const raw = buffer.slice(0, end);
+      buffer = buffer.slice(end + 1);
+      if (raw) line(raw);
+    }
+  });
+  stream.on('close', () => link?.down());
+  stream.on('error', () => {});
+  write({ node: node.id });
 }

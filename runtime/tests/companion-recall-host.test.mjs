@@ -213,7 +213,7 @@ integration('an unavailable recall adapter leaves ordinary full context and user
   await f.send(agent, 'ordinary full-mode turn');
   assert.equal(f.requests.length, 1);
   assert(requestSystemText(f.requests[0]).includes(f.personaText));
-  assert(requestSystemText(f.requests[0]).includes('dsh-go'));
+  assert(requestSystemText(f.requests[0]).includes('PUA'));
 });
 
 integration('actual native root replacement retires an existing binding and fresh pipelines retain exact method identity', { timeout: 15000 }, async (t) => {

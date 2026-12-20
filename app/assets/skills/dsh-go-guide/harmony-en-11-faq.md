@@ -57,7 +57,7 @@ If the engine already started during this app session, restoring or entering/lea
 The top of the System actions page shows the current state:
 
 - **On, waiting for the local engine**: start the local engine first;
-- **On, works once you're back in DSH Go**: background apps aren't allowed to run these, so return to DSH Go;
+- **On, works once you're back in PUA**: background apps aren't allowed to run these, so return to PUA;
 - **On, can't connect right now, retrying**: wait a moment;
 - **Not available in this version**: this build does not include system actions;
 - **You're connected to a remote host**: switch to **This phone**.
@@ -89,7 +89,7 @@ See [Pets](06-pets.md).
 
 ## A plugin is installed but doesn't show up
 
-Ensure the plugin is enabled and restart the engine if prompted. Native UI requires the dsh-go bridge (built into the local engine, usually absent on remote hosts, and not shown over DSH Remote); also check whether a display slot was turned off in the plugin's details. Panels without native UI appear under Plugins in All features; see [Plugins](08-plugins.md).
+Ensure the plugin is enabled and restart the engine if prompted. Native UI requires the PUA bridge (built into the local engine, usually absent on remote hosts, and not shown over DSH Remote); also check whether a display slot was turned off in the plugin's details. Panels without native UI appear under Plugins in All features; see [Plugins](08-plugins.md).
 
 ## What the app sends
 

@@ -2,7 +2,9 @@
 
 简体中文 · [English](README.en.md)
 
-PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的多 Agent 客户端。本仓库基于 [lizuojun04/dsh-Go](https://github.com/lizuojun04/dsh-Go) 继续开发，面向 Linux 桌面、Android 和支持安装 APK 的鸿蒙设备。应用内仍有部分界面和包名沿用 DSH Go 的名称。
+PUA 让手机、电脑和服务器以对等主机协作。每台主机独立管理会话、工作区和 Agent，创建任务时选择主代理。
+
+在主机选择器添加 SSH 主机，选择 PUA。Linux 桌面可以直接选用 OpenSSH 别名。服务安装在用户目录，支持断线重连、tmux 和后台任务。详见[远程主机与命令行](runtime/agent-host/README.md)。
 
 **你可以选择谁来处理新对话，也可以决定每个 Agent 能使用哪些工具。** 例如，先用 Codex 修改项目，再把会话摘要交给 Claude Agent 审查。两者可以使用同一个工作区和同一套搜索工具，只有获得授权的一方能通过应用调用你的飞书账号。
 

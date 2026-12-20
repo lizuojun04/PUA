@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 /// How an SSH host authenticates. The secret itself lives in the
 /// [SecretStore] under [SshSecrets] keys, never in this config.
-enum SshAuthMethod { password, privateKey }
+enum SshAuthMethod { password, privateKey, openSsh }
 
 /// Whether the app owns the remote DSH process or only opens a tunnel to it.
-enum SshDshMode { managed, attachOnly }
+enum SshDshMode { pua, managed, attachOnly }
 
 /// The remote `dsh web` launch command used when none is configured.
 const defaultDshLaunchCommand = 'dsh web';
@@ -58,7 +58,14 @@ class SshHostConfig {
   final String? hostKeyType;
   final String? hostKeyFingerprint;
 
-  String get address => port == 22 ? '$user@$host' : '$user@$host:$port';
+  /// OpenSSH manages SSH credentials itself. Attach mode still needs the service token.
+  bool get needsStoredSecrets => auth != SshAuthMethod.openSsh || dshMode == SshDshMode.attachOnly;
+
+  String get address => auth == SshAuthMethod.openSsh
+      ? host
+      : port == 22
+      ? '$user@$host'
+      : '$user@$host:$port';
 
   bool get usesDefaultCommand => launchCommand.trim() == defaultDshLaunchCommand;
 
@@ -140,7 +147,11 @@ class SshHostConfig {
       auth: SshAuthMethod.values.firstWhere((m) => m.name == raw['auth'], orElse: () => SshAuthMethod.password),
       launchCommand: command is String && command.trim().isNotEmpty ? command : defaultDshLaunchCommand,
       workingDirectory: cwd is String && cwd.trim().isNotEmpty ? cwd : null,
-      dshMode: raw['dshMode'] == 'attachOnly' ? SshDshMode.attachOnly : SshDshMode.managed,
+      dshMode: raw['dshMode'] == 'pua'
+          ? SshDshMode.pua
+          : raw['dshMode'] == 'attachOnly'
+          ? SshDshMode.attachOnly
+          : SshDshMode.managed,
       remotePort: remotePort is int && remotePort > 0 && remotePort < 65536 ? remotePort : 3080,
       compression: raw['compression'] is bool ? raw['compression'] as bool : true,
       hostKeyType: raw['hostKeyType'] as String?,
@@ -172,9 +183,21 @@ class SshHostConfig {
       other.hostKeyFingerprint == hostKeyFingerprint;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, host, port, user, auth, launchCommand, dshMode, remotePort, compression,
-          workingDirectory, hostKeyType, hostKeyFingerprint);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    host,
+    port,
+    user,
+    auth,
+    launchCommand,
+    dshMode,
+    remotePort,
+    compression,
+    workingDirectory,
+    hostKeyType,
+    hostKeyFingerprint,
+  );
 }
 
 /// The secret material for one SSH host, loaded from the [SecretStore].

@@ -156,7 +156,7 @@ void main() {
     });
 
     const reportedNode = r'C:\Program Files\nodejs\node.exe';
-    const bundledNode = r'C:\Program Files\DSH Go\data\node\node.exe';
+    const bundledNode = r'C:\Program Files\PUA\data\node\node.exe';
 
     Future<({WindowsFirewallResult result, List<String?> elevated})> runCase({
       required String? bundled,
@@ -218,7 +218,7 @@ void main() {
     expect(firewallRefreshes, ['firewall', 'firewall']);
   });
 
-  for (final missing in ['versions/old/bin/dsh-go-agents.js', 'run.mjs']) {
+  for (final missing in ['versions/old/bin/pua.js', 'run.mjs']) {
     test('a cold start repairs missing $missing even at the current version', () async {
       final place = RealHost.placeIn(home);
       final root = '${place.root.path}/host';
@@ -228,7 +228,7 @@ void main() {
           'current': {'id': '2.0.0+1', 'hash': 'old'},
         }),
       );
-      for (final file in ['versions/old/bin/dsh-go-agents.js', 'run.mjs']) {
+      for (final file in ['versions/old/bin/pua.js', 'run.mjs']) {
         if (file != missing) File('$root/$file').createSync();
       }
       final host = LocalHost(
@@ -239,7 +239,7 @@ void main() {
       addTearDown(() => discard(host));
       await host.ensure();
       final installed = AgentHostInstalled.parse(File('$root/state.json').readAsStringSync())!;
-      expect(File('$root/versions/${installed.hash}/bin/dsh-go-agents.js').existsSync(), isTrue);
+      expect(File('$root/versions/${installed.hash}/bin/pua.js').existsSync(), isTrue);
       expect(File('$root/run.mjs').existsSync(), isTrue);
       expect(host.program, '${Process.runSync('node', ['-p', 'process.execPath']).stdout}'.trim());
       expect(place.root.listSync().where((f) => f.path.contains('incoming-')), isEmpty);
@@ -250,7 +250,7 @@ void main() {
     final host = RealHost.hostIn(home);
     addTearDown(() => discard(host));
     final first = await host.ensure();
-    expect(File('${home.path}/.dsh-go/host/state.json').existsSync(), isTrue);
+    expect(File('${home.path}/.pua/host/state.json').existsSync(), isTrue);
     final second = await host.ensure();
     expect((second.port, second.token), (first.port, first.token), reason: 'the one that runs is used');
     final connection = first.connection(Uri(scheme: 'http', host: '127.0.0.1', port: first.port));
@@ -262,7 +262,7 @@ void main() {
     final first = RealHost.hostIn(home, id: '2.0.0+1');
     addTearDown(() => discard(first));
     await first.ensure();
-    File state() => File('${home.path}/.dsh-go/host/state.json');
+    File state() => File('${home.path}/.pua/host/state.json');
     final before = state().readAsStringSync();
     await RealHost.hostIn(home, id: '2.0.0+1').ensure();
     expect(state().readAsStringSync(), before);

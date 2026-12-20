@@ -126,7 +126,7 @@ internal class OverlayCapsule(
         /** 暂停 held a second, the card's 停止, or the screen reader's stop. */
         fun stop()
 
-        /** 回到 DSH Go. */
+        /** 回到 PUA. */
         fun back()
         fun unlocks()
         fun steer()
@@ -244,7 +244,7 @@ internal class OverlayCapsule(
         holdToStop({ if (state?.stopped == true) null else strings.stop }) { actions.stop() }
     }
 
-    /** 回到 DSH Go: the chat this task belongs to. */
+    /** 回到 PUA: the chat this task belongs to. */
     val back = RoundKey(ctx, CapsuleMetrics.DISC_DP, 18).apply {
         disc = c.tonal
         ink = c.ink
@@ -776,7 +776,7 @@ internal class OverlayCapsule(
     private var downX = 0f
     private var downY = 0f
 
-    /** The finger came down on the header, not on 暂停 / 回到 DSH Go (always taps or holds), and nobody is typing. */
+    /** The finger came down on the header, not on 暂停 / 回到 PUA (always taps or holds), and nobody is typing. */
     private var dragFrom = false
     private var tracker: VelocityTracker? = null
 

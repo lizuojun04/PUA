@@ -9,7 +9,7 @@ const MCP_SCRIPT = fileURLToPath(new URL('./dsh-ask-mcp.js', import.meta.url));
 
 /** The `dsh` MCP server for a session opened in `cwd`, or none while DSH is not running. */
 export async function dshMcpServers(cwd, key) {
-  const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'ask.json');
+  const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'pua', 'ask.json');
   let discovery;
   try { discovery = JSON.parse(await readFile(file, 'utf8')); } catch { return []; }
   const { url, token } = discovery ?? {};

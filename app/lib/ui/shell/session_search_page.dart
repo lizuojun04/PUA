@@ -134,10 +134,11 @@ class SessionSearchPage extends ConsumerStatefulWidget {
 
   /// A window [width] wide centres the field over the results' reading
   /// column when that clears the back key (12 + 44 + 8 from the edge).
-  static bool centresField(double width) => (width - AppSpace.floatingWidth) / 2 >= 12 + 44 + 8;
+  static bool centresField(double width) => !isDesktop && (width - AppSpace.floatingWidth) / 2 >= 12 + 44 + 8;
 
   /// The results' side padding: 12, or the reading column's edge plus 12.
-  static double sideFor(double width) => math.max(12, (width - AppSpace.readingWidth) / 2 + 12);
+  static double sideFor(double width) =>
+      isDesktop ? AppSpace.chatGutter(AppSpace.gutter) : math.max(12, (width - AppSpace.readingWidth) / 2 + 12);
 
   /// Clock override for the date labels (goldens).
   @visibleForTesting

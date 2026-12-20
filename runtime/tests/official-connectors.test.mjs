@@ -239,7 +239,7 @@ export function apply(ctx) {
 
 test('web profile activation moves once and preserves other bundles, disabled packages and overrides', async t => {
   const home = await mkdtemp(join(tmpdir(), 'connector-profile-'));
-  const dir = join(home, 'dsh-go/agents');
+  const dir = join(home, 'pua/agents');
   const profile = join(home, 'profiles/web');
   const plugin = '@deepseek-ai/dsh-linear';
   const source = join(profile, 'node_modules', plugin);

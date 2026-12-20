@@ -14,7 +14,7 @@ import { promisify } from 'node:util';
 import { startAgentHost } from '../agent-host/lib/server.js';
 import { contentHash } from '../agent-host/lib/service/install.js';
 
-const cli = fileURLToPath(new URL('../agent-host/bin/dsh-go-agents.js', import.meta.url));
+const cli = fileURLToPath(new URL('../agent-host/bin/pua.js', import.meta.url));
 const imagePath = '/dsh-go/v1/agent-backends/image?key=not-live&id=missing';
 
 function channel(url, headers, t) {
@@ -62,7 +62,7 @@ async function login(url, signal) {
   assert.equal(response.status, 303);
   assert.equal(response.headers.get('location'), '/');
   const cookie = response.headers.get('set-cookie');
-  assert.ok(cookie?.startsWith('dsh-go-agents-auth='));
+  assert.ok(cookie?.startsWith('pua-auth='));
   assert.ok(/;\s*HttpOnly\b/i.test(cookie));
   return cookie.split(';', 1)[0];
 }
@@ -125,7 +125,7 @@ test('contentHash returns a stable 16-hex digest across repeated parallel runs',
   assert.equal(first, second);
 });
 
-for (const signal of ['SIGTERM', 'SIGINT']) test(`serve prints a login URL and closes its channel on ${signal}`, {
+for (const signal of ['SIGTERM', 'SIGINT']) test(`serve prints only the origin and closes its channel on ${signal}`, {
   timeout: 10_000,
   skip: process.platform === 'win32' && signal === 'SIGINT' && 'Windows does not deliver POSIX SIGINT to a child',
 }, async t => {
@@ -154,7 +154,8 @@ for (const signal of ['SIGTERM', 'SIGINT']) test(`serve prints a login URL and c
   assert.equal(url.protocol, 'http:');
   assert.equal(url.hostname, '127.0.0.1');
   assert.ok(Number(url.port) > 0);
-  assert.ok(url.searchParams.get('token'));
+  assert.equal(url.search, '');
+  url.searchParams.set('token', JSON.parse(await readFile(join(dataRoot, 'host.json'), 'utf8')).token);
   const cookie = await login(url, t.signal);
   const connected = await channel(url, { cookie, origin: url.origin }, t);
   assert.equal(connected.status, 101);

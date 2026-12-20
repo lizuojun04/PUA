@@ -92,14 +92,14 @@ On DSH 0.3.0 or newer hosts, multi-step work shows a **Timeline** bar above the 
 
 ## Copy, quote and regenerate
 
-The action row under a reply copies, shares, branches and regenerates in one tap. Tap any message to reveal or hide its timestamp (and model name on AI replies) without interfering with text selection, links, or code actions. When an AI reply contains a complete `html` code block, the card renders an inline interactive web page preview, with one-tap fix if the page hits errors. Hold an AI reply for **Copy**, **Select text**, **Quote**, **Share**, **Regenerate** and **Branch here** (plus any native plugin actions). You can also select any passage in a message and tap **Quote** to quote just that excerpt. See [Sharing and replay](07-sharing.md) for sharing rules.
+The action row under a reply copies, shares, branches and regenerates in one tap. Tap any message to reveal or hide its timestamp (and model name on AI replies) without interfering with text selection, links, or code actions. When an AI reply contains a complete `html` code block, the card renders an inline interactive web page preview, with one-tap fix if the page hits errors. Hold an AI reply for **Copy**, **Select text**, **Quote**, **Share**, **Regenerate** and **Fork from here** (plus any native plugin actions). You can also select any passage in a message and tap **Quote** to quote just that excerpt. See [Sharing and replay](07-sharing.md) for sharing rules.
 
 Hold your sent message text and tap **Edit and resend** in the toolbar, or **More** for the full menu.
 
 - **Regenerate**: available on the last reply only (not while replying, steering/queueing, or when the question had file attachments). The notice offers **Back to original chat**.
 - **Edit and resend**: loads your message into the composer (re-add attachments if needed). Tap **Back to original chat** on the notice to cancel before sending; sending adds a new version while keeping the original.
 - In-place versions: both actions keep versions under the same chat entry. Tap **Previous reply version** or **Next reply version** under the reply (or under your message for edits) to switch and continue from that version. Deleting the chat deletes only the selected version; version indexes stay on this device.
-- **Branch here**: creates a separate chat and leaves the original unchanged.
+- **Fork from here**: creates a separate chat and leaves the original unchanged.
 
 ## All features
 

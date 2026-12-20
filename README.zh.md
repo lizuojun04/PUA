@@ -1,6 +1,6 @@
 # PUA
 
-PUA 是从 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go) fork 出来的移动端多 Agent 客户端。DSH 是初始默认引擎，用户可以更换主代理，并在应用内统一安装 MCP、按 Agent 分配访问权限。
+PUA 让手机、电脑和服务器以对等主机协作，每个任务单独指定主代理。详见[远程主机与命令行](runtime/agent-host/README.md)。
 
 [完整中文说明](README.md) · [English](README.en.md)
 

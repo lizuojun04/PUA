@@ -10,7 +10,7 @@ import venv
 name, version, *args = sys.argv[1:]
 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', name) or not re.fullmatch(r'[0-9][A-Za-z0-9_.+-]*', version):
     raise SystemExit('Invalid package specifier')
-root = Path.home() / '.cache' / 'dsh-go' / 'mcp' / name / version
+root = Path.home() / '.cache' / 'pua' / 'mcp' / name / version
 root.mkdir(parents=True, exist_ok=True)
 python = root / 'bin' / 'python'
 with (root / '.lock').open('w') as lock:
@@ -37,7 +37,7 @@ if command is None and len(commands) == 1:
     command = commands[0]
 if command is None:
     raise SystemExit('No unambiguous console script')
-if __import__("os").environ.get("DSH_GO_PREPARE_MCP") == "1":
+if __import__("os").environ.get("PUA_PREPARE_MCP") == "1":
     sys.exit(0)
 sys.argv[0] = command.name
 sys.exit(command.load()())

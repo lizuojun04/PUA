@@ -75,14 +75,14 @@ Put away what you won't use: **Pet** and **Community**. Turn one off and it leav
 - **Help**: starts a new chat asking what the app can do so the AI answers from this guide (hidden in Web mode).
 - **Community** ([Open](dshgo://open/community)): user groups and the forum.
 - **Diagnostics** ([Open](dshgo://open/diagnostics)): inspect the environment, export a diagnostics bundle, **Let the AI read diagnostics**, or turn on **Automatic failure analysis** (off by default); see [Troubleshooting](11-faq.md).
-- **About DSH Go** ([Open](dshgo://open/about)):
+- **About PUA** ([Open](dshgo://open/about)):
   - **Version**: current version and build number in parentheses, e.g. `1.8.1 (10251234)`. Shows **Update available** on the Settings hub when a release is ready.
   - **Check for updates**:
     - Android: inspect **What’s new**, tap **Update now**, then **Install** once verified (first install requires allowing app installs), or **Skip this version**. The app closes to install while keeping chats and settings. Normal layered engine updates replace only app-managed runtime components and preserve existing apt / npm / pip tools and workspaces; only a full base-system replacement requires reinstalling software outside `/root` (see [Engine and remote hosts](03-engine-hosts.md)). Builds with a different signature (such as test packages) cannot update in place and require uninstalling first, which erases chats, local runtime and settings.
-    - **Installation route** (Android): besides normal installation, you can choose Shizuku or local ADB (same-signer, higher-build updates for this app only, with native confirmation; no root, no Phone control required, and no automatic retry on failure). If the system blocks installs, use **Save the package** in the update window to export the APK to Downloads/DSH-Go and re-sign it manually; re-signed packages break future official in-app updates, so prefer Shizuku or local ADB when available.
+    - **Installation route** (Android): besides normal installation, you can choose Shizuku or local ADB (same-signer, higher-build updates for this app only, with native confirmation; no root, no Phone control required, and no automatic retry on failure). If the system blocks installs, use **Save the package** in the update window to export the APK to Downloads/PUA and re-sign it manually; re-signed packages break future official in-app updates, so prefer Shizuku or local ADB when available.
     - iOS: no in-app APK self-update; install new releases through your iOS distribution channel.
   - **Check automatically**: on by default, checking on launch or resume at most once per 24 hours after a successful check; skipped versions aren't offered again and nothing installs automatically.
-  - **Star DSH Go on GitHub** and **Open-source licenses**.
+  - **Star PUA on GitHub** and **Open-source licenses**.
 
 ## Permissions
 

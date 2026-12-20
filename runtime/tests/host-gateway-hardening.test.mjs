@@ -27,7 +27,7 @@ const exec = promisify(childProcess.execFile);
 const windows = process.platform === 'win32';
 const host = '127.0.0.1';
 const listen = { host, discoveryPort: null };
-const cli = fileURLToPath(new URL('../agent-host/bin/dsh-go-agents.js', import.meta.url));
+const cli = fileURLToPath(new URL('../agent-host/bin/pua.js', import.meta.url));
 
 async function workspace(t) {
   const root = await mkdtemp(join(tmpdir(), 'host-gw-'));
@@ -136,11 +136,11 @@ async function installer(t, root, { failAdd = false } = {}) {
     process.env.HOME = root;
     t.after(() => { process.env.HOME = home; });
   }
-  const original = process.env.DSH_GO_HOST_HOME;
-  process.env.DSH_GO_HOST_HOME = join(root, 'program');
+  const original = process.env.PUA_HOST_HOME;
+  process.env.PUA_HOST_HOME = join(root, 'program');
   const service = await import(`../agent-host/lib/service/install.js?root=${encodeURIComponent(root)}&f=${failAdd}`);
-  if (original === undefined) delete process.env.DSH_GO_HOST_HOME;
-  else process.env.DSH_GO_HOST_HOME = original;
+  if (original === undefined) delete process.env.PUA_HOST_HOME;
+  else process.env.PUA_HOST_HOME = original;
   const login = { command: '', writes: 0, failAdd, dropNextCurrent: false, queries: 0 };
   t.mock.method(childProcess, 'execFile', (file, args, options, done) => {
     if (file !== 'reg') return done(new Error('not installed'), '', '');
@@ -156,7 +156,7 @@ async function installer(t, root, { failAdd = false } = {}) {
         return done(new Error('missing'), '', '');
       }
     }
-    done(login.command ? null : new Error('missing'), `    dsh-go-agents    REG_SZ    ${login.command}\r\n`, '');
+    done(login.command ? null : new Error('missing'), `    pua    REG_SZ    ${login.command}\r\n`, '');
   });
   syncBuiltinESMExports();
   t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
@@ -177,7 +177,7 @@ test('install: concurrent publishers copy once and repair missing entry or runne
   assert.deepEqual(results.map(result => result.status), Array(3).fill('fulfilled'));
   const { current } = await readInstalled();
   const versions = join(PROGRAM_ROOT, 'versions');
-  const bin = join(versions, current.hash, 'bin/dsh-go-agents.js');
+  const bin = join(versions, current.hash, 'bin/pua.js');
   await mkdir(join(versions, '.staging'));
   await rm(join(PROGRAM_ROOT, 'state.json'));
   await update('reuse');

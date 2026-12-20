@@ -12,7 +12,7 @@
 // live there under provider ids it owns (`dsh-go-<id>`), the rest of the file
 // is the user's. pi picks a model per session, so none is active.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { AgentError } from './errors.js';
@@ -114,6 +114,11 @@ function agyMetadata(dir) {
 
 /** Deterministic short prefix scoping credential refs to a hub's `dataRoot`. */
 export function credentialScopeOf(dataRoot) {
+  // Existing keychain entries are scoped by the path used when they were created.
+  if (existsSync(join(dataRoot, '.imported'))) {
+    const home = dirname(dataRoot);
+    dataRoot = join(dirname(home), basename(home) === '.pua' ? '.dsh-go' : 'dsh-go', 'agents');
+  }
   return createHash('sha256').update(resolve(dataRoot)).digest('hex').slice(0, 8);
 }
 

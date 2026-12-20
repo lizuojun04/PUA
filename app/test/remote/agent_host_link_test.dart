@@ -62,7 +62,7 @@ void main() {
       expect((await link.find()).service, isNull);
       await link.uninstall(package.hash);
       expect((await link.find()).installed, isNull);
-      expect(Directory('${home.path}/.dsh-go/agents').existsSync(), isTrue);
+      expect(Directory('${home.path}/.pua/agents').existsSync(), isTrue);
     });
 
     test('a newer app replaces the running version, which keeps its address', () async {
@@ -102,7 +102,7 @@ void main() {
         without.install(package),
         throwsA(isA<AgentHostException>().having((e) => e.kind, 'kind', AgentHostFailure.noNode)),
       );
-      expect(Directory('${home.path}/.dsh-go').existsSync(), isFalse);
+      expect(Directory('${home.path}/.pua').existsSync(), isFalse);
       await without.close();
     }, skip: Platform.isWindows ? null : 'Node may be in /usr/bin, which is looked at by name');
   }, skip: skip);
@@ -112,13 +112,13 @@ void main() {
     final bytes = Uint8List.fromList([for (var i = 0; i < 300000; i++) (i * 7 + i ~/ 256) & 0xff]);
     final process = await Process.start('cmd', [
       '/c',
-      ...windowsReceiveCommand('.dsh-go', 'incoming-1.tgz').split(' '),
+      ...windowsReceiveCommand('.pua', 'incoming-1.tgz').split(' '),
     ], environment: {'USERPROFILE': home.path});
     process.stdin.add(windowsReceiveInput(bytes));
     await process.stdin.close();
     final error = await process.stderr.transform(utf8.decoder).join();
     expect(await process.exitCode, 0, reason: error);
-    expect(File('${home.path}/.dsh-go/incoming-1.tgz').readAsBytesSync(), bytes);
+    expect(File('${home.path}/.pua/incoming-1.tgz').readAsBytesSync(), bytes);
     home.deleteSync(recursive: true);
   }, skip: Platform.isWindows ? null : 'PowerShell');
 }

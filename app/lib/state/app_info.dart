@@ -1,5 +1,5 @@
 import '../l10n/l10n.dart';
-import '../update/update_config.dart' show updateMirrorOrigin, updateRepo;
+import '../update/update_config.dart' show updateRepo;
 
 /// Build-time app metadata.
 ///
@@ -17,25 +17,25 @@ abstract final class AppInfo {
 
   /// The app's name as the phone shows it: launcher, Recents, notifications, system
   /// settings, the licence page. Matches `android:label` in AndroidManifest.xml.
-  static const name = String.fromEnvironment('DSH_APP_NAME', defaultValue: 'DSH Go');
+  static const name = String.fromEnvironment('DSH_APP_NAME', defaultValue: 'PUA');
 
   /// The in-app wordmark: the drawer's lockup, the welcome page and the brand mark's
   /// spoken label.
-  static const wordmark = String.fromEnvironment('DSH_APP_WORDMARK', defaultValue: 'DSH');
+  static const wordmark = String.fromEnvironment('DSH_APP_WORDMARK', defaultValue: 'PUA');
 
   /// Required wording: the app is built on DSH but is not an official DeepSeek product.
   /// Shown on the About and licence pages.
   static String get disclaimer => appL10n.stateAppDisclaimer;
 
-  /// The line under the brand mark (welcome page, 关于 dsh-go).
+  /// The line under the brand mark (welcome page, 关于 PUA).
   static String get slogan => appL10n.appSlogan;
 
-  /// The only official download channels for DSH Go.
+  /// The only official download channels for PUA.
   static const officialRepo = updateRepo;
   static const officialRepoHost = 'github.com/$officialRepo';
   static const officialRepoUrl = 'https://github.com/$officialRepo';
-  static const officialWebsiteHost = 'go.chimneys.ai';
-  static const officialWebsiteUrl = updateMirrorOrigin;
+  static const officialWebsiteHost = '$officialRepoHost/releases';
+  static const officialWebsiteUrl = '$officialRepoUrl/releases';
 
   /// The original DSH Go author and their personal profiles, not project pages.
   static const author = 'ccch1mneyyy';

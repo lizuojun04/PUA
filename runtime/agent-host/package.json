@@ -1,15 +1,15 @@
 {
-  "name": "dsh-go-agent-host",
+  "name": "pua-server",
   "version": "0.1.0",
-  "description": "Standalone external-agent host for DSH Go",
+  "description": "Standalone external-agent host for PUA",
   "type": "module",
-  "bin": { "dsh-go-agents": "bin/dsh-go-agents.js" },
+  "bin": { "pua": "bin/pua.js" },
   "files": ["bin", "lib", "README.md", "LICENSE"],
   "engines": { "node": ">=22" },
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ccch1mneyyy/dsh-Go.git",
+    "url": "git+https://github.com/lizuojun04/PUA.git",
     "directory": "runtime/agent-host"
   }
 }

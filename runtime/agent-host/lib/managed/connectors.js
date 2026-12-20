@@ -51,7 +51,7 @@ export async function mobileConnectors({ dir, anchor, origin, install = installC
     await rename(temp, file);
   }
   const home = join(dir, '../..');
-  if (dir === join(home, 'dsh-go/agents')) await adoptConnectors(home, root, records, persist);
+  if (dir === join(home, 'pua/agents')) await adoptConnectors(home, root, records, persist);
   const accounts = () => runtime?.ctx.get('connectorAccounts').accounts;
   const account = id => [...accounts()?.values() ?? []].find(a => a.packageName === '@deepseek-ai/dsh-' + id);
   const close = async () => {
@@ -72,7 +72,7 @@ export async function mobileConnectors({ dir, anchor, origin, install = installC
   async function mount(id) {
     if (mounted.has(id)) return;
     if (!runtime) {
-      runtime = await context(anchor, origin, dir === join(home, 'dsh-go/agents') ? home : root);
+      runtime = await context(anchor, origin, dir === join(home, 'pua/agents') ? home : root);
       const registry = runtime.ctx.get('connectorAccounts');
       const changed = () => void serialize(refresh).catch(() => console.error('[agents] account update failed'));
       registry.listeners.add(changed);

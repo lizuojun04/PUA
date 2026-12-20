@@ -263,35 +263,30 @@ void main() {
     expect(find.byType(RoomPage), findsOneWidget);
   });
 
-  testWidgets('who starts on it is the first who joins, or those the person picks', (tester) async {
+  testWidgets('the selected task lead gets the first seat and the initial message', (tester) async {
     final watch = _Watch();
     await open(tester, const HivePage(), sources: hiveSampleAcross(watch: watch));
     await tester.tap(find.byTooltip('拉一个群'));
     await run(tester, 600);
     await tester.enterText(find.byType(TextField).last, '把登录重做一下');
     await run(tester, 200);
-    expect(find.text('由谁开头'), findsOneWidget);
-    expect(find.textContaining('Claude 先看怎么分，别的来认领'), findsOneWidget);
+    expect(find.text('本次任务的主代理'), findsOneWidget);
+    expect(find.textContaining('Claude 负责分工和最终检查'), findsOneWidget);
     Finder starts(String name) =>
         find.descendant(of: find.byKey(const ValueKey('new-room-first')), matching: find.text(name));
     await tester.ensureVisible(starts('Codex'));
     await tester.tap(starts('Codex'));
     await run(tester, 400);
-    expect(find.textContaining('Claude 先看怎么分，Codex 同时开始熟悉情况'), findsOneWidget);
-    await tester.tap(starts('Claude'));
-    await run(tester, 300);
-    expect(find.textContaining('Codex 先看怎么分，别的来认领'), findsOneWidget);
+    expect(find.textContaining('Codex 负责分工和最终检查'), findsOneWidget);
     // The only one left cannot be taken out.
     await tester.tap(starts('Codex'));
     await run(tester, 300);
-    expect(find.textContaining('Codex 先看怎么分，别的来认领'), findsOneWidget);
-    await tester.tap(starts('Claude'));
-    await run(tester, 300);
+    expect(find.textContaining('Codex 负责分工和最终检查'), findsOneWidget);
     await tester.ensureVisible(find.text('开始'));
     await tester.tap(find.text('开始'));
     await run(tester, 600);
-    expect(watch.opened.single.$1, ['claude', 'codex', 'acp:agy']);
-    expect(watch.first.single, ['claude', 'codex']);
+    expect(watch.opened.single.$1, ['codex', 'claude', 'acp:agy']);
+    expect(watch.first.single, ['codex']);
   });
 
   testWidgets('with devices kept apart a room stays on one of them', (tester) async {

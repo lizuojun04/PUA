@@ -268,7 +268,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
             body: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: wide ? 16 : side),
+                padding: EdgeInsets.symmetric(horizontal: wide ? AppSpace.chatGutter(AppSpace.gutter) : side),
                 child: Column(
                   children: [
                     _header(context, room, model),
@@ -282,7 +282,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                               child: Align(
                                 alignment: Alignment.topCenter,
                                 child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: AppSpace.readingWidth + 40),
+                                  constraints: BoxConstraints(maxWidth: AppSpace.chatWidth + 40),
                                   child: Column(
                                     children: [
                                       Expanded(child: _talk(context, room, model, events, now)),
@@ -355,9 +355,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                             now: now,
                             mode: hiveSeatEffectiveMode(liveRoom, seat, cell),
                             syntheticBypass: hiveSeatSyntheticBypass(liveRoom, cell),
-                            onTap: cell.device < 0
-                                ? null
-                                : () => Navigator.of(context).pop((enter: cell, sayTo: null)),
+                            onTap: cell.device < 0 ? null : () => Navigator.of(context).pop((enter: cell, sayTo: null)),
                             onSayTo: liveRoom.source.watch == null
                                 ? null
                                 : () => Navigator.of(context).pop((enter: null, sayTo: seat.id)),

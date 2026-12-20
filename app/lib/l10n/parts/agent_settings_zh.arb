@@ -89,7 +89,7 @@
     }
   },
   "agentSettingsUpdate": "更新",
-  "agentSettingsUpdateHint": "这个版本太旧，更新到 DSH Go 适配的版本",
+  "agentSettingsUpdateHint": "这个版本太旧，更新到 PUA 适配的版本",
   "agentSettingsUpdating": "正在更新…",
   "agentSettingsInstall": "安装",
   "agentSettingsUpdateUnsupported": "这台主机上没法自动更新 {name}",
@@ -167,9 +167,11 @@
     }
   },
   "agentApiKeysLoadFailed": "读不到保存的 Key",
-  "agentApiKeysUnsupported": "这台主机还不支持 API Key，更新主机上的 DSH Go 后再试",
+  "agentApiKeysUnsupported": "这台主机还不支持 API Key，更新主机上的 PUA 后再试",
   "agentsPrimary": "默认主代理",
   "agentsKeepCurrent": "沿用当前 Agent",
+  "agentsPrimaryUsing": "新建对话将使用 {agent}。历史对话仍使用原来的 Agent。",
+  "@agentsPrimaryUsing": {"placeholders": {"agent": {"type": "String"}}},
   "agentsPrimaryHint": "从会话列表新建对话时使用。打开历史对话会保留原来的 Agent。",
   "agentMcpAccess": "MCP 访问权限",
   "agentMcpHint": "会话中安装的 MCP 默认仅限发起者使用。新增授权在新会话生效，撤销立即生效。",

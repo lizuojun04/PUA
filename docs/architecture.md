@@ -1,4 +1,4 @@
-# dsh-Go 架构与代码地图
+# PUA 架构与代码地图
 
 > 源码与测试是唯一事实源；本文与源码冲突时以源码为准。本文仅记录跨端通用结构，不写易过期的数量统计或私有环境假设。
 
@@ -86,7 +86,7 @@ flowchart TB
 | `runtime/` | DSH 运行时构建、锁定依赖、直启/引导、tawcroot、补丁测试 | `runtime/build-runtime.sh`、`runtime/lib/rtbuild.py`、`runtime/locks/`、`runtime/tawcroot/` |
 | `runtime/patches/` | 上游 DSH 补丁链（唯一应用顺序 + 双哈希锁 + 平台集合） | `runtime/patches/series`、`runtime/patches/pins.json` |
 | `runtime/bridge/dsh-go-bridge/` | App ↔ 引擎 HTTP/WS 桥（`/dsh-go/v1/*`）与预设注入 | `runtime/bridge/dsh-go-bridge/lib/index.js`、`runtime/bridge/dsh-go-bridge/cordis.patch.yml` |
-| `runtime/agent-host/` | 独立 AgentHub 进程，使用独立端口、鉴权和 `~/.dsh-go/agents`。Linux 包由 `lib/managed/` 提供应用级工具，与手机 `lib/mobile/` 的实现用测试校验一致。两端经 `agents/shared-mcp.js` 按需连接外部 MCP，会话握手使用当前配置已发现的工具清单，未发现时只公布发现和调用入口，实际请求仍校验授权与版本。桌面 DSH 的 ACP 历史由 `agents/dsh-history.js` 补充时间并过滤已确认的空会话 | `runtime/agent-host/bin/dsh-go-agents.js`、`runtime/agent-host/lib/server.js`、`runtime/agent-host/lib/service/`（安装、守护、自启）、`runtime/agent-host/lib/agents/` |
+| `runtime/agent-host/` | 独立 AgentHub 进程，使用独立端口、鉴权和 `~/.pua/agents`。Linux 包由 `lib/managed/` 提供应用级工具，与手机 `lib/mobile/` 的实现用测试校验一致。两端经 `agents/shared-mcp.js` 按需连接外部 MCP，会话握手使用当前配置已发现的工具清单，未发现时只公布发现和调用入口，实际请求仍校验授权与版本。桌面 DSH 的 ACP 历史由 `agents/dsh-history.js` 补充时间并过滤已确认的空会话 | `runtime/agent-host/bin/pua.js`、`runtime/agent-host/lib/server.js`、`runtime/agent-host/lib/service/`（安装、守护、自启）、`runtime/agent-host/lib/agents/` |
 | `runtime/media/dsh-media/` | 捆绑的 Cordis 媒体生成插件（图/视频模型目录与适配器） | `runtime/media/dsh-media/package.json`、`runtime/media/dsh-media/data/models.json` |
 | `runtime/ios/` | iOS 特化运行时（NodeHost C++、手机/浏览器/系统工具、可选 iSH guest、ImageIO 适配） | `runtime/ios/host/`、`runtime/ios/phone/`、`runtime/ios/guest/` |
 | `runtime/ohos/` | 鸿蒙专属本机运行时（Node 宿主、虚拟进程、生命周期、组成器、TinyEMU Linux）；本机 profile 准备限主线程 CLI，iOS 特化移除该启动入口 | `runtime/ohos/README.md`、`runtime/ohos/package/compose-runtime.py`、`runtime/ohos/preload.mjs`、`runtime/ohos/local-web-preload.mjs` |
@@ -102,6 +102,13 @@ flowchart TB
 | `.agents/skills/` | 内部流程技能（`pr` / `review` / `audit` / `bug` / `vuln-check` / `flutter-motion`） | `.agents/skills/review/SKILL.md` |
 
 ## 2. 六条核心数据流与事实源
+
+### PUA 对等主机和任务
+
+- SSH 主机由 `app/lib/remote/ssh/ssh_link.dart` 连接。Linux 新增主机页通过 `open_ssh_config.dart` 读取 `~/.ssh/config` 和 Include 里的明确别名。`open_ssh_transport.dart` 在连接时交由系统 OpenSSH 解析地址、账号、密钥和跳板机，移动端用 dartssh2。`agent_host_link.dart` 在用户目录部署服务，再做回环端口转发。SSH 的 PUA 模式不启动 DSH。
+- `runtime/agent-host/bin/pua.js` 为命令行入口。`lib/service/install.js` 管理 `~/.pua/host/versions/<hash>`，`~/.pua/bin/pua` 跟随当前版本。`lib/server.js` 为同一个 AgentHub 提供 GUI 通道和限所有者使用的 `/pua/cli`。断开订阅保留运行中的会话。
+- `app/lib/ui/hive/new_room_sheet.dart` 按任务选主代理和协作者。`lib/agents/rooms.js` 记录成员、首个执行者和任务进度。显式连接的 `/pua/peer` 与配对主机复用蜂巢协议过滤规则。各主机独立保存授权和工作目录。
+- `lib/service/jobs.js` 在 Linux 上启动独立进程组或向 Slurm 提交脚本。任务状态、日志归发起主机所有。桌面和手机经 `app/lib/ui/remote/host_jobs.dart` 管理 SSH 主机的任务。详见 [PUA CLI](../runtime/agent-host/README.md)。
 
 ### 2.1 启动链、首页与平台通道分组
 
@@ -181,7 +188,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 | `/companion`（记忆/召回/signals/tasks/prompt-context/screen-lines/usage/session-tools/auxiliary/lookup） | `runtime/bridge/dsh-go-bridge/lib/companion/routes.js`、`runtime/bridge/dsh-go-bridge/lib/companion/task-routes.js` | `packages/dsh_client/lib/src/companion_api.dart`（保留引擎协议兼容，移动客户端不再调用） |
 | `/usage/collect`（POST，仅 loopback） | `runtime/bridge/dsh-go-bridge/lib/usage.js` | `app/lib/usage/usage_stats.dart` |
 
-`runtime/agent-host/` 提供独立的 `dsh-go-agents serve` 入口，直接持有 AgentHub；连接关闭解除观察，会话是否回收由主机的空闲策略决定。服务仅监听指定 host，启动输出登录 URL，HTTP/WS 使用自己的 cookie 或 Bearer 鉴权；WS 只接受同源或无 Origin 请求。手机本机的 hub 挂在桥里，电脑上的是这个独立主机，同一台机器上只有一种（见 [独立 Agent 主机](design/agent-host.md)）。App 经 SSH 安装并直连它：`app/lib/remote/ssh/agent_host_package.dart`（随 App 带的程序文件，`runtime/agent-host` 本身就是资源包）、`agent_host_link.dart`（查找、安装、启动、转发）、`app/lib/state/agent_host_state.dart`（开关、自动更新）、`app/lib/ui/remote/agent_host_card.dart`；接上后 `DshClient.agentHost` 让所有外部 Agent 请求改走它。回归见 `runtime/tests/agent-host-service.test.mjs`、`agent-host-instance.test.mjs` 和 `app/test/remote/agent_host_*_test.dart`。
+`runtime/agent-host/` 提供独立的 `pua serve` 入口，直接持有 AgentHub；连接关闭解除观察，会话是否回收由主机的空闲策略决定。服务仅监听指定 host，启动输出登录 URL，HTTP/WS 使用自己的 cookie 或 Bearer 鉴权；WS 只接受同源或无 Origin 请求。手机本机的 hub 挂在桥里，电脑上的是这个独立主机，同一台机器上只有一种（见 [独立 Agent 主机](design/agent-host.md)）。App 经 SSH 安装并直连它：`app/lib/remote/ssh/agent_host_package.dart`（随 App 带的程序文件，`runtime/agent-host` 本身就是资源包）、`agent_host_link.dart`（查找、安装、启动、转发）、`app/lib/state/agent_host_state.dart`（开关、自动更新）、`app/lib/ui/remote/agent_host_card.dart`；接上后 `DshClient.agentHost` 让所有外部 Agent 请求改走它。回归见 `runtime/tests/agent-host-service.test.mjs`、`agent-host-instance.test.mjs` 和 `app/test/remote/agent_host_*_test.dart`。
 
 Linux 输入框粘贴时通过 `pua/image_clipboard` 的 `readPng` 调用 `app/linux/runner/image_clipboard.cc`，GTK 返回 PNG 字节或空值。图片进入与加号选图共用的草稿附件栏，纯文本继续走 Flutter 粘贴操作。
 

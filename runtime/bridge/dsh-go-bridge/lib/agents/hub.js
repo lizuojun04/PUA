@@ -2389,7 +2389,7 @@ export class AgentHub {
     for (const id of this.#detected.keys()) recent.push(...(await this.sessions(id, { cached: true }).catch(() => [])).map(({ cwd }) => cwd));
     const known = name && recent.find(cwd => cwd && nameOf(cwd) === name);
     if (known) return known;
-    const own = join(homedir(), 'dsh-go-work', (name ?? 'room').replace(/[^\w.-]/g, '-'));
+    const own = join(homedir(), 'pua-work', (name ?? 'room').replace(/[^\w.-]/g, '-'));
     await mkdir(own, { recursive: true });
     return own;
   }
@@ -2400,7 +2400,9 @@ export class AgentHub {
     const agents = async () => {
       // Detecting an agent may start it, so what was last seen is good enough.
       let rows = await this.list({ only: [] });
-      if (rows.every(row => row.installed === undefined)) rows = await this.list();
+      // A new registration has no cache entry even when other agents have already been probed.
+      const missing = rows.filter(row => row.unknown).map(row => row.id);
+      if (missing.length) rows = await this.list({ only: missing });
       return rows.filter(row => row.installed && row.auth !== 'missing').map(({ id, label }) => ({ id, label }));
     };
     const resting = ({ session, activeTurn, queue, cancellation }) => session.status === 'idle' && !activeTurn && queue.length === 0 && !cancellation;

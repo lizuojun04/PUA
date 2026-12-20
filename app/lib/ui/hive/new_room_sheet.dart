@@ -40,14 +40,14 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
   /// Who joins, in the order they were picked.
   List<_Pick>? _picked;
 
-  /// Who of them starts on it at once; the first who joins while the person names none.
-  List<_Pick> _first = const [];
+  _Pick? _lead;
 
   /// Per-agent permission mode overrides keyed by [_pickKey].
   final _modes = <String, String>{};
   bool _each = false, _opening = false;
 
-  String _pickKey(_Pick pick) => '${pick.device.host.kind.name}:${pick.device.host.id}/${pick.agent.id}';
+  String _pickKey(_Pick pick) =>
+      '${pick.device.host.kind.name}:${pick.device.host.id}/${pick.device.view.id}/${pick.agent.id}';
 
   String _modeOf(_Pick pick) {
     final key = _pickKey(pick);
@@ -79,9 +79,11 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     Feel.press();
     setState(() => _opening = true);
     final navigator = Navigator.of(context), cwd = ref.read(agentNewChatCwdProvider);
+    if (!_each) picked = [first.single, ...picked.where((pick) => pick != first.single)];
     final home = picked.first.device, active = ref.read(activeHostProvider);
     final hostId = home.direct ? home.view.id : home.watch!.view.id;
-    final far = [for (final pick in picked) pick.device].where((device) => device != home && device.host == active);
+    final far = [for (final pick in picked) pick.device]
+        .where((device) => device != home && device.direct && device.host == active);
     String name(_Pick pick) => (hostId.isEmpty ? pick.device == home : pick.device.view.id == hostId)
         ? pick.agent.id
         : '${pick.agent.id}@${pick.device.view.id}';
@@ -90,7 +92,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
       room = await home.watch!.openRoom(
         text: _text.text.trim(),
         agents: picked.map(name).toList(),
-        cwd: cwd,
+        cwd: home.direct && home.host == active ? cwd : null,
         folders: {if (cwd != null && cwd.isNotEmpty && far.isNotEmpty) far.first.view.id: cwd},
         modes: {for (final pick in picked) name(pick): _modeOf(pick)},
         each: _each,
@@ -114,22 +116,23 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
       for (final device in devices)
         for (final agent in device.view.agents) (device: device, agent: agent),
     ];
-    bool same(_Pick a, _Pick b) => a.device.host == b.device.host && a.agent.id == b.agent.id;
+    bool same(_Pick a, _Pick b) => _pickKey(a) == _pickKey(b);
     // Where most can join, unless the person says otherwise.
     final preferred = devices.isEmpty
         ? null
         : devices.reduce((a, b) => b.view.agents.length >= a.view.agents.length ? b : a);
-    final wanted = _picked ?? (preferred == null ? const <_Pick>[] : all.where((pick) => pick.device == preferred).take(3));
+    final wanted =
+        _picked ?? (preferred == null ? const <_Pick>[] : all.where((pick) => pick.device == preferred).take(3));
     final picked = [for (final pick in wanted) ?all.where((each) => same(each, pick)).firstOrNull];
     void toggle(_Pick pick) => setState(() {
       final on = picked.any((each) => same(each, pick));
       _picked = [
         for (final each in picked)
-          if (on ? !same(each, pick) : across || each.device.host == pick.device.host) each,
+          if (on ? !same(each, pick) : across || each.device == pick.device) each,
         if (!on) pick,
       ];
     });
-    final cwd = ref.watch(agentNewChatCwdProvider), spread = {for (final pick in picked) pick.device.host}.length > 1;
+    final cwd = ref.watch(agentNewChatCwdProvider), spread = {for (final pick in picked) pick.device}.length > 1;
     final head = theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant);
     final quiet = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     Widget part(String title, Widget child) => Padding(
@@ -144,14 +147,10 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
       ),
     );
     String named(_Pick pick) => hiveAgentName(pick.agent.id, pick.agent.label);
-    // In the order they joined: the first of them works out the parts.
-    final chosen = [
-      for (final pick in picked)
-        if (_first.any((each) => same(each, pick))) pick,
-    ];
-    final starters = chosen.isEmpty ? picked.take(1).toList() : chosen;
-    final first = picked.isEmpty ? '' : named(_each ? picked.first : starters.first);
-    final along = starters.skip(1).map(named).join(l10n.localeName.startsWith('zh') ? '、' : ', ');
+    final lead = picked.where((pick) => _lead != null && same(pick, _lead!)).firstOrNull ?? picked.firstOrNull;
+    final starters = [?lead];
+    String caption(_Pick pick) => spread ? '${named(pick)} · ${pick.device.name}' : named(pick);
+    final first = lead == null ? '' : caption(_each ? picked.first : lead);
 
     return SafeArea(
       top: false,
@@ -272,11 +271,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                                             text: named(pick),
                                             style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
                                           ),
-                                          if (spread)
-                                            TextSpan(
-                                              text: ' · ${pick.device.name}',
-                                              style: quiet,
-                                            ),
+                                          if (spread) TextSpan(text: ' · ${pick.device.name}', style: quiet),
                                         ],
                                       ),
                                       maxLines: 1,
@@ -310,19 +305,12 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                     children: [
                       for (final pick in picked)
                         HiveKey(
-                          label: named(pick),
+                          label: caption(pick),
                           leading: HiveMark(pick.agent.id, name: pick.agent.label),
                           on: starters.any((each) => same(each, pick)),
                           height: 36,
                           onTap: () => setState(() {
-                            final on = starters.any((each) => same(each, pick));
-                            // Somebody has to.
-                            if (on && starters.length == 1) return;
-                            _first = [
-                              for (final each in starters)
-                                if (!on || !same(each, pick)) each,
-                              if (!on) pick,
-                            ];
+                            _lead = pick;
                           }),
                         ),
                     ],
@@ -366,12 +354,8 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                   child: AnimatedSwitcher(
                     duration: AppMotion.of(context, AppMotion.quick),
                     child: Text(
-                      _each
-                          ? l10n.hiveNewRoomEach(first)
-                          : along.isEmpty
-                          ? l10n.hiveNewRoomSplit(first)
-                          : l10n.hiveNewRoomSplitWith(first, along),
-                      key: ValueKey((_each, first, along)),
+                      _each ? l10n.hiveNewRoomEach(first) : l10n.hiveNewRoomSplit(first),
+                      key: ValueKey((_each, first)),
                       textAlign: TextAlign.center,
                       style: quiet,
                     ),

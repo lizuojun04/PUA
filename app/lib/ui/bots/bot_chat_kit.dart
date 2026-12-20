@@ -280,10 +280,10 @@ class BotChatFrame extends StatelessWidget {
                   top: false,
                   minimum: const EdgeInsets.only(bottom: 8),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    padding: EdgeInsets.fromLTRB(AppSpace.chatInset, 0, AppSpace.chatInset, 8),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: AppSpace.floatingWidth),
+                        constraints: BoxConstraints(maxWidth: AppSpace.chatDockWidth),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -455,7 +455,7 @@ class _BotTranscriptState extends State<BotTranscript> {
       onNotification: _onScroll,
       child: ListView.builder(
         reverse: true,
-        padding: EdgeInsets.fromLTRB(0, widget.topInset, 0, 8),
+        padding: EdgeInsets.fromLTRB(AppSpace.chatGutter(16) - 16, widget.topInset, AppSpace.chatGutter(16) - 16, 8),
         itemCount: rows.length + extra,
         itemBuilder: (context, index) {
           if (index == rows.length) {
@@ -473,7 +473,7 @@ class _BotTranscriptState extends State<BotTranscript> {
               _ => null,
             },
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppSpace.readingWidth),
+              constraints: BoxConstraints(maxWidth: AppSpace.chatWidth),
               child: widget.rowBuilder(context, row),
             ),
           );

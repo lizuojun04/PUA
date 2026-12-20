@@ -726,7 +726,7 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
   private var dshHome: URL { home.appendingPathComponent(".dsh", isDirectory: true) }
   private var agentsHome: URL { home.appendingPathComponent(".agents", isDirectory: true) }
   private var workspace: URL { home.appendingPathComponent("workspace", isDirectory: true) }
-  private var outputs: URL { workspace.appendingPathComponent("DSH-Go", isDirectory: true) }
+  private var outputs: URL { workspace.appendingPathComponent("PUA", isDirectory: true) }
   private var cache: URL {
     (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
       ?? URL(fileURLWithPath: NSTemporaryDirectory()))
@@ -1435,8 +1435,8 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     let marker = "<!-- dsh-app:managed"
     if let existing = try? String(contentsOf: file, encoding: .utf8), !existing.hasPrefix(marker) { return }
     var text = """
-      \(marker) — 删除这一行后，DSH App 不再覆盖本文件 -->
-      # 运行环境（DSH iOS 版）
+      \(marker) — 删除这一行后，PUA App 不再覆盖本文件 -->
+      # 运行环境（PUA iOS 版）
 
       - 你运行在 iOS App 进程内的 Node 中，默认工作区是 `\(workspace.path)`。
       - 要交给用户的文件放在 `\(outputs.path)`；App 的产出列表只显示这个目录中的文件。

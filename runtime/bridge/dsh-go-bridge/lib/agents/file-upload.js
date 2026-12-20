@@ -1,5 +1,5 @@
 // Files the App hands a live session. An agent reads files by path, so they
-// are written into the session's own folder, under .dsh-go/uploads, which is
+// are written into the session's own folder, under .pua/uploads, which is
 // kept out of git. A channel frame is capped, so a large file arrives in
 // chunks: each but the last says `more`, and only the last publishes it.
 import { randomUUID } from 'node:crypto';
@@ -20,7 +20,7 @@ export class FileUploads {
   #unfinished = new Map(); // upload id -> { id, name, file, ended? }
 
   constructor(cwd) {
-    this.#root = join(cwd, '.dsh-go');
+    this.#root = join(cwd, '.pua');
     this.#dir = join(this.#root, 'uploads');
   }
 

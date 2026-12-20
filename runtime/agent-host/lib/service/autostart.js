@@ -5,7 +5,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const NAME = 'dsh-go-agents';
+const NAME = 'pua';
 
 const run = (file, args, input) => new Promise((resolve, reject) => {
   const child = execFile(file, args, { timeout: 15_000, windowsHide: true }, (failure, stdout, stderr) => {
@@ -29,7 +29,7 @@ const cronArg = text => `'${text.replaceAll("'", "'\\''").replaceAll('%', '\\%')
 const systemd = node => {
   const file = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'systemd', 'user', `${NAME}.service`);
   const text = script => `[Unit]
-Description=DSH Go agents
+Description=PUA agents
 
 [Service]
 ExecStart=${unitArg(node)} ${unitArg(script)}

@@ -179,14 +179,15 @@ class _ReplayListState extends ConsumerState<ReplayList> {
     final row = rows[index];
     final previous = index > 0 ? rows[index - 1] : null;
     final fresh = _fresh.remove(row.key);
+    final gutter = AppSpace.chatGutter(AppSpace.gutter);
     return KeyedSubtree(
       key: ValueKey<String>(row.key),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSpace.readingWidth),
+          constraints: BoxConstraints(maxWidth: AppSpace.chatWidth),
           child: Container(
             width: double.infinity,
-            padding: EdgeInsets.fromLTRB(AppSpace.gutter, replayGapBefore(row, previous), AppSpace.gutter, 0),
+            padding: EdgeInsets.fromLTRB(gutter, replayGapBefore(row, previous), gutter, 0),
             child: StreamFadeIn(enabled: fresh != null, index: fresh ?? 0, child: _rowWidget(row)),
           ),
         ),

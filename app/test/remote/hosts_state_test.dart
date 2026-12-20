@@ -154,6 +154,23 @@ void main() {
       expect(secrets.values, isEmpty);
     });
 
+    test('OpenSSH keeps only the service credential when switching from a private key', () async {
+      final c = container();
+      await loaded(c);
+      final hosts = c.read(hostsProvider.notifier);
+      final first = sampleSsh.copyWith(auth: SshAuthMethod.privateKey);
+      const input = SshSecrets(privateKey: 'fixture', passphrase: 'mock', attachToken: 'service');
+      await hosts.saveSsh(first, secrets: input);
+      final attached = first.copyWith(auth: SshAuthMethod.openSsh, dshMode: SshDshMode.attachOnly);
+      expect(attached.needsStoredSecrets, isTrue);
+      await hosts.saveSsh(attached, secrets: input);
+      expect(secrets.values, {SshSecrets.attachTokenKey(first.id): 'service'});
+      final standalone = attached.copyWith(dshMode: SshDshMode.pua);
+      expect(standalone.needsStoredSecrets, isFalse);
+      await hosts.saveSsh(standalone, secrets: input);
+      expect(secrets.values, isEmpty);
+    });
+
     test('switching back to managed mode drops the attach token', () async {
       final c = container();
       await loaded(c);

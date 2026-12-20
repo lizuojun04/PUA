@@ -23,7 +23,7 @@ object SpeechGuest {
     private const val DSH_WEB = "/usr/local/bin/dsh web"
 
     // l10n:keep guest config comment
-    val PATCH_YAML = """# dsh-app: on-device voice input. The DSH App rewrites this file at every engine start and passes
+    val PATCH_YAML = """# dsh-app: on-device voice input. The PUA App rewrites this file at every engine start and passes
 # it with --patch on normal launches (never in safe mode). Edits do not survive.
 - id: speech-to-text-sensevoice
   config:

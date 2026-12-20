@@ -29,6 +29,7 @@ class _HiveWsServer {
   final HttpServer server;
   final HiveNode node;
   final _sockets = <WebSocket>[];
+  bool _closing = false;
 
   static Future<_HiveWsServer> start(String nodeId) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -42,7 +43,7 @@ class _HiveWsServer {
           void Function(List<Object?>)? onFrame;
           void Function()? closeLink;
           void send(Object? message) {
-            if (socket.readyState == WebSocket.open) socket.add(jsonEncode(message));
+            if (!host._closing && socket.readyState == WebSocket.open) socket.add(jsonEncode(message));
           }
 
           socket.listen(
@@ -102,6 +103,7 @@ class _HiveWsServer {
   }
 
   Future<void> close() async {
+    _closing = true;
     for (final socket in _sockets.toList()) {
       await socket.close();
     }

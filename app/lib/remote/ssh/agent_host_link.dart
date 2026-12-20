@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -8,6 +9,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'agent_host_package.dart';
 import 'local_forward.dart';
 import 'remote_shell.dart';
+import 'remote_bootstrap.dart';
 import 'ssh_transport.dart';
 import 'windows_shell.dart';
 
@@ -52,20 +54,69 @@ class AgentHostLink {
   /// `host.json` outlives a crash, so a host counts only when it answers; one
   /// that is restarting is given a moment to.
   Future<({AgentHostInstalled? installed, AgentHostService? service})> find() async {
-    final lines = _tagged(await _run(r'''
+    final lines = _tagged(
+      await _run(r'''
 printf 'DSHAPP state %s\n' "$(tr -d '\n' < "$H/host/state.json" 2>/dev/null)"
 printf 'DSHAPP host %s\n' "$(tr -d '\n' < "$H/agents/host.json" 2>/dev/null)"
-''', const Duration(seconds: 20)));
+''', const Duration(seconds: 20)),
+    );
     return (installed: AgentHostInstalled.parse(lines['state']), service: await _connectTo(lines['host']));
+  }
+
+  Future<RemoteDshEndpoint> ensurePua(AgentHostPackage package) async {
+    final info = _tagged(
+      await _run(r'''
+printf 'DSHAPP home %s\n' "$HOME"
+printf 'DSHAPP machine %s-%s\n' "$(uname -s)" "$(uname -m)"
+if [ -x "$H/runtime/bin/node" ]; then echo 'DSHAPP private'; fi
+if [ -e "$H/host/state.json" ]; then printf 'DSHAPP state %s\n' "$(cat "$H/host/state.json")"; fi
+''', const Duration(seconds: 20)),
+    );
+    if (!info.containsKey('private') && info['machine'] == 'Linux-x86_64' && Platform.isLinux) {
+      final data = File(Platform.resolvedExecutable).parent.uri.resolve('data/');
+      final node = File.fromUri(data.resolve('node.tar.xz'));
+      final tools = File.fromUri(data.resolve('tools.tar.gz'));
+      if (await node.exists() && await tools.exists()) {
+        final tag = 'incoming-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
+        await _upload('$tag.xz', await node.readAsBytes());
+        await _upload('$tag.tgz', await tools.readAsBytes());
+        await _run('''
+cd "\$H" || fail
+trap 'rm -rf "$tag" "$tag.xz" "$tag.tgz"' EXIT
+OUT=\$( (mkdir -p "$tag/pua-tools" && tar -xJf "$tag.xz" --strip-components=1 -C "$tag" &&
+ tar -xzf "$tag.tgz" -C "$tag/pua-tools" && "$tag/bin/node" --version && mv -T "$tag" runtime) 2>&1) || fail
+''', const Duration(minutes: 2));
+      }
+    }
+    await _run(_findNode, const Duration(seconds: 20));
+    final installed = AgentHostInstalled.parse(info['state']);
+    final update =
+        installed == null ||
+        (package.hash != installed.hash &&
+            installed.failed != package.hash &&
+            !AgentHostPackage.isVersionNewer(installed.id, package.id));
+    if (update) await install(package);
+    final result = _tagged(
+      await _run(r'''
+OUT=$("$H/bin/pua" start --json 2>&1) || fail
+printf 'DSHAPP host %s\n' "$(printf '%s\n' "$OUT"|tail -n 1)"
+"$H/bin/pua" console
+''', const Duration(seconds: 75)),
+    );
+    final host = AgentHostPlace.parse(result['host']);
+    if (host == null) throw const AgentHostException(AgentHostFailure.failed);
+    return RemoteDshEndpoint(port: host.port, token: host.token, home: info['home'], reused: !update);
   }
 
   /// Starts the version installed as [hash] and connects to it.
   Future<AgentHostService> start(String hash) async {
-    final lines = _tagged(await _run('''
+    final lines = _tagged(
+      await _run('''
 $_findNode
-OUT=\$("\$NODE" "\$H/host/versions/$hash/bin/dsh-go-agents.js" start --json 2>&1) || fail
+OUT=\$("\$NODE" "\$H/host/versions/$hash/bin/pua.js" start --json 2>&1) || fail
 printf 'DSHAPP host %s\\n' "\$(printf '%s\\n' "\$OUT" | tail -n 1)"
-''', const Duration(seconds: 75)));
+''', const Duration(seconds: 75)),
+    );
     return await _connectTo(lines['host']) ?? (throw const AgentHostException(AgentHostFailure.failed));
   }
 
@@ -79,7 +130,7 @@ printf 'DSHAPP host %s\\n' "\$(printf '%s\\n' "\$OUT" | tail -n 1)"
     await _run('''
 $_findNode
 OUT=\$(mkdir -p "\$H/$name" && cd "\$H" && tar -xzf "$name.tgz" -C "$name" 2>&1 &&
-  "\$NODE" "\$H/$name/bin/dsh-go-agents.js" update --id ${shQuote(package.id)} 2>&1) || fail
+  "\$NODE" "\$H/$name/bin/pua.js" update --id ${shQuote(package.id)} 2>&1) || fail
 ''', const Duration(minutes: 2));
   }
 
@@ -87,7 +138,7 @@ OUT=\$(mkdir -p "\$H/$name" && cd "\$H" && tar -xzf "$name.tgz" -C "$name" 2>&1 
   Future<void> uninstall(String hash) async {
     await _run('''
 $_findNode
-OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/dsh-go-agents.js" uninstall 2>&1) || fail
+OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1) || fail
 ''', const Duration(minutes: 1));
     _connection = null;
   }
@@ -146,7 +197,10 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/dsh-go-agents.js" unins
   Future<RemoteExecResult> _run(String script, Duration timeout) async {
     final transport = await _transport();
     final full = '$_prelude$script';
-    final result = transport is RemoteBootstrapShell
+    // A site login profile can contain Bash-only syntax; deployment needs only POSIX sh.
+    final result = transport is DartSshTransport
+        ? await transport.runBootstrap(full, timeout: timeout, login: false)
+        : transport is RemoteBootstrapShell
         ? await (transport as RemoteBootstrapShell).runBootstrap(full, timeout: timeout)
         : await transport.run(full, timeout: timeout);
     if (!result.stdout.contains('DSHAPP ready')) {
@@ -176,8 +230,8 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/dsh-go-agents.js" unins
     final windows = transport is RemotePlatformShell && (transport as RemotePlatformShell).windowsHost;
     final channel = await (transport as SshExecTransport).execute(
       windows
-          ? windowsReceiveCommand('.dsh-go', name)
-          : loginShell('umask 077; mkdir -p "\$HOME/.dsh-go" && cat > "\$HOME/.dsh-go/$name"'),
+          ? windowsReceiveCommand('.pua', name)
+          : loginShell('umask 077; mkdir -p "\$HOME/.pua" && cat > "\$HOME/.pua/$name"', login: false),
     );
     final drained = Future.wait([channel.stdout.drain<void>(), channel.stderr.drain<void>()]);
     try {
@@ -197,8 +251,8 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/dsh-go-agents.js" unins
   /// and Git Bash leaves a `/c/…` argument as it is when there is a quote in it.
   static const _prelude = r'''
 umask 077
-H="$HOME/.dsh-go"
-if [ -n "$USERPROFILE" ] && command -v cygpath >/dev/null 2>&1; then H="$(cygpath -m "$USERPROFILE")/.dsh-go"; fi
+H="$HOME/.pua"
+if [ -n "$USERPROFILE" ] && command -v cygpath >/dev/null 2>&1; then H="$(cygpath -m "$USERPROFILE")/.pua"; fi
 fail() { printf '%s\n' "$OUT" | sed 's/^/DSHAPP log /'; printf 'DSHAPP failed\n'; exit 1; }
 printf 'DSHAPP ready\n'
 ''';
@@ -206,7 +260,7 @@ printf 'DSHAPP ready\n'
   /// `$NODE`, 22 or newer: a non-interactive SSH shell often lacks the PATH from `~/.bashrc`.
   static const _findNode = r'''
 NODE=""; OLD=""
-for c in "$(command -v node 2>/dev/null)" "$HOME"/.nvm/versions/node/*/bin/node \
+for c in "$H/runtime/bin/node" "$(command -v node 2>/dev/null)" "$HOME"/.nvm/versions/node/*/bin/node \
          "$HOME"/.local/share/fnm/node-versions/*/installation/bin/node "$HOME/.volta/bin/node" "$HOME/.local/bin/node" \
          /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
   [ -n "$c" ] && [ -x "$c" ] || continue

@@ -451,13 +451,11 @@ private struct LocalEngineFiles {
   /// carry engine-visible absolute paths and epoch milliseconds, as Dart expects.
   func outputs(depth: Int) -> [[String: Any]] {
     guard let root = canonical(guestRoot.path) else { return [] }
-    let expected = root + "/root/workspace/DSH-Go"
-    guard canonical(expected) == expected else { return [] }
     let manager = FileManager.default
     let maxDepth = min(max(depth, 1), 8)
     var rows: [[String: Any]] = []
     var visited = 0
-    func walk(_ folder: URL, level: Int) {
+    func walk(_ folder: URL, level: Int, expected: String) {
       guard let entries = try? manager.contentsOfDirectory(
         at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
       else { return }
@@ -469,7 +467,7 @@ private struct LocalEngineFiles {
         let type = values[.type] as? FileAttributeType
         // Never recurse into or publish a symlink from the output scan.
         if type == .typeDirectory {
-          if level < maxDepth { walk(entry, level: level + 1) }
+          if level < maxDepth { walk(entry, level: level + 1, expected: expected) }
         } else if type == .typeRegular, let path = resolve(entry.path),
           path.hasPrefix(expected + "/"),
           let size = values[.size] as? NSNumber, let modified = values[.modificationDate] as? Date
@@ -478,7 +476,12 @@ private struct LocalEngineFiles {
         }
       }
     }
-    walk(URL(fileURLWithPath: expected, isDirectory: true), level: 1)
+    // Earlier conversations still reference the original output paths.
+    for name in ["PUA", "DSH-Go"] {
+      let expected = root + "/root/workspace/" + name
+      guard canonical(expected) == expected else { continue }
+      walk(URL(fileURLWithPath: expected, isDirectory: true), level: 1, expected: expected)
+    }
     return rows
   }
 }

@@ -30,7 +30,7 @@ object AppAuthGuest {
     private const val WEB_PATCH_ARG = "--patch /etc/dsh-app/dsh-web.patch.yml"
     private const val DSH_WEB = "/usr/local/bin/dsh web"
 
-    val PATCH_YAML = """# dsh-app: subscription sign-in (ChatGPT, Claude). The DSH App rewrites this directory at every
+    val PATCH_YAML = """# dsh-app: subscription sign-in (ChatGPT, Claude). The PUA App rewrites this directory at every
 # engine start and passes this file with --patch on normal launches (never in safe mode). Edits do
 # not survive.
 - insert:

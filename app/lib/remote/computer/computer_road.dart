@@ -20,7 +20,7 @@ class AgentsAddress {
   /// A connection of its own: closing it closes nothing else.
   DshConnection connect() => DshConnection(
     uri,
-    cookie: DshCookie(name: 'dsh-go-agents-auth', value: token, authority: '${uri.host}:${uri.port}'),
+    cookie: DshCookie(name: 'pua-auth', value: token, authority: '${uri.host}:${uri.port}'),
   );
 }
 

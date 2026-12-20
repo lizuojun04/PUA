@@ -992,7 +992,7 @@ export class RuntimeController {
     const path = home + '/AGENTS.md';
     const marker = '<!-- dsh-app:managed';
     if (await this.storage.exists(path) && !(await this.storage.readText(path)).startsWith(marker)) return;
-    let text = `${marker} — 删除这一行后，DSH App 不再覆盖本文件 -->\n# 运行环境（DSH 鸿蒙版）\n\n` +
+    let text = `${marker} — 删除这一行后，PUA App 不再覆盖本文件 -->\n# 运行环境（PUA 鸿蒙版）\n\n` +
       `- 你运行在鸿蒙 App 的进程内 Node 中，默认工作区是 \`${workspace}\`。\n` +
       `- 要交给用户的文件放在 \`${this.paths.outputs}\`；App 的产出列表只显示这个目录中的文件。\n` +
       '- bash、rg 和 git 等能力以引擎当前能力清单为准；没有 Android 的 Ubuntu、PRoot、apt 或 /sdcard 挂载。\n' +

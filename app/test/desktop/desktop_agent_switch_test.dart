@@ -20,6 +20,7 @@ import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/common/status_dot.dart';
 import 'package:dsh_app/ui/remote/agent_settings_page.dart';
 import 'package:dsh_app/ui/remote/agents_page.dart';
+import 'package:dsh_app/ui/remote/primary_agent_row.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/ui/shell/drawer/agent_session_list.dart';
 import 'package:dsh_app/ui/shell/drawer/drawer_filter_bar.dart';
@@ -401,8 +402,10 @@ void main() {
 
     final page = find.byType(AgentsPage);
     expect(page, findsOneWidget);
-    // Native DSH row is shown once; duplicate acp:dsh row is filtered out.
-    expect(find.descendant(of: page, matching: find.text('DSH')), findsOneWidget);
+    // One default label and one installed row, even if ACP also advertises DSH.
+    final primary = find.byType(PrimaryAgentRow);
+    expect(find.descendant(of: primary, matching: find.text('DSH')), findsOneWidget);
+    expect(find.descendant(of: page, matching: find.text('DSH')), findsNWidgets(2));
 
     // 1-click quick-switch on Antigravity switches backend and jumps straight to chat without opening AgentSettingsPage.
     await tester.tap(find.byKey(const ValueKey('agent-use-acp:agy')));
@@ -414,6 +417,8 @@ void main() {
     // Return to AgentsPage: DSH row now offers 1-click switch back to DSH.
     container.read(desktopSectionProvider.notifier).show(DesktopSection.agents);
     await _settle(tester);
+    expect(find.descendant(of: primary, matching: find.text('Antigravity')), findsOneWidget);
+    expect(find.descendant(of: page, matching: find.text('DSH')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('agent-use-dsh')));
     await _settle(tester);
     expect(container.read(agentBackendChoiceProvider), isNull);

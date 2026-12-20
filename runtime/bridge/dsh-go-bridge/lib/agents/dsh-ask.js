@@ -145,10 +145,10 @@ export function createDshAsk(getController, { maxWaitMs = ASK_TIMEOUT_MS } = {})
   }
 
   return {
-    /** Writes `{url,token}` to `$DSH_HOME/dsh-go/ask.json` (0600) for agent hosts in other processes. */
+    /** Writes `{url,token}` to `$DSH_HOME/pua/ask.json` (0600) for agent hosts in other processes. */
     publish() {
       return published ??= (async () => {
-        const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'ask.json');
+        const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'pua', 'ask.json');
         const temporary = `${file}.${randomUUID()}.tmp`, body = `${JSON.stringify({ url: await listen(), token })}\n`;
         await mkdir(dirname(file), { recursive: true });
         try {

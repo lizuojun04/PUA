@@ -117,7 +117,7 @@ void main() {
         return workshopJsonResponse([
           {
             'starred_at': '2026-12-01T08:30:00Z',
-            'repo': {'full_name': 'ccch1mneyyy/DSH-Go'},
+            'repo': {'full_name': 'ccch1mneyyy/PUA'},
           },
         ]);
       }

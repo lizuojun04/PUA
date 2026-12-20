@@ -58,7 +58,7 @@ object PhoneGuest {
     }
 
     // l10n:keep agent config comment
-    val PATCH_YAML = """# dsh-app: phone control (手机操控). The DSH App rewrites this file at every engine start and
+    val PATCH_YAML = """# dsh-app: phone control (手机操控). The PUA App rewrites this file at every engine start and
 # passes it with --patch in normal mode for diagnostics; control tools stay switch-gated. Edits do not survive.
 - insert:
     - id: dsh-app-phone
@@ -229,7 +229,7 @@ export function apply(ctx) {
      */
     // l10n:keep agent config comment
     const val RELAY_JS = """#!/usr/bin/env node
-// dsh-app phone relay: MCP stdio <-> the DSH App's phone bridge. Rewritten by the app at every
+// dsh-app phone relay: MCP stdio <-> the PUA App's phone bridge. Rewritten by the app at every
 // engine start; edits do not survive. Carries no tool definitions (they live in the APK).
 'use strict'
 const fs = require('fs')

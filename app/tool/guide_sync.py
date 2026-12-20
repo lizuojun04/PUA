@@ -9,7 +9,7 @@ as the dsh-go-guide skill: the app installs it into the on-device engine
 (lib/ui_config/ui_skill.dart), flat in app/assets/skills/dsh-go-guide/ with
 manifest.json mapping each file back to its place. Rules for the pages:
 
-- zh/ and en/ hold the same pages. README.md says `> dsh-go <version>`, the
+- zh/ and en/ hold the same pages. README.md says `> PUA <version>`, the
   version name in app/pubspec.yaml (without `+N`).
 - A UI path is a code span `A › B › C` on the line right after
   `<!-- nav: keyA,keyB,keyC -->`, which names each label's ARB key
@@ -43,7 +43,7 @@ NAV = re.compile(r'^<!-- nav: ([A-Za-z][A-Za-z0-9_]*(?:,[A-Za-z][A-Za-z0-9_]*)*)
 SPAN = re.compile(r'`([^`\n]+)`')
 BOLD = re.compile(r'\*\*([^*\n]+)\*\*')
 LINK = re.compile(r'\]\(([^)\s]+)\)')
-VERSION_LINE = re.compile(r'^> dsh-go (\S+)$', re.MULTILINE)
+VERSION_LINE = re.compile(r'^> PUA (\S+)$', re.MULTILINE)
 BANNED = {'zh': ('会话', '实验'), 'en': ()}
 
 
@@ -235,7 +235,7 @@ def check(repo: Path, guide: Path) -> list[str]:
             continue
         stated = VERSION_LINE.findall(readme.read_text(encoding='utf-8'))
         if stated != [version]:
-            errors.append(f'{name}: want one line `> dsh-go {version}` (app/pubspec.yaml), found {stated}')
+            errors.append(f'{name}: want one line `> PUA {version}` (app/pubspec.yaml), found {stated}')
     errors += check_skill((guide / 'SKILL.md').read_text(encoding='utf-8'))
     if 'SKILL.md' in harmony:
         errors += [f'{HARMONY}/{error}' for error in check_skill(harmony['SKILL.md'].read_text(encoding='utf-8'))]

@@ -76,7 +76,7 @@ class AgentHostPlace {
     return DshConnection(
       forward,
       hostHeader: authority,
-      cookie: DshCookie(name: 'dsh-go-agents-auth', value: token, authority: authority),
+      cookie: DshCookie(name: 'pua-auth', value: token, authority: authority),
     );
   }
 }

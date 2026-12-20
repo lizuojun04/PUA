@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
+import '../../remote/ssh/open_ssh_transport.dart';
 import '../../remote/ssh/ssh_link.dart';
 import '../../state/android_features.dart';
 import '../../state/attachments.dart';
@@ -22,6 +24,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'host_key_dialog.dart';
 import 'link_progress.dart';
+import 'ssh_config_hosts.dart';
 import '../common/discard_guard.dart';
 import '../common/smooth_size.dart';
 import '../common/brief_notice.dart';
@@ -43,6 +46,7 @@ class SshHostFormPage extends ConsumerStatefulWidget {
 }
 
 class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPaste<SshHostFormPage> {
+  bool get _linuxDesktop => isDesktop && ref.read(operatingSystemProvider) == 'linux';
   late final String _id = widget.existing?.id ?? SshHostConfig.newId();
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late final _host = TextEditingController(text: widget.existing?.host ?? '');
@@ -55,10 +59,10 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   final _passphrase = TextEditingController();
   final _attachToken = TextEditingController();
   late final _remotePort = TextEditingController(text: '${widget.existing?.remotePort ?? 3080}');
-  late SshDshMode _dshMode = widget.existing?.dshMode ?? SshDshMode.managed;
+  late SshDshMode _dshMode = widget.existing?.dshMode ?? SshDshMode.pua;
   late bool _compression = widget.existing?.compression ?? true;
 
-  late SshAuthMethod _auth = widget.existing?.auth ?? SshAuthMethod.password;
+  late SshAuthMethod _auth = widget.existing?.auth ?? (_linuxDesktop ? SshAuthMethod.openSsh : SshAuthMethod.password);
   late String? _keyType = widget.existing?.hostKeyType;
   late String? _keyFingerprint = widget.existing?.hostKeyFingerprint;
 
@@ -124,7 +128,8 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   void initState() {
     super.initState();
     _clean = _signature();
-    if (_editing) unawaited(_loadSecrets());
+    _secretsLoaded = widget.existing?.needsStoredSecrets != true;
+    if (!_secretsLoaded) unawaited(_loadSecrets());
     // The pinned key only shows while the address it belongs to is entered.
     _host.addListener(_onAddress);
     _port.addListener(_onAddress);
@@ -208,11 +213,13 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   /// The config as typed; null (with [_errors] set) when incomplete.
   SshHostConfig? _draft() {
     final host = _host.text.trim();
-    final user = _user.text.trim();
-    final port = int.tryParse(_port.text.trim());
+    final system = _auth == SshAuthMethod.openSsh;
+    final user = system ? 'OpenSSH' : _user.text.trim();
+    final port = system ? 22 : int.tryParse(_port.text.trim());
     final remotePort = int.tryParse(_remotePort.text.trim());
     final errors = <_F, String>{
-      if (host.isEmpty) _F.host: context.l10n.remoteSshAddressRequired,
+      if (host.isEmpty || system && !OpenSshTransport.validAlias.hasMatch(host))
+        _F.host: context.l10n.remoteSshAddressRequired,
       if (user.isEmpty) _F.user: context.l10n.remoteSshUsernameRequired,
       if (port == null || port <= 0 || port > 65535) _F.port: '1–65535',
       if (_auth == SshAuthMethod.password && _password.text.isEmpty)
@@ -226,7 +233,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     };
     setState(() {
       _errors = errors;
-      if (!_editing || _secretsLoaded) _formError = null;
+      if (_secretsLoaded) _formError = null;
     });
     if (errors.isNotEmpty) {
       final first = _F.values.firstWhere(errors.containsKey);
@@ -260,6 +267,17 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       hostKeyType: keyValid ? _keyType : null,
       hostKeyFingerprint: keyValid ? _keyFingerprint : null,
     );
+  }
+
+  void _selectAlias(String alias) {
+    if (_name.text.trim().isEmpty || _name.text.trim() == _host.text.trim()) _name.text = alias;
+    _host.text = alias;
+    setState(() {
+      _auth = SshAuthMethod.openSsh;
+      _errors = {};
+      _testStatus = null;
+      if (_secretsLoaded) _formError = null;
+    });
   }
 
   /// Typing in a field clears its error.
@@ -347,13 +365,14 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   }
 
   Future<void> _save() async {
-    if (_editing && !_secretsLoaded) return;
+    if (!_secretsLoaded) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final config = _draft();
     if (config == null) return;
     setState(() => _saving = true);
     try {
-      final saved = await ref.read(hostsProvider.notifier).saveSsh(config, secrets: _secrets);
+      final updateSecrets = config.needsStoredSecrets || widget.existing?.needsStoredSecrets == true;
+      final saved = await ref.read(hostsProvider.notifier).saveSsh(config, secrets: updateSecrets ? _secrets : null);
       if (!mounted) return;
       if (!saved) {
         setState(() => _formError = context.l10n.commonSaveFailed);
@@ -482,6 +501,11 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_linuxDesktop)
+              SshConfigHosts(
+                host: _auth == SshAuthMethod.openSsh ? _host : null,
+                onSelected: testing || _saving ? null : _selectAlias,
+              ),
             SettingsSection(
               title: l10n.remoteHostBasicInfo,
               children: [
@@ -507,68 +531,72 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         style: mono,
                         onChanged: (_) => _edited(_F.host),
                         decoration: InputDecoration(
-                          hintText: l10n.remoteHostAddressHint,
+                          hintText: _auth == SshAuthMethod.openSsh ? '~/.ssh/config' : l10n.remoteHostAddressHint,
                           error: _errors[_F.host] == null ? null : const SizedBox.shrink(),
                         ),
                       ),
                     ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: FormFieldBlock(
-                            key: _fieldKeys[_F.user],
-                            error: _errors[_F.user],
-                            label: l10n.remoteUsername,
-                            child: TextField(
-                              controller: _user,
-                              autocorrect: false,
-                              textInputAction: TextInputAction.next,
-                              style: mono,
-                              onChanged: (_) => _edited(_F.user),
-                              decoration: InputDecoration(
-                                hintText: 'me',
-                                error: _errors[_F.user] == null ? null : const SizedBox.shrink(),
+                    if (_auth != SshAuthMethod.openSsh)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: FormFieldBlock(
+                              key: _fieldKeys[_F.user],
+                              error: _errors[_F.user],
+                              label: l10n.remoteUsername,
+                              child: TextField(
+                                controller: _user,
+                                autocorrect: false,
+                                textInputAction: TextInputAction.next,
+                                style: mono,
+                                onChanged: (_) => _edited(_F.user),
+                                decoration: InputDecoration(
+                                  hintText: 'me',
+                                  error: _errors[_F.user] == null ? null : const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 96,
-                          child: FormFieldBlock(
-                            key: _fieldKeys[_F.port],
-                            error: _errors[_F.port],
-                            label: l10n.remotePort,
-                            child: TextField(
-                              controller: _port,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                              textInputAction: TextInputAction.next,
-                              style: mono,
-                              onChanged: (_) => _edited(_F.port),
-                              decoration: InputDecoration(
-                                error: _errors[_F.port] == null ? null : const SizedBox.shrink(),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 96,
+                            child: FormFieldBlock(
+                              key: _fieldKeys[_F.port],
+                              error: _errors[_F.port],
+                              label: l10n.remotePort,
+                              child: TextField(
+                                controller: _port,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                textInputAction: TextInputAction.next,
+                                style: mono,
+                                onChanged: (_) => _edited(_F.port),
+                                decoration: InputDecoration(
+                                  error: _errors[_F.port] == null ? null : const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               ],
             ),
             SettingsSection(
               title: l10n.remoteAuthentication,
-              footer: Text(switch ((_auth == SshAuthMethod.password, ref.watch(operatingSystemProvider))) {
-                (true, 'ohos') => l10n.harmonyPasswordStorageHelp,
-                (false, 'ohos') => l10n.harmonyKeyStorageHelp,
-                (true, 'ios') => l10n.remotePasswordStorageHelpIos,
-                (false, 'ios') => l10n.remoteKeyStorageHelpIos,
-                (true, _) => l10n.remotePasswordStorageHelp,
-                (false, _) => l10n.remoteKeyStorageHelp,
-              }),
+              footer: _auth == SshAuthMethod.openSsh
+                  ? Text(l10n.puaAliasHelp)
+                  : Text(switch ((_auth == SshAuthMethod.password, ref.watch(operatingSystemProvider))) {
+                      (_, 'linux') when isDesktop => l10n.puaDesktopSecretHelp,
+                      (true, 'ohos') => l10n.harmonyPasswordStorageHelp,
+                      (false, 'ohos') => l10n.harmonyKeyStorageHelp,
+                      (true, 'ios') => l10n.remotePasswordStorageHelpIos,
+                      (false, 'ios') => l10n.remoteKeyStorageHelpIos,
+                      (true, _) => l10n.remotePasswordStorageHelp,
+                      (false, _) => l10n.remoteKeyStorageHelp,
+                    }),
               children: [
                 FormFieldGroup(
                   children: [
@@ -576,6 +604,8 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                       padding: const EdgeInsets.only(bottom: 16),
                       child: SegmentedPill<SshAuthMethod>(
                         segments: [
+                          if (ref.watch(operatingSystemProvider) == 'linux')
+                            const PillSegment(SshAuthMethod.openSsh, 'OpenSSH'),
                           PillSegment(SshAuthMethod.password, l10n.remotePassword),
                           PillSegment(SshAuthMethod.privateKey, l10n.remotePrivateKey),
                         ],
@@ -607,7 +637,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                           ),
                         ),
                       )
-                    else ...[
+                    else if (_auth == SshAuthMethod.privateKey) ...[
                       FormFieldBlock(
                         key: _fieldKeys[_F.key],
                         error: _errors[_F.key],
@@ -653,28 +683,35 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
               ],
             ),
             SettingsSection(
-              title: 'DSH',
-              footer: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: installHint.first),
-                    TextSpan(
-                      text: installCommand,
-                      style: AppType.monoLabel(color: scheme.onSurfaceVariant),
+              title: l10n.puaService,
+              footer: _dshMode != SshDshMode.managed
+                  ? null
+                  : Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: installHint.first),
+                          TextSpan(
+                            text: installCommand,
+                            style: AppType.monoLabel(color: scheme.onSurfaceVariant),
+                          ),
+                          TextSpan(text: installHint.last),
+                        ],
+                      ),
                     ),
-                    TextSpan(text: installHint.last),
-                  ],
-                ),
-              ),
               children: [
                 FormFieldGroup(
                   children: [
                     FormFieldBlock(
-                      label: l10n.remoteDshMode,
-                      helper: _dshMode == SshDshMode.managed ? l10n.remoteManagedHelp : l10n.remoteAttachOnlyHelp,
+                      label: l10n.puaService,
+                      helper: _dshMode == SshDshMode.pua
+                          ? l10n.puaHelp
+                          : _dshMode == SshDshMode.managed
+                          ? l10n.remoteManagedHelp
+                          : l10n.remoteAttachOnlyHelp,
                       child: SegmentedPill<SshDshMode>(
                         segments: [
-                          PillSegment(SshDshMode.managed, l10n.remoteManaged),
+                          const PillSegment(SshDshMode.pua, 'PUA'),
+                          PillSegment(SshDshMode.managed, 'DSH'),
                           PillSegment(SshDshMode.attachOnly, l10n.remoteAttachOnly),
                         ],
                         selected: _dshMode,
@@ -690,7 +727,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         helper: l10n.remoteStartCommandHelp,
                         child: TextField(controller: _command, autocorrect: false, style: mono),
                       )
-                    else ...[
+                    else if (_dshMode == SshDshMode.attachOnly) ...[
                       FormFieldBlock(
                         key: _fieldKeys[_F.remotePort],
                         error: _errors[_F.remotePort],
@@ -893,6 +930,7 @@ class _FormBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom > 0 ? 0.0 : MediaQuery.viewPaddingOf(context).bottom;
     final base = DshSurfaces.of(context).backdropBottom;
+    final gutter = AppSpace.chatGutter(AppSpace.gutter);
     // The page fades out above the keys; under them the bar is solid, so
     // nothing scrolls through a tonal or disabled fill.
     return Column(
@@ -912,7 +950,7 @@ class _FormBar extends StatelessWidget {
         ColoredBox(
           color: base,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottom),
+            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 12 + bottom),
             child: Row(children: children),
           ),
         ),

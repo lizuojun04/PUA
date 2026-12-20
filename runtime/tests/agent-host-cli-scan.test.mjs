@@ -168,11 +168,11 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
     execPath: '/app/node/bin/node',
     platform: 'darwin',
     spawnImpl: (shell, args, opts) => {
-      calls.push({ shell, args: args.slice(0, -1), detached: opts.detached, probeFlag: opts.env.DSH_GO_SHELL_PROBE });
-      const mark = opts.env.DSH_GO_ENV_MARK;
+      calls.push({ shell, args: args.slice(0, -1), detached: opts.detached, probeFlag: opts.env.PUA_SHELL_PROBE });
+      const mark = opts.env.PUA_ENV_MARK;
       // First attempt (-i -l -c) outputs only MOTD without sentinel, simulating hung/failed interactive rc.
       if (args.includes('-i')) return fakeChildProcess({ stdout: 'Welcome to zsh!\n', exitCode: 1 });
-      const payload = JSON.stringify({ PATH: '/opt/homebrew/bin:/Users/tester/.local/bin', VOLTA_HOME: '/Users/tester/.volta', SHLVL: '2', DSH_GO_SHELL_PROBE: '1' });
+      const payload = JSON.stringify({ PATH: '/opt/homebrew/bin:/Users/tester/.local/bin', VOLTA_HOME: '/Users/tester/.volta', SHLVL: '2', PUA_SHELL_PROBE: '1' });
       return fakeChildProcess({ stdout: `Banner line\n${mark}${payload}${mark}\ntrailing noise\n`, exitCode: 0 });
     },
   });
@@ -186,7 +186,7 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
   assert.equal(probed.PATH, '/opt/homebrew/bin:/Users/tester/.local/bin');
   assert.equal(probed.VOLTA_HOME, '/Users/tester/.volta');
   assert.equal(Object.hasOwn(probed, 'SHLVL'), false);
-  assert.equal(Object.hasOwn(probed, 'DSH_GO_SHELL_PROBE'), false);
+  assert.equal(Object.hasOwn(probed, 'PUA_SHELL_PROBE'), false);
 
   // Unknown shell outside whitelist falls back to safe default (/bin/sh on linux).
   const badShellCalls = [];
@@ -231,12 +231,12 @@ test('CliEnvironmentManager caches within TTL and forces re-read on refresh=true
   assert.ok(refreshed.env.PATH.includes('C:\\Rev2'));
 });
 
-test('DSH_GO_NO_HOST_ENV_PROBE skips Windows registry and POSIX shell probes while keeping bundled Node', async () => {
+test('PUA_NO_HOST_ENV_PROBE skips Windows registry and POSIX shell probes while keeping bundled Node', async () => {
   let regCalls = 0;
   let spawnCalls = 0;
   const win = await resolveCliEnvironment({
     platform: 'win32',
-    baseEnv: { PATH: 'C:\\Isolated', DSH_GO_NO_HOST_ENV_PROBE: '1' },
+    baseEnv: { PATH: 'C:\\Isolated', PUA_NO_HOST_ENV_PROBE: '1' },
     home: 'C:\\Users\\iso',
     execPath: 'C:\\App\\node\\node.exe',
     runReg: async () => { regCalls += 1; return ''; },
@@ -246,7 +246,7 @@ test('DSH_GO_NO_HOST_ENV_PROBE skips Windows registry and POSIX shell probes whi
 
   const mac = await resolveCliEnvironment({
     platform: 'darwin',
-    baseEnv: { PATH: '/isolated/bin', DSH_GO_NO_HOST_ENV_PROBE: 'true' },
+    baseEnv: { PATH: '/isolated/bin', PUA_NO_HOST_ENV_PROBE: 'true' },
     home: '/Users/iso',
     execPath: '/app/node/bin/node',
     spawnImpl: () => { spawnCalls += 1; return fakeChildProcess(); },

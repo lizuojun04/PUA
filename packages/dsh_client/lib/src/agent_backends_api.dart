@@ -1164,7 +1164,7 @@ class AgentChannel {
   Future<void> saveInstructionFile(String key, String path, String text) =>
       request('instruction-file-save', {'key': key, 'path': path, 'text': text});
 
-  /// Puts a file into the session's folder on the Host (its `.dsh-go/uploads`)
+  /// Puts a file into the session's folder on the Host (its `.pua/uploads`)
   /// and returns its path there, for the agent to read. Sent in chunks a
   /// channel frame carries.
   Future<String> putFile(String key, String name, Uint8List bytes) async {

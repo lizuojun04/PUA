@@ -60,7 +60,7 @@ void main() {
     );
   }
 
-  test('a computer DSH Go only attaches to is left alone', () async {
+  test('a computer PUA only attaches to is left alone', () async {
     final attached = phone('2.0.0+5', mode: SshDshMode.attachOnly);
     expect(attached.view().supported, isFalse);
     expect(await attached.controller.connect(), isNull);
@@ -73,7 +73,7 @@ void main() {
     expect(await first.controller.connect(), isNull);
     expect(await first.controller.connect(), isNull);
     expect(computer.scripts, 1, reason: 'looked once');
-    expect(Directory('${computer.home.path}/.dsh-go').existsSync(), isFalse);
+    expect(Directory('${computer.home.path}/.pua').existsSync(), isFalse);
 
     await first.controller.setOn(true);
     expect(first.view().error, isNull);
@@ -100,7 +100,7 @@ void main() {
     expect(third.view().installed?.id, '2.1.0+6', reason: 'nothing was running to wait for');
     await third.controller.remove();
     expect([third.view().on, third.view().error, third.view().installed], [false, null, null]);
-    expect(Directory('${computer.home.path}/.dsh-go/host').existsSync(), isFalse);
+    expect(Directory('${computer.home.path}/.pua/host').existsSync(), isFalse);
     await computer.discard();
   }, skip: missingForAgentHost());
 

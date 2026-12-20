@@ -217,8 +217,9 @@ class HostsController extends Notifier<HostsState> {
       await _secrets.delete(SshSecrets.privateKeyKey(id));
       await _secrets.delete(SshSecrets.passphraseKey(id));
     } else {
-      await put(SshSecrets.privateKeyKey(id), secrets.privateKey?.trim());
-      await put(SshSecrets.passphraseKey(id), secrets.passphrase);
+      final key = config.auth == SshAuthMethod.privateKey;
+      await put(SshSecrets.privateKeyKey(id), key ? secrets.privateKey?.trim() : null);
+      await put(SshSecrets.passphraseKey(id), key ? secrets.passphrase : null);
       await _secrets.delete(SshSecrets.passwordKey(id));
     }
     // A failure writing the credential the person just entered must be

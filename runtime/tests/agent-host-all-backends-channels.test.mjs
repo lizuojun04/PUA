@@ -170,7 +170,7 @@ function fixture(t, { realAcp = false, gatewayOpts } = {}) {
   const script = join(root, 'fake-acp.cjs');
   writeFileSync(script, [
     "const fs = require('node:fs');",
-    "const keys = ['GEMINI_API_KEY','GOOGLE_GEMINI_BASE_URL','GEMINI_CLI_HOME','GEMINI_MODEL','GOOGLE_API_KEY','GOOGLE_GENAI_USE_VERTEXAI','OPENCODE_CONFIG','DSH_GO_OPENCODE_API_KEY','OPENAI_BASE_URL','OPENAI_API_KEY','OPENAI_MODEL','QWEN_MODEL','ANTHROPIC_BASE_URL','ANTHROPIC_AUTH_TOKEN','ANTHROPIC_API_KEY','MY_CUSTOM_FLAG'];",
+    "const keys = ['GEMINI_API_KEY','GOOGLE_GEMINI_BASE_URL','GEMINI_CLI_HOME','GEMINI_MODEL','GOOGLE_API_KEY','GOOGLE_GENAI_USE_VERTEXAI','OPENCODE_CONFIG','PUA_OPENCODE_API_KEY','OPENAI_BASE_URL','OPENAI_API_KEY','OPENAI_MODEL','QWEN_MODEL','ANTHROPIC_BASE_URL','ANTHROPIC_AUTH_TOKEN','ANTHROPIC_API_KEY','MY_CUSTOM_FLAG'];",
     "const snapEnv = () => Object.fromEntries(keys.filter(k => Object.hasOwn(process.env, k)).map(k => [k, process.env[k]]));",
     "const record = (method) => fs.appendFileSync(process.argv[2], JSON.stringify({ tag: process.argv[3], method, argv: process.argv.slice(4), env: snapEnv() }) + '\\n');",
     "if (process.argv[4] === '--version') { record('version'); console.log('1.0.0'); process.exit(0); }",
@@ -517,13 +517,13 @@ test('acp:gemini, acp:opencode, acp:qwen, and acp:custom-* inject isolated env/c
   await f.run({ op: 'channel-use', channelId: 'multi-relay', backend: 'acp:opencode', on: true });
   const kOpenCode = await f.hub.start({ backendId: 'acp:opencode', target: { kind: 'create', cwd: f.root } });
   const ocCall = f.calls().filter(c => c.tag === 'opencode' && c.method === 'session/new').at(-1);
-  assert.equal(ocCall.env.DSH_GO_OPENCODE_API_KEY, KEY_A);
+  assert.equal(ocCall.env.PUA_OPENCODE_API_KEY, KEY_A);
   assert.ok(ocCall.env.OPENCODE_CONFIG.endsWith('opencode.json'));
   const ocRaw = readFileSync(ocCall.env.OPENCODE_CONFIG, 'utf8');
   assert.doesNotMatch(ocRaw, /dsh-test-key/, 'opencode.json must not contain plaintext API key');
   const ocCfg = JSON.parse(ocRaw);
-  assert.equal(ocCfg.provider['dsh-go-multi-relay'].options.apiKey, '{env:DSH_GO_OPENCODE_API_KEY}');
-  assert.equal(ocCfg.model, 'dsh-go-multi-relay/model-primary');
+  assert.equal(ocCfg.provider['pua-multi-relay'].options.apiKey, '{env:PUA_OPENCODE_API_KEY}');
+  assert.equal(ocCfg.model, 'pua-multi-relay/model-primary');
   await f.hub.close(kOpenCode);
 
   // 3. acp:qwen
@@ -750,8 +750,8 @@ test('P1-1 regression: after hub restart, list({refresh:true}) never leaks real 
   }
   const opencodeFile = join(f.dataRoot, 'channel-homes', 'opencode', 'opencode.json');
   const opencodeBefore = JSON.parse(readFileSync(opencodeFile, 'utf8'));
-  assert.equal(opencodeBefore.provider['dsh-go-anthropic-gw'].npm, '@ai-sdk/openai-compatible');
-  assert.equal(opencodeBefore.provider['dsh-go-anthropic-gw'].options.baseURL, 'http://127.0.0.1:43210/gw/opencode/v1');
+  assert.equal(opencodeBefore.provider['pua-anthropic-gw'].npm, '@ai-sdk/openai-compatible');
+  assert.equal(opencodeBefore.provider['pua-anthropic-gw'].options.baseURL, 'http://127.0.0.1:43210/gw/opencode/v1');
 
   // Restart with a fresh hub whose gateway has NOT started yet.
   const gw2 = createMockGatewayModule({ port: 55111, token: 'freshgwtoken11223344556677889900' });
@@ -769,7 +769,7 @@ test('P1-1 regression: after hub restart, list({refresh:true}) never leaks real 
   }
   // opencode.json must remain gateway config, never overwritten with @ai-sdk/anthropic.
   const opencodeAfterList = JSON.parse(readFileSync(opencodeFile, 'utf8'));
-  assert.equal(opencodeAfterList.provider['dsh-go-anthropic-gw'].npm, '@ai-sdk/openai-compatible');
+  assert.equal(opencodeAfterList.provider['pua-anthropic-gw'].npm, '@ai-sdk/openai-compatible');
   assert.equal(hub2.gatewayStatus().running, false, 'list() alone does not start gateway');
 
   // Calling sessions() on an ACP backend with a gateway channel starts and syncs the gateway before catalog spawn.
@@ -777,7 +777,7 @@ test('P1-1 regression: after hub restart, list({refresh:true}) never leaks real 
   assert.equal(hub2.gatewayStatus().running, true);
   assert.equal(hub2.gatewayStatus().port, 55111);
   const opencodeSynced = JSON.parse(readFileSync(opencodeFile, 'utf8'));
-  assert.equal(opencodeSynced.provider['dsh-go-anthropic-gw'].options.baseURL, 'http://127.0.0.1:55111/gw/opencode/v1');
+  assert.equal(opencodeSynced.provider['pua-anthropic-gw'].options.baseURL, 'http://127.0.0.1:55111/gw/opencode/v1');
 });
 
 test('P1-2 regression: acp:pi with both direct and gateway channels still starts gateway and refreshes models.json after restart', async t => {

@@ -108,10 +108,17 @@ Future<UiSkillBundle> loadUiSkillBundle([UiAssetReader? read, String name = uiSk
   };
   final loaded = await Future.wait([
     for (final MapEntry(key: target, value: asset) in assets.entries)
-      reader('$assetDir$asset').then((text) => MapEntry(target, text)),
+      reader('$assetDir$asset').then((text) => MapEntry(target, target.endsWith('.md') ? _skillText(text) : text)),
   ]);
   return UiSkillBundle(Map.fromEntries(loaded), name: name);
 }
+
+// Keep installed skill IDs, paths and managed markers intact across app updates.
+final _productName = RegExp(r'(?<![\w./-])dsh[- ]go(?![\w./:-])', caseSensitive: false);
+
+String _skillText(String text) => text
+    .replaceAll('github.com/ccch1mneyyy/dsh-go/issues', 'github.com/lizuojun04/PUA/issues')
+    .replaceAll(_productName, 'PUA');
 
 /// Whether [skillMd] still carries the managed line in its front matter.
 bool isManagedUiSkill(String skillMd) {

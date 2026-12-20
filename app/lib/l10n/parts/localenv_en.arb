@@ -36,5 +36,5 @@
   "engineCapYes": "Available",
   "engineCapNone": "Unavailable",
   "marketInstallRefused": "This engine can't install market plugins",
-  "localEnvChooseUseTitle": "How will you use dsh-Go?"
+  "localEnvChooseUseTitle": "How will you use PUA?"
 }

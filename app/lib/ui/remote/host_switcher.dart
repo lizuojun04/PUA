@@ -21,6 +21,7 @@ import '../theme/theme.dart';
 import 'agent_backend_section.dart';
 import 'host_key_dialog.dart';
 import 'host_status.dart';
+import 'host_jobs.dart';
 
 /// Drawer-header chip: `● 本机 · 运行中 ⌄` / `● 电脑 · 已连接 ⌄`. Opens the
 /// host sheet.
@@ -186,6 +187,9 @@ class HostSheet extends ConsumerWidget {
                 children: [
                   // The hive is a tap from the drawer: all the agents of all Hosts, and their rooms.
                   if (!isDesktop) const HiveEntryTile(),
+                  if (active.kind == HostKind.ssh &&
+                      ref.watch(hostsProvider).sshById(active.id)?.dshMode == SshDshMode.pua)
+                    SettingsTile(icon: AppIcons.jobs, title: l10n.puaJobs, onTap: () => showHostJobs(context, ref)),
                   SettingsTile(
                     icon: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty ? AppIcons.add : AppIcons.configure,
                     tinted: false,

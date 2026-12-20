@@ -768,7 +768,7 @@ internal class OverlayScreen(
         /** Room round the island for its shadow, inside the window. */
         const val PAD_DP = 12
 
-        /** 暂停 and 回到 DSH Go under the picture: 40 dp to touch, a 30 dp disc. */
+        /** 暂停 and 回到 PUA under the picture: 40 dp to touch, a 30 dp disc. */
         const val KEY_DP = 40
         const val KEY_DISC_DP = 30
 

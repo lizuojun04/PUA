@@ -1,6 +1,6 @@
 # AGENTS.md
 
-dsh-Go：Flutter UI + Dart 客户端 + 补丁 DSH 引擎；Android(PRoot/Kotlin) · iOS(NodeMobile/Swift) · 鸿蒙(Node/ArkTS)。
+PUA：Flutter UI + Dart 客户端 + AgentHub，支持多种 Agent 和跨主机协作。Linux 桌面与 CLI、Android(PRoot/Kotlin)、iOS(NodeMobile/Swift)、鸿蒙(Node/ArkTS)。
 **入口**：架构 [`docs/architecture.md`](docs/architecture.md) · 检查 [`CONTRIBUTING.md`](CONTRIBUTING.md) · 平台 [`app/ios/README.md`](app/ios/README.md) / [`app/ohos/README.md`](app/ohos/README.md)。
 
 ## Agent 开工流

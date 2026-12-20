@@ -52,7 +52,7 @@ export async function packageSettings({ kind, name, version, args = [] }, signal
 
 function root(dir, pkg) {
   return pkg.kind === 'npm' ? join(dir, 'mcp-packages', createHash('sha256').update(pkg.name + '@' + pkg.version).digest('hex'))
-    : join(homedir(), '.cache', 'dsh-go', 'mcp', pkg.name, pkg.version);
+    : join(homedir(), '.cache', 'pua', 'mcp', pkg.name, pkg.version);
 }
 
 async function binary(folder, pkg) {
@@ -70,7 +70,7 @@ export async function preparePackage(dir, pkg, signal) {
   const folder = root(dir, pkg);
   if (pkg.kind === 'pypi') {
     await promisify(execFile)('python3', ['-I', fileURLToPath(new URL('./pypi_mcp.py', import.meta.url)), pkg.name, pkg.version], {
-      signal, env: { ...process.env, DSH_GO_PREPARE_MCP: '1' },
+      signal, env: { ...process.env, PUA_PREPARE_MCP: '1' },
     });
     return;
   }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { client } from '../lib/cli.js';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { cleanAgentDiagnostic } from '../lib/agents/diagnostics.js';
@@ -7,7 +8,7 @@ import { startAgentHost, VERSION } from '../lib/server.js';
 import { setAutostart } from '../lib/service/autostart.js';
 import { contentHash, install, readInstalled, RUNNER, start, stop, uninstall } from '../lib/service/install.js';
 
-const USAGE = `usage: dsh-go-agents <command> [--data <dir>]
+const USAGE = `usage: pua <command> [--data <dir>]
   start              run in the background, unless it already is [--host 127.0.0.1] [--port 0]
   status             say whether it is running; exits 1 when not
   stop               end it and the agents it runs
@@ -21,8 +22,8 @@ const log = message => console.error(cleanAgentDiagnostic(String(message)));
 
 const commands = {
   async serve({ host, port, dataRoot }) {
-    const supervised = process.env.DSH_GO_HOST_SUPERVISED === '1';
-    delete process.env.DSH_GO_HOST_SUPERVISED; // not for the agents it starts
+    const supervised = process.env.PUA_HOST_SUPERVISED === '1';
+    delete process.env.PUA_HOST_SUPERVISED; // not for the agents it starts
     const service = await startAgentHost({
       host, port, dataRoot, logger: { debug: log, warn: log },
       ...supervised ? { build: await contentHash(), onRestart: () => process.exit(RESTART) } : {},
@@ -30,13 +31,13 @@ const commands = {
     const end = () => { service.close().catch(failure => { log(failure.message); process.exitCode = 1; }); };
     process.on('SIGTERM', end);
     process.on('SIGINT', end);
-    if (!supervised) console.log(service.url);
+    if (!supervised) console.log(new URL(service.url).origin);
   },
 
   async start({ args, dataRoot, id, json }) {
     if (!await readInstalled()) await install({ id, dataRoot });
     const running = await start(dataRoot, args);
-    console.log(json ? JSON.stringify(running) : `${running.url}/?token=${running.token}`);
+    console.log(json ? JSON.stringify(running) : `PUA running at ${running.url}`);
   },
 
   async status({ dataRoot }) {
@@ -61,8 +62,12 @@ const commands = {
 };
 
 try {
+  if (process.argv[2] === 'server') process.argv.splice(2,1);
+  if (!Object.hasOwn(commands, process.argv[2]) && process.argv[2] !== '--version') {
+    await client(process.argv.slice(2), VERSION);
+  } else {
   const { values, positionals: [command, ...rest] } = parseArgs({
-    allowPositionals: true,
+    args: process.argv.slice(2), allowPositionals: true,
     options: {
       host: { type: 'string' }, port: { type: 'string', default: '0' }, data: { type: 'string' },
       id: { type: 'string', default: VERSION }, json: { type: 'boolean' }, version: { type: 'boolean' },
@@ -78,6 +83,7 @@ try {
     const dataRoot = values.data && resolve(values.data);
     const args = ['--port', values.port, ...values.host ? ['--host', values.host] : [], ...dataRoot ? ['--data', dataRoot] : []];
     await commands[command]({ host: values.host, port, dataRoot, args, rest, id: values.id, json: values.json });
+  }
   }
 } catch (failure) {
   log(failure.message);

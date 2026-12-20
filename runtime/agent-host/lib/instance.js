@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export const DEFAULT_DATA_ROOT = join(homedir(), '.dsh-go', 'agents');
+export const DEFAULT_DATA_ROOT = join(homedir(), '.pua', 'agents');
 const fileOf = dataRoot => join(dataRoot, 'host.json');
 const read = path => readFile(path, 'utf8').catch(failure => {
   if (failure.code === 'ENOENT') return undefined;
@@ -38,7 +38,7 @@ async function answering(text, own) {
     // Its place is ours now (lastHost), so whoever answers there is not it.
     if (instance.url === own?.url) return undefined;
     const response = await callHost(instance, '/');
-    if (response.ok && (await response.json()).name === 'dsh-go-agent-host') return instance;
+    if (response.ok && (await response.json()).name === 'pua-server') return instance;
   } catch (failure) {
     if (own && (failure.name === 'TimeoutError' || failure.name === 'AbortError') && alive(instance?.pid)) return instance;
   }

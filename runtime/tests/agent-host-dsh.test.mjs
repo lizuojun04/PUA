@@ -23,7 +23,7 @@ function cleanup(t) {
 function makeWorkspace(undo) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-boot-test-'));
   const home = join(root, 'home');
-  const dataRoot = join(home, '.dsh-go', 'agents');
+  const dataRoot = join(home, '.pua', 'agents');
   mkdirSync(dataRoot, { recursive: true });
   undo(async () => {
     await delay(100);

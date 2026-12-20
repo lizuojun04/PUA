@@ -135,7 +135,7 @@ function opencodeDirectTarget(channel) {
 function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
   const dir = channelHomeDir(dataRoot, 'acp:opencode');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const providerId = `dsh-go-${channel.id}`;
+  const providerId = `pua-${channel.id}`;
   const isGateway = Boolean(gatewayEndpoint);
   const target = isGateway
     ? { npm: '@ai-sdk/openai-compatible', baseURL: gatewayEndpoint.v1Url }
@@ -147,7 +147,7 @@ function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
   const options = {
     baseURL: target.baseURL,
     // Keep the credential in child env rather than plaintext on disk.
-    apiKey: '{env:DSH_GO_OPENCODE_API_KEY}',
+    apiKey: '{env:PUA_OPENCODE_API_KEY}',
     ...(!isGateway && channel.headers && Object.keys(channel.headers).length > 0 ? { headers: channel.headers } : {}),
   };
   const config = {
@@ -279,7 +279,7 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
     return {
       ...extra,
       OPENCODE_CONFIG: configFile,
-      DSH_GO_OPENCODE_API_KEY: effectiveKey,
+      PUA_OPENCODE_API_KEY: effectiveKey,
     };
   }
 
@@ -291,7 +291,7 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
         KIMI_MODEL_BASE_URL: baseUrl, KIMI_MODEL_API_KEY: effectiveKey };
     }
     const home = join(channelHomeDir(dataRoot, backendId), '.zcode');
-    const providerId = 'dsh-go';
+    const providerId = 'pua';
     const config = {
       group: 'standard-personal',
       access: { type: 'api-key', apiKey: effectiveKey },

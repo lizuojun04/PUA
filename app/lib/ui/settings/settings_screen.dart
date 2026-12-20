@@ -140,7 +140,6 @@ class SettingsScreen extends ConsumerWidget {
     final newVersion = update.hasUpdate && !update.isSkipped;
 
     final page = AppPage.list(
-      fillColumn: desktop,
       title: l10n.commonSettings,
       children: [
         Padding(

@@ -377,14 +377,20 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
     var name = ref.read(hostNameProvider(host));
 
     HostConnection wrap(DshClient client) => HostConnection(
-      client: link is SshHostLink ? (client..agentHost = ref.read(agentHostProvider(host).notifier).connect) : client,
+      client: link is SshHostLink && !link.standalone
+          ? (client..agentHost = ref.read(agentHostProvider(host).notifier).connect)
+          : client,
       name: name,
       isLocal: false,
       kind: host.kind,
       hostId: host.id,
       workingDirectory: link is SshHostLink ? link.resolvedWorkingDirectory : null,
-      toolsAddress: link is ComputerLink ? link.toolsAddress : null,
-      hasDsh: link is! ComputerLink || link.hasDsh,
+      toolsAddress: link is SshHostLink
+          ? link.toolsAddress
+          : link is ComputerLink
+          ? link.toolsAddress
+          : null,
+      hasDsh: link is SshHostLink ? !link.standalone : link is! ComputerLink || link.hasDsh,
     );
 
     ref.listen(hostNameProvider(host), (_, next) {
@@ -412,7 +418,7 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
     }
     final clients = link.clients.listen((client) => state = AsyncData(wrap(client)));
     // Agents on a computer have a host of their own, as long as this connection is kept.
-    if (link is SshHostLink) ref.listen(agentHostProvider(host), (_, _) {});
+    if (link is SshHostLink && !link.standalone) ref.listen(agentHostProvider(host), (_, _) {});
     // After a failed first open, the link may still come back on its own
     // (network kick, "重试"): pick the client up then.
     final statuses = link.statuses.listen((s) {

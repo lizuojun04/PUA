@@ -1,0 +1,162 @@
+import { randomUUID } from 'node:crypto';
+import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
+import { parseArgs, stripVTControlCharacters } from 'node:util';
+import { findHost } from './instance.js';
+import { install, start, readInstalled } from './service/install.js';
+import { checkAlias, sshClient } from './service/ssh.js';
+
+export const help = `PUA
+  pua [tui] | chat --agent ID [--cwd PATH] | attach KEY
+  pua agent list | session list [--agent ID] | attach --agent ID --session ID
+  pua task list | create --lead ID [--with ID,ID@HOST] [--cwd PATH] TEXT | show ID | stop ID | say ID TEXT
+  pua job run [--name NAME] [--cwd PATH] [--slurm] -- PROGRAM ARGS...
+  pua job list | logs ID | stop ID
+  pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background]
+  pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
+  pua server start|status|stop|autostart on|off`;
+const safe = s => stripVTControlCharacters(String(s)).replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'');
+async function request(message, signal) {
+  const host = await findHost();
+  if (!host) throw Error('PUA is offline. Run pua server start');
+  const res = await fetch(new URL('/pua/cli',host.url), { method:'POST', signal, headers:{authorization:'Bearer '+host.token},body:JSON.stringify(message) });
+  if (!res.ok) throw Error((await res.json()).error.message);
+  return res;
+}
+async function call(op, data) { return (await request({op,...data})).json(); }
+
+async function agents() {
+  const {backends,live} = await call('list');
+  for (const b of backends) console.log(safe([b.id,b.label,b.status].join('  ')));
+  for (const s of live) console.log(safe([s.key,s.status,s.title].join('  ')));
+}
+async function sessions(backend) {
+  if (!backend) return console.table((await call('list')).live.map(({key,status,title})=>({key:safe(key),status,title:safe(title || '')})));
+  const {sessions} = await call('sessions',{backend});
+  for (const s of sessions) console.log(safe([s.id ?? s.sessionId,s.title,s.cwd].join('  ')));
+}
+
+async function job(action, args, opts) {
+  const { value } = await call('job',{ action, ...opts, ...(action === 'run' ? {argv:args,cwd:opts.cwd || process.cwd()} : {id:args[0]}) });
+  if (action === 'logs') process.stdout.write(safe(value.text));
+  else console.log(JSON.stringify(value,null,2));
+}
+async function task(action,args,{lead:primary,with:others,cwd} = {}) {
+  if (action === 'list') return console.log(JSON.stringify(await call('room-list'),null,2));
+  if (action === 'show') {
+    const { messages } = await call('room-read', {room: args[0]});
+    for (const {by, say} of messages) console.log(safe(by), safe(say));
+    return;
+  }
+  if (action === 'create') {
+    if (!primary || !args.length) throw Error('task create --lead ID [--with ID,ID@HOST] TEXT');
+    const agents = [...new Set([primary,...(others || '').split(',').filter(Boolean)])];
+    return console.log((await call('room-open',{agents,first:[primary],text:args.join(' '),cwd:cwd || process.cwd()})).room);
+  }
+  if (!['stop','say'].includes(action)) throw Error('task list|create|show|say|stop');
+  await call('room-'+action,{room:args.shift(),text:args.join(' ')});
+}
+
+const hints = '/agents  /sessions [id]  /use ID [cwd]  /attach KEY  /resume ID SESSION  /stop  /allow ID  /deny ID  /answer ID JSON  /ask ID TEXT  /jobs  /tasks  /quit';
+function render({events = [], op, key}) {
+  if (op === 'closed') console.log(safe(key)+' closed');
+  for (const e of events) {
+    if (e.type === 'assistant.message' || e.type === 'user.message') {
+      console.log(e.type === 'user.message' ? '›' : '◆', safe((e.blocks ?? []).map(b=>b.text || '').join('') || e.text || ''));
+    } else if (e.type === 'ask.request') console.log(safe(JSON.stringify(e)));
+    else if (e.type === 'permission.request' || e.type === 'question.request') {
+      console.log(safe(e.type), safe(JSON.stringify(e.request)));
+    } else if (e.type === 'tool.call') console.log('  →',safe(e.name));
+    else if (e.type === 'turn.end') console.log('  ·',safe(e.outcome ?? 'done'));
+    else if (e.type === 'error') console.log(safe(e.message));
+  }
+}
+async function tui(initial, opts) {
+  let key, watch;
+  const rl = createInterface({input:process.stdin,output:process.stdout});
+  const prompt = () => { rl.setPrompt((key ? safe(key) : 'pua')+' › '); rl.prompt(true); };
+  // Start buffering before the first asynchronous lookup, including piped commands.
+  const inputs = rl[Symbol.asyncIterator]();
+  async function attach(next) {
+    const token = new AbortController();
+    const stream = await request({op:'watch',key:next},token.signal);
+    watch?.abort();
+    watch = token;
+    key = next;
+    const frames = createInterface({input:Readable.fromWeb(stream.body)});
+    frames.on('line',line=>{
+      if (watch !== token) return;
+      if (process.stdout.isTTY) process.stdout.write('\r\x1b[2K');
+      const frame = JSON.parse(line);
+      render(frame);
+      if(frame.op === 'closed') key = undefined;
+      prompt();
+    });
+    frames.on('error', e=>{if (!token.signal.aborted) console.error(safe(e.message));});
+    frames.on('close',()=>{ if (watch === token && !token.signal.aborted) {key=undefined;prompt();} });
+  }
+  async function open(backend,cwd,sessionId) {
+    const target = sessionId ? {kind:'resume',sessionId} : {kind:'create',cwd:cwd || process.cwd()};
+    return attach((await call('open',{backend,target})).key);
+  }
+  async function input(line) {
+    if (!line) return;
+    const [cmd, arg, ...rest] = line.split(/\s+/);
+    switch (cmd) {
+      case '/agents': return agents();
+      case '/sessions': return sessions(arg);
+      case '/use': return open(arg,rest.join(' '));
+      case '/attach': return attach(arg);
+      case '/resume': return open(arg,undefined,rest[0]);
+      case '/jobs': return job('list',[],{});
+      case '/tasks': return task('list',[]);
+      case '/stop': return call('cancel',{key});
+      case '/allow': case '/deny': return call('permission',{key,requestId:arg,decision:{kind:cmd==='/allow'?'allow-once':'reject'}});
+      case '/ask': return call('ask-answer',{key,ask:arg,text:rest.join(' ')});
+      case '/answer': return call('question',{key,requestId:arg,answers:JSON.parse(rest.join(' '))});
+      case '/help': return console.log(hints);
+    }
+    if (!key) throw Error('Select an agent with /use ID or /attach KEY');
+    return call('submit',{key,placement:'now',input:{clientMessageId:randomUUID(),text:line}});
+  }
+  try {
+    console.log('PUA  ·  '+safe(process.cwd())+'\n'+hints);
+    if (initial) await attach(initial);
+    else if (opts.agent) await open(opts.agent,opts.cwd,opts.session);
+    else await agents();
+    prompt();
+    for await (const line of inputs) {
+      if (line === '/quit') break;
+      try { await input(line.trim()); } catch (e) { console.error(safe(e.message)); }
+      prompt();
+    }
+  } finally { watch?.abort(); rl.close(); }
+}
+
+export async function client(args,version) {
+  if (['--help','help','-h'].includes(args[0])) return console.log(help);
+  if (args[0] === 'host' && args[1] === 'link') {
+    if (!await findHost()) {
+      if (!await readInstalled()) await install({id:version});
+      await start();
+    }
+    if (args[3] === '--background') {
+      checkAlias(args[2]);
+      return job('run', [process.execPath, process.argv[1], 'host', 'link', args[2]], {name:'Hive · '+args[2]});
+    }
+  }
+  if (['host','connect','--host','peer','console'].includes(args[0])) return sshClient(args);
+  const {values,positionals:[cmd='tui',action,...rest]} = parseArgs({args,allowPositionals:true,options:{
+    ...Object.fromEntries(['agent','cwd','session','lead','with','name'].map(key=>[key,{type:'string'}])),slurm:{type:'boolean'},
+  }});
+  if (!await findHost()) {
+    if (!await readInstalled()) await install({id:version});
+    await start();
+  }
+  if (cmd === 'agent') return agents();
+  if (cmd === 'session') return sessions(values.agent);
+  if (cmd === 'job') return job(action,rest,values);
+  if (cmd === 'task') return task(action,rest,values);
+  if (['tui','attach','chat'].includes(cmd)) return tui(action,values);
+  throw Error(help);
+}

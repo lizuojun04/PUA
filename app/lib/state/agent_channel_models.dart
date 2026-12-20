@@ -11,7 +11,7 @@ List<AgentOption> channelModelOptions(String backend, ModelChannel channel) {
     final id = switch (backend) {
       'acp:dsh' => jsonEncode(['pua', label]),
       'dsh' => 'pua/$label',
-      'acp:opencode' => 'dsh-go-${channel.id}/$label',
+      'acp:opencode' => 'pua-${channel.id}/$label',
       _ => label,
     };
     options[id] = AgentOption(id: id, label: label);

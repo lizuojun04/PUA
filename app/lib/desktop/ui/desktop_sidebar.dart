@@ -35,6 +35,12 @@ import '../../state/workspaces_state.dart';
 import '../../ui/chat/agent/agent_mark.dart';
 import '../../ui/common/scroll_edge_fade.dart';
 import '../../ui/common/status_dot.dart';
+import '../../state/hosts_state.dart';
+import '../../ui/remote/host_jobs.dart';
+import '../../ui/remote/host_switcher.dart';
+import '../../ui/remote/remote_screen.dart';
+import '../../ui/remote/host_key_dialog.dart';
+import '../../ui/remote/ssh_host_form.dart';
 import '../../ui/remote/agent_sign_in_page.dart' show AgentSignInPage;
 import '../../ui/remote/channels/agent_channel_sheet.dart';
 import '../../ui/remote/channels/channel_bits.dart' show agentHasChannels, agentRouteLabel;
@@ -357,6 +363,33 @@ class _Chats extends ConsumerWidget {
         builder: (context, box) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: HostChip(
+                      onTap: () => showHostSheet(
+                        context,
+                        onManage: () =>
+                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemoteScreen())),
+                      ),
+                    ),
+                  ),
+                  DesktopKey(
+                    icon: AppIcons.sshHost,
+                    tooltip: l10n.remoteAddSshHost,
+                    onPressed: () async {
+                      final ssh = await Navigator.of(context)
+                          .push<SshHostConfig>(MaterialPageRoute(builder: (_) => const SshHostFormPage()));
+                      if (ssh != null && context.mounted) await activateHost(context, ref, HostRef.ssh(ssh.id));
+                    },
+                  ),
+                  if (ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh == false)))
+                    DesktopKey(icon: AppIcons.jobs, tooltip: l10n.puaJobs, onPressed: () => showHostJobs(context, ref)),
+                ],
+              ),
+            ),
             // Keep history reachable even with many agents or a short window.
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: box.maxHeight * 0.5),

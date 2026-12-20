@@ -1,3 +1,4 @@
+import { mobileAgents } from '../agents/pua-home.js';
 import { mountMobileChild } from '../mobile/child.js';
 // Formal Typert endpoints, registered independently of webServer. One plugin
 // lifetime owns the lazy hub shared by Remote, HTTP and WebSocket observers.
@@ -73,11 +74,11 @@ export function createAgentRemote(ctx, { getHub }) {
 }
 
 export function mountAgentHost(ctx, { hub: injected, skips } = {}) {
-  const dataRoot = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsh-go', 'agents');
   if (process.env.DSH_GO_MOBILE_CHILD === '1' && process.send) {
     mountMobileChild(ctx, skips);
     return { getHub() { throw new AgentError('unsupported', 'Use the local agent service'); } };
   }
+  const dataRoot = mobileAgents();
   let hub = injected, disposed = false;
   const getHub = () => {
     if (disposed) throw new AgentError('disposed', 'agent hub is closed');

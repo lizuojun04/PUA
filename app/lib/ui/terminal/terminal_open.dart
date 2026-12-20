@@ -36,7 +36,10 @@ Future<void> openTerminal(
 
   final folder = cwd == null || cwd.isEmpty ? null : cwd;
   final typed = command == null || command.isEmpty ? null : command;
-  if (sessionId == null && Platform.isLinux && ref.read(activeHostProvider).isThisComputer) {
+  final host = ref.read(activeHostProvider);
+  final ssh = host.kind == HostKind.ssh ? ref.read(hostsProvider).sshById(host.id) : null;
+  final system = ssh?.auth == SshAuthMethod.openSsh && ssh?.dshMode == SshDshMode.pua;
+  if (sessionId == null && Platform.isLinux && (host.isThisComputer || system)) {
     // AgentHub-only hosts don't have a DSH PTY. Never execute supplied text.
     if (typed != null) {
       final copy = await showAppDialog<bool>(
@@ -53,7 +56,7 @@ Future<void> openTerminal(
       if (copy != true) return;
       await Clipboard.setData(ClipboardData(text: typed));
     }
-    final opened = await launchLinuxTerminal(folder);
+    final opened = await launchLinuxTerminal(system ? null : folder, alias: system ? ssh!.host : null);
     if (!opened && navigator.mounted) await terminalUnavailable(navigator.context);
     return;
   }
@@ -79,7 +82,7 @@ Future<void> openTerminal(
   unawaited(navigator.push(TerminalPage.route(owner, input: input.isEmpty ? null : input)));
 }
 
-Future<bool> launchLinuxTerminal(String? cwd, {List<String>? programs}) async {
+Future<bool> launchLinuxTerminal(String? cwd, {List<String>? programs, String? alias}) async {
   final env = {...Platform.environment}
     ..remove('LD_LIBRARY_PATH')
     ..remove('APPIMAGE')
@@ -103,7 +106,20 @@ Future<bool> launchLinuxTerminal(String? cwd, {List<String>? programs}) async {
     try {
       final process = await Process.start(
         terminal,
-        const [],
+        alias == null
+            ? const []
+            : [
+                if (terminal.endsWith('gnome-terminal'))
+                  '--'
+                else if (!['kitty', 'foot', 'xdg-terminal-exec'].contains(terminal.split('/').last))
+                  '-e',
+                'ssh',
+                '-t',
+                '-oStrictHostKeyChecking=yes',
+                '--',
+                alias,
+                r'tmux attach -t "=pua" || "$HOME/.pua/bin/pua" tui',
+              ],
         workingDirectory: cwd,
         environment: env,
         includeParentEnvironment: false,

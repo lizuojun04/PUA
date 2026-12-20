@@ -81,5 +81,5 @@
   "engineCapYes": "可以",
   "engineCapNone": "不可用",
   "marketInstallRefused": "这个引擎不能安装市场插件",
-  "localEnvChooseUseTitle": "想怎么用 dsh-Go？"
+  "localEnvChooseUseTitle": "想怎么用 PUA？"
 }

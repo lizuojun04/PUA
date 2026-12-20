@@ -82,19 +82,10 @@ final _hiveDefaultsProvider = Provider.autoDispose.family<void, _HiveHostClient>
 /// computer with [AppSettings.hiveAcross] enabled, so the computer keeps seeing this phone
 /// in Hive even when [HivePage] is not open on the phone.
 final hiveAcrossBridgeProvider = Provider.autoDispose<void>((ref) {
-  if (isDesktop) return;
   final across = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
   if (!across) return;
-  final active = ref.watch(activeHostProvider);
-  if (active.kind != HostKind.computer || active.isThisComputer) return;
-  final remote = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
-  if (remote == null || !remote.canReachAgentBackends) return;
-  // Listen (not watch) so view ticks do not rebuild the shell or bridge provider.
-  ref.listen(_hiveViewProvider(remote), (_, _) {});
-  final local = ref.watch(localConnectionProvider.select((c) => c.value?.client));
-  if (local != null && local.canReachAgentBackends) {
-    ref.listen(_hiveViewProvider(local), (_, _) {});
-  }
+  // A task can outlive both the Hive page and the currently selected host.
+  ref.listen(hiveSourcesProvider, (_, _) {});
 });
 
 /// One device of the hive and what is known of it. [watch] is null where nothing can
@@ -192,6 +183,8 @@ List<HiveSource> _hiveSources(Ref ref, {required bool across}) {
   final hiveAcross = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
   if (!hiveAcross) return near;
   final others = [
+    for (final ssh in ref.watch(hostsProvider).ssh)
+      if (ssh.dshMode == SshDshMode.pua && HostRef.ssh(ssh.id) != active) HostRef.ssh(ssh.id),
     for (final computer in ref.watch(computersProvider.select((s) => s.computers.map((c) => c.id).toList())))
       if (HostRef.computer(computer) != active && HostRef.computer(computer) != here) HostRef.computer(computer),
   ];

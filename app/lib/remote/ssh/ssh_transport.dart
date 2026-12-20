@@ -336,7 +336,7 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
   }
 
   @override
-  Future<RemoteExecResult> runBootstrap(String script, {required Duration timeout}) {
+  Future<RemoteExecResult> runBootstrap(String script, {required Duration timeout,bool login=true}) {
     final random = Random.secure();
     final nonce = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     final marker = 'DSHAPP_DONE_$nonce';
@@ -352,7 +352,7 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     // Keep any login-profile EXIT handler outside this script's trap.
     final wrapped = '(\ntrap ${shQuote(trap)} 0\n$script\n)';
     final windows = windowsHost;
-    final command = windows ? windowsGitBashCommand : loginShell(wrapped);
+    final command = windows ? windowsGitBashCommand : loginShell(wrapped,login:login);
     final completed = Completer<RemoteExecResult>();
     SSHSession? session;
     StreamSubscription<Uint8List>? stdoutSubscription;

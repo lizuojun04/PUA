@@ -106,7 +106,7 @@ void main() {
         connection.close();
       }
       // The DSH the host started outlives it by design.
-      final pid = File('${home.path}/.dsh-go/agents/dsh/web.pid');
+      final pid = File('${home.path}/.pua/agents/dsh/web.pid');
       if (pid.existsSync()) Process.killPid(int.tryParse(pid.readAsStringSync()) ?? 0);
       for (var i = 0; home.existsSync() && i < 40; i++) {
         try {

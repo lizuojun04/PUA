@@ -113,3 +113,14 @@ cat "$runtime" "$temp/rootfs" > "$temp/$name.AppImage"
 chmod +x "$temp/$name.AppImage"
 mv "$temp/$name."{tar.gz,AppImage} "$out/"
 (cd "$out" && sha256sum "$name."{AppImage,tar.gz} > "$name.sha256" && ls -lh "$name."*)
+
+# The same Node runtime and connectors, without Flutter or a system package manager.
+cli=pua-cli-$version-linux-x86_64
+mkdir "$temp/pua-cli"
+cp -r runtime/agent-host/{bin,lib,package.json,LICENSE,README.md} "$temp/pua-cli/"
+cp "$dir/usr/data/"{node.tar.xz,tools.tar.gz} "$temp/pua-cli/"
+install -m 755 tooling/desktop/linux/install-cli.sh "$temp/pua-cli/install.sh"
+echo "$version+$build" > "$temp/pua-cli/version"
+tar -C "$temp" -czf "$temp/$cli.tar.gz" pua-cli
+mv "$temp/$cli.tar.gz" "$out/"
+(cd "$out" && sha256sum "$cli.tar.gz" > "$cli.sha256" && ls -lh "$cli.tar.gz")

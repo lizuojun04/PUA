@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/agent_backend_state.dart';
 import '../../state/agent_known_state.dart';
 import '../../state/primary_agent.dart';
 import '../chat/agent/agent_mark.dart';
@@ -23,6 +24,9 @@ class PrimaryAgentRow extends ConsumerWidget {
     final selected = ref.watch(primaryAgentProvider).value;
     final labels = {'': l10n.agentsKeepCurrent, for (final option in options) option.iconId: option.label};
     final current = labels.containsKey(selected) ? selected! : '';
+    final active = ref.watch(activeAgentBackendProvider);
+    final following = options.where((option) => option.backendId == active).firstOrNull?.label;
+    final effective = current.isEmpty ? following : labels[current];
     Widget mark(String id) => id.isEmpty
         ? const AgentMark.icon(AppIcons.chat)
         : id == 'dsh'
@@ -31,7 +35,8 @@ class PrimaryAgentRow extends ConsumerWidget {
     return ListPageRow(
       leading: const AgentMark.icon(AppIcons.pin),
       title: l10n.agentsPrimary,
-      value: labels[current],
+      value: effective ?? l10n.agentsKeepCurrent,
+      subtitle: current.isEmpty && following != null ? l10n.agentsKeepCurrent : null,
       onTap: () async {
         final next = await showAppSheet<String>(
           context,
@@ -50,7 +55,7 @@ class PrimaryAgentRow extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
                     child: Text(
-                      l10n.agentsPrimaryHint,
+                      effective == null ? l10n.agentsPrimaryHint : l10n.agentsPrimaryUsing(effective),
                       style: Theme.of(sheet).textTheme.bodyMedium
                           ?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
                     ),

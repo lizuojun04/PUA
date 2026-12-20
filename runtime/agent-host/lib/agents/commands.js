@@ -106,6 +106,16 @@ export function createAgentCommands(hub, {
       await hub.keepPeerDefaults(defaults);
       return {};
     },
+    async job(message) {
+      if (!hub.jobs) throw new AgentError('unsupported', 'jobs require a Linux PUA host');
+      if (!Object.hasOwn(hub.jobs, message.action)) throw bad('unknown job action');
+      try { return { value: await hub.jobs[message.action](message) }; }
+      catch (e) { throw new AgentError('job-failed', e.message); }
+    },
+    async 'room-read'(message) {
+      return { messages: await hub.rooms.messages(str(message.room, 64)) };
+    },
+    async 'room-list'() { return hub.rooms.overview(); },
     // Rooms (rooms.js): what they look like is read from their feeds.
     async 'room-open'(message) {
       const text = str(message.text, 100_000), agents = message.agents;

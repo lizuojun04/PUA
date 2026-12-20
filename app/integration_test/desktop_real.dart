@@ -10,7 +10,7 @@
 //   DSH_REAL_SPARE  a folder for the second host's home and data
 //   DSH_REAL_SEND   set to 1 to let it send one short message when an agent is signed in already
 //
-// The gateways listen on 127.0.0.1 (DSH_GO_GATEWAY_HOST, set by the script), so the firewall is not asked.
+// The gateways listen on 127.0.0.1 (PUA_GATEWAY_HOST, set by the script), so the firewall is not asked.
 
 import 'dart:async';
 import 'dart:convert';
@@ -250,13 +250,13 @@ Future<DshConnection> _startSecond() async {
   final node = LocalHostPlace.ofThisComputer().bundledNode ?? 'node';
   final process = _second = await Process.start(
     node,
-    ['$repo/runtime/agent-host/bin/dsh-go-agents.js', 'serve', '--data', '$spare/data', '--host', '127.0.0.1'],
+    ['$repo/runtime/agent-host/bin/pua.js', 'serve', '--data', '$spare/data', '--host', '127.0.0.1'],
     environment: {
       'HOME': home.path,
       'USERPROFILE': home.path,
       'APPDATA': '${home.path}/appdata',
       'LOCALAPPDATA': '${home.path}/localappdata',
-      'DSH_GO_GATEWAY_HOST': '127.0.0.1',
+      'PUA_GATEWAY_HOST': '127.0.0.1',
     },
   );
   final seen = StringBuffer();

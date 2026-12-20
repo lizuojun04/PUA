@@ -9,7 +9,7 @@
   "@agentResumeFailed": {"placeholders": {"name": {"type": "String"}}},
   "agentBackendGroup": "Agent engine",
   "agentBackendDsh": "DSH",
-  "agentBackendDshSubtitle": "Built into DSH Go",
+  "agentBackendDshSubtitle": "Built into PUA",
   "agentBackendDetecting": "Looking for agents on this host…",
   "agentBackendReady": "Ready",
   "agentBackendNeedsLogin": "Sign-in needed",
@@ -246,8 +246,8 @@
   "agentScanSourceEnv": "Environment",
   "agentScanSourceNative": "Native install",
   "agentScanOffPathTag": "Off-PATH",
-  "agentScanOffPathHint": "Found in a standard tool folder outside your terminal PATH. DSH Go can still run it directly.",
-  "agentScanNeedsComponentHint": "{name} CLI is installed; install the runtime component to use it in DSH Go.",
+  "agentScanOffPathHint": "Found in a standard tool folder outside your terminal PATH. PUA can still run it directly.",
+  "agentScanNeedsComponentHint": "{name} CLI is installed; install the runtime component to use it in PUA.",
   "@agentScanNeedsComponentHint": {
     "placeholders": {
       "name": {
