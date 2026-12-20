@@ -21545,6 +21545,9 @@ class L10nEn extends L10n {
   String get puaJobName => 'Job name';
 
   @override
+  String get puaSlurmScript => 'Slurm script path';
+
+  @override
   String get puaCommand => 'Shell command';
 
   @override
@@ -21570,6 +21573,19 @@ class L10nEn extends L10n {
 
   @override
   String get puaJobInterrupted => 'Interrupted';
+
+  @override
+  String get puaHiveLinks => 'Background Hive links';
+
+  @override
+  String get puaHiveLinksAbout =>
+      'Choose trusted SSH aliases configured on this host. PUA can install its service on the other host. The agents can exchange tasks and messages even after you close this window.';
+
+  @override
+  String get puaHiveLinksEmpty => 'No SSH aliases found in ~/.ssh/config on this host.';
+
+  @override
+  String get puaHiveLinksFailed => 'Check the host connection, SSH configuration and PUA Host version.';
 
   @override
   String get puaJobs => 'Background jobs';

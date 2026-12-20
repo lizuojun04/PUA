@@ -4,6 +4,7 @@
 
 ## 中文
 
+- [PUA 使用指南](zh/19-pua.md) · TUI、桌面 GUI、手机与跨端连接
 - [对话](zh/01-chat.md)：新对话、模型、图片与语音通话、生成图视频、插话排队与时间线、划词引用与网页预览、右侧面板与 PR、来过的日子热力图、外接键盘
 - [模型与渠道](zh/02-models.md)：切换模型、思考深度、自定义渠道、模型设置、DeepSeek 账号与 API Key
 - [本机引擎与远程主机](zh/03-engine-hosts.md)：本机或远程、启动与重启后恢复、索引救援、Ubuntu 目录共享（SAF）、重置与卸载、SSH、DSH Remote 与已登录设备、对话备份与远程网页版
@@ -24,6 +25,7 @@
 
 ## English
 
+- [Using PUA](en/19-pua.md) · TUI, desktop GUI, phone and cross-device connections
 - [Chat](en/01-chat.md): new chats, models, images and voice calls, image/video generation, steering/queueing and timeline, passage quotes and HTML preview, side panel and PRs, visit calendar and heatmap, hardware keyboard
 - [Models and providers](en/02-models.md): switching models, thinking effort, custom providers, model settings, DeepSeek account and API key
 - [Engine and remote hosts](en/03-engine-hosts.md): this phone or remote, starting and resume after restart, index recovery, Ubuntu directory sharing (SAF), reset and uninstall, SSH, DSH Remote and signed-in devices, backups and remote Web

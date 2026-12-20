@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
@@ -12,9 +12,9 @@ import { App } from '../agent-host/lib/tui/app.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
 import { history, respond } from '../agent-host/lib/tui/sessions.js';
 import { launchArgs } from '../agent-host/lib/tui/config.js';
-import { peer } from '../agent-host/lib/tui/peer.js';
-import { command } from '../agent-host/lib/tui/commands.js';
-import { trajectory } from '../agent-host/lib/tui/navigation.js';
+import { ownerActions } from '../agent-host/lib/service/owner-actions.js';
+import { command, commands } from '../agent-host/lib/tui/commands.js';
+import { trajectory, navigation } from '../agent-host/lib/tui/navigation.js';
 
 test('F2 switches agent and scopes history while leaving the global session picker intact', async () => {
   const frames = [];
@@ -45,6 +45,40 @@ test('F2 switches agent and scopes history while leaving the global session pick
   const count = frames.length;
   app.showRecent();
   assert.equal(frames.length, count);
+});
+
+test('switching sessions while a submit receipt is in flight keeps the last selection and the correct draft', async () => {
+  const frames = [];
+  const app = new App((v) => frames.push(v));
+  const receipt = Promise.withResolvers();
+  app.link = {
+    alias: '',
+    call: (m) => {
+      assert.equal(m.op, 'submit');
+      assert.equal(m.key, 'codex/1');
+      return receipt.promise;
+    },
+  };
+  app.key = 'codex/1';
+  app.header = () => {};
+  app.images.set(app.id, [{ name: 'first' }]);
+  const first = app.id;
+  const opened = [];
+  app.open = async ({ key }) => {
+    opened.push(key);
+    app.key = key;
+    app.images.set(app.id, [{ name: 'next' }]);
+  };
+  const sending = app.input({ text: 'hello', ticket: 1 });
+  for (const key of ['codex/2', 'codex/3']) await app.input({ action: 'recent', value: { key } });
+  assert.deepEqual(opened, []);
+  receipt.resolve({ accepted: true });
+  await sending;
+  assert.deepEqual(opened, ['codex/3']);
+  assert.equal(app.images.has(first), false);
+  assert.deepEqual(app.images.get(app.id), [{ name: 'next' }]);
+  assert.ok(frames.some((v) => v.accepted === 1));
+  assert.ok(!frames.some((v) => v.rejected || v.notice));
 });
 
 test('switcher disambiguates identical session keys from different hosts', async () => {
@@ -116,13 +150,13 @@ test('workspace skills can be edited without overwriting concurrent changes', as
   await mkdir(dir, { recursive: true });
   const path = join(dir, 'SKILL.md');
   await writeFile(path, 'one');
-  let response;
-  const receive = await peer((value) => {
-    response = value;
-  });
+  const actions = ownerActions();
   const call = async (message) => {
-    await receive({ id: 1, message });
-    return response;
+    try {
+      return { value: await actions[message.op](message) };
+    } catch (e) {
+      return { error: e.message };
+    }
   };
   assert.ok((await call({ op: 'skill-files', cwd })).value.includes(path));
   const edit = { op: 'skill-save', path, original: 'one', text: 'two' };
@@ -257,7 +291,8 @@ test(
       HOME: home,
       LANG: 'C.UTF-8',
       TERM: 'xterm-256color',
-      PATH: process.env.PATH,
+      // The fixture owns its agent. User CLIs may start plugin installers in the test HOME.
+      PATH: [dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
       PUA_ENTRY: cli,
       PUA_NO_HOST_ENV_PROBE: '1',
       PUA_TUI_BIN: renderer,
@@ -525,4 +560,101 @@ test('startup diagnostics stay accessible in Info and Doctor without hiding runt
   assert.match(info, /Diagnostics/);
   assert.match(info, /unrecognized configuration settings/);
   assert.doesNotMatch(info, /dsh-tui/i);
+});
+
+function terminalMenu(choices, call) {
+  const app = new App(() => {});
+  app.link = { alias: 'host', call };
+  app.key = 'active';
+  app.ui.choose = async (title, rows) => {
+    const value = choices.shift();
+    const row = rows.find((item) => item.value === value || item.label === value);
+    assert.ok(row, title + ' missing ' + value);
+    return row.value;
+  };
+  app.ui.confirm = async () => {};
+  return app;
+}
+
+test('F2 discovers Agent commands and uploads local files through the selected remote session', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'pua-files-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'local note.txt');
+  const bytes = Buffer.alloc(2 * 1024 * 1024 + 1, 12);
+  await writeFile(file, bytes);
+  const chunks = [],
+    drafts = [];
+  const app = terminalMenu(['Current session', 'native', '/status', 'Current session', 'upload'], async (m) => {
+    assert.equal(m.key, 'active');
+    if (m.op === 'commands') return { commands: [{ name: '/status', description: 'Agent status' }] };
+    assert.equal(m.op, 'put-file');
+    assert.equal(m.name, 'local note.txt');
+    assert.equal(m.upload, chunks.length ? 'chunk-id' : undefined);
+    chunks.push(Buffer.from(m.data, 'base64'));
+    return m.more ? { upload: 'chunk-id' } : { path: '/work/.pua/uploads/local note-2.txt' };
+  });
+  app.caps = {};
+  app.cwd = '/work';
+  app.ui.send = ({ insert }) => drafts.push(insert);
+  app.ui.prompt = async () => file;
+  await command(app, await navigation(app.ui, commands));
+  app.ui.confirm = async (title) => assert.match(title, /host/);
+  await command(app, await navigation(app.ui, commands));
+  assert.equal(chunks.length, 2);
+  assert.deepEqual(Buffer.concat(chunks), bytes);
+  assert.deepEqual(drafts, ['/agent:status ', '@"/work/.pua/uploads/local note-2.txt" ']);
+});
+
+test('F2 controls the current session MCP server, goal and worker by unique identifier', async () => {
+  const calls = [];
+  const app = terminalMenu(
+    ['Agents & connections', 'mcp', ':session', 'docs', 'disable', 'Build', 'stop'],
+    async (request) => {
+      calls.push(request);
+      if (request.op === 'inventory') return { mcpServers: [{ name: 'docs' }] };
+    },
+  );
+  app.caps = { mcpToggle: true };
+  app.log.workers.set('background', { taskId: 'job-1', description: 'Build', status: 'running' });
+  app.ui.prompt = async () => '1500';
+  await command(app, await navigation(app.ui, commands));
+  await command(app, 'goal', 'Review');
+  await command(app, 'workers');
+  assert.deepEqual(calls, [
+    { op: 'inventory', key: 'active' },
+    { op: 'mcp-toggle', key: 'active', server: 'docs', enabled: false },
+    { op: 'goal', key: 'active', action: 'set', objective: 'Review', tokenBudget: 1500 },
+    { op: 'task-stop', key: 'active', taskId: 'job-1' },
+  ]);
+});
+
+test('F2 Hive assigns a task and answers a member on another host without using the chat key', async () => {
+  const calls = [];
+  const app = terminalMenu(
+    ['Jobs & collaboration', 'hive', 'Room', 'board', 'Build', 'assign', 'Worker', 'board', 'Build', 'answer', 'stop'],
+    async (request) => {
+      if (request.op === 'room-list') {
+        assert.equal(request.detail, true);
+        return {
+          rooms: [
+            {
+              id: 'room',
+              title: 'Room',
+              members: ['codex@remote'],
+              seats: [{ id: 's2', name: 'Worker', node: 'remote', agent: 'codex' }],
+              tasks: [{ id: 't3', title: 'Build', state: 'need', ask: 'Which folder?' }],
+            },
+          ],
+        };
+      }
+      calls.push(request);
+    },
+  );
+  app.ui.prompt = async () => 'project';
+  await command(app, await navigation(app.ui, commands));
+  assert.deepEqual(calls, [
+    { op: 'room-assign', room: 'room', task: 't3', to: 's2' },
+    { op: 'room-answer', room: 'room', task: 't3', text: 'project' },
+    { op: 'room-stop', room: 'room' },
+  ]);
 });

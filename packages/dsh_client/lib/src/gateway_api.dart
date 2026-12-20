@@ -25,6 +25,7 @@ class GatewayDevice {
     required this.name,
     this.platform = '',
     this.computer = false,
+    this.dial = false,
     this.online = false,
     this.path,
     this.lastSeen,
@@ -36,6 +37,7 @@ class GatewayDevice {
 
   /// Another computer with agents of its own; else an app.
   final bool computer;
+  final bool dial;
   final bool online;
 
   /// How it is reached now; null while away.
@@ -49,12 +51,13 @@ class GatewayDevice {
       name == other.name &&
       platform == other.platform &&
       computer == other.computer &&
+      dial == other.dial &&
       online == other.online &&
       path == other.path &&
       lastSeen == other.lastSeen;
 
   @override
-  int get hashCode => Object.hash(id, name, platform, computer, online, path, lastSeen);
+  int get hashCode => Object.hash(id, name, platform, computer, dial, online, path, lastSeen);
 }
 
 class GatewayState {
@@ -135,6 +138,7 @@ class GatewayState {
             name: asString(each['name']) ?? '',
             platform: asString(each['platform']) ?? '',
             computer: each['kind'] == 'computer',
+            dial: each['dial'] == true,
             online: each['online'] == true,
             path: GatewayPath.values.asNameMap()[each['path']],
             lastSeen: time(each['lastSeen']),

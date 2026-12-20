@@ -182,12 +182,15 @@ List<HiveSource> _hiveSources(Ref ref, {required bool across}) {
   ref.watch(computerIntroductionsProvider);
   final hiveAcross = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
   if (!hiveAcross) return near;
-  final others = [
+  final others = {
     for (final ssh in ref.watch(hostsProvider).ssh)
       if (HostRef.ssh(ssh.id) != active) HostRef.ssh(ssh.id),
     for (final computer in ref.watch(computersProvider.select((s) => s.computers.map((c) => c.id).toList())))
       if (HostRef.computer(computer) != active && HostRef.computer(computer) != here) HostRef.computer(computer),
-  ];
+    for (final computer in ref.watch(daemonComputersProvider))
+      if (HostRef.computer(computer.id) != active && HostRef.computer(computer.id) != here)
+        HostRef.computer(computer.id),
+  };
   final direct = [
     ...near,
     for (final host in others) source(host, ref.watch(remoteConnectionProvider(host)).value, phone: false),

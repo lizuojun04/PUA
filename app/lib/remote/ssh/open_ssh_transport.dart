@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dsh_client/dsh_client.dart' show AgentHostPlace;
+
+import '../host_lease.dart';
 import 'open_ssh_config.dart';
 import 'remote_shell.dart';
 import 'ssh_transport.dart';
@@ -10,10 +13,9 @@ import 'ssh_transport.dart';
 /// Uses the user's OpenSSH configuration, agent and known_hosts without copying keys.
 /// A private control socket keeps forwards on the same authenticated connection.
 class OpenSshTransport implements SshTransport, SshExecTransport {
-  OpenSshTransport._(this.alias, this._dir, this._master) {
-    done = _master.exitCode.then((_) async {
+  OpenSshTransport._(this.alias, this._lease) {
+    done = _lease.done.whenComplete(() {
       _closed = true;
-      await _dir.delete(recursive: true);
     });
   }
 
@@ -27,53 +29,22 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
     '-oConnectTimeout=12',
   ];
   final String alias;
-  final Directory _dir;
-  final Process _master;
+  final HostLease _lease;
   bool _closed = false;
   @override
   late final Future<void> done;
   @override
   bool get isClosed => _closed;
 
-  static Future<OpenSshTransport> connect(String alias) async {
+  static Future<OpenSshTransport> connect(String alias, AgentHostPlace place) async {
     if (!validAlias.hasMatch(alias)) throw const FormatException('Invalid SSH alias');
-    final dir = await Directory.systemTemp.createTemp('pua-');
-    final socket = '${dir.path}/s';
-    final Process master;
+    final lease = await HostLease.open(place, 'ssh', alias);
     try {
-      master = await Process.start('ssh', [
-        ..._options,
-        '-M',
-        '-S',
-        socket,
-        '-oServerAliveInterval=15',
-        '-oServerAliveCountMax=3',
-        '-N',
-        '--',
-        alias,
-      ]);
-    } catch (_) {
-      await dir.delete();
-      rethrow;
-    }
-    final link = OpenSshTransport._(alias, dir, master);
-    final errors = StringBuffer();
-    master.stderr.transform(utf8.decoder).listen(errors.write);
-    unawaited(master.stdout.drain<void>());
-    try {
-      final until = DateTime.now().add(const Duration(seconds: 20));
-      while (await FileSystemEntity.type(socket) == FileSystemEntityType.notFound) {
-        if (link.isClosed || DateTime.now().isAfter(until)) {
-          throw SocketException(
-            errors.toString().trim().isEmpty ? 'OpenSSH could not connect to $alias' : errors.toString().trim(),
-          );
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
+      final link = OpenSshTransport._(alias, lease);
       await link.ping();
       return link;
     } catch (_) {
-      link.close();
+      lease.close();
       rethrow;
     }
   }
@@ -83,7 +54,7 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
     return Process.start('ssh', [
       ..._options,
       '-S',
-      '${_dir.path}/s',
+      _lease.address['controlPath'] as String,
       '-oProxyCommand=false',
       ...args,
       '--',
@@ -138,7 +109,7 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
   void close() {
     if (_closed) return;
     _closed = true;
-    _master.kill();
+    _lease.close();
   }
 }
 

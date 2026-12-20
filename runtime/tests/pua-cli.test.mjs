@@ -144,12 +144,22 @@ test('host add and connect reuse a running SSH host without uploading it again',
   const remoteEnv = {...env, HOME: server};
   const remote = join(server, '.pua/bin/pua');
   t.after(async () => {
+    if (await findHost(join(home, '.pua/agents'))) await exec(process.execPath, [cli, 'stop'], {env});
     if (await findHost(join(server, '.pua/agents'))) await exec(remote, ['stop'], {env: remoteEnv});
     await rm(home, {recursive:true,force:true});
   });
   await mkdir(server);
   await writeFile(join(home, 'ssh'), `#!/bin/sh
-while [ "$1" != "--" ]; do shift; done
+master=no
+while [ "$1" != "--" ]; do
+  case "$1" in
+    -M) master=yes ;;
+    -S) shift; control=$1 ;;
+  esac
+  shift
+done
+if [ "$master" = yes ]; then exec node -e 'require("node:net").createServer().listen(process.argv[1])' "$control"; fi
+test -S "$control" || exit 3
 [ "$2" = lab ] || exit 2
 export HOME="$HOME/server"
 cd "$HOME" || exit 1
@@ -158,6 +168,10 @@ exec sh -c "$3"
 `, {mode:0o700});
   await writeFile(join(home, 'tmux'), '#!/bin/sh\nexit 0\n', {mode:0o700});
   const run = (...args) => exec(process.execPath, [cli, ...args], {env, cwd:home});
+  await mkdir(join(home,'.ssh','aliases'), {recursive:true});
+  await writeFile(join(home,'.ssh/config'), 'Include aliases/*\nHost "*" !blocked\n');
+  await writeFile(join(home,'.ssh/aliases/test'), 'Host="lab" second # comment\nInclude config\n');
+  assert.deepEqual((await run('host','list')).stdout.trim().split(/\s+/), ['lab','second']);
   await run('host', 'add', 'lab');
   const before = await findHost(join(server, '.pua/agents'));
   assert.ok(before);

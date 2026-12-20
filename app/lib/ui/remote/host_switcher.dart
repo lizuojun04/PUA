@@ -22,6 +22,7 @@ import 'agent_backend_section.dart';
 import 'host_key_dialog.dart';
 import 'host_status.dart';
 import 'host_jobs.dart';
+import 'host_hive_links.dart';
 
 /// Drawer-header chip: `● 本机 · 运行中 ⌄` / `● 电脑 · 已连接 ⌄`. Opens the
 /// host sheet.
@@ -89,7 +90,10 @@ class HostSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final active = ref.watch(activeHostProvider);
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh));
-    final computers = ref.watch(computersProvider.select((s) => s.computers));
+    final paired = ref.watch(daemonComputersProvider);
+    final computers = ref
+        .watch(computersProvider.select((s) => s.computers))
+        .where((c) => !paired.any((d) => d.id == c.id));
     final onThisComputer = ref.watch(thisHostPlaceProvider) != null;
     final account = ref.watch(relayAccountProvider).value;
     final relayHosts = account?.signedIn == true ? account!.hosts : const <RelayHost>[];
@@ -144,6 +148,14 @@ class HostSheet extends ConsumerWidget {
                       active: active.isThisComputer,
                       onTap: () => pick(HostRef.thisComputer),
                     ),
+                  for (final device in paired)
+                    _HostRow(
+                      host: HostRef.computer(device.id),
+                      title: device.name,
+                      subtitle: device.platform,
+                      active: active == HostRef.computer(device.id),
+                      onTap: () => pick(HostRef.computer(device.id)),
+                    ),
                   for (final c in computers)
                     _HostRow(
                       host: HostRef.computer(c.id),
@@ -187,15 +199,23 @@ class HostSheet extends ConsumerWidget {
                 children: [
                   // The hive is a tap from the drawer: all the agents of all Hosts, and their rooms.
                   if (!isDesktop) const HiveEntryTile(),
-                  if (active.kind == HostKind.ssh)
+                  if (active.kind == HostKind.ssh || active.kind == HostKind.computer) ...[
                     SettingsTile(icon: AppIcons.jobs, title: l10n.puaJobs, onTap: () => showHostJobs(context, ref)),
+                    SettingsTile(
+                      icon: AppIcons.subagents,
+                      title: l10n.puaHiveLinks,
+                      onTap: () => showHostHiveLinks(context, active),
+                    ),
+                  ],
                   SettingsTile(
-                    icon: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty ? AppIcons.add : AppIcons.configure,
+                    icon: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty && paired.isEmpty
+                        ? AppIcons.add
+                        : AppIcons.configure,
                     tinted: false,
-                    title: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty
+                    title: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty && paired.isEmpty
                         ? l10n.remoteConnectComputer
                         : l10n.remoteManageHosts,
-                    subtitle: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty
+                    subtitle: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty && paired.isEmpty
                         ? l10n.remoteConnectionMethods
                         : null,
                     onTap: () {

@@ -207,7 +207,11 @@ impl State {
         }
         if let Some(m) = &mut self.menu {
             if v["update"] == m.data["id"] {
-                m.update_sessions(&mut v);
+                if v["view"].is_object() {
+                    m.view = Some(serde_json::from_value(v["view"].take())?);
+                } else {
+                    m.update_sessions(&mut v);
+                }
             }
             if v["id"] == m.data["id"] && v["complete"].is_string() {
                 m.edit = Edit::new(string(&v["complete"]));

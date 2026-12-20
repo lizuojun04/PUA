@@ -51,6 +51,7 @@ class SshHostLink implements HostLink {
   SshHostLink({
     required this._config,
     required this._loadSecrets,
+    this.localHost,
     this.promptHostKey,
     this.pinHostKey,
     SshTransportFactory? transportFactory,
@@ -68,6 +69,7 @@ class SshHostLink implements HostLink {
 
   SshHostConfig _config;
   final Future<SshSecrets> Function() _loadSecrets;
+  final Future<AgentHostPlace> Function()? localHost;
   final HostKeyPrompter? promptHostKey;
   final HostKeyPinner? pinHostKey;
   final SshTransportFactory _transportFactory;
@@ -204,7 +206,7 @@ class SshHostLink implements HostLink {
     final secrets = _config.needsStoredSecrets ? await _loadSecrets() : const SshSecrets();
     _checkOpen();
     final transport = _config.auth == SshAuthMethod.openSsh
-        ? await OpenSshTransport.connect(_config.host)
+        ? await OpenSshTransport.connect(_config.host, await localHost!())
         : await _transportFactory(SshConnectParams.of(_config, secrets), (key) async {
             if (_closed) return false;
             at(HostLinkStep.verifyHostKey, detail: '${key.shortType} ${key.fingerprint}');

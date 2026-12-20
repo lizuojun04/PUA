@@ -1,3 +1,4 @@
+import { sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
 import { option, items } from './ui.js';
@@ -5,7 +6,8 @@ import { read, update, openPane, saveLayout, restore, pane } from './config.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
 import { trajectory } from './navigation.js';
 import { agents, channels, mcp, login, launchArgs } from './manage.js';
-import { hosts, dashboard, jobs, hive, profiles } from './work.js';
+import { hive } from './hive.js';
+import { hosts, hiveLinks, dashboard, jobs, profiles } from './work.js';
 
 export const commands = {
   new: 'Start a new chat',
@@ -46,7 +48,9 @@ export const commands = {
   jobs: 'Run and manage jobs',
   logs: 'Job logs',
   hive: 'Multi-agent collaboration',
+  links: 'Background Hive links',
   tasks: 'Hive tasks',
+  ...sessionTools,
   open: 'Open window or split',
   layout: 'Save tmux layout',
   restore: 'Restore layout',
@@ -251,6 +255,8 @@ export async function command(app, name, arg) {
       return channels(app);
     case 'mcp':
       return mcp(app);
+    case 'links':
+      return hiveLinks(app);
     case 'dashboard':
       return dashboard(app);
     case 'host':
@@ -261,7 +267,7 @@ export async function command(app, name, arg) {
       return jobs(app, arg);
     case 'tasks':
     case 'hive':
-      return hive(app);
+      return hive(app, name === 'tasks');
     case 'files':
       return browse(app);
     case 'images': {
@@ -324,7 +330,8 @@ export async function command(app, name, arg) {
         ].join('\n\n'),
       );
   }
-  if (!app.key) throw Error('Open a session first');
+  if (!app.key && name !== 'release') throw Error('Open a session first');
+  if (Object.hasOwn(sessionTools, name)) return sessionTool(app, name, arg);
   switch (name) {
     case 'answer':
       return respond(app);

@@ -209,6 +209,7 @@ final sshLinkFactoryProvider = Provider<SshLinkFactory>(
     final hosts = ref.read(hostsProvider.notifier);
     return SshHostLink(
       config: config,
+      localHost: ref.read(thisHostPlaceProvider),
       loadSecrets: () => hosts.loadSecrets(config.id),
       pinHostKey: (key) => hosts.pinHostKey(config.id, key),
       transportFactory: ref.read(sshTransportFactoryProvider),
@@ -223,6 +224,12 @@ final sshLinkFactoryProvider = Provider<SshLinkFactory>(
 /// Where the app reaches this computer's own host (desktop; its app overrides it).
 final thisHostPlaceProvider = Provider<Future<AgentHostPlace> Function()?>((ref) => null);
 
+final daemonComputersProvider = Provider<List<GatewayDevice>>((ref) => const []);
+final _daemonName = Provider.autoDispose.family<String?, String>(
+  (ref, id) =>
+      ref.watch(daemonComputersProvider.select((devices) => devices.where((d) => d.id == id).firstOrNull?.name)),
+);
+
 /// The way to a computer: its loopback for this one, its gateway for a paired one; null for one
 /// that is not known.
 final computerRoadProvider = Provider.autoDispose.family<ComputerRoad?, HostRef>((ref, host) {
@@ -230,6 +237,8 @@ final computerRoadProvider = Provider.autoDispose.family<ComputerRoad?, HostRef>
   if (host.isThisComputer) {
     final place = ref.watch(thisHostPlaceProvider);
     if (place != null) road = LoopbackRoad(place);
+  } else if (ref.watch(_daemonName(host.id).select((name) => name != null))) {
+    road = DaemonRoad(ref.watch(thisHostPlaceProvider)!, host.id);
   } else if (ref.watch(computersProvider.select((s) => s.byId(host.id)?.key)) != null) {
     final computers = ref.read(computersProvider.notifier);
     road = GatewayRoad(() {
@@ -359,7 +368,7 @@ final hostNameProvider = Provider.autoDispose.family<String?, HostRef>((ref, hos
     HostKind.computer =>
       host.isThisComputer
           ? appL10n.computerThisComputer
-          : ref.watch(computersProvider.select((s) => s.byId(host.id)?.name)),
+          : ref.watch(_daemonName(host.id)) ?? ref.watch(computersProvider.select((s) => s.byId(host.id)?.name)),
   };
 });
 
@@ -672,6 +681,9 @@ AsyncValue<HostConnection?> _connectionForHost(Ref ref, HostRef host) {
     case HostKind.relay:
       return ref.watch(remoteConnectionProvider(host));
     case HostKind.computer:
+      if (ref.watch(_daemonName(host.id).select((name) => name != null))) {
+        return ref.watch(remoteConnectionProvider(host));
+      }
       final known = ref.watch(
         computersProvider.select((s) => host.isThisComputer || !s.loaded || s.byId(host.id) != null),
       );

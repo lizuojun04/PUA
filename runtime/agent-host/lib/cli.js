@@ -13,7 +13,7 @@ export const help = `PUA
   pua task list | create --lead ID [--with ID,ID@HOST] [--cwd PATH] TEXT | show ID | stop ID | say ID TEXT
   pua job run [--name NAME] [--cwd PATH] [--slurm] -- PROGRAM ARGS...
   pua job list | logs ID | stop ID
-  pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background]
+  pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background] | unlink SSH_ALIAS
   pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
   pua server start|status|stop|autostart on|off`;
 const safe = s => stripVTControlCharacters(String(s)).replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'');
@@ -140,27 +140,34 @@ async function tui(initial, opts) {
 
 export async function client(args,version) {
   if (['--help','help','-h'].includes(args[0])) return console.log(help);
-  if (args[0] === 'host' && args[1] === 'link') {
-    if (!await findHost()) {
-      if (!await readInstalled()) await install({id:version});
-      await start();
-    }
-    if (args[3] === '--background') {
-      checkAlias(args[2]);
-      return job('run', [process.execPath, process.argv[1], 'host', 'link', args[2]], {name:'Hive · '+args[2]});
-    }
-  }
-  const tty=process.stdin.isTTY&&process.stdout.isTTY;
-  const remoteShell=args[0]==='--host'&&(!tty||(args[2]&&!args[2].startsWith('-')&&!['tui','chat','attach'].includes(args[2])));
-  if (remoteShell||['host','connect','peer','console'].includes(args[0])) return sshClient(args);
+  if (['peer','relay','console'].includes(args[0])) return sshClient(args);
   if (args[0]==='restore') return (await import('./tui/config.js')).restore(args[1]);
-  const {values,positionals:[cmd='tui',action,...rest]} = parseArgs({args,allowPositionals:true,options:{
-    ...Object.fromEntries(['agent','cwd','session','lead','with','name','host','profile','model','effort','mode'].map(key=>[key,{type:'string'}])),slurm:{type:'boolean'},
-  }});
-  if (!values.host&&!await findHost()) {
+  if (!await findHost()) {
     if (!await readInstalled()) await install({id:version});
     await start();
   }
+  if (args[0] === 'host') {
+    const [, action, alias, flag] = args;
+    if (action === 'list') {
+      const { hosts } = await call('hosts', { action });
+      for (const row of hosts) console.log(row.saved ? '✓' : ' ', row.alias, row.linked ? 'Hive' : '');
+      return;
+    }
+    checkAlias(alias);
+    if (action === 'link' && !flag) return sshClient(args);
+    if (!['add','remove','link','unlink'].includes(action) || (flag && !(action === 'link' && flag === '--background'))) {
+      throw Error('host add|list|remove|link|unlink');
+    }
+    await call('hosts', { action, alias });
+    if (action === 'link' || action === 'unlink') console.log(action === 'link' ? 'Hive connected' : 'Hive disconnected');
+    return;
+  }
+  const tty=process.stdin.isTTY&&process.stdout.isTTY;
+  const remoteShell=args[0]==='--host'&&(!tty||(args[2]&&!args[2].startsWith('-')&&!['tui','chat','attach'].includes(args[2])));
+  if (remoteShell || args[0] === 'connect') return sshClient(args);
+  const {values,positionals:[cmd='tui',action,...rest]} = parseArgs({args,allowPositionals:true,options:{
+    ...Object.fromEntries(['agent','cwd','session','lead','with','name','host','profile','model','effort','mode'].map(key=>[key,{type:'string'}])),slurm:{type:'boolean'},
+  }});
   if(tty&&['tui','chat','attach'].includes(cmd)) {
     const {renderer,terminal}=await import('./tui/start.js');
     const bin=renderer();

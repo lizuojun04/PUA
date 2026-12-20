@@ -10,6 +10,8 @@ PUA 让手机、电脑和服务器以对等主机协作。每台主机独立管�
 
 ## 如何使用
 
+[PUA 使用指南](docs/guide/zh/19-pua.md) 分 TUI、桌面 GUI 和手机三篇，介绍启动、远程连接和跨端继续同一条对话。
+
 1. 在「Agent」页安装需要的引擎，按提示登录或配置模型渠道。Android 版随包提供 DSH，默认用它开始新对话。Linux 版会先扫描本机 Agent。可将 Codex、Claude Agent、Antigravity、Kimi Code、ZCode 等设为新对话的默认主代理，也可以接入自定义 ACP Agent。
 2. 打开「连接器与 MCP → 添加 MCP」，选择官方连接器、第三方常用连接器、MCP Registry 或 npm 中的服务，也可以手动填写配置。小红书需要连接已部署并登录的 `xiaohongshu-mcp` 服务，微信公众号搜索在保存后安装 `weixin-search-mcp`。两者均未预装。
 3. 回到「管理」，按 Agent 分配访问权限。官方连接器需要先登录，再按账号授权。新增授权在新会话生效，撤销后应用会立即拒绝后续调用。

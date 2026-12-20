@@ -27,6 +27,7 @@ export class Transcript {
   rows = [];
   attempts = new Map();
   tools = new Map();
+  workers = new Map();
   pending = new Map();
   outbox = new Map();
   queued = [];
@@ -42,6 +43,25 @@ export class Transcript {
       return index;
     };
     for (const e of frame.events || []) {
+      if (e.type === 'goal.change') this.goal = e.operation === 'clear' ? null : e.goal;
+      if (e.type.startsWith('subagent.')) {
+        const id = 'agent:' + (e.parentCallId || e.agentId);
+        const prev = [...this.workers.values()].find(w => w.agentId === e.agentId) || this.workers.get(id);
+        if (prev) Object.assign(prev, e);
+        else this.workers.set(id, { status: 'running', ...e });
+      }
+      if (e.type.startsWith('task.')) {
+        const id = 'task:' + e.taskId;
+        if (e.type === 'task.start') this.workers.set(id, { ...e, status: 'running' });
+        const task = this.workers.get(id);
+        if (task && e.type === 'task.update') Object.assign(task, e.patch);
+        if (task && e.type === 'task.output') task.output = ((task.output || '') + e.text).slice(-65536);
+        if (task && e.type === 'task.end') Object.assign(task, { status: e.status || 'completed', summary: e.summary });
+      }
+      if (e.type === 'tasks.snapshot') {
+        for (const task of this.workers.values())
+          if (task.taskId && !e.taskIds.includes(task.taskId) && task.status === 'running') task.status = 'completed';
+      }
       if (e.parentCallId) continue;
       this.metrics.apply(e);
       const attempt = this.attempts.get(e.attemptId);

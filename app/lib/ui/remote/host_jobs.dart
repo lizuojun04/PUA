@@ -33,7 +33,7 @@ class _JobsState extends ConsumerState<_Jobs> {
   late final folder = TextEditingController(text: widget.cwd ?? '~');
   Timer? timer;
   List<Map>? jobs;
-  bool loading = false, busy = false;
+  bool loading = false, busy = false, slurm = false;
   String? selected, error, log, actionError;
 
   @override
@@ -78,7 +78,7 @@ class _JobsState extends ConsumerState<_Jobs> {
           });
         }
       } else {
-        final result = await call('logs', {'id': id}) as Map;
+        final result = await call('logs', {'jobId': id}) as Map;
         if (mounted && selected == id) {
           setState(() {
             log = result['text'] as String;
@@ -120,13 +120,14 @@ class _JobsState extends ConsumerState<_Jobs> {
         await call('run', {
           'name': name.text.trim(),
           'cwd': folder.text.trim(),
-          'argv': ['/bin/sh', '-c', command.text],
+          'argv': slurm ? [command.text.trim()] : ['/bin/sh', '-c', command.text],
+          if (slurm) 'slurm': true,
         });
         if (!mounted) return;
         name.clear();
         command.clear();
       } else {
-        await call('stop', {'id': job['id']});
+        await call('stop', {'jobId': job['id']});
       }
     } catch (e) {
       if (mounted) setState(() => actionError = e.toString());
@@ -216,12 +217,23 @@ class _JobsState extends ConsumerState<_Jobs> {
                         label: l.puaFolder,
                         child: TextField(controller: folder, textInputAction: TextInputAction.next, autocorrect: false),
                       ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Slurm · sbatch'),
+                        value: slurm,
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() {
+                                slurm = value;
+                                command.clear();
+                              }),
+                      ),
                       FormFieldBlock(
-                        label: l.puaCommand,
+                        label: slurm ? l.puaSlurmScript : l.puaCommand,
                         child: TextField(
                           controller: command,
                           minLines: 1,
-                          maxLines: 4,
+                          maxLines: slurm ? 1 : 4,
                           autocorrect: false,
                           onChanged: (_) => setState(() {}),
                         ),

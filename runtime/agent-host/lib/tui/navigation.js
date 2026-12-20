@@ -1,3 +1,4 @@
+import { sessionTools } from './session-tools.js';
 import { cancel, option } from './ui.js';
 import { tableRows } from './catalog.js';
 
@@ -50,6 +51,7 @@ const groups = {
     'stop',
     'queue',
     'usage',
+    ...Object.keys(sessionTools),
     'rename',
     'fork',
     'compact',
@@ -60,7 +62,7 @@ const groups = {
     'tools',
     'diff',
   ],
-  'Jobs & collaboration': ['dashboard', 'jobs', 'logs', 'hive', 'tasks'],
+  'Jobs & collaboration': ['dashboard', 'jobs', 'logs', 'hive', 'tasks', 'links'],
   'Settings & windows': ['settings', 'profile', 'layout', 'restore', 'doctor', 'update', 'help'],
 };
 

@@ -15,7 +15,13 @@ import { AgentHub } from './agents/hub.js';
 import { applicationTools } from './managed/application-tools.js';
 import { managedPrefix } from './agents/managed-prefix.js';
 import { join } from 'node:path';
-import { AGENTS_CHANNEL_PATH, createAgentRoutes } from './agents/routes.js';
+import { AGENTS_CHANNEL_PATH, createAgentRoutes, serve } from './agents/routes.js';
+
+import { acceptUpgrade } from './ws.js';
+import { Connections, openSsh, openComputer } from './service/connections.js';
+import { hosts } from './service/hosts.js';
+import { multiplex } from './service/multiplex.js';
+import { ownerActions, runtimeError } from './service/owner-actions.js';
 
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const SERVICE_PATH = '/dsh-go/v1/agent-host';
@@ -72,6 +78,12 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
   if (process.platform === 'linux') hub.jobs = jobs(dataRoot);
   const operations = createAgentCommands(hub);
+  const connections = new Connections({
+    ssh: openSsh,
+    computer: async id => openComputer(gateway.computer(id)),
+  });
+  operations.hosts = hosts(connections, hub.node);
+  const serveOwner = view => serve(view, hub, { ...ownerActions(hub, tools, gateway, view), hosts: operations.hosts });
   const streams = new Set();
   const owner = req => !req.headers.origin && matches(req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1]);
   const routes = createAgentRoutes({ send, getHub: () => hub });
@@ -109,6 +121,20 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       send(res, 200, { name: 'pua-server', version: VERSION });
       return;
     }
+    if (url.pathname === '/pua/connections') {
+      if (!owner(req)) return error(res, 403, 'owner-required', 'owner required');
+      if (req.method === 'GET') return send(res, 200, { connections: connections.list() });
+      if (req.method !== 'POST') return error(res, 405, 'method-not-allowed', 'expected POST');
+      const descriptor = await readJson(req);
+      if (res.destroyed) return;
+      try {
+        const { address } = await connections.acquire(descriptor, res);
+        if (res.destroyed) return;
+        res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+        res.write(JSON.stringify(address) + '\n');
+      } catch (e) { error(res, 502, 'connect-failed', e.message); }
+      return;
+    }
     if (url.pathname === '/pua/cli' && req.method === 'POST') {
       if (!owner(req)) return error(res, 403, 'owner-required', 'owner required');
       // Base64 expansion of the supported 2 MiB of images plus message text.
@@ -142,7 +168,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
         return send(res, 200, result);
       } catch (failure) {
         if (failure.message === 'invalid-action') return send(res, 400, { error: failure.message });
-        const code = /^(mcp-[a-z-]+|connector-operation-failed)$/.test(failure.message) ? failure.message : 'agent-runtime-failed';
+        const code = runtimeError(failure);
         return send(res, code === 'agent-runtime-failed' ? 500 : 409, { error: code });
       }
     }
@@ -207,11 +233,27 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     catch { return reject('400 Bad Request'); }
     if (!authenticated(req)) return reject('401 Unauthorized');
     if (req.headers.origin !== undefined && req.headers.origin !== `http://${req.headers.host}`) return reject('403 Forbidden');
-    if (url.pathname === '/pua/peer' && owner(req) && !closing) {
+    if (['/pua/client', '/pua/relay', '/pua/peer'].includes(url.pathname)) {
+      if (!owner(req) || closing) return reject('403 Forbidden');
       streams.add(socket);
       socket.once('close', () => streams.delete(socket));
+      if (url.pathname === '/pua/client') {
+        const view = acceptUpgrade(req, socket, head, { maxMessage: 16 * 1024 * 1024 });
+        if (!view) return;
+        const kind = url.searchParams.has('computer') ? 'computer' : 'ssh';
+        const alias = url.searchParams.get(kind);
+        if (!alias) return serveOwner(view);
+        connections.acquire({ kind, alias }, socket).then(link => link.channel()).then(channel => {
+          if (!socket.destroyed) channel.attach(view);
+        }).catch(e => {
+          view.send(JSON.stringify({ op: 'error', message: e.message }));
+          view.close();
+        });
+        return;
+      }
       socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: pua-hive\r\n\r\n');
       if (head.length) socket.unshift(head);
+      if (url.pathname === '/pua/relay') return multiplex(socket, socket, serveOwner);
       return linkHive(hub.node, socket);
     }
     if (url.pathname !== AGENTS_CHANNEL_PATH) return reject('404 Not Found');
@@ -226,6 +268,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const close = ({ restart = false } = {}) => closing ??= (async () => {
     clearInterval(restarting);
     for (const stream of streams) stream.destroy();
+    connections.close();
     routes.dispose();
     gateway?.close();
     const stopped = new Promise((resolve, reject) => server.close(failure => failure ? reject(failure) : resolve()));
@@ -245,7 +288,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       // PUA_GATEWAY_HOST: where the gateway listens (default every interface); 127.0.0.1 for runs that must not meet a firewall.
       ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
-    release = await claimHost(dataRoot, { v: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, program: process.execPath });
+    release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, program: process.execPath });
   } catch (failure) {
     await close();
     throw failure;

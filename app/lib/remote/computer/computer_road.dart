@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:dsh_remote/dsh_remote.dart';
 
+import '../host_lease.dart';
 import '../ssh/local_forward.dart';
 import '../ssh/ssh_transport.dart' show TunnelChannel;
 
@@ -59,6 +60,63 @@ class LoopbackRoad implements ComputerRoad {
   Future<void> close() async {}
 
   static Uri _loopback(int port) => Uri(scheme: 'http', host: '127.0.0.1', port: port);
+}
+
+/// A computer already paired by the desktop daemon uses its existing wire.
+class DaemonRoad implements ComputerRoad {
+  DaemonRoad(this._place, this.id);
+
+  final Future<AgentHostPlace> Function() _place;
+  final String id;
+  Future<HostLease>? _lease;
+  bool _closed = false;
+
+  @override
+  void Function(GatewayException reason)? onBroken;
+
+  Future<HostLease> _open() async => HostLease.open(await _place(), 'computer', id);
+
+  @override
+  Future<AgentsAddress> connectAgents() async {
+    if (_closed) throw const GatewayException('closed');
+    final first = _lease == null;
+    final pending = _lease ??= _open();
+    late final HostLease lease;
+    try {
+      lease = await pending;
+    } catch (_) {
+      if (identical(_lease, pending)) _lease = null;
+      rethrow;
+    }
+    if (!identical(_lease, pending)) throw const GatewayException('closed');
+    if (first) {
+      unawaited(
+        lease.done.then((_) {
+          if (identical(_lease, pending)) {
+            _lease = null;
+            onBroken?.call(const GatewayException('closed'));
+          }
+        }),
+      );
+    }
+    return AgentsAddress(
+      uri: Uri(scheme: 'http', host: '127.0.0.1', port: lease.address['port'] as int),
+      token: lease.address['token'] as String,
+    );
+  }
+
+  @override
+  void dropConnections() {
+    final pending = _lease;
+    _lease = null;
+    unawaited(pending?.then<void>((lease) => lease.close(), onError: (Object _) {}));
+  }
+
+  @override
+  Future<void> close() async {
+    _closed = true;
+    dropConnections();
+  }
 }
 
 /// A paired computer: a gateway session, and a local port for each service that ends in a stream

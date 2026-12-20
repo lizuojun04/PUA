@@ -119,7 +119,7 @@ export function createAgentRoutes({ send, getHub }) {
 }
 
 /** One client's channel: its attachments end with the socket, the sessions do not. */
-export function serve(connection, hub) {
+export function serve(connection, hub, extra = {}) {
   const attached = new Map();
   const catalogStop = new AbortController();
   // Per key, the newest attach still waiting for capabilities: a later
@@ -180,6 +180,7 @@ export function serve(connection, hub) {
   };
 
   const ops = {
+    ...extra,
     ...createAgentCommands(hub, { attach, push, catalog, signal:catalogStop.signal }),
     link(message) {
       const peer = str(message.node, 64);

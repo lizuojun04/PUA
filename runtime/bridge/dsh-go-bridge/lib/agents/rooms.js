@@ -1503,16 +1503,18 @@ export class Rooms {
 
   // ── for people ─────────────────────────────────────────────────────────────
 
-  async messages(id) {
+  async messages(id, detail = false) {
     await this.#loaded;
-    return this.#known(id).log.all().filter(record => record.say).map(({id,by,say}) => ({id,by,say}));
+    return this.#known(id).log.all().filter(record => record.say).map(({id,by,say,files}) => ({id,by,say,...(detail && files?.length ? { files } : {})}));
   }
 
   /** `folders`: where members on other hosts work, by host. `modes`: initial permission mode per agent spec. `each`: all answer the same on their own, then one puts it together. `first`: those of `agents` that start on it at once, when it is not the first alone. */
-  async overview() {
+  async overview(detail = false) {
     await this.#loaded;
     return { host: this.#self, agents: await this.#agents(), rooms: [...this.#rooms.values()].map(({id, log, seats}) => ({
       id, title: log.about?.title, members: [...seats.values()].map(({agent, node}) => agent + '@' + node),
+      ...(detail ? { paused: log.paused, seats: [...seats.values()].map(({ id, agent, node, label, name, mode, key }) =>
+        ({ id, agent, node, label, name, mode, ...(node === this.#self && key ? { key } : {}) })) } : {}),
       tasks: [...log.board().values()], finished: log.all().some(record => record.finished),
     })) };
   }

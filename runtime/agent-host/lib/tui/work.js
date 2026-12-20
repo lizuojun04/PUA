@@ -1,45 +1,124 @@
 import { option, items } from './ui.js';
-import { sessionRows, pickWorkspace } from './sessions.js';
-import { exec, launcher, read, save, names, forget } from './config.js';
+import { sessionRows } from './sessions.js';
+import { read, save, names, forget } from './config.js';
 
-export const cli = (...args) =>
-  exec(process.execPath, [launcher, ...args], { maxBuffer: 8 * 1024 * 1024 }).then((r) => r.stdout.trimEnd());
+async function invite(ui, local) {
+  await ui.confirm('Pair a trusted device?', 'Scanning grants access to this host and its agents.');
+  const { link } = await local.call({ op: 'devices', action: 'invite' });
+  const modal = ui.view('Scan in PUA · Esc cancels pairing', link, 'pairing');
+  const { id } = ui.active;
+  const check = async () => {
+    try {
+      const { inviting } = await local.call({ op: 'devices' });
+      if (ui.active?.id !== id) return;
+      if (inviting) timer = setTimeout(check, 1000);
+      else ui.answer({ id });
+    } catch (e) {
+      if (ui.active?.id === id) ui.dismiss();
+      ui.notice(e.message);
+    }
+  };
+  let timer = setTimeout(check, 1000);
+  try {
+    await modal;
+  } finally {
+    clearTimeout(timer);
+    if (!local.closed) await local.call({ op: 'devices', action: 'cancel' });
+  }
+}
 
 export async function hosts(app, manage, arg) {
   const { ui } = app;
-  const options = (await cli('host', 'list'))
-    .split('\n')
-    .filter(Boolean)
-    .map((s) => option(s.trim(), s.replace(/^✓/, '').trim()));
+  const local = await app.connection('');
+  const { hosts: known } = await local.call({ op: 'hosts', action: 'list' });
+  const options = known.map((h) => option((h.saved ? '✓ ' : '') + h.alias, h.alias, h.linked ? 'Hive' : 'SSH'));
+  const { devices } = await local.call({ op: 'devices' });
+  for (const device of devices.filter((d) => d.dial))
+    options.push(option(device.name, '@' + device.id, device.online ? 'Paired' : 'Offline'));
+  options.push(option('Paired devices', ':devices'));
   const alias =
     arg || (await ui.choose('Hosts', [option('This computer', ''), ...options, option('+ Add SSH alias', ':add')]));
+  if (alias === ':devices') {
+    const device = await ui.choose('Paired devices', [
+      option('Show pairing QR code', ':invite'),
+      option('+ Pair with a computer', null),
+      option('Rename this host', ':rename'),
+      ...devices.map((d) => option(d.name, d, d.online ? 'Connected' : 'Offline')),
+    ]);
+    if (!device) {
+      const link = await ui.prompt('Paste the pairing link from your computer', '', { secret: true });
+      await ui.confirm('Join this computer?', 'Only accept pairing links from a trusted host.');
+      await local.call({ op: 'devices', action: 'join', link });
+    } else if (device === ':invite') {
+      await invite(ui, local);
+    } else if (device === ':rename') {
+      await local.call({ op: 'devices', action: 'rename', name: await ui.prompt('Name') });
+    } else {
+      const op = await ui.choose(device.name, [
+        ...(device.dial ? [option('Connect', 'connect')] : []),
+        option('Remove pairing', 'remove'),
+      ]);
+      if (op === 'connect') return hosts(app, false, '@' + device.id);
+      await ui.confirm('Remove ' + device.name + '?');
+      await local.call({ op: 'devices', action: 'remove', device: device.id });
+    }
+    return hosts(app, false);
+  }
   if (alias === ':add') {
     const name = await ui.prompt('OpenSSH host · ~/.ssh/config');
     await ui.confirm('Install or reuse PUA on ' + name + '?');
-    await cli('host', 'add', name);
+    await local.call({ op: 'hosts', action: 'add', alias: name });
     return hosts(app, false, name);
   }
-  if (manage && alias) {
+  if (manage && alias && !alias.startsWith('@')) {
     const op = await ui.choose(
       alias,
-      items({ use: 'Connect', link: 'Enable cross-host Hive link', remove: 'Remove saved alias' }),
+      items({
+        use: 'Connect',
+        ...(known.find((h) => h.alias === alias)?.linked
+          ? { unlink: 'Disconnect Hive' }
+          : { link: 'Enable cross-host Hive link' }),
+        remove: 'Remove saved alias',
+      }),
     );
     if (op !== 'use') {
       await ui.confirm(op + ' · ' + alias + '?');
-      const result = await cli('host', op, alias, ...(op === 'link' ? ['--background'] : []));
-      return ui.notice(result || 'Saved');
+      await local.call({ op: 'hosts', action: op, alias });
+      return ui.notice('Saved');
     }
   }
   await app.selectHost(alias);
   app.home();
 }
 
+export async function hiveLinks(app) {
+  const { ui } = app;
+  for (;;) {
+    const { hosts } = await app.call('hosts', { action: 'list' });
+    const row = await ui.choose(
+      'Background Hive links · ' + app.host,
+      hosts.map((h) => option(h.alias, h, h.linked ? 'Connected' : 'Connect')),
+      'SSH aliases on this host · ~/.ssh/config',
+    );
+    await ui.confirm(
+      app.host + (row.linked ? ' · Disconnect ' : ' · Connect ') + row.alias + '?',
+      row.linked
+        ? 'This affects all attached devices.'
+        : 'Use only trusted hosts. PUA can install its service and exchange tasks and messages after this window closes.',
+    );
+    await app.call('hosts', { action: row.linked ? 'unlink' : 'link', alias: row.alias });
+  }
+}
+
 export async function dashboard(app) {
   const { ui } = app;
-  const saved = (await cli('host', 'list'))
-    .split('\n')
-    .filter((s) => s.startsWith('✓'))
-    .map((s) => s.slice(1).trim());
+  const local = await app.connection('');
+  const { hosts } = await local.call({ op: 'hosts', action: 'list' });
+  const { devices } = await local.call({ op: 'devices' });
+  const saved = [
+    ...hosts.filter((h) => h.saved).map((h) => h.alias),
+    ...devices.filter((d) => d.dial).map((d) => '@' + d.id),
+  ];
   const aliases = [...new Set(['', ...app.links.keys(), ...saved])];
   const rows = await Promise.all(
     aliases.map(async (host) => {
@@ -48,7 +127,10 @@ export async function dashboard(app) {
         const link = await app.connection(host);
         const [{ live }, { value: jobs }] = await Promise.all([
           link.call({ op: 'list', mode: 'fast' }),
-          link.call({ op: 'job', action: 'list' }),
+          link.call({ op: 'job', action: 'list' }).catch((e) => {
+            if (e.code === 'unsupported') return { value: [] };
+            throw e;
+          }),
         ]);
         return [
           option(name, { host }, live.length + ' sessions · ' + jobs.length + ' jobs'),
@@ -97,53 +179,10 @@ export async function jobs(app, id) {
   if (action === 'info') return ui.view(j.name, j, 'code:json');
   if (action === 'stop') {
     await ui.confirm('Stop ' + j.name + ' · ' + app.host + '?');
-    await request('stop', { id: j.id });
+    await request('stop', { jobId: j.id });
     return;
   }
-  await ui.view(j.name, (await request('logs', { id: j.id })).text, 'code:txt');
-}
-export async function hive(app) {
-  const { ui } = app;
-  const { rooms, agents } = await app.call('room-list');
-  const r = await ui.choose('Hive · ' + app.host, [
-    option('+ New task', null),
-    ...rooms.map((r) => option(r.title || r.id, r, r.members.join(', '))),
-  ]);
-  if (!r) {
-    const rows = agents.map((a) => option(a.label || a.id, a.id, a.id));
-    const lead = await ui.choose('Lead for this task', rows);
-    const selected = new Set([lead]);
-    for (;;) {
-      const id = await ui.choose('Collaborators', [
-        option('Continue', null),
-        ...rows
-          .filter((o) => o.value !== lead)
-          .map((o) => option((selected.has(o.value) ? '✓ ' : '') + o.label, o.value, o.detail)),
-      ]);
-      if (!id) break;
-      if (selected.has(id)) selected.delete(id);
-      else selected.add(id);
-    }
-    const cwd = app.cwd || (await pickWorkspace(app));
-    const text = await ui.prompt('Task for ' + lead);
-    await ui.confirm('Start task · ' + cwd + '?', text + '\n' + [...selected].join(' · '));
-    const { room } = await app.call('room-open', { cwd, text, agents: [...selected], first: [lead] });
-    return ui.notice('Started · ' + room);
-  }
-  const room = r.id;
-  const action = await ui.choose(
-    r.title || r.id,
-    items({ read: 'Messages', board: 'Task board', say: 'Send message', add: 'Add task', stop: 'Stop' }),
-  );
-  if (action === 'read') {
-    const { messages } = await app.call('room-read', { room });
-    return ui.view(r.title || room, messages.map((m) => '### ' + m.by + '\n' + m.say).join('\n\n'));
-  }
-  if (action === 'board') return ui.view('Tasks', r.tasks, 'code:json');
-  if (action === 'say') return app.call('room-say', { room, text: await ui.prompt('Message') });
-  if (action === 'add') return app.call('room-add', { room, title: await ui.prompt('Task') });
-  await ui.confirm('Stop task ' + room + '?');
-  await app.call('room-stop', { room });
+  await ui.view(j.name, (await request('logs', { jobId: j.id })).text, 'code:txt');
 }
 export async function profiles(app, arg) {
   const { ui } = app;

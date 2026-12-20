@@ -30,6 +30,12 @@ pua attach --agent codex --session SESSION_ID
 
 `host add` 安装或更新远端主机服务，自动创建名为 `pua` 的 tmux 会话。也可以登录服务器后执行 `tmux attach -t =pua`。按 Ctrl+B 再按 D 分离终端。TUI 内输入 `/help` 查看切换、提问、审批、停止和退出命令。输入 `/exit` 退出，只取消本次订阅。工作中的 Agent 继续执行，空闲会话的历史由各自的 Agent 保存。
 
+## 多端使用
+
+同一用户、同一数据目录只运行一个 PUA Host。直接运行 `pua` 或 `pua --host qh01`，也可以在手机和电脑上连接同一台服务器。分别打开同一个会话就能看到正在进行的回复、工具活动和审批。各窗口可独立切换会话、编辑草稿、查看历史。关闭窗口不会中断任务。停止主机服务会结束它管理的 Agent 进程。独立后台任务和 Slurm 作业有各自的生命周期。
+
+Linux 桌面端选择 OpenSSH 并使用相同别名时，多个窗口和 TUI 共用主机服务管理的 SSH 连接。已配对电脑通过已有的配对链路访问。手机及使用密码或私钥的客户端自行建立 SSH 隧道，任务仍在目标主机运行。联机查看同一会话无需 tmux。
+
 ## 交互终端
 
 直接运行 `pua`，从最近会话继续，或选 Agent 与工作区开始新会话。默认从任何目录启动都进入同一首页。每个主机分别记住常用、固定和默认目录。`/workspace` 可以浏览文件夹、输入路径、选择启动目录或修改默认目录。打开历史会话时沿用它的工作区。
@@ -73,6 +79,8 @@ F2 左栏依次显示主机、Menu、已安装的 Agent、工作目录、新对�
 
 Ctrl+O 可在新窗口、右侧或下方打开所选会话。连接同一会话的窗口共享消息和审批结果，各自保留输入草稿及阅读位置。`/layout lab` 保存当前 tmux 会话里的 PUA 布局，`/restore lab` 或同一 tmux 内的 `pua restore lab` 在新窗口中恢复。布局只记录连接目标和窗格排列，草稿留在当前进程中。历史恢复取决于 Agent 对该会话的支持。
 
+在已打开的会话中，F2 → Menu → Current session → Agent commands 会刷新当前 Agent 提供的命令，选中后可在输入框填写参数。选择 Upload a local file 可向当前会话上传终端所在机器的文件。输入绝对路径或相对主目录的路径，核对接收主机和目录后确认。上传完成后，目标工作区 `.pua/uploads/` 内的文件路径会插入草稿，按 Enter 才会发给 Agent。
+
 ## 从源码验证终端
 
 在仓库根目录运行。需要 Node 22 以上版本、Rust 1.89 以上版本和 tmux。Linux 发布构建另需 `rustup target add x86_64-unknown-linux-musl`。安装发布包的用户无需编译工具。
@@ -84,9 +92,13 @@ PUA_TUI_BIN="$PWD/runtime/pua-tui/target/debug/pua-tui" node --test runtime/test
 node runtime/agent-host/bin/pua.js
 ```
 
+F2 → Menu → Agents & connections → Hosts → Paired devices → Show pairing QR code 可让手机扫码配对。扫码会授权设备访问这台主机。按 Esc 退出可撤销未使用的邀请。
+
+F2 → Menu → Agents & connections → MCP 可管理连接器和 MCP 服务。会话中的 Session MCP servers 可查看、启停或重连 Agent 支持的服务。F2 → Menu → Jobs & collaboration → Hive 可选主代理、协作者和工作目录，查看消息、分派任务并答复问题。
+
 ## 跨主机协作
 
-在蜂巢中启用跨设备协作，选择参与者和任务主代理。无界面时可在两台可信机器之间通过 SSH 建立同样的协作通道。CLI 只用已验证的 OpenSSH 配置。前台连接在退出时关闭，添加 `--background` 后可用 `pua job stop JOB_ID` 单独断开该连接。
+在蜂巢中启用跨设备协作，选择参与者和任务主代理。电脑和手机可从主机切换菜单打开「蜂群后台连接」，终端可从 F2 → Menu → Jobs & collaboration → Background Hive links 打开。列表显示当前所选主机的 SSH 别名，只应连接可信主机。无界面时可在两台可信机器之间通过 SSH 建立同样的协作通道。CLI 只用已验证的 OpenSSH 配置。前台连接在退出时关闭，使用 `--background` 让主机服务持有连接。重复连接同一别名会复用已有连接。用 `pua host unlink qh01` 断开，网络断开或主机服务退出后需重新建立。
 
 ```sh
 pua host link qh01 --background

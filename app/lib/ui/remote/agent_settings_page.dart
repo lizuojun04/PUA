@@ -424,6 +424,8 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
             ],
             if (backend.installed) ...[
               gap,
+              if (!providers) AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
+              gap,
               _NewChatDefaults(backendId: _id, label: backend.label),
               AgentInventoryCard(backendId: _id),
               ListPageCard(
@@ -442,8 +444,6 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                     ),
                 ],
               ),
-              gap,
-              if (!providers) AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
             ],
             if (backend.externalEnabled case final enabled? when connection != null) ...[
               gap,

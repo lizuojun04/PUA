@@ -37574,6 +37574,12 @@ abstract class L10n {
   /// **'任务名称'**
   String get puaJobName;
 
+  /// No description provided for @puaSlurmScript.
+  ///
+  /// In zh, this message translates to:
+  /// **'Slurm 脚本路径'**
+  String get puaSlurmScript;
+
   /// No description provided for @puaCommand.
   ///
   /// In zh, this message translates to:
@@ -37627,6 +37633,30 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'已中断'**
   String get puaJobInterrupted;
+
+  /// No description provided for @puaHiveLinks.
+  ///
+  /// In zh, this message translates to:
+  /// **'蜂群后台连接'**
+  String get puaHiveLinks;
+
+  /// No description provided for @puaHiveLinksAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'从当前主机的 SSH 配置中选择可信主机。PUA 会按需在对端安装服务。关闭窗口后，两台主机上的 Agent 仍可互发消息和分派任务。'**
+  String get puaHiveLinksAbout;
+
+  /// No description provided for @puaHiveLinksEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前主机的 ~/.ssh/config 中没有可用的 SSH 别名。'**
+  String get puaHiveLinksEmpty;
+
+  /// No description provided for @puaHiveLinksFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查主机连接、SSH 配置和 PUA Host 版本。'**
+  String get puaHiveLinksFailed;
 
   /// No description provided for @puaJobs.
   ///

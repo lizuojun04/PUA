@@ -46,7 +46,13 @@ cp -a app/build/linux/x64/release/bundle/. "$dir/usr/"
 test -x "$dir/usr/pua"
 # Flutter reuses the debug asset directory. Release runs the AOT library.
 rm -f "$dir/usr/data/flutter_assets/kernel_blob.bin"
-test -f "$dir/usr/data/flutter_assets/packages/dsh_agent_host/lib/agents/harness-registry.js"
+hostAssets=$dir/usr/data/flutter_assets/packages/dsh_agent_host
+test -f "$hostAssets/lib/agents/harness-registry.js"
+# Incremental Flutter builds retain deleted JS files. Package the exact same
+# Host tree as the CLI so both installers identify the same version.
+mv "$hostAssets" "$temp/flutter-host"
+mkdir "$hostAssets"
+cp -r runtime/agent-host/{bin,lib,package.json} "$hostAssets/"
 cp "$archive" "$dir/usr/data/node.tar.xz"
 sdk=tooling/desktop/linux/mcp
 # The account UI alone cannot export the verified CLI and OAuth links to AgentHub.

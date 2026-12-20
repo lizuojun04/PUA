@@ -45,12 +45,13 @@ export async function terminal(bin, opts, version) {
   let refreshing = false,
     lastRefresh = Date.now();
   const timer = setInterval(async () => {
-    if (refreshing || app.working || !app.link || app.link.closed) return;
-    if (!app.sidebarVisible && Date.now() - lastRefresh < 10000) return;
+    if (refreshing || app.working || !app.link) return;
+    if (!app.link.closed && !app.sidebarVisible && Date.now() - lastRefresh < 10000) return;
     lastRefresh = Date.now();
     refreshing = true;
     try {
-      await app.refresh();
+      if (app.link.closed) await app.reconnect();
+      else await app.refresh();
     } catch (e) {
       app.ui.notice(e.message);
     } finally {

@@ -339,6 +339,38 @@ fn markdown(s: &str, width: usize) -> Lines {
     }
     out
 }
+// One cell carries two vertical modules. Keep the quiet zone opaque even in
+// transparent terminals, and never fall back to displaying the pairing URI.
+fn pairing(data: &str, width: usize) -> Lines {
+    let Ok(code) = qrcode::QrCode::new(data) else {
+        return vec!["Pairing code too large".into()];
+    };
+    let size = code.width() + 8;
+    if width < size {
+        return vec![format!("Widen the window to fit {size} columns").into()];
+    }
+    let pixel = |x, y| {
+        if (4..size - 4).contains(&x)
+            && (4..size - 4).contains(&y)
+            && code[(x - 4, y - 4)] == qrcode::Color::Dark
+        {
+            Color::Rgb(0, 0, 0)
+        } else {
+            Color::Rgb(255, 255, 255)
+        }
+    };
+    (0..size)
+        .step_by(2)
+        .map(|y| {
+            Line::from(
+                (0..size)
+                    .map(|x| Span::styled("▀", Style::new().fg(pixel(x, y)).bg(pixel(x, y + 1))))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect()
+}
+
 pub fn picture(data: &str, width: usize, height: usize) -> Lines {
     let Ok(bytes) = STANDARD.decode(data) else {
         return vec![];
@@ -441,6 +473,7 @@ impl Row {
                         Line::from(vec![mark, s.to_owned().dark_gray()])
                     })
                     .collect(),
+                "pairing" => pairing(&text, width),
                 "image" => picture(&text, width, width),
                 lang if lang.starts_with("code:") => code(&text, &lang[5..]),
                 _ => {
@@ -475,6 +508,15 @@ impl Row {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pairing_stays_in_one_grid_and_never_displays_its_contents() {
+        let content = "example invitation";
+        let lines = pairing(content, 90);
+        let size = qrcode::QrCode::new(content).unwrap().width() + 8;
+        assert_eq!(lines.len(), size.div_ceil(2));
+        assert!(lines.iter().all(|line| line.width() == size));
+        assert!(!pairing(content, 10)[0].to_string().contains(content));
+    }
     #[test]
     fn block_borders_follow_wrapped_text_and_do_not_steal_a_column() {
         for w in [12, 17, 30, 99] {

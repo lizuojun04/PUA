@@ -1,3 +1,4 @@
+import { apiKeys, importMcp, mcpService } from './provider-tools.js';
 import { connectorIds } from '../managed/connector-packages.js';
 import { items, option } from './ui.js';
 import { update } from './config.js';
@@ -39,6 +40,7 @@ export async function agents(app, id) {
   const actions = {};
   if (b.installed)
     Object.assign(actions, { use: 'New chat', default: 'Set as default', login: 'Login', channel: 'Model channels' });
+  if (['claude', 'codex', 'acp:agy', 'acp:pi'].includes(b.id)) actions.keys = 'API keys';
   actions.args = 'Launch arguments';
   if (b.install || (b.uninstallTarget && b.installed)) actions.install = b.installed ? 'Update package' : 'Install';
   if (b.uninstallTarget) actions.uninstall = 'Uninstall · ' + b.uninstallTarget;
@@ -48,6 +50,7 @@ export async function agents(app, id) {
   const choice = await ui.choose(b.label, items(actions), b.path || b.hint || b.diagnostic || '');
   const backend = b.id;
   switch (choice) {
+    case 'keys': return apiKeys(app, backend);
     case 'args':
       return launchArgs(app, backend);
     case 'use':
@@ -166,7 +169,9 @@ export async function channels(app, backend = app.agent) {
       option('Official login', null, id ? '' : '✓'),
       ...channels.map((c) => option((c.id === id ? '✓ ' : '') + c.name, c, c.uses.join(' · '))),
       option('+ Add channel', 'new'),
+      option('Gateway status', 'gateway'),
     ]);
+    if (c === 'gateway') return ui.view('Gateway status', await app.call('gateway-status'), 'code:json');
     if (c === 'new') {
       await editChannel(app);
       continue;
@@ -182,6 +187,7 @@ export async function channels(app, backend = app.agent) {
         use: 'Use for ' + backend,
         assign: 'Assign to agent',
         test: 'Test connection',
+        models: 'Discover models',
         edit: 'Edit',
         remove: 'Remove',
       }),
@@ -197,6 +203,7 @@ export async function channels(app, backend = app.agent) {
       await app.call('channel-remove', { channelId });
       continue;
     }
+    if (op === 'models') return ui.view(c.name, await app.call('channel-models', { channelId }), 'code:json');
     if (op === 'test') {
       await ui.view(c.name, await app.call('channel-test', { channelId }));
       continue;
@@ -295,6 +302,7 @@ async function access(app, name) {
     const rows = app.agents
       .filter((b) => b.installed || grants.has(b.id))
       .map((b) => option((grants.has(b.id) ? '✓ ' : '  ') + b.label, b.id));
+    if (row.localHttp) rows.push(option('Local service', ':service', row.supervised ? 'Managed' : 'Manual'));
     if (row.source !== 'official') rows.push(option((shared ? '✓ ' : '  ') + 'Shared process', ':share'));
     if (row.source === 'mobile')
       rows.push(...items({ ':edit': 'Edit', ':update': 'Update package', ':delete': 'Delete' }));
@@ -303,6 +311,7 @@ async function access(app, name) {
       shared = !shared;
       continue;
     }
+    if (action === ':service') return mcpService(app, row);
     if (action === ':edit') return editMcp(app, row);
     if (action === ':save') {
       await app.call('mcp-access-set', { name, version: row.version, agents: [...grants], shared });
@@ -319,13 +328,15 @@ async function access(app, name) {
   }
 }
 export async function mcp(app) {
-  const { servers } = await app.call('mcp-access');
-  const rows = servers.map((s) => option(s.name, s.name, s.agents.join(' · ')));
-  const choice = await app.ui.choose('MCP', [
-    ...rows,
+  const choice = await app.ui.choose('Connectors and MCP', [
+    option('Servers and agent access', ':access'),
+    ...(app.key ? [option('Current session', ':session')] : []),
     option('+ Add MCP server', ':add'),
+    option('Import from CLI', ':import'),
     option('Official connectors', ':official'),
   ]);
+  if (choice === ':session') return (await import('./session-tools.js')).sessionTool(app, 'servers');
+  if (choice === ':import') return importMcp(app);
   if (choice === ':add') return editMcp(app);
   if (choice === ':official')
     return connector(
@@ -335,5 +346,7 @@ export async function mcp(app) {
         connectorIds.map((id) => option(id, id)),
       ),
     );
-  return access(app, choice);
+  const { servers } = await app.call('mcp-access');
+  const rows = servers.map(s => option(s.name, s.name, s.agents.join(' · ')));
+  return access(app, await app.ui.choose('Servers and agent access', rows));
 }

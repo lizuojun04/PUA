@@ -109,13 +109,13 @@ export function createAgentCommands(hub, {
     async job(message) {
       if (!hub.jobs) throw new AgentError('unsupported', 'jobs require a Linux PUA host');
       if (!Object.hasOwn(hub.jobs, message.action)) throw bad('unknown job action');
-      try { return { value: await hub.jobs[message.action](message) }; }
+      try { return { value: await hub.jobs[message.action]({ ...message, id: message.jobId ?? message.id }) }; }
       catch (e) { throw new AgentError('job-failed', e.message); }
     },
     async 'room-read'(message) {
-      return { messages: await hub.rooms.messages(str(message.room, 64)) };
+      return { messages: await hub.rooms.messages(str(message.room, 64), message.detail === true) };
     },
-    async 'room-list'() { return hub.rooms.overview(); },
+    async 'room-list'(message) { return hub.rooms.overview(message.detail === true); },
     // Rooms (rooms.js): what they look like is read from their feeds.
     async 'room-open'(message) {
       const text = str(message.text, 100_000), agents = message.agents;

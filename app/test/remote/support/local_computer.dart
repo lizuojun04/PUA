@@ -34,6 +34,17 @@ class LocalComputer implements SshTransport, SshExecTransport {
 
   /// Its files, once nothing holds them any more.
   Future<void> discard() async {
+    // The console outlives the Host. Removing its private socket first
+    // would strand both tmux and its detached client.
+    if (home.existsSync() && !Platform.isWindows) {
+      for (final dir in home.listSync(followLinks: false).whereType<Directory>()) {
+        if (!dir.path.startsWith('${home.path}/tmux-')) continue;
+        final socket = '${dir.path}/default';
+        if (FileSystemEntity.typeSync(socket, followLinks: false) == FileSystemEntityType.unixDomainSock) {
+          await Process.run('tmux', ['-S', socket, 'kill-session', '-t', '=pua']);
+        }
+      }
+    }
     for (var i = 0; home.existsSync(); i++) {
       try {
         home.deleteSync(recursive: true);

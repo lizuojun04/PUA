@@ -45,7 +45,6 @@ export class App {
   async connection(alias = '') {
     let link = this.links.get(alias);
     if (!link || link.closed) {
-      if (!alias && this.link?.alias) await (await import('./work.js')).cli('start');
       link = await connect(alias);
       this.links.set(alias, link);
     }
@@ -69,6 +68,10 @@ export class App {
         'compact',
         'context',
         'inventory',
+        'commands',
+        'put-file',
+        'init', 'account', 'review', 'goal', 'mcp-reconnect', 'mcp-toggle',
+        'subagent-history', 'subagent-stop', 'task-output', 'task-stop',
         'instruction-file',
         'instruction-file-save',
       ].includes(op) ||
@@ -194,6 +197,31 @@ export class App {
     const result = await link.call({ op: 'list', only: [] });
     const only = result.backends.filter((b) => b.unknown).map((b) => b.id);
     return only.length ? link.call({ op: 'list', only, wsl: false }) : result;
+  }
+  async reconnect() {
+    const old = this.link, generation = this.generation;
+    const link = await this.connection(old.alias);
+    const { backends, live } = await this.snapshot(link);
+    if (old !== this.link || generation !== this.generation) return;
+    const target = this.target;
+    this.link = link;
+    this.agents = link.agents = backends;
+    this.live = link.live = live;
+    if (!target.key) return this.home();
+    if (!live.some(s => s.key === target.key)) {
+      if (!target.session) {
+        this.log.status = 'Closed';
+        this.header();
+        return this.ui.notice('Session no longer running');
+      }
+      delete target.key;
+    }
+    try { await this.open(target); }
+    catch (e) {
+      this.log.status = 'Disconnected';
+      this.header();
+      throw e;
+    }
   }
   async refresh() {
     const link = this.link;
@@ -473,7 +501,11 @@ export class App {
     } finally {
       this.working = false;
       if (this.link) this.header();
-      if (this.log.pending.size) this.offerAnswer();
+      if (this.nextSession) {
+        const event = this.nextSession;
+        this.nextSession = undefined;
+        await this.input(event);
+      } else if (this.log.pending.size) this.offerAnswer();
     }
   }
   async input(event) {
@@ -495,7 +527,15 @@ export class App {
       }
       return;
     }
-    if (this.working) return this.ui.send({ notice: 'Operation pending', rejected: event.ticket });
+    if (this.working) {
+      // A streamed reply can reach the pane before the submission receipt.
+      // Finish updating the old draft before following the latest selection.
+      if (event.action === 'recent' && !this.ui.active) {
+        this.nextSession = event;
+        return;
+      }
+      return this.ui.send({ notice: 'Operation pending', rejected: event.ticket });
+    }
     await this.run(async () => {
       if (event.action === 'sessionOptions') return sessionOptions(this, event.value);
       if (event.action === 'recent') return openTarget(this, event.value, event.open);

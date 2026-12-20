@@ -40,9 +40,10 @@ const commands = {
     console.log(json ? JSON.stringify(running) : `PUA running at ${running.url}`);
   },
 
-  async status({ dataRoot }) {
+  async status({ dataRoot, json }) {
     const running = await findHost(dataRoot);
-    console.log(running ? `running: ${running.url} (pid ${running.pid}, version ${running.version})` : 'not running');
+    if (json) console.log(JSON.stringify({ running: !!running, client: running?.client }));
+    else console.log(running ? `running: ${running.url} (pid ${running.pid}, version ${running.version})` : 'not running');
     if (!running) process.exitCode = 1;
   },
 

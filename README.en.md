@@ -10,6 +10,8 @@ Add an SSH host in the host switcher. The app connects directly to a running PUA
 
 ## Getting started
 
+The [PUA user guide](docs/guide/en/19-pua.md) covers startup, remote connections and resuming a chat across the TUI, desktop GUI and phone.
+
 1. Open **Agents**, install the engines you want, then sign in or configure a model provider. Android ships with DSH as the default. Linux first scans for installed agents. You can select Codex, Claude Agent, Antigravity, Kimi Code, ZCode or another installed agent for new chats. You can also connect a custom ACP agent.
 2. Open **Connectors & MCP → Add MCP**. Choose an official connector, a featured third-party connector, a service from the MCP Registry or npm, or enter a configuration manually. Xiaohongshu requires a running `xiaohongshu-mcp` service with an authenticated account. WeChat Official Accounts search installs `weixin-search-mcp` when you save. Neither comes preinstalled.
 3. Return to **Manage** and grant access to individual agents. For official connectors, sign in first and grant access per account. New grants apply to new sessions. Revoking a grant immediately blocks subsequent calls through the app.

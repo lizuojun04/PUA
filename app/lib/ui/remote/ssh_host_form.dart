@@ -264,6 +264,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     final secrets = _secrets;
     final link = SshHostLink(
       config: config,
+      localHost: ref.read(thisHostPlaceProvider),
       loadSecrets: () async => secrets,
       promptHostKey: (prompt) async => mounted && await confirmHostKey(context, prompt),
       pinHostKey: (key) async {

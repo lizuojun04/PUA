@@ -14,7 +14,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import '../remote/ssh/agent_host_package.dart';
 import '../state/agent_host_state.dart' show agentHostPackageProvider;
 import '../state/app_info.dart';
-import '../state/connection_state.dart' show thisHostPlaceProvider;
+import '../state/connection_state.dart' show daemonComputersProvider, thisHostPlaceProvider;
 import '../state/hosts_state.dart' show HostRef, defaultHostProvider;
 import 'this_computer.dart';
 import 'windows_firewall.dart';
@@ -80,8 +80,7 @@ class LocalHost {
   /// The Node executable running this computer's host, if known.
   String? get program => _started?.program ?? _discoveredProgram ?? place.bundledNode;
 
-  String _entry(AgentHostInstalled installed) =>
-      '${place.root.path}/host/versions/${installed.hash}/bin/pua.js';
+  String _entry(AgentHostInstalled installed) => '${place.root.path}/host/versions/${installed.hash}/bin/pua.js';
 
   /// A running host, installed and started first when there is none, and brought up to the
   /// version this app carries (it takes over itself once no agent works).
@@ -415,6 +414,11 @@ final localComputerProvider = NotifierProvider<LocalComputerController, ThisComp
 List<Override> thisComputerOverrides() => [
   defaultHostProvider.overrideWithValue(HostRef.thisComputer),
   thisComputerProvider.overrideWith(LocalComputerController.new),
+  daemonComputersProvider.overrideWith(
+    (ref) =>
+        ref.watch(thisComputerProvider.select((c) => c.gateway))?.devices.where((d) => d.computer && d.dial).toList() ??
+        const [],
+  ),
   thisHostPlaceProvider.overrideWith(
     (ref) =>
         () => (ref.read(thisComputerProvider.notifier) as LocalComputerController).place(),

@@ -20584,6 +20584,9 @@ class L10nZh extends L10n {
   String get puaJobName => '任务名称';
 
   @override
+  String get puaSlurmScript => 'Slurm 脚本路径';
+
+  @override
   String get puaCommand => 'Shell 命令';
 
   @override
@@ -20609,6 +20612,18 @@ class L10nZh extends L10n {
 
   @override
   String get puaJobInterrupted => '已中断';
+
+  @override
+  String get puaHiveLinks => '蜂群后台连接';
+
+  @override
+  String get puaHiveLinksAbout => '从当前主机的 SSH 配置中选择可信主机。PUA 会按需在对端安装服务。关闭窗口后，两台主机上的 Agent 仍可互发消息和分派任务。';
+
+  @override
+  String get puaHiveLinksEmpty => '当前主机的 ~/.ssh/config 中没有可用的 SSH 别名。';
+
+  @override
+  String get puaHiveLinksFailed => '请检查主机连接、SSH 配置和 PUA Host 版本。';
 
   @override
   String get puaJobs => '后台任务';

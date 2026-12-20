@@ -223,8 +223,8 @@ export class Gateway extends EventEmitter {
     return {
       v: 1, id: this.id, name: this.name, listening: this.#server?.listening ?? false, port: this.#server?.address()?.port ?? null, addresses, firewall: this.#firewall,
       pairing: pairing?.link && pairing.expires > Date.now() ? { link: `${pairing.link}&a=${addresses.join(',')}`, expires: pairing.expires } : null,
-      devices: [...this.#devices.values()].map(({ id, name, platform, kind, lastSeen }) => ({
-        id, name, platform, kind, online: online(id), path: online(id) ? 'lan' : null, lastSeen: online(id) ? Date.now() : lastSeen ?? null,
+      devices: [...this.#devices.values()].map(({ id, name, platform, kind, lastSeen, dial }) => ({
+        id, name, platform, kind, ...(dial ? { dial: true } : {}), online: online(id), path: online(id) ? 'lan' : null, lastSeen: online(id) ? Date.now() : lastSeen ?? null,
       })),
     };
   }
@@ -450,7 +450,7 @@ export class Gateway extends EventEmitter {
    * Takes a connection that passed the handshake. A device has one: a new connection of the same one
    * replaces it, and when two computers dialled each other the one dialled by the smaller key stays, on both ends.
    */
-  #adopt(device, wire, dialed) {
+  #adopt(device, wire, dialed, token) {
     const held = this.#connections.get(device.id);
     if (held) {
       const theirs = Buffer.from(device.publicKey, 'base64url'), dialer = byUs => byUs ? this.key.publicKey : theirs;
@@ -458,7 +458,7 @@ export class Gateway extends EventEmitter {
       if (!keepNew) { wire.close('duplicate'); return false; }
       held.wire.close('replaced');
     }
-    this.#connections.set(device.id, { wire, dialed });
+    this.#connections.set(device.id, { wire, dialed, token });
     wire.on('stream', stream => this.#serve(device, stream));
     wire.on('close', () => {
       if (this.#connections.get(device.id)?.wire !== wire) return;
@@ -478,6 +478,14 @@ export class Gateway extends EventEmitter {
   }
 
   // ── what a device asks for ─────────────────────────────────────────────────
+
+  // Only an outbound pairing returned an owner credential. An incoming phone
+  // or Hive connection never grants control of the other device.
+  computer(id) {
+    const held = this.#connections.get(id);
+    if (!held?.token) throw new GatewayError('offline', 'Paired computer unavailable');
+    return { token: held.token, wire: held.wire };
+  }
 
   #serve(device, stream) {
     if (stream.service === 'agents') {
@@ -511,7 +519,7 @@ export class Gateway extends EventEmitter {
     const device = this.#devices.get(id) ?? { id, publicKey };
     Object.assign(device, { name: text(reply.name, 64) || name || 'computer', platform: text(reply.platform, 32), kind: 'computer', addresses, dial: true, lastSeen: Date.now() });
     this.#add(device);
-    this.#adopt(device, wire, true);
+    this.#adopt(device, wire, true, reply.token);
     return this.state();
   }
 
@@ -540,7 +548,7 @@ export class Gateway extends EventEmitter {
         const { wire } = result;
         dial.wait = this.backoff.min;
         if (this.#closed || !this.#devices.has(device.id)) return wire.close('gone');
-        this.#adopt(device, wire, true);
+        this.#adopt(device, wire, true, result.reply.token);
       } catch (failure) {
         if (failure.code === 'unknown' && this.#devices.has(device.id)) return void this.remove(device.id); // the other side removed this computer
         dial.wait = Math.min(dial.wait * 2, this.backoff.max);
