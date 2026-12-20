@@ -155,3 +155,10 @@ add_custom_command(OUTPUT "${PUA_ICON}"
 add_custom_target(pua_icon ALL DEPENDS "${PUA_ICON}")
 install(FILES "${PUA_ICON}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/flutter_assets/desktop"
   COMPONENT Runtime)
+
+# Keep the rest of the app usable on minimal desktops without GStreamer.
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-app-1.0)
+add_library(pua_video MODULE runner/workspace_video.cc)
+apply_standard_settings(pua_video)
+target_link_libraries(pua_video PRIVATE flutter PkgConfig::GTK PkgConfig::GST)
+install(TARGETS pua_video LIBRARY DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)

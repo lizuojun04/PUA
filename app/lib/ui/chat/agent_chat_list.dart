@@ -317,7 +317,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       item: item.streaming && item.text.trim().isEmpty && item.reasoning.trim().isEmpty
           ? AssistantChatItem(id: item.id, rowKey: item.rowKey, text: '', reasoning: '')
           : item,
-      showActions: showActions || (!widget.readOnly && widget.onFork != null),
+      showActions: showActions,
       onQuote: widget.readOnly ? null : widget.onQuote,
       onSecondLook: widget.readOnly || widget.onSecondLook == null ? null : () => widget.onSecondLook!(item),
       onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),

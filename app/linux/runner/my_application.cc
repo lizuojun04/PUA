@@ -1,5 +1,6 @@
 #include "my_application.h"
 
+#include <dlfcn.h>
 #include <flutter_linux/flutter_linux.h>
 #include "flutter/generated_plugin_registrant.h"
 
@@ -58,6 +59,12 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  g_autofree gchar* module = g_build_filename(directory, "lib", "libpua_video.so", nullptr);
+  if (auto* video = dlopen(module, RTLD_NOW | RTLD_LOCAL)) {
+    using Register = void (*)(FlEngine*);
+    auto init = reinterpret_cast<Register>(dlsym(video, "pua_register_video"));
+    if (init) init(fl_view_get_engine(view));
+  }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

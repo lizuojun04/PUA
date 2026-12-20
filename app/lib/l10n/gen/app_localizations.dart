@@ -15134,6 +15134,66 @@ abstract class L10n {
   /// **'名称'**
   String get computerRename;
 
+  /// No description provided for @workspaceShowTree.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示文件树'**
+  String get workspaceShowTree;
+
+  /// No description provided for @workspaceHideTree.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏文件树'**
+  String get workspaceHideTree;
+
+  /// No description provided for @workspaceExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏预览'**
+  String get workspaceExpand;
+
+  /// No description provided for @workspaceRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出全屏'**
+  String get workspaceRestore;
+
+  /// No description provided for @workspaceQuote.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用文件路径'**
+  String get workspaceQuote;
+
+  /// No description provided for @workspacePdfZoomOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'缩小'**
+  String get workspacePdfZoomOut;
+
+  /// No description provided for @workspacePdfZoomIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大'**
+  String get workspacePdfZoomIn;
+
+  /// No description provided for @workspacePdfFit.
+  ///
+  /// In zh, this message translates to:
+  /// **'适合宽度'**
+  String get workspacePdfFit;
+
+  /// No description provided for @workspacePdfTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'此系统缺少 PDF 预览工具，请安装 poppler-utils 或 poppler。'**
+  String get workspacePdfTools;
+
+  /// No description provided for @workspaceVideoTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频无法播放，请检查 GStreamer 和对应的解码插件。'**
+  String get workspaceVideoTools;
+
   /// No description provided for @wheelSpeed.
   ///
   /// In zh, this message translates to:

@@ -5,6 +5,11 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'hosts_state.dart';
+
+String agentDraftKey(HostRef host, String backend, String? session) =>
+    'agent:${host.kind.name}.${host.id}:$backend:${session ?? 'new'}';
+
 /// Longest passage sent, in characters; a longer one is cut with 「…」.
 const maxQuoteLength = 1200;
 

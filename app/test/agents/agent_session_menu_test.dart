@@ -1,3 +1,6 @@
+import 'package:dsh_app/desktop/platform.dart';
+import 'package:flutter/gestures.dart';
+import 'package:dsh_app/ui/chat/widgets/message_selection.dart';
 import 'package:dsh_app/state/agent_branch.dart';
 import 'package:dsh_app/ui/chat/agent_chat_list.dart';
 import 'package:dsh_app/ui/hive/second_look_sheet.dart';
@@ -58,6 +61,8 @@ void main() {
   });
 
   testWidgets('each message forks and an earlier reply can be independently reviewed', (tester) async {
+    debugDesktop = true;
+    addTearDown(() => debugDesktop = false);
     final items = <ChatItem>[
       UserChatItem(seq: 1, time: DateTime(2026), text: 'question', images: const [], files: const []),
       const AssistantChatItem(id: 'a2', seq: 2, text: 'first reply', reasoning: ''),
@@ -80,12 +85,26 @@ void main() {
     );
     await tester.pumpAndSettle();
     final forks = find.byTooltip('从这里 Fork');
-    expect(forks, findsNWidgets(3));
+    expect(forks, findsNWidgets(2));
     await tester.tap(forks.first);
     expect(picked, items.first);
     await tester.tap(forks.last);
     expect(picked, items.last);
-    await tester.tap(find.byTooltip('更多').first);
+    Future<void> menu() async {
+      await tester.tap(
+        find.byWidgetPredicate((w) => w is MessageSelection && w.text == 'first reply'),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await menu();
+    await tester.tap(find.text('从这里 Fork'));
+    await tester.pumpAndSettle();
+    expect(picked, items[1]);
+    picked = null;
+    await menu();
     await tester.pumpAndSettle();
     await tester.tap(find.text('叫别的 Agent 看看'));
     await tester.pumpAndSettle();

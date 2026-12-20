@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
+import '../../desktop/ui/workspace_panel.dart';
 import '../../state/artifacts.dart';
 import '../chat/artifact_preview.dart';
 import '../files/workspace_browser.dart';
@@ -40,6 +41,10 @@ class _WorkspaceFilesTabState extends ConsumerState<WorkspaceFilesTab> with Auto
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (widget.agent) {
+      final dock = WorkspaceSlot.of(context);
+      if (dock != null) return dock.view;
+    }
     return WorkspaceBrowser(
       sessionId: widget.sessionId,
       // Delivered and generated files (possibly outside the workspace): on top at the root.

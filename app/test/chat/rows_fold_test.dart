@@ -176,10 +176,11 @@ void main() {
       final said = rows[2] as AssistantRow;
       expect(said.item.text, '我先查一下文档。');
       expect(said.item.reasoning, isEmpty);
-      expect(said.showActions, isTrue);
+      expect(said.showActions, isFalse);
       expect(said.footnote, isNull, reason: 'the turn goes on after it');
 
       final answer = rows[5] as AssistantRow;
+      expect(answer.showActions, isTrue);
       expect(answer.footnote, isNotNull);
     });
 

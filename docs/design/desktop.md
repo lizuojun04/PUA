@@ -6,6 +6,8 @@
 
 运行环境需要 GTK 3、OpenGL、libpulse、D-Bus 桌面会话、xdg-utils、tar 和 xz。保存凭据需要系统密钥环提供 Secret Service。AppImage 直接启动需要 FUSE，tar.gz 通过 `PUA/pua` 运行。Linux 默认关闭窗口退出界面，主机可以继续运行。
 
+工作区在右列提供可折叠目录树、文件标签和全屏预览。HTML 为静态预览，不执行脚本。PDF 使用 Poppler，视频使用 GStreamer，格式支持取决于本机解码器。Ubuntu / Debian 可安装 `poppler-utils gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav`，Arch / Manjaro 可安装 `poppler gst-plugins-base gst-plugins-good gst-libav`。
+
 两个包共用 `tooling/desktop/linux/AppRun`。首次启动将随包的 Node.js 、npm 和连接器运行库解到 `$XDG_DATA_HOME/pua/`（默认 `~/.local/share/pua/`）下的版本目录，约需 280 MB。启动器通过 `PUA_NODE_BIN` 告知 Dart 可执行文件的位置。主机程序与数据沿用 `~/.dsh-go/host` 和 `~/.dsh-go/agents`，不依赖 AppImage 临时挂载点。
 
 Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /dsh-go/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。系统已有的 CLI 可通过 `external-enabled` 停用或重新启用，主机在 `disabled-agents/` 保存选择，停用期间跳过扫描并拒绝创建会话。
@@ -15,6 +17,7 @@ Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器
 ```sh
 sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
   libstdc++-11-dev libayatana-appindicator3-dev libsecret-1-dev libpulse-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
   libjsoncpp-dev librsvg2-bin patchelf squashfs-tools curl xz-utils
 bash tooling/build-linux.sh
 (cd dist && sha256sum -c PUA-*-linux-x86_64.sha256)

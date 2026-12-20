@@ -181,6 +181,8 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 
 `runtime/agent-host/` 提供独立的 `dsh-go-agents serve` 入口，直接持有 AgentHub；连接关闭解除观察，会话是否回收由主机的空闲策略决定。服务仅监听指定 host，启动输出登录 URL，HTTP/WS 使用自己的 cookie 或 Bearer 鉴权；WS 只接受同源或无 Origin 请求。手机本机的 hub 挂在桥里，电脑上的是这个独立主机，同一台机器上只有一种（见 [独立 Agent 主机](design/agent-host.md)）。App 经 SSH 安装并直连它：`app/lib/remote/ssh/agent_host_package.dart`（随 App 带的程序文件，`runtime/agent-host` 本身就是资源包）、`agent_host_link.dart`（查找、安装、启动、转发）、`app/lib/state/agent_host_state.dart`（开关、自动更新）、`app/lib/ui/remote/agent_host_card.dart`；接上后 `DshClient.agentHost` 让所有外部 Agent 请求改走它。回归见 `runtime/tests/agent-host-service.test.mjs`、`agent-host-instance.test.mjs` 和 `app/test/remote/agent_host_*_test.dart`。
 
+桌面工作区由 `app/lib/desktop/ui/workspace_panel.dart` 按会话管理目录树和预览标签。会话文件链接与目录共用 Host 工作区读取权限。目录和搜索支持指向工作区内常规文件的软链接，不递归遍历目录链接，读取时重新校验目标范围。Linux 通过 `dsh/files` 调用 `desktop/native/pdf.dart`（Poppler），通过 `dsh/media_video` 调用 `app/linux/runner/workspace_video.cc`（GStreamer 纹理）。
+
 Linux 窗口由 `app/linux/runner/my_application.cc` 选择 Skia 渲染。桌面消息由 `desktop/ui/desktop_notices.dart` 统一放在标题栏空白处。鼠标滚轮的距离和时长由 `ui/settings/wheel_settings.dart` 设置，`desktop/wheel_scroll.dart` 按 Flutter 帧时钟分配位移。试滚区只统计有滚动位移的应用帧间隔。
 
 Linux 打包会把 `dsh-cli-account.diff` 和 `dsh-mcp-client.diff` 应用到独立的工具 SDK，补丁和锁文件共同决定缓存版本。只有通过身份校验的连接器才能按 Agent 分配。

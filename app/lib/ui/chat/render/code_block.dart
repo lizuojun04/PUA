@@ -235,6 +235,25 @@ String? languageForPath(String path) {
   return _normalizeLanguage(name.substring(dot + 1));
 }
 
+// Tokyo Night night/day, following the system brightness.
+ThemeSyntaxColors workspaceSyntax(Brightness brightness) => brightness == Brightness.dark
+    ? const ThemeSyntaxColors(
+        keyword: Color(0xffbb9af7),
+        string: Color(0xff9ece6a),
+        number: Color(0xffff9e64),
+        comment: Color(0xff7982a9),
+        function: Color(0xff7aa2f7),
+        type: Color(0xff2ac3de),
+      )
+    : const ThemeSyntaxColors(
+        keyword: Color(0xff7847bd),
+        string: Color(0xff587539),
+        number: Color(0xff965027),
+        comment: Color(0xff6c7795),
+        function: Color(0xff2e5eaa),
+        type: Color(0xff007197),
+      );
+
 /// 语法高亮为 TextSpan;语言未知时是纯文本 span。
 ///
 /// 长代码按 [codeChunks] 分块高亮、按块缓存:流式追加时前面的块原样复用,
@@ -279,9 +298,16 @@ TextSpan _highlightChunk(
     final tokens = dshHighlightTheme(brightness, accent, syntax);
     final renderer = TextSpanRenderer(
       base,
-      isDesktop
-          ? {for (final entry in tokens.entries) entry.key: entry.value.copyWith(fontStyle: FontStyle.normal)}
-          : tokens,
+      !isDesktop
+          ? tokens
+          : {
+              for (final entry in tokens.entries)
+                entry.key: entry.value.copyWith(
+                  fontStyle: syntax == workspaceSyntax(brightness) && (entry.key == 'comment' || entry.key == 'keyword')
+                      ? FontStyle.italic
+                      : FontStyle.normal,
+                ),
+            },
     );
     result.render(renderer);
     span = renderer.span ?? span;
@@ -379,6 +405,7 @@ class CodeBlock extends StatefulWidget {
     required this.code,
     this.language,
     this.showLineNumbers = false,
+    this.workspace = false,
     this.firstLineNumber = 1,
     this.maxHeight,
     this.embedded = false,
@@ -390,6 +417,7 @@ class CodeBlock extends StatefulWidget {
   final String code;
   final String? language;
   final bool showLineNumbers;
+  final bool workspace;
   final int firstLineNumber;
   final double? maxHeight;
 
@@ -500,7 +528,7 @@ class _CodeBlockState extends State<CodeBlock> {
     final hasWallpaper = surfaces.hasWallpaper;
     final code = _trimmedCode;
     final themeStyle = DshThemeStyle.of(context);
-    final syntax = themeStyle.syntax;
+    final syntax = widget.workspace ? workspaceSyntax(brightness) : themeStyle.syntax;
     final baseStyle = widget.dense ? AppType.monoSmall(color: dsh.codeWellFg) : AppType.mono(color: dsh.codeWellFg);
     final style = isDesktop
         ? theme.textTheme.bodyLarge!.copyWith(

@@ -1,5 +1,5 @@
 // `dsh/files` on the desktop: what the engine made, opened or saved. The phone's guest file system,
-// its output scan and its PDF renderer have no desktop version.
+// and its output scan have no desktop version. PDF pages use Poppler on Linux.
 
 import 'dart:io';
 
@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:path_provider/path_provider.dart';
 
 import '../channels.dart';
+import 'pdf.dart';
 
 /// What the shell would run rather than show. Opening these would let a file an agent wrote
 /// start itself, so they are shown in their folder instead.
@@ -53,6 +54,8 @@ Future<String> linuxOpenTarget(File file) async {
 Future<Object?> handleFilesChannel(String method, Object? arguments) async {
   final args = arguments is Map ? arguments : const {};
   switch (method) {
+    case 'pdfInfo' || 'pdfPage' || 'pdfClose' when Platform.isLinux:
+      return desktopPdf(method, args);
     case 'open':
       final path = args['path'] as String;
       if (Platform.isLinux) {

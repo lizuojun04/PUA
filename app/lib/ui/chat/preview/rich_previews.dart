@@ -740,7 +740,9 @@ class _AudioCover extends StatelessWidget {
     final placeholder = GlassSurface(
       tier: GlassTier.card,
       borderRadius: radius,
-      child: Center(child: Icon(AppIcons.audio, size: size * 0.3, color: dsh.textTertiary)),
+      child: Center(
+        child: Icon(AppIcons.audio, size: size * 0.3, color: dsh.textTertiary),
+      ),
     );
     final picture = artwork;
     return AnimatedScale(
@@ -848,7 +850,9 @@ class _SkipButton extends StatelessWidget {
 
 /// The chat's video player for a workspace file (its path made absolute first).
 class _VideoPreview extends ConsumerStatefulWidget {
+  final bool embedded;
   const _VideoPreview({
+    required this.embedded,
     super.key,
     required this.sessionId,
     required this.artifact,
@@ -895,6 +899,7 @@ class _VideoPreviewState extends ConsumerState<_VideoPreview> {
   Widget build(BuildContext context) {
     if (_resolved case final artifact?) {
       return MediaVideoViewerPage(
+        embedded: widget.embedded,
         sessionId: widget.sessionId,
         item: MediaItem(path: artifact.path, bytes: artifact.bytes),
         files: _files,

@@ -41,6 +41,7 @@ import '../../ui/shell/session_search_page.dart' show showSessionSearch;
 import '../../ui/theme/theme.dart';
 import '../../ui/workspace/workspaces_page.dart';
 import 'desktop_bits.dart';
+import 'workspace_panel.dart';
 import 'desktop_layout_state.dart';
 import 'desktop_shortcuts.dart';
 import 'desktop_sidebar.dart';
@@ -441,39 +442,42 @@ class _ChatColumnsState extends ConsumerState<_ChatColumns> {
         final chatWidth = panelShown ? math.max(0.0, area.width - _panelWidth) : area.width;
         final narrow = chatWidth < WindowClass.mediumMin;
         final composerOpens = narrow && area.height >= WindowClass.compactHeight;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            AdaptiveScaffold(
-              layout: layout,
-              animate: false,
-              body: ChatViewport(narrow: narrow, composerOpens: composerOpens, child: content.chat),
-              panel: content.panel,
-            ),
-            if (panelShown)
-              Positioned(
-                right: panel - 5,
-                top: 0,
-                bottom: 0,
-                width: 10,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: Semantics(
-                    label: context.l10n.desktopResizePanel,
-                    child: GestureDetector(
-                      key: const ValueKey('desktop-panel-resize'),
-                      behavior: HitTestBehavior.opaque,
-                      onHorizontalDragStart: (_) => _dragWidth = panel,
-                      onHorizontalDragUpdate: (event) {
-                        _dragWidth = (_dragWidth - event.delta.dx).clamp(AdaptiveMetrics.panelMin, maxPanel);
-                        ref.read(desktopLayoutProvider.notifier).resizePanel(_dragWidth);
-                      },
-                      onHorizontalDragEnd: (_) => unawaited(ref.read(desktopLayoutProvider.notifier).keepPanel()),
+        return DesktopWorkspaceHost(
+          available: available,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AdaptiveScaffold(
+                layout: layout,
+                animate: false,
+                body: ChatViewport(narrow: narrow, composerOpens: composerOpens, child: content.chat),
+                panel: content.panel,
+              ),
+              if (panelShown)
+                Positioned(
+                  right: panel - 5,
+                  top: 0,
+                  bottom: 0,
+                  width: 10,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.resizeColumn,
+                    child: Semantics(
+                      label: context.l10n.desktopResizePanel,
+                      child: GestureDetector(
+                        key: const ValueKey('desktop-panel-resize'),
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragStart: (_) => _dragWidth = panel,
+                        onHorizontalDragUpdate: (event) {
+                          _dragWidth = (_dragWidth - event.delta.dx).clamp(AdaptiveMetrics.panelMin, maxPanel);
+                          ref.read(desktopLayoutProvider.notifier).resizePanel(_dragWidth);
+                        },
+                        onHorizontalDragEnd: (_) => unawaited(ref.read(desktopLayoutProvider.notifier).keepPanel()),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );

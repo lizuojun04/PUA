@@ -15,11 +15,24 @@ function metadata(absolutePath, info) {
   return { absolutePath, version, bytes: Number(info.size) };
 }
 
-async function list(path) {
+// Only advertise links to readable workspace files. Never recurse through
+// a directory alias (it can point to an ancestor). Reads resolve again.
+async function linkedFile(root, path) {
+  try {
+    const target = await realpath(path);
+    return inside(root, target) && (await stat(target)).isFile();
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM'].includes(error.code)) return false;
+    throw error;
+  }
+}
+
+async function list(root, path) {
   const entries = [];
   for await (const item of await opendir(path)) {
     if (entries.length === 2000) return { entries, truncated: true };
-    const type = item.isDirectory() ? 'directory' : item.isFile() ? 'file' : 'other';
+    const file = item.isFile() || (item.isSymbolicLink() && await linkedFile(root, join(path, item.name)));
+    const type = item.isDirectory() ? 'directory' : file ? 'file' : 'other';
     entries.push({ name: item.name, type });
   }
   return { entries };
@@ -31,10 +44,11 @@ async function search(root, query) {
     const dir = folders.pop();
     if (!inside(root, await realpath(join(root, dir)))) continue;
     for await (const item of await opendir(join(root, dir))) {
-      if (item.name === '.git' || item.isSymbolicLink()) continue;
+      if (item.name === '.git') continue;
       const path = dir ? dir + '/' + item.name : item.name;
       if (item.isDirectory() && item.name !== 'node_modules') folders.push(path);
       if (item.name.toLowerCase().includes(query)) {
+        if (item.isSymbolicLink() && !await linkedFile(root, join(root, path))) continue;
         matches.push({ path, kind: item.isDirectory() ? 'directory' : 'file' });
         if (matches.length === 100) return { matches };
       }
@@ -81,7 +95,7 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
     if (!inside(cwd, target)) throw failure('outside-workspace');
     const canonical = await realpath(target);
     if (!inside(root, canonical)) throw failure('outside-workspace');
-    if (action === 'list') return await list(canonical);
+    if (action === 'list') return await list(root, canonical);
     const info = await stat(canonical, { bigint: true });
     if (action === 'stat') return metadata(target, info);
     if (!info.isFile()) throw failure('not-allowed');

@@ -8672,6 +8672,36 @@ class L10nEn extends L10n {
   String get computerRename => 'Name';
 
   @override
+  String get workspaceShowTree => 'Show file tree';
+
+  @override
+  String get workspaceHideTree => 'Hide file tree';
+
+  @override
+  String get workspaceExpand => 'Full screen preview';
+
+  @override
+  String get workspaceRestore => 'Exit full screen';
+
+  @override
+  String get workspaceQuote => 'Quote file path';
+
+  @override
+  String get workspacePdfZoomOut => 'Zoom out';
+
+  @override
+  String get workspacePdfZoomIn => 'Zoom in';
+
+  @override
+  String get workspacePdfFit => 'Fit to width';
+
+  @override
+  String get workspacePdfTools => 'Install poppler-utils or poppler to preview PDFs.';
+
+  @override
+  String get workspaceVideoTools => 'Cannot play this video. Check GStreamer and the codec plugins.';
+
+  @override
   String get wheelSpeed => 'Mouse wheel speed';
 
   @override

@@ -246,8 +246,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
 
   /// [backend]'s conversation [session] on the active Host (null: its new chat).
   String _keyOf(String backend, String? session) {
-    final host = ref.read(activeHostProvider);
-    return 'agent:${host.kind.name}.${host.id}:$backend:${session ?? 'new'}';
+    return agentDraftKey(ref.read(activeHostProvider), backend, session);
   }
 
   void _saveDraft() => _draftStore.save(_draftKey, _input.text, _drafts);

@@ -52,6 +52,7 @@ class AppPage extends StatefulWidget {
     this.actions = const [],
     this.showLargeTitle = true,
     this.padBottom = true,
+    this.fillColumn = false,
     this.solidBar = true,
     this.leading,
   });
@@ -74,6 +75,7 @@ class AppPage extends StatefulWidget {
 
   final bool showLargeTitle;
   final bool padBottom;
+  final bool fillColumn;
 
   /// Once content scrolls under the bar, the page's own backdrop is opaque
   /// behind it ([BackdropVeil.top], feathered below) so nothing reads through
@@ -100,12 +102,14 @@ class AppPage extends StatefulWidget {
     required List<Widget> children,
     List<Widget> actions = const [],
     bool solidBar = true,
+    bool fillColumn = false,
   }) => AppPage(
     key: key,
     title: title,
     subtitle: subtitle,
     actions: actions,
     solidBar: solidBar,
+    fillColumn: fillColumn,
     slivers: [SliverList.list(children: children)],
   );
 
@@ -178,7 +182,11 @@ class _AppPageState extends State<AppPage> {
     // keeps the column and the bar's keys clear of the cutout or navigation
     // bar, on both sides alike.
     final inset = sideInsetFor(padding);
-    final side = EdgeInsets.symmetric(horizontal: AppPage.sideFor(MediaQuery.sizeOf(context).width, inset: inset));
+    final side = EdgeInsets.symmetric(
+      horizontal: widget.fillColumn
+          ? AppSpace.chatGutter(AppSpace.gutter) - AppSpace.gutter
+          : AppPage.sideFor(MediaQuery.sizeOf(context).width, inset: inset),
+    );
     Widget? header;
     if (widget.hero case final hero?) {
       header = hero;

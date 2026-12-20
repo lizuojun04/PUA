@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../media/gallery.dart';
 import '../../../media/video.dart';
@@ -43,6 +44,7 @@ class MediaVideoViewerPage extends StatefulWidget {
     required this.files,
     required this.video,
     required this.gallery,
+    this.embedded = false,
     this.actions = const [],
   });
   final String sessionId;
@@ -50,6 +52,7 @@ class MediaVideoViewerPage extends StatefulWidget {
   final ArtifactFiles files;
   final MediaVideoChannel video;
   final MediaChannel gallery;
+  final bool embedded;
 
   /// After 保存到相册 (a file preview's 分享).
   final List<Widget> actions;
@@ -275,29 +278,31 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
       return StatefulBuilder(
         builder: (context, setPosition) {
           final position = (_seeking ?? state.positionMs.toDouble()).clamp(0.0, duration);
-          return Row(
-            children: [
-              transport,
-              Text(mediaVideoTime(position.toInt())),
-              Expanded(
-                child: Slider(
-                  value: position,
-                  max: duration > 0 ? duration : 1,
-                  onChanged: _commanding ? null : (value) => setPosition(() => _seeking = value),
-                  onChangeEnd: (value) {
-                    setPosition(() => _seeking = null);
-                    unawaited(_command((texture) => widget.video.seek(texture, value.toInt())));
-                  },
+          return LayoutBuilder(
+            builder: (_, bounds) => Row(
+              children: [
+                transport,
+                Text(mediaVideoTime(position.toInt())),
+                Expanded(
+                  child: Slider(
+                    value: position,
+                    max: duration > 0 ? duration : 1,
+                    onChanged: _commanding ? null : (value) => setPosition(() => _seeking = value),
+                    onChangeEnd: (value) {
+                      setPosition(() => _seeking = null);
+                      unawaited(_command((texture) => widget.video.seek(texture, value.toInt())));
+                    },
+                  ),
                 ),
-              ),
-              total,
-              if (_canSpeed)
-                TextButton(
-                  key: const ValueKey('media-speed'),
-                  onPressed: _commanding ? null : _nextSpeed,
-                  child: Text(mediaSpeedLabel(_speed)),
-                ),
-            ],
+                total,
+                if (_canSpeed && (!widget.embedded || bounds.maxWidth >= 340))
+                  TextButton(
+                    key: const ValueKey('media-speed'),
+                    onPressed: _commanding ? null : _nextSpeed,
+                    child: Text(mediaSpeedLabel(_speed)),
+                  ),
+              ],
+            ),
           );
         },
       );
@@ -340,21 +345,23 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
       data: Theme.of(context).copyWith(brightness: Brightness.dark, colorScheme: const ColorScheme.dark()),
       child: Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          title: Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
-            IconButton(
-              tooltip: l10n.chatSaveToPhotos,
-              onPressed: _file == null || _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(AppIcons.save),
-            ),
-            ...widget.actions,
-          ],
-        ),
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                backgroundColor: Colors.black,
+                foregroundColor: Colors.white,
+                title: Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                actions: [
+                  IconButton(
+                    tooltip: l10n.chatSaveToPhotos,
+                    onPressed: _file == null || _saving ? null : _save,
+                    icon: _saving
+                        ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(AppIcons.save),
+                  ),
+                  ...widget.actions,
+                ],
+              ),
         body: SafeArea(
           child: Column(
             children: [
@@ -379,7 +386,9 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
                                 _file == null
                                     ? artifactErrorText(_error!)
                                     : unsupported
-                                    ? l10n.mediaVideoUnsupported
+                                    ? (isDesktop && Platform.isLinux
+                                          ? l10n.workspaceVideoTools
+                                          : l10n.mediaVideoUnsupported)
                                     : l10n.mediaVideoCannotPlay,
                                 textAlign: TextAlign.center,
                               ),

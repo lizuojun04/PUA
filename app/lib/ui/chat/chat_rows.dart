@@ -199,11 +199,10 @@ int debugDeriveRowsCount = 0;
 /// 把 transcript 折成列表行:
 /// - 按 seq 把内容分到 [turns] 的各轮(`turn/start` 到 `turn/end`);一段
 ///   (两条用户消息之间)里挤了几轮(自动触发的轮、目标轮次、后台任务回调)
-///   就各轮分开收尾;运行中插话把一轮切成几片,插话之前的片也各自收尾;
+///   按轮收尾，运行中的插话只分段折叠过程。
 /// - 连续 ≥ 3 次工具调用合成 [ToolGroupRow];带原生卡片的调用不进组,
 ///   把连续的调用切开(卡片默认展开,不能藏在组里);
-/// - 每一片最后一条助手正文标记 `showActions`(轮未结束、后面也没有插话
-///   则不标);
+/// - 每轮结束时只在最终回答显示操作栏，插话前的正文仍可通过菜单操作。
 /// - 改了文件的轮,在这一轮内容之后接一张 [ChangeCardRow];有 [artifacts]
 ///   的轮再接一张 [ArtifactCardRow](按 `turn/end` 对位);
 /// - 结束了的轮带回合脚注:挂在这一轮最后一条回复的操作行上,没有这样的
@@ -419,7 +418,7 @@ List<ChatRow> deriveRows({
     final footnote = last ? done : null;
     if (index != null) {
       final row = rows[index] as AssistantRow;
-      rows[index] = AssistantRow(row.item, showActions: true, footnote: footnote);
+      rows[index] = AssistantRow(row.item, showActions: last, footnote: footnote);
     } else if (footnote != null && rows.isNotEmpty) {
       rows.insert(pieceEnd, TurnFootnoteRow(footnote));
       pieceEnd++;

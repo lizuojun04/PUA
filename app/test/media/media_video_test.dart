@@ -263,6 +263,45 @@ void main() {
     expect(mediaVideoTime(65_999), '1:05');
   });
 
+  testWidgets('workspace resizes an embedded player without reopening the video', (tester) async {
+    final video = _Video();
+    final files = _Files();
+    Future<void> show(double width) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: width,
+              height: 480,
+              child: MediaVideoViewerPage(
+                sessionId: 's1',
+                item: _item,
+                files: files,
+                video: video,
+                gallery: const MediaChannel(),
+                embedded: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await show(310);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(Texture), findsOneWidget);
+    expect(find.byType(Slider), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-speed')), findsNothing);
+    await show(750);
+    expect(find.byKey(const ValueKey('media-speed')), findsOneWidget);
+    expect(video.opens, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(video.closes, 1);
+  });
+
   testWidgets('90 degree video rotation keeps display ratio and swaps the texture constraints', (tester) async {
     const channel = MethodChannel('test/video-rotation');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {

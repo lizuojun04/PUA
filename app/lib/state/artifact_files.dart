@@ -19,6 +19,7 @@ import 'agent_workspace.dart';
 import 'artifacts.dart';
 import 'connection_state.dart';
 import 'image_snapshots.dart';
+import 'hosts_state.dart';
 
 /// Largest file fetched from a remote Host for open / share / save.
 const maxRemoteArtifactBytes = 300 * 1024 * 1024;
@@ -190,12 +191,22 @@ class ArtifactFiles {
       // external viewer outlives the chat widget that opened it.
       final channel = client.openAgentChannel();
       try {
+        final source = AgentWorkspaceSource(channel, key, const Stream.empty());
+        // A local movie can exceed the transfer limit. Ask the loopback host
+        // to authorize a regular file before handing its path to the player.
+        if (connection!.kind == HostRef.thisComputer.kind &&
+            connection!.hostId == HostRef.thisComputer.id &&
+            artifact.kind == ArtifactKind.video &&
+            _operatingSystem == 'linux') {
+          final first = await source.readWindow(artifact.path, length: 1);
+          return File(first.absolutePath);
+        }
         return await _materializeCurrent(
           sessionId,
           artifact,
           onProgress: onProgress,
           maxBytes: maxBytes,
-          agent: AgentWorkspaceSource(channel, key, const Stream.empty()),
+          agent: source,
         );
       } finally {
         await channel.dispose();

@@ -16,6 +16,11 @@ for (const base of ['bridge/dsh-go-bridge', 'agent-host']) {
     await writeFile(join(cwd, 'image.bin'), Buffer.from([1, 0, 3, 4]));
     await writeFile(join(dir, 'outside'), 'private');
     await symlink(dir, join(cwd, 'escape'));
+    await symlink('docs/结果.md', join(cwd, 'AGENTS.md'));
+    await symlink('AGENTS.md', join(cwd, 'CLAUDE.md'));
+    await symlink('../outside', join(cwd, 'outside.md'));
+    await symlink('missing', join(cwd, 'broken.md'));
+    await symlink('loop.md', join(cwd, 'loop.md'));
     let opens = 0;
     const backendId = base === 'agent-host' ? 'codex' : 'acp:agy';
     const backend = {
@@ -38,6 +43,18 @@ for (const base of ['bridge/dsh-go-bridge', 'agent-host']) {
     const key = await hub.start({ backendId, target: { kind: 'resume', sessionId: 'live', cwd } });
     const call = (action, path, extra) => runAgentCommand(commands, { op: 'workspace', key, path, action, ...extra });
     assert.ok((await call('list', cwd)).result.entries.some(x => x.name === 'docs' && x.type === 'directory'));
+    const listing = (await call('list', cwd)).result.entries;
+    const type = name => listing.find(entry => entry.name === name).type;
+    assert.equal(type('CLAUDE.md'), 'file');
+    for (const name of ['outside.md', 'broken.md', 'loop.md', 'escape']) assert.equal(type(name), 'other');
+    const search = (await call('search', '', { query: '.md' })).result.matches;
+    assert.deepEqual(search.map(item => item.path).sort(), ['AGENTS.md', 'CLAUDE.md', 'docs/结果.md']);
+    const alias = (await call('read', 'CLAUDE.md', { offset: 1, limit: 1 })).result;
+    assert.equal(alias.text, '第一行');
+    assert.equal(alias.absolutePath, join(cwd, 'CLAUDE.md'));
+    await rm(join(cwd, 'AGENTS.md'));
+    await symlink('../outside', join(cwd, 'AGENTS.md'));
+    assert.equal((await call('read', 'CLAUDE.md', { offset: 1, limit: 1 })).error.code, 'workspace-file/outside-workspace');
     const path = 'docs/结果.md';
     assert.deepEqual((await call('search', '', { query: '结果' })).result.matches, [{ path, kind: 'file' }]);
     assert.equal((await call('stat', path)).result.absolutePath, join(cwd, path));

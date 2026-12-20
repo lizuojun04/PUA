@@ -429,6 +429,10 @@ void main() {
         expect(find.byType(SettingsScreen), findsOneWidget);
         final search = find.byKey(const ValueKey('settings-search'));
         expect(search, findsOneWidget);
+        final column = tester.getRect(find.byType(SettingsScreen));
+        final field = tester.getRect(search);
+        expect(field.left - column.left, 48);
+        expect(column.right - field.right, 48);
         final glass = tester.widget<GlassSurface>(
           find.descendant(of: search, matching: find.byType(GlassSurface)).first,
         );

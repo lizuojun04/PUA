@@ -44,6 +44,8 @@ dir=$temp/PUA
 mkdir -p "$dir/usr" "$dir/licenses"
 cp -a app/build/linux/x64/release/bundle/. "$dir/usr/"
 test -x "$dir/usr/pua"
+# Flutter reuses the debug asset directory. Release runs the AOT library.
+rm -f "$dir/usr/data/flutter_assets/kernel_blob.bin"
 test -f "$dir/usr/data/flutter_assets/packages/dsh_agent_host/lib/agents/harness-registry.js"
 cp "$archive" "$dir/usr/data/node.tar.xz"
 sdk=tooling/desktop/linux/mcp
@@ -88,7 +90,7 @@ done
 # The Android-only Java bridge is pulled in transitively if a build JDK
 # is present. It depends on that machine's private JVM installation.
 rm -f "$lib/libdartjni.so"
-for plugin in "$lib"/*_plugin.so; do
+for plugin in "$lib"/*_plugin.so "$lib/libpua_video.so"; do
   patchelf --set-rpath '$ORIGIN' "$plugin"
 done
 # Catch accidental builds against the packaging computer's newer libc.

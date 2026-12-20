@@ -8254,6 +8254,36 @@ class L10nZh extends L10n {
   String get computerRename => '名称';
 
   @override
+  String get workspaceShowTree => '显示文件树';
+
+  @override
+  String get workspaceHideTree => '隐藏文件树';
+
+  @override
+  String get workspaceExpand => '全屏预览';
+
+  @override
+  String get workspaceRestore => '退出全屏';
+
+  @override
+  String get workspaceQuote => '引用文件路径';
+
+  @override
+  String get workspacePdfZoomOut => '缩小';
+
+  @override
+  String get workspacePdfZoomIn => '放大';
+
+  @override
+  String get workspacePdfFit => '适合宽度';
+
+  @override
+  String get workspacePdfTools => '此系统缺少 PDF 预览工具，请安装 poppler-utils 或 poppler。';
+
+  @override
+  String get workspaceVideoTools => '视频无法播放，请检查 GStreamer 和对应的解码插件。';
+
+  @override
   String get wheelSpeed => '鼠标滚轮速度';
 
   @override

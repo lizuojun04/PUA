@@ -1,0 +1,12 @@
+--- a/data/peak.py
++++ b/data/peak.py
+@@ -7,7 +7,8 @@
+ def peak_tide(source: Path) -> tuple[str, float]:
+     with source.open(encoding="utf-8", newline="") as stream:
+         records = csv.DictReader(stream)
+-        peak = max(records, key=lambda row: row["height_m"])
++        # CSV 的字段是字符串，比较水位前先转成数字。
++        peak = max(records, key=lambda row: float(row["height_m"]))
+     return peak["time"], float(peak["height_m"])
+ 
+ 

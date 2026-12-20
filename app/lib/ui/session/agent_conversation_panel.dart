@@ -34,6 +34,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../desktop/platform.dart';
+import '../../desktop/ui/workspace_panel.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/adaptive_layout_state.dart';
@@ -323,6 +325,16 @@ void openAgentDetail(BuildContext context, {String? pane, bool toggle = false}) 
       );
   final panel = container.read(layoutPrefsProvider.notifier);
   final navigator = Navigator.of(context);
+  if (isDesktop && !layout.panelAvailable) {
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Material(child: DesktopWorkspaceHost(available: false, child: AgentDetailPage())),
+        ),
+      ),
+    );
+    return;
+  }
   switch (layout.detail) {
     case DetailPresentation.panel:
       navigator.popUntil((route) => route.isFirst);

@@ -18,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../l10n/l10n.dart';
+import '../../desktop/platform.dart';
+import 'preview/desktop_document.dart';
 import '../../links/chat_links.dart';
 import '../../media/gallery.dart' show imageProviderBytes, mediaChannelProvider;
 import '../../media/video.dart';
@@ -53,6 +55,7 @@ import 'media/media_video_viewer.dart' show MediaVideoViewerPage;
 import 'preview/page_server.dart';
 import 'preview/zip_listing.dart';
 
+part 'preview/pdf_pages.dart';
 part 'preview/rich_previews.dart';
 
 /// Lines per text page, and the most a preview holds.
@@ -185,7 +188,7 @@ Future<void> runArtifactAction(
 }) async {
   final l10n = context.l10n;
   if (action == ArtifactAction.preview) {
-    await Navigator.of(context).push(ArtifactPreviewPage.route(sessionId: sessionId, artifact: artifact));
+    await openPreview(context, ArtifactPreviewPage(sessionId: sessionId, artifact: artifact));
     return;
   }
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -292,6 +295,7 @@ class ArtifactPreviewPage extends ConsumerStatefulWidget {
     required this.sessionId,
     required this.artifact,
     this.gallery,
+    this.embedded = false,
     this.initial = 0,
   }) : assert(gallery == null || gallery.length > 0),
        assert(initial >= 0),
@@ -299,6 +303,8 @@ class ArtifactPreviewPage extends ConsumerStatefulWidget {
 
   final String sessionId;
   final Artifact artifact;
+
+  final bool embedded;
 
   /// Bitmap workspace files only. File actions and the watch follow the current page.
   final List<Artifact>? gallery;
@@ -416,6 +422,9 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   }
 
   void _changed() {
+    // Agent activity invalidates the whole workspace, including an unchanged
+    // movie. Restarting the player here would rewind playback on every step.
+    if (widget.embedded && (_artifact.kind == ArtifactKind.video || _artifact.kind == ArtifactKind.audio)) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (!mounted) return;
@@ -500,6 +509,7 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
               onOpen: _openElsewhere,
               zoomable: zoomable,
             );
+      if (widget.embedded) return currentImage();
       return _ImageViewerFrame(
         title: artifact.name,
         page: _index,
@@ -532,38 +542,58 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
       );
     }
     final rendered = mode == PreviewMode.web || mode == PreviewMode.svg;
+    final canSwitch = rendered || (widget.embedded && mode == PreviewMode.markdown);
     // Rendered or as source: one button flips between them.
     final actions = [
-      if (rendered)
+      if (canSwitch)
         GlassIconButton(
           key: const ValueKey('preview-source'),
           icon: _source ? AppIcons.preview : AppIcons.code,
           tooltip: _source ? l10n.viewShowRendered : l10n.viewShowSource,
           onPressed: () => setState(() => _source = !_source),
         ),
-      ..._actions,
+      if (!widget.embedded) ..._actions,
     ];
-    if (mode == PreviewMode.text || mode == PreviewMode.markdown || rendered && _source) {
-      return _TextPreview(
-        sessionId: widget.sessionId,
-        artifact: _artifact,
-        markdown: mode == PreviewMode.markdown,
-        revision: _revision,
-        gone: _gone,
-        where: _where(),
-        actions: actions,
-        onOpen: _openElsewhere,
+    Widget embedded(Widget content) {
+      if (!widget.embedded || actions.isEmpty) return content;
+      return Column(
+        children: [
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+          Expanded(child: content),
+        ],
       );
     }
-    Widget frame(Widget body) => _FramePage(
-      title: _artifact.name,
-      metaIsPath: _artifact.description == null,
-      meta: [_artifact.description ?? _where(), if (_artifact.bytes != null) formatBytes(_artifact.bytes!)].join(' · '),
-      actions: actions,
-      child: body,
-    );
+
+    if (mode == PreviewMode.text || mode == PreviewMode.markdown || rendered && _source) {
+      return embedded(
+        _TextPreview(
+          embedded: widget.embedded,
+          sessionId: widget.sessionId,
+          artifact: _artifact,
+          markdown: mode == PreviewMode.markdown && !_source,
+          revision: _revision,
+          gone: _gone,
+          where: _where(),
+          actions: actions,
+          onOpen: _openElsewhere,
+        ),
+      );
+    }
+    Widget frame(Widget body) => widget.embedded
+        ? embedded(body)
+        : _FramePage(
+            title: _artifact.name,
+            metaIsPath: _artifact.description == null,
+            meta: [
+              _artifact.description ?? _where(),
+              if (_artifact.bytes != null) formatBytes(_artifact.bytes!),
+            ].join(' · '),
+            actions: actions,
+            child: body,
+          );
     if (mode == PreviewMode.video && !_gone) {
       return _VideoPreview(
+        embedded: widget.embedded,
         // A new version of the file is a new video.
         key: ValueKey((_artifact.path, _revision)),
         sessionId: widget.sessionId,
@@ -583,6 +613,12 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
       body = PreviewNotice(icon: AppIcons.delete, title: l10n.viewArtifactMissing);
     } else {
       body = switch (mode) {
+        PreviewMode.web || PreviewMode.svg when isDesktop => DesktopDocument(
+          key: ValueKey((_artifact.path, _revision)),
+          sessionId: widget.sessionId,
+          artifact: _artifact,
+          svg: mode == PreviewMode.svg,
+        ),
         PreviewMode.web || PreviewMode.svg => _WebPreview(
           key: ValueKey((mode, _artifact.path)),
           sessionId: widget.sessionId,
@@ -856,6 +892,7 @@ class _TextPreview extends ConsumerStatefulWidget {
     required this.sessionId,
     required this.artifact,
     required this.markdown,
+    required this.embedded,
     required this.revision,
     required this.gone,
     required this.where,
@@ -866,6 +903,7 @@ class _TextPreview extends ConsumerStatefulWidget {
   final String sessionId;
   final Artifact artifact;
   final bool markdown;
+  final bool embedded;
   final int revision;
   final bool gone;
   final String where;
@@ -1016,14 +1054,25 @@ class _TextPreviewState extends ConsumerState<_TextPreview> {
       content = _message(context, l10n.viewArtifactEmpty);
     } else {
       content = Padding(
-        padding: EdgeInsets.symmetric(horizontal: widget.markdown ? 20 : 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.embedded
+              ? 0
+              : widget.markdown
+              ? 20
+              : 12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.markdown)
               _MarkdownDocument(sessionId: widget.sessionId, path: artifact.path, text: _text)
             else
-              CodeBlock(code: _text, language: languageForPath(artifact.path), showLineNumbers: true),
+              CodeBlock(
+                code: _text,
+                language: languageForPath(artifact.path),
+                showLineNumbers: languageForPath(artifact.path) != 'diff',
+                workspace: widget.embedded,
+              ),
             if (_more)
               const _Spinner(padding: EdgeInsets.all(16))
             else if (!_eof && _lines >= previewMaxLines)
@@ -1034,19 +1083,24 @@ class _TextPreviewState extends ConsumerState<_TextPreview> {
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
-      child: AppPage(
-        title: artifact.name,
-        subtitle: Text(
-          [subtitle, if (bytes != null) formatBytes(bytes)].join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: artifact.description == null
-              ? AppType.mono(size: 12.5, height: 1.4, color: theme.colorScheme.onSurfaceVariant)
-              : theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        actions: widget.actions,
-        slivers: [SliverToBoxAdapter(child: content)],
-      ),
+      child: widget.embedded
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: SelectionArea(child: content),
+            )
+          : AppPage(
+              title: artifact.name,
+              subtitle: Text(
+                [subtitle, if (bytes != null) formatBytes(bytes)].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: artifact.description == null
+                    ? AppType.mono(size: 12.5, height: 1.4, color: theme.colorScheme.onSurfaceVariant)
+                    : theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              actions: widget.actions,
+              slivers: [SliverToBoxAdapter(child: content)],
+            ),
     );
   }
 
@@ -1824,130 +1878,4 @@ class _Spinner extends StatelessWidget {
       child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: color)),
     ),
   );
-}
-
-/// A PDF's pages, rendered natively one by one as they scroll in; pinch to
-/// zoom.
-class _PdfPages extends ConsumerStatefulWidget {
-  const _PdfPages({super.key, required this.path});
-
-  final String path;
-
-  @override
-  ConsumerState<_PdfPages> createState() => _PdfPagesState();
-}
-
-class _PdfPagesState extends ConsumerState<_PdfPages> {
-  late final FilesChannel _channel = ref.read(filesChannelProvider);
-  late final Future<List<({int width, int height})>> _pages = _channel.pdfInfo(widget.path);
-
-  @override
-  void dispose() {
-    unawaited(_channel.pdfClose().catchError((Object _) {}));
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final dsh = DshColors.of(context);
-    return FutureBuilder(
-      future: _pages,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Text(
-                l10n.viewArtifactPdfFailed,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: dsh.textTertiary),
-              ),
-            ),
-          );
-        }
-        final pages = snapshot.data;
-        if (pages == null) return const _Spinner();
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth - 24;
-            final pixels = (width * MediaQuery.devicePixelRatioOf(context)).round();
-            return InteractiveViewer(
-              maxScale: 4,
-              child: ListView.separated(
-                padding: EdgeInsets.fromLTRB(12, 4, 12, MediaQuery.paddingOf(context).bottom + 24),
-                itemCount: pages.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, i) {
-                  if (i == pages.length) {
-                    return Center(
-                      child: Text(
-                        l10n.viewArtifactPages(pages.length),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dsh.textTertiary),
-                      ),
-                    );
-                  }
-                  final page = pages[i];
-                  return AspectRatio(
-                    aspectRatio: page.width / (page.height == 0 ? 1 : page.height),
-                    child: _PdfPage(channel: _channel, path: widget.path, index: i, pixels: pixels),
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _PdfPage extends StatefulWidget {
-  const _PdfPage({required this.channel, required this.path, required this.index, required this.pixels});
-
-  final FilesChannel channel;
-  final String path;
-  final int index;
-  final int pixels;
-
-  @override
-  State<_PdfPage> createState() => _PdfPageState();
-}
-
-class _PdfPageState extends State<_PdfPage> {
-  late final Future<Uint8List> _png = widget.channel.pdfPage(widget.path, widget.index, widget.pixels);
-  MemoryImage? _image;
-
-  @override
-  void dispose() {
-    // Rendering this page again produces new PNG bytes and a different cache key.
-    if (_image case final image?) PaintingBinding.instance.imageCache.evict(image, includeLive: false);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 1))],
-      ),
-      child: FutureBuilder<Uint8List>(
-        future: _png,
-        builder: (context, snapshot) {
-          final bytes = snapshot.data;
-          if (bytes == null || bytes.isEmpty) {
-            return snapshot.hasError ? const Center(child: Icon(AppIcons.imageBroken)) : const SizedBox.expand();
-          }
-          return Image(
-            image: _image ??= MemoryImage(bytes),
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
-            semanticLabel: l10n.viewArtifactPage(widget.index + 1),
-          );
-        },
-      ),
-    );
-  }
 }
