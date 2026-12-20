@@ -220,7 +220,7 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     }
     final discovery = [
       if (mobile != null) tabs,
-      const AgentMcpAccessCard(),
+      AgentMcpAccessCard(includeOfficial: mobile == null),
       if (mobile != null) const McpDiscoveryCard(),
       if (mobile != null) const MobileConnectorsCard(),
     ];

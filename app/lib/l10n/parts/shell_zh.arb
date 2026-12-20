@@ -363,6 +363,8 @@
     }
   },
   "shellDrawerGroups": "抽屉分组",
+  "shellSortName": "按名称排序",
+  "shellSortRecent": "按最近活动排序",
   "shellDrawerSort": "抽屉排序",
   "shellDrawerFilter": "抽屉筛选",
   "shellPending": "待确认",

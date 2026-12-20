@@ -181,6 +181,12 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 
 `runtime/agent-host/` 提供独立的 `dsh-go-agents serve` 入口，直接持有 AgentHub；连接关闭解除观察，会话是否回收由主机的空闲策略决定。服务仅监听指定 host，启动输出登录 URL，HTTP/WS 使用自己的 cookie 或 Bearer 鉴权；WS 只接受同源或无 Origin 请求。手机本机的 hub 挂在桥里，电脑上的是这个独立主机，同一台机器上只有一种（见 [独立 Agent 主机](design/agent-host.md)）。App 经 SSH 安装并直连它：`app/lib/remote/ssh/agent_host_package.dart`（随 App 带的程序文件，`runtime/agent-host` 本身就是资源包）、`agent_host_link.dart`（查找、安装、启动、转发）、`app/lib/state/agent_host_state.dart`（开关、自动更新）、`app/lib/ui/remote/agent_host_card.dart`；接上后 `DshClient.agentHost` 让所有外部 Agent 请求改走它。回归见 `runtime/tests/agent-host-service.test.mjs`、`agent-host-instance.test.mjs` 和 `app/test/remote/agent_host_*_test.dart`。
 
+Linux 窗口由 `app/linux/runner/my_application.cc` 选择 Skia 渲染。桌面消息由 `desktop/ui/desktop_notices.dart` 统一放在标题栏空白处。鼠标滚轮的距离和时长由 `ui/settings/wheel_settings.dart` 设置，`desktop/wheel_scroll.dart` 按 Flutter 帧时钟分配位移。试滚区只统计有滚动位移的应用帧间隔。
+
+Linux 打包会把 `dsh-cli-account.diff` 和 `dsh-mcp-client.diff` 应用到独立的工具 SDK，补丁和锁文件共同决定缓存版本。只有通过身份校验的连接器才能按 Agent 分配。
+
+会话能力里的 `steer` 表示可在运行中追加文字。Linux DSH 的 ACP 配置通过临时补丁加载 `agents/dsh-steer.js`，在当前 Hub 私有目录内按会话连接本地套接字，将文字交给 DSH 的运行中收件箱。恢复会话时从 DSH 的事件快照回放历史，与手机端共用 `agents/dsh-events.js`，新事件从历史轮次和序号之后继续编号。其他 ACP 引擎默认排队。会话目录合并尚未写入引擎索引的活动会话，`running` 标记仅用于当前列表。停止请求绑定实例和轮次，六秒后仍在同一轮时仅关闭该会话。
+
 桥的主机终端由 `runtime/bridge/dsh-go-bridge/lib/terminals/{mount,engine,host-manager,remote}.js` 独立持有，经公开 `subprocess.spawnTerminal` 创建 PTY，DSH 会话终端路径保持原有配额。Host 池只读当前 terminalController 的公开有效配置，共用上限数值和空闲回收规则；`hostTerminal/*` 的 follow 与有序 write/resize 由桥注册，协议见 [主机终端](design/bridge-contract.md#主机终端)。HTTP 能力数组按可用性追加 `host-terminal`，Relay 通过 `hostTerminal/capabilities` 查当前状态。BrowserTerminal、TerminalRetention 和 shell 解析在运行时经 `profileContext.installAnchor` 从本机引擎的 `@deepseek-ai/dsh-api-terminal-controller/src/*` 加载（`terminals/engine.js`），桥里不带引擎代码；加载不到就不报能力。回归入口为 `runtime/tests/bridge-host-terminal-*.test.mjs`、`bridge-http-errors.test.mjs` 和 `agent-host-service.test.mjs`；实际 Relay allowlist 由部署方放行。
 
 外部 agent 的 live 列表提供 `startedAt`、`lastActive`（毫秒时间戳）与 `clients`（观察者数）；`startedAt` 是本次 live 实例的创建时间。`close-all {backend?}` 关闭调用时匹配的所有 live，包括忙会话，等待这些实例的清理后返回 `{closed:n}`；单个 `close {key}` 保持原行为。完整语义见 [桥契约](design/bridge-contract.md#外部-agent-会话状态与批量关闭)，回归见 `runtime/tests/agent-host-session-controls.test.mjs`。

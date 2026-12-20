@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'desktop/platform.dart';
 import 'desktop/ui/desktop_scale.dart';
+import 'desktop/ui/desktop_notices.dart';
 import 'state/phone_operator_state.dart' show phoneOperatorBridgeProvider;
 import 'pets/pet_sheets.dart';
 import 'l10n/l10n.dart';
@@ -260,6 +261,9 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     final fluid = performance.fluidMotion && !reduced;
     FrameClock.instance.enabled = !isDesktop && fluid;
     SteadyFrameBinding.wheelFactor = isDesktop ? ref.watch(settingsProvider.select((s) => s.wheelSpeed)) / 100 : 1;
+    SteadyFrameBinding.wheelDuration = isDesktop && !reduced
+        ? ref.watch(settingsProvider.select((s) => s.wheelDuration))
+        : 0;
     final platformBrightness =
         MediaQuery.maybePlatformBrightnessOf(context) ?? WidgetsBinding.instance.platformDispatcher.platformBrightness;
     final needDark =
@@ -325,7 +329,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
         return MediaQuery(
           key: _layers,
           data: media.copyWith(disableAnimations: media.disableAnimations || performance.reduceMotion),
-          child: isDesktop ? DesktopScale(child: content) : content,
+          child: isDesktop ? DesktopScale(child: DesktopNotices(child: content)) : content,
         );
       },
       home: widget.home ?? const RootGate(),

@@ -102,6 +102,15 @@ void main() {
     await tester.tap(find.text('2.0×'));
     await _settle(tester);
     expect(container.read(settingsProvider).wheelSpeed, 200);
+    expect(find.byKey(const ValueKey('wheel-preview')), findsOneWidget);
+    final slider = find.byType(Slider).last;
+    await tester.tapAt(tester.getRect(slider).center);
+    await _settle(tester);
+    expect(container.read(settingsProvider).wheelDuration, 160);
+    await tester.tap(find.text('恢复默认'));
+    await _settle(tester);
+    expect(container.read(settingsProvider).wheelDuration, AppSettings.defaultWheelDuration);
+    expect(container.read(settingsProvider).wheelSpeed, AppSettings.defaultWheelSpeed);
     expect(container.read(settingsProvider).desktopScale, 100);
   });
 

@@ -68,6 +68,11 @@ export class Asks {
     return this.#entries.size;
   }
 
+  // Preserve the backend request id even for a multi-part question.
+  pending() {
+    return [...this.#entries.values()].map(entry => [entry.id, entry.permission ? 'permission' : 'question']);
+  }
+
   list() {
     return [...this.#entries.values()].map(entry => this.#ask(entry));
   }

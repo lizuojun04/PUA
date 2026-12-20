@@ -1,5 +1,7 @@
 import 'package:dsh_app/remote/computer/computer_road.dart';
 import 'package:dsh_app/state/mobile_runtime.dart';
+import 'package:dsh_app/state/mobile_connectors.dart';
+import 'package:dsh_app/ui/plugins/mobile_connectors_card.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_app/state/agent_known_state.dart';
@@ -30,6 +32,16 @@ class _Runtime extends MobileRuntime {
   Future<void> focus(String id) async => choices.add(id);
 }
 
+class _Connectors extends MobileConnectors {
+  @override
+  Future<ConnectorMap> build() async => {
+    'notion': (
+      enabled: true,
+      account: const ConnectorAccount(key: 'mcp:notion', copy: {}, display: {'phase': 'connected'}),
+    ),
+  };
+}
+
 class _Chat extends AgentChatController {
   final List<String> created = [];
   @override
@@ -39,6 +51,61 @@ class _Chat extends AgentChatController {
 }
 
 void main() {
+  testWidgets('official connector row opens account, uninstall and the same grant controls together', (tester) async {
+    usePhoneView(tester);
+    final carrier = FakePluginCarrier();
+    final client = DshClient.withCarrier(carrier);
+    addTearDown(client.close);
+    carrier.handlers['agentBackends/call'] = (args) => {
+      'ok': true,
+      'result': {'servers': []},
+    };
+    final row = AgentMcpAccess.fromJson({
+      'name': 'official_notion',
+      'source': 'official',
+      'version': 'v1',
+      'dsh': false,
+      'agents': ['codex'],
+      'available': true,
+    });
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(body: ListView(children: const [AgentMcpAccessCard(includeOfficial: false), MobileConnectorsCard()])),
+        brightness: Brightness.dark,
+        overrides: [
+          ...pluginOverrides(fakeHost(client)),
+          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          knownAgentsProvider.overrideWith(_Known.new),
+          mobileConnectorsProvider.overrideWith(_Connectors.new),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.text('Codex'), findsOneWidget);
+    expect(find.text('Notion'), findsOneWidget);
+    await tester.tap(find.text('Notion'));
+    await pumpFrames(tester);
+    expect(find.text('共享服务进程'), findsNothing);
+    expect(find.text('卸载'), findsOneWidget);
+    expect(find.text('DSH'), findsOneWidget);
+    expect(find.text('Antigravity'), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(3));
+    await tester.tap(find.byType(Switch).last);
+    await pumpFrames(tester);
+    expect(row.agents, {'codex'});
+    await tester.ensureVisible(find.text('保存'));
+    await tester.tap(find.text('保存'));
+    await pumpFrames(tester);
+    expect(carrier.argsOf('agentBackends/call').single['request'], {
+      'op': 'mcp-access-set',
+      'name': 'official_notion',
+      'version': 'v1',
+      'agents': ['acp:agy', 'codex'],
+      'shared': false,
+    });
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('a registered native backend takes precedence over its ACP fallback', () {

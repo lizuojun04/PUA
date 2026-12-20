@@ -56,6 +56,7 @@ import 'about_page.dart';
 import 'appearance/appearance_page.dart';
 import 'background_guide_page.dart';
 import 'chat_text_size_tile.dart';
+import 'wheel_settings.dart';
 import 'diagnostics_page.dart';
 import 'interface_page.dart';
 import 'language_tile.dart';
@@ -269,14 +270,9 @@ class SettingsScreen extends ConsumerWidget {
                 icon: AppIcons.wheelSpeed,
                 tint: SettingsHues.appearance,
                 spot: Spots.wheelSpeed,
+                subtitle: l10n.wheelSubtitle,
                 value: Text('${settings.wheelSpeed / 100}×'),
-                onTap: () => showChoiceSheet(
-                  context,
-                  title: l10n.wheelSpeed,
-                  options: [for (final percent in AppSettings.wheelSpeeds) (percent, '${percent / 100}×')],
-                  selected: settings.wheelSpeed,
-                  onSelect: (value) => unawaited(notifier.setWheelSpeed(value! as int)),
-                ),
+                onTap: () => showWheelSettings(context),
               ),
             SettingsSwitchTile(
               icon: AppIcons.foldTurns,

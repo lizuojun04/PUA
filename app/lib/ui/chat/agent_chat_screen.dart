@@ -75,6 +75,9 @@ import 'widgets/activity_strip.dart';
 import 'widgets/attachments.dart';
 import 'widgets/notice_row.dart' show ErrorBanner;
 import 'widgets/plus_panel.dart' show AttachChoice, ContextChoice, showPlusPanel;
+import '../common/app_dialog.dart';
+import '../theme/app_icons.dart';
+import 'agent/agent_cards.dart';
 import 'widgets/quote_chip.dart';
 import 'widgets/send_mode.dart';
 
@@ -163,6 +166,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (isDesktop) HardwareKeyboard.instance.addHandler(_questionShortcut);
     _toasts = ref.read(agentChatProvider.notifier).toasts.listen((text) {
       if (mounted) showBriefNotice(context, text);
     });
@@ -201,6 +205,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (isDesktop) HardwareKeyboard.instance.removeHandler(_questionShortcut);
     unawaited(_toasts?.cancel());
     _voice.removeListener(_reportVoice);
     _voice.dispose();
@@ -318,6 +323,53 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     _ => null,
   };
 
+  bool _questionShortcut(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowLeft ||
+        !HardwareKeyboard.instance.isShiftPressed ||
+        ModalRoute.isCurrentOf(context) == false ||
+        !TickerMode.valuesOf(context).enabled ||
+        _input.text.isNotEmpty ||
+        _fullscreenDraft) {
+      return false;
+    }
+    final view = ref.read(agentChatProvider);
+    final request = view.questions.firstOrNull;
+    if (request == null || request.isSignIn) return false;
+    final controller = _controller;
+    unawaited(
+      showAppDialog<void>(
+        context: context,
+        builder: (dialog) => Consumer(
+          builder: (_, ref, _) {
+            ref.listen(
+              agentChatProvider.select(
+                (s) =>
+                    s.conversationKey == view.conversationKey && s.questions.any((q) => q.eventId == request.eventId),
+              ),
+              (_, waiting) {
+                if (!waiting && dialog.mounted) Navigator.pop(dialog);
+              },
+            );
+            return Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  child: agentQuestionCard(
+                    request: request,
+                    onAnswer: controller.answer,
+                    onDismiss: controller.dismissQuestion,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    return true;
+  }
+
   Future<void> _send([SendMode mode = SendMode.now]) async {
     _dismissSendToolbar();
     final typed = _input.text.trim();
@@ -400,11 +452,11 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     unawaited(_send(mode));
   }
 
-  /// Where a plain send goes while a turn runs: what the Host's
-  /// 「AI 工作时发送」 says, queued without one. An agent that cannot be told
-  /// mid-turn is stopped for it instead.
+  /// Honor an explicit queue preference. Without one, steer where supported.
   SendMode _busyMode(AgentChatView view) => switch (ref.read(_busySendProvider)) {
-    'steer' => view.steersWhileRunning ? SendMode.steer : SendMode.interrupt,
+    'queue' => SendMode.queue,
+    _ when view.steersWhileRunning => SendMode.steer,
+    'steer' => SendMode.interrupt,
     _ => SendMode.queue,
   };
 
@@ -1063,10 +1115,22 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                   connected: connected,
                   running: view.running,
                   stopping: view.stopping,
-                  busy: view.opening || view.pending != null,
+                  busy: view.opening || (view.pending != null && !view.running),
                   // The tool row and the strip already say an approval waits:
                   // the hint stays the plain one.
                   waiting: approval != null || question != null,
+                  accessory: view.running && (approval != null || question != null)
+                      ? ValueListenableBuilder(
+                          valueListenable: _input,
+                          builder: (_, value, _) => value.text.trim().isEmpty
+                              ? const SizedBox.shrink()
+                              : IconButton(
+                                  icon: const Icon(AppIcons.stopGenerating, size: 18),
+                                  tooltip: l10n.commonStop,
+                                  onPressed: view.stopping ? null : controller.stop,
+                                ),
+                        )
+                      : null,
                   modeLabel: question == null
                       ? null
                       : answerInComposer

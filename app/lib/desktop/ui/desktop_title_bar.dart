@@ -27,6 +27,7 @@ class DesktopTitleBar extends ConsumerWidget {
   });
 
   static const height = 40.0;
+  static double searchWidth(double windowWidth) => (windowWidth * 0.32).clamp(220.0, 380.0);
 
   /// Where the sidebar's key stands: on the line the sidebar's icons stand on.
   static const foldKeyCentre = 34.0;
@@ -95,7 +96,7 @@ class _SearchField extends StatelessWidget {
         DshSurfaces.maybeOf(context)?.card.hairline ?? scheme.outlineVariant.withValues(alpha: dark ? 0.30 : 0.45);
     final restFill = dark ? Colors.white.withValues(alpha: 0.055) : Colors.white.withValues(alpha: 0.56);
     final hoverBorderColor = Color.alphaBlend(scheme.primary.withValues(alpha: dark ? 0.28 : 0.22), hairline);
-    final width = (MediaQuery.sizeOf(context).width * 0.32).clamp(220.0, 380.0);
+    final width = DesktopTitleBar.searchWidth(MediaQuery.sizeOf(context).width);
     return Tooltip(
       message: '$label  $keys',
       waitDuration: const Duration(milliseconds: 600),

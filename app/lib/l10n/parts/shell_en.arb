@@ -172,6 +172,8 @@
   "shellSuggestionCards": "Suggestion cards",
   "shellSuggestionCardCount": "{count, plural, =1{1 card} other{{count} cards}}",
   "shellDrawerGroups": "Drawer groups",
+  "shellSortName": "Sort by name",
+  "shellSortRecent": "Sort by recent activity",
   "shellDrawerSort": "Drawer sort order",
   "shellDrawerFilter": "Drawer filter",
   "shellPending": "Pending",

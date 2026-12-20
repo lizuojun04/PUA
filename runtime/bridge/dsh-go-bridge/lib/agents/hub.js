@@ -1,3 +1,4 @@
+import { dshReplay, steerDsh } from './dsh-steer.js';
 import { dshHistory } from './dsh-history.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { largeCodexPreview } from './codex-preview.js';
@@ -32,9 +33,9 @@ import { reviewWith } from './session-review.js';
 // prompt at a time, so the hub keeps that queue for it (#hold, #drain) and
 // announces it with the same `pending.changed` events the native queues emit.
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { HarnessRegistry, bundledHarnesses, presetCommand, loginOptions, multiProviderRoute } from './harness-registry.js';
 import { CliEnvironmentManager, fallbackLocateExecutable, normalizeEnv, pathKeyOf, splitPathEnv } from './cli-env.js';
@@ -155,6 +156,7 @@ function commandExistsOnPath(command, env = process.env) {
 export class AgentHub {
   #library;
   #dataRoot;
+  #inbox;
   #logger;
   #appVersion;
   #maxLive;
@@ -344,6 +346,7 @@ export class AgentHub {
   #wrapPresetSpec(module, spec) {
     const backendId = `acp:${spec.key}`;
     const wrapped = this.#applyCommandOverride(presetCommand(spec, {
+      inbox: () => process.platform === 'linux' ? this.#inbox ??= mkdtempSync(join(tmpdir(), 'pua-')) : undefined,
       module, root: this.#dataRoot, debug: this.#debug, env: () => this.#cliEnvDelta(backendId),
       channelEnv: () => this.#resolveAcpEnv(module, backendId), dataDir: () => this.#dataDir(backendId),
       channels: () => this.#getChannels(module), gateway: () => this.#gatewaySessions.endpoint(backendId, this.#gateway?.endpointFor(backendId)),
@@ -1258,7 +1261,21 @@ export class AgentHub {
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (backend === undefined) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
     await this.#library.ready();
-    const decorate = rows => this.#library.list(backendId,cwd,rows);
+    const decorate = rows => {
+      // A backend may not index the session until its first turn ends.
+      const present = new Map(rows.map(row => [row.id, row]));
+      const active = [];
+      for (const live of this.#live.values()) {
+        if (live.backendId !== backendId || (cwd && live.session.cwd !== cwd) || !live.firstInput || !live.submissions.size) continue;
+        const id = live.session.ref.sessionId;
+        const saved = present.get(id);
+        if (saved?.title && !live.activeTurn) continue;
+        present.delete(id);
+        active.push({ ...saved, id, cwd: live.session.cwd, title: live.title || saved?.title || live.firstInput,
+          updatedAt: live.lastActive, running: !!live.activeTurn });
+      }
+      return this.#library.list(backendId, cwd, [...active.sort((a,b) => b.updatedAt - a.updatedAt), ...present.values()]);
+    };
     const scope = cwd || null;
     let scopes = this.#catalogs.get(backendId);
     // Detection can temporarily clear the catalog without invalidating its successful rows.
@@ -1427,8 +1444,16 @@ export class AgentHub {
     let buffered = [];
     let history;
     try {
-      live.unsubscribe = session.subscribe(batch => (buffered ? buffered.push(batch) : this.#receive(live, batch)));
-      history = this.#library.project(key,branch,await session.history(),true);
+      let append = batch => batch;
+      live.unsubscribe = session.subscribe(batch => (buffered ? buffered.push(batch) : this.#receive(live, append(batch))));
+      let seed = await session.history();
+      if (backendId === 'acp:dsh' && target.kind === 'resume' && this.#inbox && !seed.some(e => e.type === 'user.message')) {
+        const replay = await dshReplay(this.#inbox, session.ref.sessionId);
+        seed = seed.concat(replay.events);
+        append = replay.append;
+        buffered = buffered.map(append);
+      }
+      history = this.#library.project(key,branch,seed,true);
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     } catch (error) {
       live.unsubscribe?.();
@@ -1523,6 +1548,7 @@ export class AgentHub {
       ...Object.fromEntries(Object.entries(METHODS).map(([flag, [name, method]]) => [flag, typeof capabilities[name]?.[method] === 'function'])),
       // Claude and Codex queue internally. Other adapters can use the Hub queue.
       queues: true,
+      steer: kindOf(live.backendId) !== 'acp' || (live.backendId === 'acp:dsh' && !!this.#inbox),
       images: imageLimits(capabilities.images?.limits),
       models: live.route ? { current: live.route.current, options: live.route.options } : capabilities.models === undefined ? null : {
         current: capabilities.models.current().model,
@@ -1624,6 +1650,17 @@ export class AgentHub {
     if (this.#live.get(live.key) !== live) return refuse('this session is no longer running on the host', staged);
     if (live.cancellation) return refuse('a cancellation is still unsettled for this session', staged);
     const acp = kindOf(live.backendId) === 'acp';
+    if (placement === 'steer' && live.backendId === 'acp:dsh' && this.#inbox && live.activeTurn && !staged) {
+      const turn = live.activeTurn.turn;
+      const result = await steerDsh(this.#inbox, live.session.ref.sessionId, input.text);
+      if (result === 'refused') return refuse('DSH rejected the input');
+      if (result === 'ok') {
+        const id = input.clientMessageId;
+        this.#receive(live, [{ type: 'user.message', id, anchor: id, turn, source: 'user', text: input.text, time: Date.now() }]);
+        live.claiming = false;
+        return { accepted: true };
+      }
+    }
     if ((placement === 'followup' && (acp || live.session.queueInHub)) || (acp && placement === 'steer')) {
       if (live.queue.length > 0 || live.session.status !== 'idle') {
         if (live.queue.length >= MAX_QUEUED) return refuse('too many messages are already waiting for this turn', staged);
@@ -1751,8 +1788,32 @@ export class AgentHub {
     // Fence before notifying anyone; the turn may still end before the backend call.
     record.promise = Promise.resolve().then(async () => {
       if (!this.#targets(live, record.target)) return this.#finishCancel(live, record, { outcome: 'skipped', reason: 'target-no-longer-active' });
-      const receipt = await live.session.cancel(cause).catch(() => (
-        { outcome: 'unknown', error: { code: 'cancel-result-unknown', message: 'the backend did not return a cancellation receipt' } }));
+      const unknown = { outcome: 'unknown', error: { code: 'cancel-result-unknown', message: 'the backend did not return a cancellation receipt' } };
+      // A cancellation receipt only acknowledges dispatch. Some CLIs hang in
+      // a tool or a question and never send turn.end, even after acknowledging.
+      const deadline = new Promise(resolve => {
+        record.timer = setTimeout(() => {
+          if (this.#targets(live, record.target) && live.cancellation === record) {
+            this.#discardQueue(live);
+            this.#receive(live, [{ type: 'turn.end', turn: record.turn, reason: { kind: 'interrupted' }, time: Date.now() }]);
+            void this.close(key);
+          }
+          resolve(unknown);
+        }, 6000);
+        record.timer.unref?.();
+      });
+      const stop = live.session.cancel(cause).catch(() => unknown);
+      // A pending question can itself block the backend's cancellation.
+      for (const [id, kind] of live.asks.pending()) {
+        if (!this.#targets(live, record.target)) break;
+        try {
+          if (kind === 'question') this.answerQuestion(key, id, null);
+          else this.respondPermission(key, id, { kind: 'reject' });
+        } catch (error) {
+          this.#debug('cancel: ' + cleanAgentDiagnostic(error.message));
+        }
+      }
+      const receipt = await Promise.race([stop, deadline]);
       // A user stop keeps what waits in the hub's queue: it runs next, as Claude and Codex run theirs.
       const waiting = live.queue.filter(item => !item.sent).map(({ input }) => input.clientMessageId);
       return this.#finishCancel(live, record, waiting.length === 0 ? receipt : { ...receipt, stillQueued: [...(receipt.stillQueued ?? []), ...waiting] });
@@ -2042,6 +2103,7 @@ export class AgentHub {
     await Promise.all([...this.#uncleaned].map(staged => staged.dispose()));
     await this.#module?.catch(() => undefined);
     await this.#registry.dispose();
+    if (this.#inbox) await rm(this.#inbox, { recursive: true, force: true });
   }
 
   #describe(live) {
@@ -2461,6 +2523,9 @@ export class AgentHub {
 
   #updateMetadata(live, batch) {
     for (const event of batch) {
+      if (event.type === 'user.message' && event.source === 'user' && !live.firstInput) {
+        live.firstInput = event.text?.trim().replace(/\s+/g, ' ').slice(0, 80);
+      }
       if ((event.type === 'session.ready' || event.type === 'model.changed') && event.model !== undefined) live.model = live.route?.current ?? event.model;
       if ((event.type === 'session.ready' || event.type === 'session.title') && event.title !== undefined) live.title = event.title;
     }
@@ -2493,6 +2558,7 @@ export class AgentHub {
         const cancellation = live.cancellation;
         if (cancellation?.target.turnToken === ended.turnToken && !cancellation.turnState?.ambiguous) {
           cancellation.ended = true;
+          if (cancellation.receipt) clearTimeout(cancellation.timer);
           if (cancellation.receipt?.outcome === 'confirmed') live.cancellation = undefined;
         }
       }
@@ -2507,6 +2573,7 @@ export class AgentHub {
     const result = { ...receipt, cancelId: record.cancelId, target: record.target };
     record.receipt = result;
     const settled = result.outcome === 'skipped' || (result.outcome === 'confirmed' && record.ended && !record.turnState?.ambiguous);
+    if (settled) clearTimeout(record.timer);
     if (live.cancellation === record && settled) live.cancellation = undefined;
     this.#publish(live, [{ ...result, type: 'turn.cancel.receipt', time: Date.now() }]);
     this.#drain(live);

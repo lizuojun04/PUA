@@ -47,11 +47,16 @@ test -x "$dir/usr/pua"
 test -f "$dir/usr/data/flutter_assets/packages/dsh_agent_host/lib/agents/harness-registry.js"
 cp "$archive" "$dir/usr/data/node.tar.xz"
 sdk=tooling/desktop/linux/mcp
-sdkId=$(sha256sum "$sdk/package-lock.json" | cut -c1-16)
+# The account UI alone cannot export the verified CLI and OAuth links to AgentHub.
+connectorPatches=(runtime/patches/{dsh-cli-account,dsh-mcp-client}.diff)
+sdkId=$(cat "$sdk/package-lock.json" "${connectorPatches[@]}" | sha256sum | cut -c1-16)
 if [[ ! -f $cache/tools-$sdkId.tar.gz ]]; then
   mkdir -p "$temp/tools"
   cp "$sdk"/package*.json "$temp/tools/"
   npm ci --prefix "$temp/tools" --legacy-peer-deps --ignore-scripts --no-audit --no-fund --prefer-offline
+  for diff in "${connectorPatches[@]}"; do
+    patch -d "$temp/tools" -p1 --batch --fuzz=0 < "$diff"
+  done
   tar -C "$temp/tools" -czf "$cache/tools-$sdkId.tar.gz" .
 fi
 cp "$cache/tools-$sdkId.tar.gz" "$dir/usr/data/tools.tar.gz"

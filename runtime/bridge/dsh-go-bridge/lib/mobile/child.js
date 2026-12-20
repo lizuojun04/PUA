@@ -4,7 +4,7 @@ import { createSessionDeletion } from '../session-deletion.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { mcpEntries } from '../agents/mcp-access.js';
-import { modelId, sessionEvent, streamEvent } from './dsh-events.js';
+import { modelId, sessionEvent, streamEvent } from '../agents/dsh-events.js';
 
 // The SDK snapshots the launch environment once. Supply the real credential
 // only to requests for this session's route, never to child tools or settings.
@@ -175,6 +175,7 @@ export function mountMobileChild(ctx, skips = () => false) {
       }
       case 'cancel':
         controller().cancel({ sessionId });
+        for (const settle of item.pending.values()) settle(null);
         return { outcome: 'confirmed' };
       case 'rename': return controller().rename({ sessionId, title: msg.title });
       case 'answer': return item.pending.get(msg.requestId)?.(msg.value);

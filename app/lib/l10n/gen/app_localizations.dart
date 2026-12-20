@@ -15143,8 +15143,50 @@ abstract class L10n {
   /// No description provided for @wheelSpeedKeywords.
   ///
   /// In zh, this message translates to:
-  /// **'滚动 倍率 鼠标 灵敏度'**
+  /// **'滚动 倍率 鼠标 灵敏度 平滑 时长 帧率'**
   String get wheelSpeedKeywords;
+
+  /// No description provided for @wheelSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整滚动距离和时长，实时试滚'**
+  String get wheelSubtitle;
+
+  /// No description provided for @wheelDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'平滑滚动时长'**
+  String get wheelDuration;
+
+  /// No description provided for @wheelInstant.
+  ///
+  /// In zh, this message translates to:
+  /// **'即时'**
+  String get wheelInstant;
+
+  /// No description provided for @wheelPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'在这里滚动鼠标滚轮试试'**
+  String get wheelPreview;
+
+  /// No description provided for @wheelReduced.
+  ///
+  /// In zh, this message translates to:
+  /// **'减少动态效果已开启，将即时滚动'**
+  String get wheelReduced;
+
+  /// No description provided for @wheelCadence.
+  ///
+  /// In zh, this message translates to:
+  /// **'滚动帧间隔'**
+  String get wheelCadence;
+
+  /// No description provided for @wheelDefaults.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get wheelDefaults;
 
   /// No description provided for @desktopScale.
   ///
@@ -43795,6 +43837,18 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'抽屉分组'**
   String get shellDrawerGroups;
+
+  /// No description provided for @shellSortName.
+  ///
+  /// In zh, this message translates to:
+  /// **'按名称排序'**
+  String get shellSortName;
+
+  /// No description provided for @shellSortRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'按最近活动排序'**
+  String get shellSortRecent;
 
   /// No description provided for @shellDrawerSort.
   ///

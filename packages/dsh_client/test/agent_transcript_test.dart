@@ -55,6 +55,41 @@ Event turnEnd(String kind, [int turn = 1]) => {
 T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 
 void main() {
+  test('stopping clears outstanding questions and permissions without individual settlement events', () {
+    for (final end in [
+      {
+        'type': 'turn.end',
+        'turn': 1,
+        'reason': {'kind': 'interrupted'},
+      },
+      {'type': 'session.status', 'status': 'disposed'},
+    ]) {
+      final transcript = AgentTranscript()
+        ..reset([
+          turnStart(),
+          {
+            'type': 'permission.request',
+            'request': {'requestId': 'p', 'toolName': 'test'},
+          },
+          {
+            'type': 'question.request',
+            'request': {
+              'requestId': 'q',
+              'questions': [
+                {'question': 'Continue?'},
+              ],
+            },
+          },
+        ]);
+      expect(transcript.questions, hasLength(1));
+      expect(transcript.approvals, hasLength(1));
+      transcript.apply([end]);
+      expect(transcript.questions, isEmpty);
+      expect(transcript.approvals, isEmpty);
+      expect(transcript.running, isFalse);
+    }
+  });
+
   test('a reply streams as a draft and settles into the durable message', () {
     final transcript = AgentTranscript()
       ..reset([

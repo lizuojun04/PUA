@@ -36,6 +36,9 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_icon_from_file(window, icon, nullptr);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  // Skia uses the bounded desktop glass filters. On large Linux windows the
+  // Impeller path repeatedly samples the background while scrolling.
+  fl_dart_project_set_enable_impeller(project, FALSE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 

@@ -403,6 +403,7 @@ class AgentSessionSummary {
     this.updatedAt,
     this.model,
     this.pinned = false,
+    this.running = false,
     this.archived = false,
   });
 
@@ -410,6 +411,7 @@ class AgentSessionSummary {
     final map = asMapOrEmpty(json);
     return AgentSessionSummary(
       pinned: map['pinned'] == true,
+      running: map['running'] == true,
       archived: map['archived'] == true,
       id: asString(map['id']) ?? '',
       title: asString(map['title']) ?? '',
@@ -420,6 +422,7 @@ class AgentSessionSummary {
   }
 
   final bool pinned;
+  final bool running;
   final bool archived;
   final String id;
   final String title;
@@ -525,6 +528,7 @@ class AgentSessionCapabilities {
     this.account = false,
     this.login = false,
     this.queues = false,
+    this.steer = false,
     this.goals = false,
     this.subagents = false,
     this.subagentHistory = false,
@@ -559,6 +563,7 @@ class AgentSessionCapabilities {
       account: asBool(map['account']) ?? false,
       login: asBool(asMap(map['auth'])?['login']) ?? false,
       queues: asBool(map['queues']) ?? false,
+      steer: asBool(map['steer']) ?? false,
       goals: asBool(map['goals']) ?? false,
       subagents: asBool(map['subagents']) ?? false,
       subagentHistory: asBool(map['subagentHistory']) ?? false,
@@ -603,6 +608,7 @@ class AgentSessionCapabilities {
   /// Input sent while a turn runs waits for it (announced as `pending.changed`)
   /// instead of being refused. False from a Host too old to say.
   final bool queues;
+  final bool steer;
 
   /// A goal can be set, paused, resumed and cleared ([AgentChannel.setGoal]).
   final bool goals;
@@ -652,6 +658,7 @@ class AgentSessionCapabilities {
     account: account,
     login: login,
     queues: queues,
+    steer: steer,
     goals: goals,
     subagents: subagents,
     subagentHistory: subagentHistory,

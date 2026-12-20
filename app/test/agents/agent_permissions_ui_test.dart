@@ -38,6 +38,7 @@ import 'package:dsh_app/ui/remote/model_channels_page.dart';
 import 'package:dsh_app/ui/session/agent_conversation_panel.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -437,6 +438,62 @@ void main() {
     expect(find.text('scan'), findsOneWidget);
   });
 
+  testWidgets('Shift+Left opens a pending Codex question and settlement closes it', (tester) async {
+    debugDesktop = true;
+    final transcript = AgentTranscript()
+      ..reset([
+        {'type': 'turn.start', 'turn': 1},
+        {'type': 'session.status', 'status': 'requires-action'},
+        {
+          'type': 'question.request',
+          'request': {
+            'requestId': 'q',
+            'questions': [
+              {
+                'id': 'topic',
+                'question': 'Which topic?',
+                'options': [
+                  {'label': 'Docs'},
+                ],
+              },
+            ],
+          },
+        },
+      ]);
+    final controller = _ScriptedAgentChat(
+      AgentChatView(backendId: 'codex', session: _liveView('codex').session, transcript: transcript),
+    );
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+          activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+          localConnectionProvider.overrideWith(NoLocalEngine.new),
+          sessionsProvider.overrideWith(() => FakeSessions()),
+          engineSettingsProvider.overrideWith(_NoEngineSettings.new),
+          agentBackendsProvider.overrideWith((ref) async => null),
+          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
+          agentChatProvider.overrideWith(() => controller),
+          settingsProvider.overrideWith(() => TestSettings()),
+          riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
+        ],
+        const AgentChatScreen(),
+      ),
+    );
+    await pumpFrames(tester);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await pumpFrames(tester);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.descendant(of: find.byType(Dialog), matching: find.text('Docs')), findsOneWidget);
+    controller.emit(_liveView('codex'));
+    await pumpFrames(tester);
+    expect(find.byType(Dialog), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('AgentChatScreen moves permissions to plus and one-tap resets bypass', (tester) async {
     usePhoneView(tester);
     final controller = _ScriptedAgentChat(_liveView('claude', mode: 'default'));
@@ -670,7 +727,9 @@ void main() {
             agentBackendChoiceProvider.overrideWith(() => _FixedChoice(id)),
             agentInventoryProvider.overrideWith((ref, id) async => null),
             modelChannelsProvider.overrideWith(
-              (ref) async => ModelChannels(targets: [ModelChannelTarget(backend: id, label: 'DSH', installed: true)]),
+              (ref) async => ModelChannels(
+                targets: [ModelChannelTarget(backend: id, label: 'DSH', installed: true)],
+              ),
             ),
           ],
           AgentSettingsPage(backendId: id),

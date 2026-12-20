@@ -8,6 +8,7 @@
 //   strictly `['args', 'command', 'key', 'label']`.
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { writeJson } from './api-keys.js';
 
@@ -185,8 +186,15 @@ export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpo
 
 // Keep the user's ACP profile and session directory intact. Only the child
 // environment carries the credential, including the loopback token in gateway mode.
-export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint) {
-  if (!channel || (channel.transport === 'gateway' && !gatewayEndpoint)) return [...baseArgs];
+export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint, dir) {
+  if (channel?.transport === 'gateway' && !gatewayEndpoint) return [...baseArgs];
+  const args = [...baseArgs];
+  if (dir) {
+    const control = join(dir, 'steer.yml');
+    writeJson(control, [{ insert: [{ id: 'pua-steer', name: fileURLToPath(new URL('./dsh-steer.js', import.meta.url)), config: { dir } }] }]);
+    args.push('--patch', control);
+  }
+  if (!channel) return args;
   const { provider, model } = dshChannelProfile(channel, gatewayEndpoint);
   const file = join(channelHomeDir(dataRoot, 'acp:dsh'), 'channel.yml');
   writeJson(file, [
@@ -194,7 +202,7 @@ export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint) {
     { id: 'acp', config: { provider: 'pua', model } },
     { id: 'agent-default-model', config: { provider: 'pua', model } },
   ]);
-  return [...baseArgs, '--patch', file];
+  return [...args, '--patch', file];
 }
 
 export function dshChannelProfile(channel, gatewayEndpoint) {

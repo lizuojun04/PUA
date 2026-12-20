@@ -289,9 +289,7 @@ class AgentChatView {
   bool get isBypassMode => agentModeIsBypass(mode);
   bool get syntheticBypass => isBypassMode && (transcript.syntheticBypass || capabilities.syntheticBypass);
 
-  /// Told at its next step while a turn runs: Claude and Codex. An ACP agent
-  /// runs one prompt at a time.
-  bool get steersWhileRunning => !backendId.startsWith('acp:');
+  bool get steersWhileRunning => capabilities.steer || !backendId.startsWith('acp:');
 
   /// A message sent while a turn runs waits for it: in the agent's own queue,
   /// or in the Host's for an ACP agent (an older Host keeps none).
@@ -695,7 +693,13 @@ class AgentChatController extends Notifier<AgentChatView> {
         }
       default:
         _again = () => _open(saved, _generation, wake: wake);
-        state = _view(session: null, saved: saved, connected: true, error: _openError(error, resume: true), retryable: true);
+        state = _view(
+          session: null,
+          saved: saved,
+          connected: true,
+          error: _openError(error, resume: true),
+          retryable: true,
+        );
     }
   }
 
@@ -783,6 +787,8 @@ class AgentChatController extends Notifier<AgentChatView> {
     final session = state.session;
     if (session == null) return;
     _transcript.status = 'disposed';
+    _transcript.clearRequests();
+    if (_idle != null && !_idle!.isCompleted) _idle!.complete();
     _touched = true;
     _turn = null;
     state = _view(session: null, saved: _conversationOf(session));
@@ -896,6 +902,7 @@ class AgentChatController extends Notifier<AgentChatView> {
   void _onPush(AgentChannelPush push) {
     switch (push) {
       case AgentEventsPush(:final key, :final events, :final turn, :final reset) when key == state.session?.key:
+        final sameTurn = _turn == turn;
         _turn = turn;
         if (reset) {
           _transcript.reset(events);
@@ -915,7 +922,7 @@ class AgentChatController extends Notifier<AgentChatView> {
           _toasts.add(toast.text);
         }
         final commandsChanged = _transcript.commandsRevision != _commandsRevision;
-        final stopping = state.stopping && _transcript.running;
+        final stopping = state.stopping && sameTurn && _transcript.running;
         // Coalesce bursty streaming deltas so fast output does not rebuild the
         // transcript on every socket frame; flush immediately for structural or
         // terminal events.
@@ -1151,20 +1158,44 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   Future<void> stop() async {
     final key = state.session?.key;
-    if (key == null) return;
+    if (key == null || state.stopping) return;
+    final target = _turn;
+    final generation = _generation;
     state = _view(stopping: true);
-    await _guard(() => _channel!.cancel(key, turn: _turn));
+    try {
+      await _channel!.cancel(key, turn: target).timeout(const Duration(seconds: 9));
+      // A skipped receipt or a lost turn.end must not lock the stop key.
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 7), () async {
+          if (!ref.mounted ||
+              generation != _generation ||
+              state.session?.key != key ||
+              !state.stopping ||
+              _turn != target) {
+            return;
+          }
+          final session = state.session!;
+          state = _view(connected: false);
+          await _open(_conversationOf(session), generation, wake: _Wake.never);
+        }),
+      );
+    } catch (error) {
+      if (!ref.mounted || generation != _generation || state.session?.key != key || _turn != target) return;
+      if (_notLive(error)) return _ended();
+      state = _view(error: _describe(error));
+    }
   }
 
-  /// Stops the running turn, then starts a new one with [text] once it has
-  /// ended (or after a few seconds, whatever the agent says).
+  /// Never deliver an interrupt to a different conversation or an active turn.
   Future<bool> interruptAndSend(String text, {List<DraftAttachment> images = const []}) async {
     if (state.running) {
+      final generation = _generation;
       final ended = Completer<void>();
       _idle = ended;
       await stop();
       await ended.future.timeout(const Duration(seconds: 8), onTimeout: () {});
       if (identical(_idle, ended)) _idle = null;
+      if (!ref.mounted || generation != _generation || state.running || state.error != null) return false;
     }
     return send(text, images: images);
   }

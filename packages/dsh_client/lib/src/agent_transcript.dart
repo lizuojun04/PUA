@@ -428,6 +428,7 @@ class AgentTranscript {
         goal = null;
       case 'session.status':
         status = asString(event['status']) ?? status;
+        if (status == 'disposed') clearRequests();
       case 'model.changed':
         model = asString(event['model']) ?? model;
       case 'effort.changed':
@@ -637,7 +638,18 @@ class AgentTranscript {
 
   // ── turns ─────────────────────────────────────────────────────────────────
 
+  // Some backends close a turn without withdrawing its interactive requests.
+  void clearRequests() {
+    for (final id in _approvals.keys.toList()) {
+      _apply({'type': 'permission.settled', 'requestId': id, 'outcome': 'cancelled'});
+    }
+    for (final id in _questions.keys.toList()) {
+      _apply({'type': 'question.settled', 'requestId': id});
+    }
+  }
+
   void _turnEnd(JsonMap event) {
+    if (event['parentCallId'] == null) clearRequests();
     if (status == 'running' || status == 'requires-action') status = 'idle';
     final turn = _turnOf(event);
     _openTurn = null;

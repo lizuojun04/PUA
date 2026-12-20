@@ -100,6 +100,23 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
     }
     _prefName = '$_prefix.${host.kind.name}.${host.id}.$backend';
     final id = _id = '$_prefName\n${cwd ?? ''}';
+    ref.listen(agentChatProvider.select((v) => v.running ? v.sessionId : null), (_, sessionId) {
+      if (sessionId == null) return;
+      final view = ref.read(agentChatProvider);
+      if (view.backendId != backend || (cwd != null && _folder(cwd) != _folder(view.cwd))) return;
+      if (state.sessions.any((s) => s.id == sessionId)) return;
+      final title = view.items.whereType<UserChatItem>().firstOrNull?.text ?? view.pending?.text ?? '';
+      final row = AgentSessionSummary(
+        id: sessionId,
+        cwd: view.cwd ?? '',
+        running: true,
+        title: view.title ?? title.trim().split('\n').first,
+        updatedAt: DateTime.now(),
+      );
+      final rows = _memory[id] = [row, ...state.sessions];
+      state = AgentSessionsState(sessions: rows, loaded: true, refreshing: state.refreshing);
+      markStale();
+    });
     final kept = _memory[id];
     if (kept != null) return AgentSessionsState(sessions: kept, loaded: true);
     unawaited(Future.microtask(() => _recall(id)));
@@ -166,11 +183,19 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
     final backend = _backend;
     if (id == null || client == null) return;
     if (!state.refreshing) state = AgentSessionsState(sessions: state.sessions, loaded: state.loaded, refreshing: true);
+    final startRows = state.sessions;
     final lang = appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
     try {
       final listed = await client.agentBackendSessions(backend, cwd: cwd, lang: lang);
       if (!ref.mounted || id != _id) return;
       final sessions = [...listed]..sort((a, b) => (b.updatedAt ?? DateTime(0)).compareTo(a.updatedAt ?? DateTime(0)));
+      // A catalog request already in flight can predate the first message.
+      if (!identical(startRows, state.sessions)) {
+        sessions.insertAll(
+          0,
+          state.sessions.where((s) => s.running && !sessions.any((row) => row.id == s.id)).toList(),
+        );
+      }
       _memory[id] = sessions;
       // Stamp freshness only after a completed fetch so a cancelled or disposed request never
       // suppresses the next mount's load and leaves the skeleton stuck.
@@ -218,6 +243,32 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
 final agentSessionsProvider = NotifierProvider.autoDispose.family<AgentSessionsController, AgentSessionsState, String?>(
   AgentSessionsController.new,
 );
+
+class _HistoryOrder extends Notifier<bool> {
+  static const key = 'agent_history_by_name';
+  @override
+  bool build() {
+    unawaited(
+      SharedPreferences.getInstance().then((prefs) {
+        if (ref.mounted) state = prefs.getBool(key) ?? false;
+      }),
+    );
+    return false;
+  }
+
+  Future<void> toggle() async {
+    state = !state;
+    final value = state;
+    await (await SharedPreferences.getInstance()).setBool(key, value);
+  }
+}
+
+final _byName = NotifierProvider<_HistoryOrder, bool>(_HistoryOrder.new);
+
+int compareSessionNames(AgentSessionSummary a, AgentSessionSummary b) {
+  final byTitle = a.title.trim().toLowerCase().compareTo(b.title.trim().toLowerCase());
+  return byTitle != 0 ? byTitle : a.id.compareTo(b.id);
+}
 
 /// A row of an agent's session list.
 typedef AgentSessionRow = ({AgentSessionSummary session, bool running, bool current});
@@ -273,6 +324,7 @@ final agentSessionRowsProvider = Provider.autoDispose.family<List<AgentSessionRo
       sessions.sort((a, b) => when(b).compareTo(when(a)));
     }
   }
+  if (ref.watch(_byName)) sessions.sort(compareSessionNames);
   return [
     for (final pinned in [true, false])
       for (final session in sessions)
@@ -282,7 +334,7 @@ final agentSessionRowsProvider = Provider.autoDispose.family<List<AgentSessionRo
             current: session.id == current,
             running: session.id == current
                 ? view.running
-                : live[session.id] == 'running' || live[session.id] == 'requires-action',
+                : session.running || live[session.id] == 'running' || live[session.id] == 'requires-action',
           ),
   ];
 });
@@ -382,6 +434,7 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
     );
     final list = ref.watch(agentSessionsProvider(cwd));
     final allRows = ref.watch(agentSessionRowsProvider(cwd));
+    final byName = ref.watch(_byName);
     final hasArchive = allRows.any((r) => r.session.archived);
     final archived = _archived && hasArchive;
     final rows = allRows.where((r) => r.session.archived == archived);
@@ -423,6 +476,14 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
             children: [
               Expanded(
                 child: DrawerEyebrow(archived ? l10n.shellArchived : l10n.agentBackendHistoryTitle(label ?? backend)),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: byName ? l10n.shellSortRecent : l10n.shellSortName,
+                icon: byName
+                    ? const Text('A–Z', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))
+                    : const Icon(AppIcons.time, size: 18),
+                onPressed: ref.read(_byName.notifier).toggle,
               ),
               if (hasArchive)
                 IconButton(

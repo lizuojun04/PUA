@@ -8675,7 +8675,28 @@ class L10nEn extends L10n {
   String get wheelSpeed => 'Mouse wheel speed';
 
   @override
-  String get wheelSpeedKeywords => 'scroll multiplier mouse sensitivity';
+  String get wheelSpeedKeywords => 'scroll multiplier mouse sensitivity smoothing duration fps';
+
+  @override
+  String get wheelSubtitle => 'Adjust distance and duration with a live preview';
+
+  @override
+  String get wheelDuration => 'Smoothing duration';
+
+  @override
+  String get wheelInstant => 'Instant';
+
+  @override
+  String get wheelPreview => 'Scroll here to try it out';
+
+  @override
+  String get wheelReduced => 'Reduced motion is on. Scrolling is instant.';
+
+  @override
+  String get wheelCadence => 'Scroll frame interval';
+
+  @override
+  String get wheelDefaults => 'Reset to defaults';
 
   @override
   String get desktopScale => 'Interface scale';
@@ -25194,6 +25215,12 @@ class L10nEn extends L10n {
 
   @override
   String get shellDrawerGroups => 'Drawer groups';
+
+  @override
+  String get shellSortName => 'Sort by name';
+
+  @override
+  String get shellSortRecent => 'Sort by recent activity';
 
   @override
   String get shellDrawerSort => 'Drawer sort order';

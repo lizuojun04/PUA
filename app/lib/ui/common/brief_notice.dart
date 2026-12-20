@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../desktop/platform.dart';
+
 /// How long a one-line confirmation (「已复制」「已保存」) stays up, enter and
 /// exit animation not counted. Longer text gets a little more, up to
 /// [kBriefNoticeMaxDuration], so a saved-to path can still be read.
@@ -29,7 +31,10 @@ SnackBar briefNoticeBar(String text, {EdgeInsetsGeometry? margin}) => SnackBar(
     builder: (context) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => ScaffoldMessenger.of(context).removeCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Text(text)),
+      child: Padding(
+        padding: isDesktop ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Text(text),
+      ),
     ),
   ),
   // Put the padding inside the tap target, including the empty space beside text.

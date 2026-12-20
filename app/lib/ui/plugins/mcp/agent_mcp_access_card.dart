@@ -42,7 +42,7 @@ Future<void> editAccess(BuildContext context, WidgetRef ref, AgentMcpAccess row)
   final saved = await showAppSheet<bool>(
     context,
     isScrollControlled: true,
-    builder: (sheet) => _AccessSheet(server: row, labels: labels),
+    builder: (sheet) => McpAccessSheet(server: row, labels: labels),
   );
   if (!context.mounted || saved == null) return;
   ref.invalidate(agentMcpAccessProvider);
@@ -60,7 +60,8 @@ Future<void> editNewAccess(BuildContext context, WidgetRef ref, String name) asy
 }
 
 class AgentMcpAccessCard extends ConsumerWidget {
-  const AgentMcpAccessCard({super.key});
+  const AgentMcpAccessCard({super.key, this.includeOfficial = true});
+  final bool includeOfficial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,7 +83,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
         ),
       );
     }
-    final servers = access.value;
+    final servers = access.value?.where((s) => includeOfficial || s.source != 'official');
     if (servers == null || servers.isEmpty) return const SizedBox.shrink();
 
     String summary(AgentMcpAccess row) {
@@ -137,16 +138,18 @@ class AgentMcpAccessCard extends ConsumerWidget {
   }
 }
 
-class _AccessSheet extends ConsumerStatefulWidget {
-  const _AccessSheet({required this.server, required this.labels});
+class McpAccessSheet extends ConsumerStatefulWidget {
+  const McpAccessSheet({super.key, required this.server, required this.labels, this.account, this.footer});
+  final Widget? account;
+  final Widget? footer;
   final AgentMcpAccess server;
   final Map<String, String> labels;
 
   @override
-  ConsumerState<_AccessSheet> createState() => _AccessSheetState();
+  ConsumerState<McpAccessSheet> createState() => McpAccessSheetState();
 }
 
-class _AccessSheetState extends ConsumerState<_AccessSheet> {
+class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
   late final agents = {...widget.server.agents};
   late bool supervised = widget.server.supervised;
   late bool shared = widget.server.shared;
@@ -267,7 +270,9 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
               ),
             if (widget.server.name == 'peers')
               Padding(padding: const EdgeInsets.all(16), child: Text(l10n.agentDelegateHint)),
-            if (widget.server.source == 'official')
+            if (widget.account case final account?)
+              account
+            else if (widget.server.source == 'official')
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Text(l10n.officialMcpAccount, style: Theme.of(context).textTheme.bodyMedium),
@@ -411,6 +416,7 @@ class _AccessSheetState extends ConsumerState<_AccessSheet> {
                 ),
               ),
             ],
+            ?widget.footer,
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: FilledButton(

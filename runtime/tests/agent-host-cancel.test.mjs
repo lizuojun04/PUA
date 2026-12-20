@@ -323,3 +323,46 @@ test('the channel validates targets and exposes the same active target in attach
     socket.emit('close');
   } finally { await f.cleanup(); }
 });
+
+test('a first turn is visible before the backend creates a catalog row, scoped to its workspace', async () => {
+  const f = await fixture();
+  try {
+    await f.hub.submit(f.key, { clientMessageId:'m', text:'first words' });
+    f.begin();
+    f.session.emit([{type:'user.message',source:'user',text:'first words',id:'m'}]);
+    const [row] = await f.hub.sessions('codex', { cwd:'/w' });
+    assert.equal(row.id, 's1');
+    assert.equal(row.title, 'first words');
+    assert.equal(row.running, true);
+    assert.deepEqual(await f.hub.sessions('codex', { cwd:'/elsewhere' }), []);
+  } finally { await f.cleanup(); }
+});
+
+test('stop cancels the original multi-question request without approving or answering', async () => {
+  const f = await fixture();
+  try {
+    const target = f.begin();
+    const cancelled = [];
+    f.session.capabilities.questions = { cancel(id) { cancelled.push(id); } };
+    f.session.emit([{ type:'question.request', request:{ requestId:'q', questions:[{ question:'a?' },{ question:'b?' }] } }]);
+    await f.hub.cancel(f.key,'user',target);
+    assert.deepEqual(cancelled,['q']);
+  } finally { await f.cleanup(); }
+});
+
+test('a backend that acknowledges stop but hangs is retired, without timing out another turn', async t => {
+  const f = await fixture();
+  try {
+    t.mock.timers.enable({ apis:['setTimeout'] });
+    const first = f.begin();
+    await f.hub.cancel(f.key,'user',first);
+    f.end();
+    const second = f.begin(2);
+    t.mock.timers.tick(6001);
+    assert.equal(f.session.status, 'running');
+    await f.hub.cancel(f.key,'user',second);
+    t.mock.timers.tick(6001);
+    await tick();
+    assert.equal(f.session.status, 'disposed');
+  } finally { await f.cleanup(); }
+});

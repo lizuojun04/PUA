@@ -8257,7 +8257,28 @@ class L10nZh extends L10n {
   String get wheelSpeed => '鼠标滚轮速度';
 
   @override
-  String get wheelSpeedKeywords => '滚动 倍率 鼠标 灵敏度';
+  String get wheelSpeedKeywords => '滚动 倍率 鼠标 灵敏度 平滑 时长 帧率';
+
+  @override
+  String get wheelSubtitle => '调整滚动距离和时长，实时试滚';
+
+  @override
+  String get wheelDuration => '平滑滚动时长';
+
+  @override
+  String get wheelInstant => '即时';
+
+  @override
+  String get wheelPreview => '在这里滚动鼠标滚轮试试';
+
+  @override
+  String get wheelReduced => '减少动态效果已开启，将即时滚动';
+
+  @override
+  String get wheelCadence => '滚动帧间隔';
+
+  @override
+  String get wheelDefaults => '恢复默认';
 
   @override
   String get desktopScale => '界面缩放';
@@ -23993,6 +24014,12 @@ class L10nZh extends L10n {
 
   @override
   String get shellDrawerGroups => '抽屉分组';
+
+  @override
+  String get shellSortName => '按名称排序';
+
+  @override
+  String get shellSortRecent => '按最近活动排序';
 
   @override
   String get shellDrawerSort => '抽屉排序';

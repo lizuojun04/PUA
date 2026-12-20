@@ -32,7 +32,7 @@ function locateClaude(root, located, version) {
     ...(bundled ? { executablePath: bundled, source: 'native', offPath: false } : {}), version: sdkVersion };
 }
 
-export function presetCommand(spec, { env, channelEnv, channels, gateway, module, root, dataDir, debug }) {
+export function presetCommand(spec, { inbox, env, channelEnv, channels, gateway, module, root, dataDir, debug }) {
   const backendId = 'acp:' + spec.key;
   const resolveEnv = () => {
     const base = env();
@@ -56,7 +56,7 @@ export function presetCommand(spec, { env, channelEnv, channels, gateway, module
     if (channel?.transport === 'gateway' && !endpoint) return [...args];
     if (spec.key === 'dsh') {
       prepareChannelCredentials({ create: false });
-      return resolveDshArgs(args, root, channel, endpoint);
+      return resolveDshArgs(args, root, channel, endpoint, inbox?.());
     }
     return resolveQwenArgs(args, channel);
   };

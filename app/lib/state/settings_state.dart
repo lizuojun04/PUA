@@ -26,7 +26,8 @@ class AppSettings {
     this.hardwareEnterSends = false,
     this.chatTextScale = 1.0,
     this.desktopScale = 100,
-    this.wheelSpeed = 100,
+    this.wheelSpeed = defaultWheelSpeed,
+    this.wheelDuration = defaultWheelDuration,
     this.foldCompletedTurns = true,
     this.visualReplies = true,
     this.hiveAcross = true,
@@ -68,7 +69,11 @@ class AppSettings {
   final double chatTextScale;
   static const desktopScales = [80, 90, 100, 110, 120, 125, 135, 150];
   final int desktopScale;
-  static const wheelSpeeds = [50, 75, 100, 125, 150, 200, 250, 300, 400];
+  static const defaultWheelSpeed = 150;
+  static const defaultWheelDuration = 180;
+  static final wheelSpeeds = List.generate(23, (i) => 50 + i * 25, growable: false);
+  static final wheelDurations = List.generate(17, (i) => i * 20, growable: false);
+  final int wheelDuration;
   final int wheelSpeed;
 
   /// A normally finished turn folds its thinking, tool calls and interim
@@ -112,6 +117,7 @@ class AppSettings {
     double? chatTextScale,
     int? desktopScale,
     int? wheelSpeed,
+    int? wheelDuration,
     bool? foldCompletedTurns,
     bool? visualReplies,
     bool? hiveAcross,
@@ -132,6 +138,7 @@ class AppSettings {
     chatTextScale: chatTextScale ?? this.chatTextScale,
     desktopScale: desktopScale ?? this.desktopScale,
     wheelSpeed: wheelSpeed ?? this.wheelSpeed,
+    wheelDuration: wheelDuration ?? this.wheelDuration,
     foldCompletedTurns: foldCompletedTurns ?? this.foldCompletedTurns,
     visualReplies: visualReplies ?? this.visualReplies,
     hiveAcross: hiveAcross ?? this.hiveAcross,
@@ -163,6 +170,7 @@ class SettingsController extends Notifier<AppSettings> {
   static const _chatSuggestionsKey = 'chat_suggestions';
   static const _hardwareEnterKey = 'hardware_enter_sends';
   static const _desktopScaleKey = 'desktop_ui_scale';
+  static const _wheelDurationKey = 'desktop_wheel_duration';
   static const _wheelSpeedKey = 'desktop_wheel_speed';
   static const _chatTextScaleKey = 'chat_text_scale';
   static const _foldTurnsKey = 'fold_completed_turns';
@@ -230,6 +238,7 @@ class SettingsController extends Notifier<AppSettings> {
     final scale = prefs?.get(_chatTextScaleKey);
     final desktopScale = prefs?.get(_desktopScaleKey);
     final wheelSpeed = prefs?.get(_wheelSpeedKey);
+    final duration = prefs?.get(_wheelDurationKey);
     state = AppSettings(
       apiKey: creds.apiKey,
       themeMode: ThemeMode.values.firstWhere(
@@ -246,7 +255,12 @@ class SettingsController extends Notifier<AppSettings> {
       // A computer's keyboard: Enter sends, Shift+Enter breaks the line.
       hardwareEnterSends: prefs?.getBool(_hardwareEnterKey) ?? isDesktop,
       desktopScale: desktopScale is int && AppSettings.desktopScales.contains(desktopScale) ? desktopScale : 100,
-      wheelSpeed: wheelSpeed is int && AppSettings.wheelSpeeds.contains(wheelSpeed) ? wheelSpeed : 100,
+      wheelSpeed: wheelSpeed is int && AppSettings.wheelSpeeds.contains(wheelSpeed)
+          ? wheelSpeed
+          : AppSettings.defaultWheelSpeed,
+      wheelDuration: duration is int && AppSettings.wheelDurations.contains(duration)
+          ? duration
+          : AppSettings.defaultWheelDuration,
       chatTextScale: scale is double && ChatTextSize.isValidScale(scale) ? scale : 1.0,
       foldCompletedTurns: prefs?.getBool(_foldTurnsKey) ?? true,
       visualReplies: prefs?.getBool(_visualRepliesKey) ?? true,
@@ -343,6 +357,14 @@ class SettingsController extends Notifier<AppSettings> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_desktopScaleKey, percent);
     if (ref.mounted) state = state.copyWith(desktopScale: percent);
+  }
+
+  Future<void> setWheelDuration(int milliseconds) async {
+    if (!AppSettings.wheelDurations.contains(milliseconds)) return;
+    if (!state.loaded) await _loaded;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_wheelDurationKey, milliseconds);
+    if (ref.mounted) state = state.copyWith(wheelDuration: milliseconds);
   }
 
   Future<void> setWheelSpeed(int percent) async {

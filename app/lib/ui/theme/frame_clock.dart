@@ -58,10 +58,13 @@ class SteadyFrameBinding extends WidgetsFlutterBinding {
   }
 
   static double wheelFactor = 1;
+  static int wheelDuration = 0;
+  late final _wheel = WheelScroll(super.handlePointerEvent);
 
   @override
   void handlePointerEvent(PointerEvent event) {
-    super.handlePointerEvent(scaleWheel(event, wheelFactor));
+    if (wheelDuration == 0 && wheelFactor == 1) return super.handlePointerEvent(event);
+    _wheel.handle(event, factor: wheelFactor, durationMs: wheelDuration);
   }
 
   @override
