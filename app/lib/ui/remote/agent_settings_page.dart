@@ -52,6 +52,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_api_keys_page.dart';
 import 'agent_custom_page.dart';
+import 'agent_launch_args_sheet.dart';
 import 'agent_inventory_pages.dart';
 import 'agent_providers_page.dart' show agentSignsInPerService;
 import 'agent_scan_widgets.dart';
@@ -406,6 +407,18 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                       subtitleMaxLines: 2,
                       onTap: () => push(AgentApiKeysPage.route(_id)),
                     ),
+                ],
+              ),
+            ],
+            if (connection != null && connection.client.canReachAgentBackends) ...[
+              gap,
+              ListPageCard(
+                children: [
+                  ListPageRow(
+                    icon: AppIcons.terminal,
+                    title: l10n.agentLaunchArgs,
+                    onTap: () => showAgentLaunchArgs(context, connection.client, backend),
+                  ),
                 ],
               ),
             ],

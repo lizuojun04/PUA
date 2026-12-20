@@ -1,0 +1,70 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { once } from 'node:events';
+import { App } from './app.js';
+import { pane, forget, paneFile, tmux } from './config.js';
+
+export function renderer() {
+  return [
+    process.env.PUA_TUI_BIN,
+    fileURLToPath(new URL('../../../pua-tui/target/release/pua-tui', import.meta.url)),
+    fileURLToPath(new URL('../../../pua-tui/target/debug/pua-tui', import.meta.url)),
+    join(homedir(), '.pua/bin/pua-tui'),
+    join(dirname(process.execPath), '../pua-tools/pua-tui'),
+  ].find((p) => p && existsSync(p));
+}
+
+export async function terminal(bin, opts, version) {
+  // An interactive shell owns its own history even when the prompt is empty.
+  const dedicated =
+    pane &&
+    (await tmux('display-message', '-p', '-t', pane, '#{pane_pid}:#{history_size}').then(
+      (output) => output === process.pid + ':0',
+      () => false,
+    ));
+  const child = spawn(bin, [], { stdio: ['inherit', 'inherit', 'inherit', 'pipe'] });
+  const ipc = child.stdio[3];
+  const exited = once(child, 'exit');
+  const app = new App((data) => {
+    if (ipc.writable) ipc.write(JSON.stringify(data) + '\n');
+  }, version);
+  if (dedicated) app.ui.send({ dedicatedPane: true });
+  const lines = createInterface({ input: ipc });
+  lines.on('line', (line) => app.input(JSON.parse(line)).catch((e) => app.ui.notice(e.message)));
+  ipc.on('error', () => child.kill());
+  const end = () => child.kill();
+  process.on('SIGTERM', end);
+  process.on('SIGHUP', end);
+  await app.run(async () => {
+    await app.init(opts);
+  });
+  let refreshing = false,
+    lastRefresh = Date.now();
+  const timer = setInterval(async () => {
+    if (refreshing || app.working || !app.link || app.link.closed) return;
+    if (!app.sidebarVisible && Date.now() - lastRefresh < 10000) return;
+    lastRefresh = Date.now();
+    refreshing = true;
+    try {
+      await app.refresh();
+    } catch (e) {
+      app.ui.notice(e.message);
+    } finally {
+      refreshing = false;
+    }
+  }, 2000);
+  try {
+    const [code] = await exited;
+    if (code) throw Error('TUI exited with status ' + code);
+  } finally {
+    clearInterval(timer);
+    process.off('SIGTERM', end);
+    process.off('SIGHUP', end);
+    for (const link of app.links.values()) link.close();
+    if (pane) forget(paneFile(pane));
+  }
+}

@@ -2400,6 +2400,13 @@ class L10nEn extends L10n {
       'The binary was found, but checking it failed. Retry scanning or set the executable path below.';
 
   @override
+  String get agentLaunchArgs => 'Launch arguments';
+
+  @override
+  String get agentLaunchArgsHint =>
+      'Applied to the next agent process on this host. Supports quotes, line continuations and \$HOME. Clear to reset. Stored as plain text on the host. Keep secrets out.';
+
+  @override
   String get agentScanCustomPath => 'Custom CLI path';
 
   @override

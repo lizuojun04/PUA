@@ -1,7 +1,7 @@
 // Signing an agent CLI in from DSH Go before any session exists. Codex has a
 // device-code flow: the hub runs `codex login --device-auth` and hands the App
 // the link and one-time code it prints; the code never enters a session log.
-// agy (`agy login --no-browser`) and Claude Code (`claude auth login`) print a
+// agy (`agy acp --login`) and Claude Code (`claude auth login`) print a
 // sign-in link and read a code back: the App opens the link, and the code the
 // user brings back goes to the CLI's stdin. pi's CLI needs a terminal, so the
 // hub drives pi's own SDK through pi-auth.js: one sign-in per provider, its
@@ -240,7 +240,7 @@ async function checkStatus(backend, [file, ...args], signal, job, env) {
         // agy and Claude Code exit 1 when signed out; a kill or spawn failure tells nothing.
         else if (backend === 'codex'
           ? code === 1 && stripVTControlCharacters(`${stdout}${stderr}`).trim() === 'Not logged in'
-          : Number.isInteger(code)) auth = 'missing';
+          : code === 1) auth = 'missing';
       }
       resolve(auth);
     });
@@ -267,7 +267,7 @@ const linkChallenge = hosts => output => {
 const FLOWS = {
   codex: { args: ['login', '--device-auth'], stdin: 'ignore', challenge: deviceChallenge },
   claude: { args: ['auth', 'login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS.claude) },
-  'acp:agy': { args: ['login', '--no-browser'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
+  'acp:agy': { args: ['acp', '--login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
 };
 
 /** What the CLI reads back: the code (for agy also the whole callback URL), one printable line. */

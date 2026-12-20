@@ -7,7 +7,8 @@ import { install, start, readInstalled } from './service/install.js';
 import { checkAlias, sshClient } from './service/ssh.js';
 
 export const help = `PUA
-  pua [tui] | chat --agent ID [--cwd PATH] | attach KEY
+  pua [tui] [--agent ID] [--cwd PATH] [--profile NAME] [--host SSH_ALIAS]
+  pua chat --agent ID [--cwd PATH] | attach KEY | restore [LAYOUT]
   pua agent list | session list [--agent ID] | attach --agent ID --session ID
   pua task list | create --lead ID [--with ID,ID@HOST] [--cwd PATH] TEXT | show ID | stop ID | say ID TEXT
   pua job run [--name NAME] [--cwd PATH] [--slurm] -- PROGRAM ARGS...
@@ -57,7 +58,7 @@ async function task(action,args,{lead:primary,with:others,cwd} = {}) {
   await call('room-'+action,{room:args.shift(),text:args.join(' ')});
 }
 
-const hints = '/agents  /sessions [id]  /use ID [cwd]  /attach KEY  /resume ID SESSION  /stop  /allow ID  /deny ID  /answer ID JSON  /ask ID TEXT  /jobs  /tasks  /quit';
+const hints = '/agents  /sessions [id]  /use ID [cwd]  /attach KEY  /resume ID SESSION  /stop  /allow ID  /deny ID  /answer ID JSON  /ask ID TEXT  /jobs  /tasks  /exit';
 function render({events = [], op, key}) {
   if (op === 'closed') console.log(safe(key)+' closed');
   for (const e of events) {
@@ -96,7 +97,7 @@ async function tui(initial, opts) {
     frames.on('close',()=>{ if (watch === token && !token.signal.aborted) {key=undefined;prompt();} });
   }
   async function open(backend,cwd,sessionId) {
-    const target = sessionId ? {kind:'resume',sessionId} : {kind:'create',cwd:cwd || process.cwd()};
+    const target = sessionId ? {kind:'resume',sessionId} : {kind:'create',cwd:cwd || '~'};
     return attach((await call('open',{backend,target})).key);
   }
   async function input(line) {
@@ -110,7 +111,11 @@ async function tui(initial, opts) {
       case '/resume': return open(arg,undefined,rest[0]);
       case '/jobs': return job('list',[],{});
       case '/tasks': return task('list',[]);
-      case '/stop': return call('cancel',{key});
+      case '/stop': {
+        const {instanceId,activeTurn}=await call('attach',{key});
+        if(activeTurn) return call('cancel',{key,target:{instanceId,turnToken:activeTurn.turnToken}});
+        return;
+      }
       case '/allow': case '/deny': return call('permission',{key,requestId:arg,decision:{kind:cmd==='/allow'?'allow-once':'reject'}});
       case '/ask': return call('ask-answer',{key,ask:arg,text:rest.join(' ')});
       case '/answer': return call('question',{key,requestId:arg,answers:JSON.parse(rest.join(' '))});
@@ -120,13 +125,13 @@ async function tui(initial, opts) {
     return call('submit',{key,placement:'now',input:{clientMessageId:randomUUID(),text:line}});
   }
   try {
-    console.log('PUA  ·  '+safe(process.cwd())+'\n'+hints);
+    console.log('PUA\n'+hints);
     if (initial) await attach(initial);
     else if (opts.agent) await open(opts.agent,opts.cwd,opts.session);
     else await agents();
     prompt();
     for await (const line of inputs) {
-      if (line === '/quit') break;
+      if (line === '/exit') break;
       try { await input(line.trim()); } catch (e) { console.error(safe(e.message)); }
       prompt();
     }
@@ -145,13 +150,23 @@ export async function client(args,version) {
       return job('run', [process.execPath, process.argv[1], 'host', 'link', args[2]], {name:'Hive · '+args[2]});
     }
   }
-  if (['host','connect','--host','peer','console'].includes(args[0])) return sshClient(args);
+  const tty=process.stdin.isTTY&&process.stdout.isTTY;
+  const remoteShell=args[0]==='--host'&&(!tty||(args[2]&&!args[2].startsWith('-')&&!['tui','chat','attach'].includes(args[2])));
+  if (remoteShell||['host','connect','peer','console'].includes(args[0])) return sshClient(args);
+  if (args[0]==='restore') return (await import('./tui/config.js')).restore(args[1]);
   const {values,positionals:[cmd='tui',action,...rest]} = parseArgs({args,allowPositionals:true,options:{
-    ...Object.fromEntries(['agent','cwd','session','lead','with','name'].map(key=>[key,{type:'string'}])),slurm:{type:'boolean'},
+    ...Object.fromEntries(['agent','cwd','session','lead','with','name','host','profile','model','effort','mode'].map(key=>[key,{type:'string'}])),slurm:{type:'boolean'},
   }});
-  if (!await findHost()) {
+  if (!values.host&&!await findHost()) {
     if (!await readInstalled()) await install({id:version});
     await start();
+  }
+  if(tty&&['tui','chat','attach'].includes(cmd)) {
+    const {renderer,terminal}=await import('./tui/start.js');
+    const bin=renderer();
+    if(bin) return terminal(bin,{...values,key:action},version);
+    if(values.host)return sshClient(args);
+    if(values.profile) throw Error('Install the PUA TUI package to use profiles');
   }
   if (cmd === 'agent') return agents();
   if (cmd === 'session') return sessions(values.agent);

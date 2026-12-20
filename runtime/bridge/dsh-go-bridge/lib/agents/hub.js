@@ -39,6 +39,7 @@ import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { HarnessRegistry, bundledHarnesses, presetCommand, loginOptions, multiProviderRoute } from './harness-registry.js';
 import { CliEnvironmentManager, fallbackLocateExecutable, normalizeEnv, pathKeyOf, splitPathEnv } from './cli-env.js';
+import { launchOptions, normalizeArgs } from './launch-args.js';
 import { CliPaths } from './cli-paths.js';
 import { WslScanner, indexWslMatches } from './wsl-scan.js';
 import { uninstallPlan } from './agent-uninstall.js';
@@ -170,6 +171,7 @@ export class AgentHub {
   #settingsSynced = false;
   #scanWsl = true;
   #cliPaths;
+  #launchArgs;
   #cliEnv;
   #wslScanner;
   #sessionModes;
@@ -256,6 +258,7 @@ export class AgentHub {
     this.#library = new SessionLibrary(dataRoot);
     this.#custom = new CustomAcpAgents(dataRoot);
     this.#cliPaths = new CliPaths(dataRoot);
+    this.#launchArgs = new CliPaths(dataRoot, 'launch-args.json', normalizeArgs);
     this.#cliEnv = cliEnv ?? new CliEnvironmentManager();
     this.#wslScanner = wslScanner ?? new WslScanner({ dataRoot });
     this.#logger = logger;
@@ -434,6 +437,7 @@ export class AgentHub {
       ...(env ? { env } : {}),
       ...(envSnapshot?.loginPath !== undefined ? { loginPath: envSnapshot.loginPath } : {}),
       ...(overridePath ? { executableOverride: overridePath } : {}),
+      ...launchOptions(backendId, this.#launchArgs.getSync(backendId)),
       // proot has neither bubblewrap nor Landlock.
       ...(this.#phone ? { sandboxAvailable: false } : {}),
       dataDir: this.#dataDir(backendId),
@@ -673,6 +677,16 @@ export class AgentHub {
   async list(options = {}) {
     const { backends } = await this.listSnapshot({ wsl: false, ...options });
     return backends;
+  }
+
+  async launchArgs(backendId, args) {
+    this.#checkEnabled(backendId);
+    const { backends } = await this.#backends();
+    if (!backends.has(backendId)) throw new AgentError('unknown-backend', 'unknown backend');
+    if (args === undefined) return { args: await this.#launchArgs.get(backendId) ?? '' };
+    const value = await this.#launchArgs.set(backendId, args);
+    this.#catalogs.delete(backendId);
+    return { args: value ?? '' };
   }
 
   /** Persists or clears a custom CLI executable override, clears caches, and re-detects that backend. */
@@ -2102,7 +2116,7 @@ export class AgentHub {
     clearInterval(this.#reaper);
     this.#neighbours?.dispose();
     this.#stopInstall.abort();
-    await Promise.all([this.#opening, this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#sessionModes.pending, this.#peerDefaults?.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
+    await Promise.all([this.#opening, this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, this.#sessionModes.pending, this.#peerDefaults?.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
     await Promise.all(this.#closing);
     await this.#gateway?.close().catch(() => {});
 

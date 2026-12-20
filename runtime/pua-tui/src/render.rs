@@ -1,0 +1,526 @@
+use crate::{
+    editor::Edit,
+    rich, sessions,
+    state::{State, string},
+};
+use ratatui::{
+    prelude::*,
+    widgets::{Block, Paragraph, Wrap},
+};
+use unicode_width::UnicodeWidthStr;
+
+fn line(f: &mut Frame, area: Rect, n: u16, l: Line) {
+    if n < area.height {
+        f.render_widget(l, Rect::new(area.x, area.y + n, area.width, 1));
+    }
+}
+fn editor(
+    f: &mut Frame,
+    area: Rect,
+    e: &Edit,
+    secret: bool,
+    prefix: &str,
+    accent: Color,
+    focused: bool,
+) {
+    if area.is_empty() {
+        return;
+    }
+    let (rows, x, y) = e.layout(area.width.saturating_sub(3).max(1) as usize, secret);
+    let offset = (y + 1).saturating_sub(area.height as usize);
+    for (i, t) in rows
+        .iter()
+        .skip(offset)
+        .take(area.height as usize)
+        .enumerate()
+    {
+        let mark = if i + offset == 0 { prefix } else { "  " };
+        line(
+            f,
+            area,
+            i as u16,
+            Line::from(vec![mark.fg(accent).bold(), t.as_str().into()]),
+        );
+    }
+    if focused {
+        f.set_cursor_position((area.x + 2 + x as u16, area.y + (y - offset) as u16));
+    }
+}
+fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accent: Color) {
+    let right = if detail.is_empty() {
+        0
+    } else {
+        (detail.width() as u16).min(r.width / 2)
+    };
+    let left = r.width.saturating_sub(right);
+    let mut l = Line::from(vec![
+        if active { "› ".into() } else { "  ".into() },
+        label.into(),
+    ]);
+    if active {
+        l = l.fg(accent).bold();
+    }
+    f.render_widget(
+        l,
+        Rect {
+            width: left.saturating_sub(1),
+            ..r
+        },
+    );
+    if right > 0 {
+        f.render_widget(
+            Line::from(detail).dark_gray().right_aligned(),
+            Rect {
+                x: r.x + left,
+                width: right,
+                ..r
+            },
+        );
+    }
+}
+pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
+    if theme == "night" {
+        for cell in buffer.content.iter_mut() {
+            if cell.fg == Color::Reset {
+                cell.fg = Color::Rgb(192, 202, 245);
+            } else if cell.fg == Color::DarkGray {
+                cell.fg = Color::Rgb(113, 124, 160);
+            }
+        }
+    }
+    if theme == "plain" {
+        for cell in buffer.content.iter_mut() {
+            cell.fg = Color::Reset;
+            cell.bg = Color::Reset;
+        }
+    }
+}
+impl State {
+    pub fn draw(&mut self, f: &mut Frame) {
+        let rect = f.area();
+        self.hit.clear();
+        self.transcript.resize(rect);
+        if rect.height < 6 || rect.width < 20 {
+            line(f, rect, 0, "Resize terminal".into());
+            return;
+        }
+        let accent = if self.head["theme"] == "night" {
+            Color::Rgb(122, 162, 247)
+        } else {
+            Color::Cyan
+        };
+        // Painting a border over the trailing cell of a wide glyph leaves a gap.
+        if self.menu.is_some() {
+            self.overlay(f, accent);
+        } else {
+            let chat = self.draw_panels(f, accent);
+            if !chat.is_empty() {
+                self.content(f, chat, accent);
+            }
+        }
+        apply_theme(f.buffer_mut(), self.head["theme"].as_str().unwrap_or(""));
+    }
+
+    fn content(&mut self, f: &mut Frame, mut r: Rect, accent: Color) {
+        let has_sidebar = r != f.area();
+        r.x += 1;
+        r.width -= 1;
+        self.page = r.height.saturating_sub(6) as usize;
+        let h = |k: &str| string(&self.head[k]);
+        let busy = h("status") == "Working";
+        let label = [h("agent"), h("model"), h("effort"), h("channel")]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let location = [h("host"), h("cwd"), h("git")]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let multi = r.height >= 10;
+        let footer = if multi { 2 } else { 1 };
+        let end = r.bottom() - footer;
+        let mut status = h("status");
+        if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
+            status += &format!(" · {q} queued");
+        }
+        if let (Some(used), Some(max)) = (
+            self.head["context"]["used"].as_u64(),
+            self.head["context"]["max"].as_u64().filter(|n| *n > 0),
+        ) {
+            status += &format!(" · {}% left", 100u64.saturating_sub(used * 100 / max));
+        }
+        let sr = Rect::new(r.x, end, r.width, 1);
+        let left = label.as_str();
+        choice(f, sr, left, &status, false, accent);
+        if multi {
+            let extra = if self.head["pending"].as_u64().unwrap_or(0) > 0 {
+                "Ctrl+Y answer · Esc stop".to_string()
+            } else if busy && self.head["steer"] == true {
+                "Enter steer · Ctrl+S queue · Esc stop".into()
+            } else if busy {
+                "Enter queue · Esc stop".into()
+            } else if self.head["session"] == true {
+                "F2 agents & sessions · F3 details".into()
+            } else {
+                format!(
+                    "{} running · {} waiting",
+                    self.head["running"].as_u64().unwrap_or(0),
+                    self.head["waiting"].as_u64().unwrap_or(0)
+                )
+            };
+            choice(
+                f,
+                Rect { y: end + 1, ..sr },
+                &location,
+                &extra,
+                false,
+                accent,
+            );
+        }
+        let input_height = if self.reading {
+            1
+        } else {
+            (self
+                .draft
+                .edit
+                .layout((r.width - 3) as usize, false)
+                .0
+                .len() as u16)
+                .clamp(1, r.height / 3)
+        };
+        let input = Rect::new(r.x, end - input_height - 1, r.width, input_height);
+        line(
+            f,
+            r,
+            input.y - 1,
+            Line::from("─".repeat(r.width.into())).dark_gray(),
+        );
+        line(
+            f,
+            r,
+            end - 1,
+            Line::from("─".repeat(r.width.into())).dark_gray(),
+        );
+        if !self.reading {
+            if self.draft.edit.text.is_empty() {
+                line(
+                    f,
+                    r,
+                    input.y,
+                    Line::from("  Ask anything, @ file, ! shell or / commands").dark_gray(),
+                );
+            }
+            editor(
+                f,
+                input,
+                &self.draft.edit,
+                false,
+                "› ",
+                accent,
+                self.panels.focus.is_none(),
+            );
+        }
+        let mut bottom = input.y - 1;
+        if bottom > 1
+            && let Some(activity) = self.activity(r.width, accent)
+        {
+            bottom -= 1;
+            line(f, r, bottom, activity);
+        }
+        if !self.notice.is_empty() && bottom > 0 {
+            bottom -= 1;
+            line(f, r, bottom, Line::from(self.notice.as_str()).yellow());
+        }
+        if !self.images.is_empty() && bottom > 5 {
+            bottom -= 4;
+            for (i, img) in self.images.iter().take((r.width / 14) as usize).enumerate() {
+                f.render_widget(
+                    Paragraph::new(img.clone()),
+                    Rect::new(r.x + i as u16 * 14, bottom, 12, 4),
+                );
+            }
+        }
+        let choices = self.suggestions();
+        let count = choices.len().min(7).min(bottom.saturating_sub(1) as usize);
+        let sel = self.selected.unwrap_or(0);
+        let offset = (sel + 1).saturating_sub(count);
+        bottom -= count as u16;
+        let showing = !choices.is_empty();
+        let choices = choices
+            .into_iter()
+            .skip(offset)
+            .take(count)
+            .cloned()
+            .collect::<Vec<_>>();
+        if showing {
+            self.page = count;
+        }
+        for (i, (name, descr)) in choices.iter().enumerate().map(|(j, v)| (j + offset, v)) {
+            let row = Rect::new(r.x, bottom + (i - offset) as u16, r.width, 1);
+            choice(f, row, &format!("/{name}"), descr, i == sel, accent);
+            self.hit.push((row, i));
+        }
+        if self.draft.scroll.is_none() {
+            // Echoes never enter the transcript or tmux history. Only Host
+            // events can produce a permanent row.
+            for row in self.sending.iter_mut().rev() {
+                let lines = row.lines(r.width.into(), false);
+                let size = lines.len().saturating_sub(1).min(bottom as usize);
+                bottom -= size as u16;
+                for (i, l) in lines.iter().take(size).enumerate() {
+                    line(f, r, bottom + i as u16, l.clone());
+                }
+                if bottom == 0 {
+                    break;
+                }
+            }
+        }
+        if self.head["session"] == true {
+            let fixed = usize::from(bottom > 6);
+            if fixed > 0 {
+                let title = h("title");
+                line(
+                    f,
+                    r,
+                    0,
+                    Line::from(vec![
+                        "PUA  ".fg(accent).bold(),
+                        title.bold(),
+                        if self.draft.scroll.is_some() {
+                            "   ↑ reading · Esc to follow".yellow()
+                        } else {
+                            "".into()
+                        },
+                    ]),
+                );
+            }
+            let len = self.transcript.layout(
+                &mut self.rows,
+                r.width.into(),
+                self.expanded,
+                &mut self.draft.scroll,
+            );
+            let height = (bottom as usize).saturating_sub(fixed);
+            if !showing {
+                self.page = height;
+            }
+            self.max_scroll = len.saturating_sub(height);
+            let start = self
+                .draft
+                .scroll
+                .unwrap_or(self.max_scroll)
+                .min(self.max_scroll);
+            if self.reading {
+                let progress = format!("↑ {}/{}", self.max_scroll - start, self.max_scroll);
+                let keys = if r.width >= 60 {
+                    "j/k · PgUp/PgDn · v tmux · q exit"
+                } else {
+                    "v tmux · q exit"
+                };
+                line(
+                    f,
+                    r,
+                    input.y,
+                    Line::from(vec![progress.fg(accent).bold(), format!("  {keys}").into()]),
+                );
+            }
+            self.transcript.archive(
+                &mut self.rows,
+                len.saturating_sub((end as usize).saturating_sub(4)),
+                r.x,
+                self.head["theme"].as_str().unwrap_or(""),
+            );
+            for (i, index) in (start..len).take(height).enumerate() {
+                line(
+                    f,
+                    r,
+                    (fixed + i) as u16,
+                    self.transcript.line(&mut self.rows, index),
+                );
+            }
+        } else {
+            self.max_scroll = 0;
+            let mut y = 0;
+            if bottom > 7 {
+                let card = Rect::new(r.x, 0, r.width, 5);
+                f.render_widget(
+                    Block::bordered()
+                        .border_type(ratatui::widgets::BorderType::Rounded)
+                        .border_style(Style::new().dark_gray()),
+                    card,
+                );
+                let inner = card.inner(Margin::new(2, 1));
+                line(
+                    f,
+                    inner,
+                    0,
+                    Line::from(vec![
+                        ">_ PUA  ".fg(accent).bold(),
+                        env!("CARGO_PKG_VERSION").dark_gray(),
+                        "    ".into(),
+                        h("host").bold(),
+                    ]),
+                );
+                line(
+                    f,
+                    inner,
+                    1,
+                    Line::from(vec!["Agent       ".dark_gray(), label.into()]),
+                );
+                let cwd = h("cwd");
+                line(
+                    f,
+                    inner,
+                    2,
+                    Line::from(vec![
+                        "Workspace   ".dark_gray(),
+                        if self.head.is_null() {
+                            "…".dark_gray()
+                        } else if cwd.is_empty() {
+                            "Select before sending".dark_gray()
+                        } else {
+                            cwd.into()
+                        },
+                    ]),
+                );
+                y = 6;
+            }
+            if bottom > y {
+                let text = if self.head.is_null() {
+                    "Connecting to PUA Host…"
+                } else if has_sidebar {
+                    "Enter select   l options   h back   Tab focus"
+                } else {
+                    "F2 Agents & Sessions   F3 Details   Ctrl+L Agent"
+                };
+                line(f, r, y, Line::from(text).dark_gray());
+            }
+        }
+    }
+
+    fn overlay(&mut self, f: &mut Frame, accent: Color) {
+        let m = self.menu.as_mut().unwrap();
+        self.hit.clear();
+        let full = m.view.is_some();
+        let a = f.area();
+        let sessions = m.data["sessions"] == true;
+        let (w, h) = if full || sessions {
+            (a.width, a.height)
+        } else {
+            let height = if m.data["detail"].as_str().unwrap_or("").is_empty() {
+                m.data["rows"]
+                    .as_array()
+                    .map_or(7, |rows| (rows.len().min(19) as u16 + 5).max(7))
+            } else {
+                24
+            };
+            (a.width.min(96), a.height.min(height))
+        };
+        let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
+
+        let title = string(&m.data["title"]);
+        let block = Block::bordered()
+            .border_type(ratatui::widgets::BorderType::Rounded)
+            .title(format!(" {title} "))
+            .border_style(Style::new().fg(accent));
+        f.render_widget(block, rect);
+        let r = rect.inner(Margin::new(2, 1));
+        self.page = (r.height - 1) as usize;
+        let tip = if m.vim && full {
+            "j/k scroll   h back"
+        } else if m.vim && m.data["sessionOptions"] == true {
+            "j/k move   Enter resume   l options   h back   / filter"
+        } else if m.vim && !m.matches.is_empty() {
+            "j/k move   l open   h back   / filter"
+        } else if sessions {
+            if m.data["loading"] == true {
+                "Loading sessions…   Esc back"
+            } else if m.matches.is_empty() {
+                m.data["error"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("No matching sessions   Esc back")
+            } else {
+                "Ctrl+N/P select   Enter open   Ctrl+O window or split   Esc back"
+            }
+        } else if full {
+            "↑↓ scroll   PgUp/PgDn   Esc back"
+        } else if m.data["complete"] == true {
+            "Tab complete   Enter accept   Esc back"
+        } else {
+            "Enter select   Esc back"
+        };
+        line(f, r, r.height - 1, Line::from(rich::clean(tip)).dark_gray());
+        if let Some(view) = &mut m.view {
+            let lines = view.lines(r.width as usize, false);
+            self.max_scroll = lines.len().saturating_sub((r.height - 1).into());
+            m.scroll = m.scroll.min(self.max_scroll);
+            for (i, l) in lines
+                .iter()
+                .skip(m.scroll)
+                .take((r.height - 1).into())
+                .enumerate()
+            {
+                line(f, r, i as u16, l.clone());
+            }
+            if !m.vim {
+                f.set_cursor_position((r.x, r.bottom() - 1));
+            }
+            return;
+        }
+        let detail = rich::clean(m.data["detail"].as_str().unwrap_or(""));
+        let info = detail
+            .lines()
+            .map(|s| s.width().div_ceil(r.width as usize).max(1))
+            .sum::<usize>()
+            .min((r.height - 3) as usize) as u16;
+        f.render_widget(
+            Paragraph::new(detail).wrap(Wrap { trim: false }),
+            Rect { height: info, ..r },
+        );
+        let input = m.data["input"] == true;
+        let height = if input { r.height - info - 1 } else { 1 };
+        editor(
+            f,
+            Rect::new(r.x, r.y + info, r.width, height),
+            &m.edit,
+            m.data["secret"] == true,
+            if input { "› " } else { "/ " },
+            accent,
+            !m.vim,
+        );
+        if !input {
+            let count = (r.height - info - 2) as usize;
+            self.page = count;
+            if sessions {
+                self.page = count.saturating_sub(1);
+                let area = Rect::new(r.x, r.y + info + 1, r.width, count as u16);
+                sessions::draw(
+                    f,
+                    area,
+                    m.matches.iter().map(|&i| &m.data["rows"][i]),
+                    Some(m.select),
+                    accent,
+                    &mut self.hit,
+                );
+                return;
+            }
+            let offset = (m.select + 1).saturating_sub(count);
+            for (i, &index) in m.matches.iter().enumerate().skip(offset).take(count) {
+                let entry = &m.data["rows"][index];
+                let row = Rect::new(r.x, r.y + info + 1 + (i - offset) as u16, r.width, 1);
+                choice(
+                    f,
+                    row,
+                    &string(&entry["label"]),
+                    &string(&entry["detail"]),
+                    i == m.select,
+                    accent,
+                );
+                self.hit.push((row, i));
+            }
+        }
+    }
+}

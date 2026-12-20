@@ -11215,9 +11215,9 @@ var texts = {
   "claude-process-exited": { zh: "Claude \u8FDB\u7A0B\u5DF2\u9000\u51FA\uFF1A{{reason}}", en: "The Claude process exited: {{reason}}" },
   "claude-process-ended": { zh: "\u4F1A\u8BDD\u6D41\u5DF2\u7ED3\u675F", en: "the session stream ended" },
   "claude-cancel-forced": { zh: "\u4E2D\u65AD 30 \u79D2\u672A\u5F97\u5230\u786E\u8BA4\uFF0C\u5DF2\u5F3A\u5236\u7ED3\u675F\u672C\u56DE\u5408", en: "The interrupt was not confirmed within 30s; the turn was force-closed" },
-  "claude-version-drift": { zh: "Claude CLI {{version}} \u672A\u7ECF\u672C\u7248 dsh-tui \u9A8C\u8BC1\uFF08\u5DF2\u9A8C\u8BC1\uFF1A{{validated}}\uFF09\uFF0C\u7EE7\u7EED\u8FD0\u884C", en: "Claude CLI {{version}} is not validated with this dsh-tui (validated: {{validated}}); continuing" },
+  "claude-version-drift": { zh: "Claude CLI {{version}} \u672A\u7ECF\u672C\u7248 PUA \u9A8C\u8BC1\uFF08\u5DF2\u9A8C\u8BC1\uFF1A{{validated}}\uFF09\uFF0C\u7EE7\u7EED\u8FD0\u884C", en: "Claude CLI {{version}} is not validated with this version of PUA (validated: {{validated}}); continuing" },
   "claude-sdk-drift": { zh: "Claude Agent SDK {{version}} \u4E0E\u9A8C\u8BC1\u7248\u672C {{validated}} \u4E0D\u4E00\u81F4\uFF0C\u7EE7\u7EED\u8FD0\u884C", en: "Claude Agent SDK {{version}} differs from the validated {{validated}}; continuing" },
-  "claude-sdk-missing": { zh: "\u672A\u5B89\u88C5 Claude Agent SDK\uFF1A\u5728 dsh-tui \u5B89\u88C5\u76EE\u5F55\u8FD0\u884C pnpm add @anthropic-ai/claude-agent-sdk@{{version}}", en: "The Claude Agent SDK is not installed: run pnpm add @anthropic-ai/claude-agent-sdk@{{version}} in the dsh-tui install directory" },
+  "claude-sdk-missing": { zh: "\u672A\u5B89\u88C5 Claude Agent SDK\uFF1A\u5728 PUA \u5B89\u88C5\u76EE\u5F55\u8FD0\u884C pnpm add @anthropic-ai/claude-agent-sdk@{{version}}", en: "The Claude Agent SDK is not installed: run pnpm add @anthropic-ai/claude-agent-sdk@{{version}} in the PUA install directory" },
   // Optional second line of the SDK-missing hint.
   "claude-sdk-missing-found-cli": { zh: "\u5DF2\u53D1\u73B0\u672C\u673A Claude Code {{version}}\uFF08{{path}}\uFF09", en: "Found a local Claude Code {{version}} ({{path}})" },
   "claude-sdk-missing-found-cli-path": { zh: "\u5DF2\u53D1\u73B0\u672C\u673A Claude Code\uFF1A{{path}}", en: "Found a local Claude Code: {{path}}" },
@@ -11414,7 +11414,7 @@ function claudeElicitationText() {
 var CLAUDE_BACKEND_ID = "claude";
 var CLAUDE_BACKEND_LABEL = "Claude Agent";
 function claudeResumeCommand(sessionId) {
-  return `dsh-tui --backend claude --resume ${sessionId}`;
+  return `pua attach --agent claude --session ${sessionId}`;
 }
 var VALIDATED_SDK_VERSION = "0.3.346";
 var CLAUDE_SDK_SPECIFIER = `@anthropic-ai/claude-agent-sdk@${VALIDATED_SDK_VERSION}`;
@@ -15893,7 +15893,7 @@ function buildClaudeEnv(options = {}) {
     if (SCRUBBED_EXACT.includes(upper) || upper.startsWith(SCRUBBED_PREFIX)) continue;
     env[key] = value;
   }
-  env.CLAUDE_AGENT_SDK_CLIENT_APP = `dsh-tui/${options.appVersion ?? "dev"}`;
+  env.CLAUDE_AGENT_SDK_CLIENT_APP = `pua/${options.appVersion ?? "dev"}`;
   env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = "1";
   return env;
 }
@@ -16148,12 +16148,12 @@ function fileChannelTokens(home = dshHomeDir(), debug = () => void 0) {
       text2 = readFileSync6(file, "utf8");
     } catch (error) {
       if (error.code === "ENOENT") return (0, import_yaml.parseDocument)("");
-      debug("dsh-tui: channel token store unreadable (" + (error instanceof Error ? error.message : String(error)) + "); refusing to touch it");
+      debug("PUA: channel token store unreadable (" + (error instanceof Error ? error.message : String(error)) + "); refusing to touch it");
       return void 0;
     }
     const doc = (0, import_yaml.parseDocument)(text2);
     if (doc.errors.length > 0) {
-      debug("dsh-tui: channel token store is not valid YAML (" + doc.errors.length + " parse errors); refusing to touch it");
+      debug("PUA: channel token store is not valid YAML (" + doc.errors.length + " parse errors); refusing to touch it");
       return void 0;
     }
     return doc;
@@ -16175,7 +16175,7 @@ function fileChannelTokens(home = dshHomeDir(), debug = () => void 0) {
     try {
       writeFileAtomic(home, FILE3, next);
     } catch (error) {
-      debug("dsh-tui: channel token write failed (" + (error instanceof Error ? error.message : String(error)) + ")");
+      debug("PUA: channel token write failed (" + (error instanceof Error ? error.message : String(error)) + ")");
     }
   };
   return {
@@ -16191,14 +16191,14 @@ function fileChannelTokens(home = dshHomeDir(), debug = () => void 0) {
       if (doc === void 0) return;
       const refs = refsOf(doc);
       if (refs === null) {
-        debug("dsh-tui: channel token store refs is not a mapping; refusing to write");
+        debug("PUA: channel token store refs is not a mapping; refusing to write");
         return;
       }
       if (refs === void 0) doc.set("refs", { [ref]: value });
       else refs.set(ref, value);
       const next = doc.toString({ lineWidth: 0 });
       if ((0, import_yaml.parseDocument)(next).errors.length > 0) {
-        debug("dsh-tui: channel token write self-check failed; refusing to commit");
+        debug("PUA: channel token write self-check failed; refusing to commit");
         return;
       }
       if (next !== "") commit(next);
@@ -17671,7 +17671,7 @@ function writeFlagSettingsFile(settings) {
       for (const dir2 of [...live]) remove(dir2);
     });
   }
-  const dir = mkdtempSync(join11(tmpdir2(), "dsh-tui-claude-flags-"));
+  const dir = mkdtempSync(join11(tmpdir2(), "pua-claude-flags-"));
   live.add(dir);
   const path = join11(dir, "settings.json");
   try {
@@ -18093,7 +18093,7 @@ function createInbox() {
   let closed = false;
   return {
     push(value) {
-      if (closed) throw new Error("dsh-tui: Claude session input is closed");
+      if (closed) throw new Error("PUA: Claude session input is closed");
       const waiter = waiters.shift();
       if (waiter !== void 0) waiter({ value, done: false });
       else queue.push(value);
@@ -19353,7 +19353,7 @@ ${found.hint}`,
     startNotices.push(...startModeNotices(start, prefs));
     if (sdkVersionDrift(sdkVersion) !== void 0) startNotices.push(claudeText("claude-sdk-drift", { version: sdkVersion ?? "", validated: VALIDATED_SDK_VERSION }));
     return openClaudeSession({
-      sdk,
+      sdk: host.configureClaudeSdk?.(sdk) ?? sdk,
       store: sdk,
       cwd,
       sessionId: target.kind === "resume" ? target.sessionId : randomUUID2(),
@@ -19452,7 +19452,7 @@ var texts2 = {
   "codex-open-failed": { zh: "\u65E0\u6CD5\u6253\u5F00 Codex \u4F1A\u8BDD\uFF1A{{err}}", en: "Could not open the Codex thread: {{err}}" },
   "codex-thread-busy": { zh: "Codex \u4F1A\u8BDD {{id}} \u6B63\u88AB\u53E6\u4E00\u4E2A Codex \u8FDB\u7A0B\u4F7F\u7528\uFF0C\u5148\u5173\u95ED\u90A3\u8FB9\u518D\u6253\u5F00", en: "The Codex thread {{id}} is in use by another Codex process; close it there first" },
   "codex-resume-not-found": { zh: "\u627E\u4E0D\u5230 Codex \u4F1A\u8BDD {{id}}\uFF08{{err}}\uFF09", en: "The Codex thread {{id}} was not found ({{err}})" },
-  "codex-version-drift": { zh: "codex {{version}} \u672A\u7ECF\u672C\u7248 dsh-tui \u9A8C\u8BC1\uFF08\u5DF2\u9A8C\u8BC1\uFF1A{{validated}}\uFF09\uFF0C\u7EE7\u7EED\u8FD0\u884C", en: "codex {{version}} is not validated with this dsh-tui (validated: {{validated}}); continuing" },
+  "codex-version-drift": { zh: "codex {{version}} \u672A\u7ECF\u672C\u7248 PUA \u9A8C\u8BC1\uFF08\u5DF2\u9A8C\u8BC1\uFF1A{{validated}}\uFF09\uFF0C\u7EE7\u7EED\u8FD0\u884C", en: "codex {{version}} is not validated with this version of PUA (validated: {{validated}}); continuing" },
   "codex-doctor-cli": { zh: "Codex CLI: {{path}}\uFF08{{source}}\uFF09\xB7 \u7248\u672C {{version}}", en: "Codex CLI: {{path}} ({{source}}) \xB7 version {{version}}" },
   "codex-doctor-home": { zh: "Codex \u4E3B\u76EE\u5F55: {{home}}", en: "Codex home: {{home}}" },
   "codex-doctor-thread": { zh: "Codex \u4F1A\u8BDD: {{id}} \xB7 provider {{provider}} \xB7 \u6A21\u578B {{model}}", en: "Codex thread: {{id}} \xB7 provider {{provider}} \xB7 model {{model}}" },
@@ -19684,7 +19684,7 @@ function codexText(key, params = {}) {
 var CODEX_BACKEND_ID = "codex";
 var CODEX_BACKEND_LABEL = "Codex";
 function codexResumeCommand(threadId) {
-  return `dsh-tui --backend codex --resume ${threadId}`;
+  return `pua attach --agent codex --session ${threadId}`;
 }
 var VALIDATED_CODEX_VERSIONS = ["0.177.4"];
 var MIN_CODEX_VERSION = "0.144.0";
@@ -19917,7 +19917,7 @@ function createRpcClient(options) {
   };
   const answerServerRequest = (id, method, params) => {
     if (handler === void 0) {
-      send({ id, error: { code: RPC_ERROR.methodNotFound, message: `dsh-tui does not handle ${method}` } });
+      send({ id, error: { code: RPC_ERROR.methodNotFound, message: `PUA does not handle ${method}` } });
       return;
     }
     let outcome;
@@ -19925,7 +19925,7 @@ function createRpcClient(options) {
       outcome = handler(id, method, params);
     } catch (error) {
       options.debug(`codex rpc: server request ${method} handler threw (${errorText2(error)})`);
-      send({ id, error: { code: RPC_ERROR.internal, message: "dsh-tui failed to handle the request" } });
+      send({ id, error: { code: RPC_ERROR.internal, message: "PUA failed to handle the request" } });
       return;
     }
     if (outcome === void 0) return;
@@ -19933,7 +19933,7 @@ function createRpcClient(options) {
       if (result !== void 0) send({ id, result });
     }, (error) => {
       const code = error instanceof CodexRpcError ? error.code : RPC_ERROR.internal;
-      send({ id, error: { code, message: error instanceof Error ? error.message : "dsh-tui failed to handle the request" } });
+      send({ id, error: { code, message: error instanceof Error ? error.message : "PUA failed to handle the request" } });
     });
   };
   return {
@@ -20412,7 +20412,7 @@ import { createHash as createHash3 } from "node:crypto";
 import { readFileSync as readFileSync9, renameSync as renameSync3 } from "node:fs";
 import { join as join14 } from "node:path";
 var channelSlug2 = channelProfileSlug;
-var CODEX_CHANNEL_TOKEN_ENV = "DSH_TUI_CODEX_CHANNEL_TOKEN";
+var CODEX_CHANNEL_TOKEN_ENV = "PUA_CODEX_CHANNEL_TOKEN";
 var FILE4 = "channels.json";
 var derivedRef = (id) => channelTokenRef("codex-" + id);
 var credentialEnv = /(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|AUTHORIZATION)/iu;
@@ -20555,7 +20555,7 @@ function codexChannelLaunch(profile, tokens) {
   const valid = checked(profile);
   const token = valid.tokenRef === void 0 ? void 0 : tokens?.read(valid.tokenRef);
   if (token === void 0 && new URL(valid.baseUrl).protocol !== "http:") throw new Error(codexText("codex-channel-token-missing", { name: valid.name }));
-  const provider = "dshtui-" + valid.id;
+  const provider = "pua-" + valid.id;
   const overrides = {
     model_provider: provider,
     ["model_providers." + provider + ".name"]: valid.name,
@@ -20569,7 +20569,7 @@ function codexChannelLaunch(profile, tokens) {
 }
 function settingsImport(config, env) {
   const provider = str3(config?.model_provider);
-  if (provider === void 0 || provider === "openai" || provider.startsWith("dshtui-")) return void 0;
+  if (provider === void 0 || provider === "openai" || provider.startsWith("pua-") || provider.startsWith("dshtui-")) return void 0;
   const row = rec4(rec4(config?.model_providers)?.[provider]);
   if (typeof row?.base_url !== "string" || row.wire_api != null && row.wire_api !== "responses") return void 0;
   let baseUrl;
@@ -22674,14 +22674,14 @@ function spawnTransport(options) {
       options.onLine(bytes.toString("utf8"));
     });
     websocket.on("error", () => {
-      if (!exited && closing === void 0) options.onStderr("dsh-tui: Codex daemon proxy connection failed");
+      if (!exited && closing === void 0) options.onStderr("PUA: Codex daemon proxy connection failed");
       child.stdin?.end();
     });
     websocket.on("close", () => {
       child.stdin?.end();
     });
   } else {
-    const stdout = createLineSplitter(options.onLine, (bytes) => options.onStderr(`dsh-tui: dropped an app-server line of ${bytes} bytes`));
+    const stdout = createLineSplitter(options.onLine, (bytes) => options.onStderr(`PUA: dropped an app-server line of ${bytes} bytes`));
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk) => stdout.push(chunk));
     child.stdout?.on("end", () => stdout.end());
@@ -22734,7 +22734,7 @@ function spawnTransport(options) {
   };
   child.stdin?.on("error", (error) => {
     void transport.close();
-    options.onStderr(`dsh-tui: Codex input pipe failed (${error.message})`);
+    options.onStderr(`PUA: Codex input pipe failed (${error.message})`);
   });
   return transport;
 }
@@ -22745,7 +22745,7 @@ var DEFAULT_RESTART_DELAYS_MS = [500, 2e3, 5e3];
 var DEFAULT_HANDSHAKE_TIMEOUT_MS = 2e4;
 var ROUTE_BUFFER_LIMIT = 1e3;
 var DIAGNOSTIC_LIMIT = 200;
-var RELEVANT_ENV = /^(?:CODEX_|OPENAI_|DSH_TUI_CODEX_)/u;
+var RELEVANT_ENV = /^(?:CODEX_|OPENAI_|PUA_CODEX_)/u;
 function hubFingerprint(settings) {
   const injected = new Set(settings.injectedEnvKeys ?? []);
   const env = Object.entries(settings.env).filter(([key]) => RELEVANT_ENV.test(key) || injected.has(key)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
@@ -22822,7 +22822,7 @@ function createCodexHub(settings, deps = {}) {
       else if (message.request.live()) sink.serverRequest(message.request);
     } catch (error) {
       debug(`codex hub: sink callback threw (${errorText2(error)})`);
-      if (message.kind === "request") message.request.respondError(RPC_ERROR.internal, "dsh-tui failed to handle the request");
+      if (message.kind === "request") message.request.respondError(RPC_ERROR.internal, "PUA failed to handle the request");
     }
   };
   const flush = (threadId, sink) => {
@@ -22894,7 +22894,7 @@ function createCodexHub(settings, deps = {}) {
           if (held.kind === "notification") {
             debug(`codex hub: dropped ${held.method} for unattached thread ${threadId}`);
           } else if (held.request.live()) {
-            held.request.respondError(RPC_ERROR.internal, "dsh-tui could not route the subagent request");
+            held.request.respondError(RPC_ERROR.internal, "PUA could not route the subagent request");
             warned = true;
           }
         }
@@ -22951,7 +22951,7 @@ function createCodexHub(settings, deps = {}) {
       return void 0;
     }
     debug(`codex hub: no handler for server request ${method}${threadId === void 0 ? "" : ` (thread ${threadId})`}`);
-    request.respondError(threadId === void 0 ? RPC_ERROR.methodNotFound : RPC_ERROR.internal, `dsh-tui does not handle ${method}`);
+    request.respondError(threadId === void 0 ? RPC_ERROR.methodNotFound : RPC_ERROR.internal, `PUA does not handle ${method}`);
     return void 0;
   };
   const handleNotification = (method, params) => {
@@ -22999,7 +22999,7 @@ function createCodexHub(settings, deps = {}) {
     connection.onNotification(handleNotification);
     connection.onServerRequest((id, method, params2) => handleRequest(connection, gen, id, method, params2));
     const params = {
-      clientInfo: { name: "dsh-tui", title: "dsh-TUI", version: deps.clientVersion ?? "dev" },
+      clientInfo: { name: "pua", title: "PUA", version: deps.clientVersion ?? "dev" },
       capabilities: { experimentalApi: true, requestAttestation: false, optOutNotificationMethods: [...OPT_OUT_NOTIFICATIONS] }
     };
     return connection.call(CLIENT.initialize, params, { timeoutMs: deps.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS }).then((answer) => {
@@ -23655,7 +23655,7 @@ function createApprovalBridge(deps) {
   };
   const refuse = (request, why) => {
     deps.debug(`codex: refusing ${request.method} (${why})`);
-    request.respondError(RPC_ERROR.methodNotFound, `dsh-tui does not handle ${request.method}`);
+    request.respondError(RPC_ERROR.methodNotFound, `PUA does not handle ${request.method}`);
   };
   const onRequest = (request) => {
     if (request.redelivered || parked.has(request.key)) {
@@ -26839,7 +26839,7 @@ async function prepareCodexRuntime(target, host, options = {}) {
   let cwd = target.cwd ?? host.cwd;
   let settings = {
     executable: executable.path,
-    args: ["app-server", ...launch.args],
+    args: [...host.launchArgs ?? [], "app-server", ...launch.args],
     env: buildCodexEnv(env, launch.env),
     cwd,
     credentialMode: launch.provider !== void 0 ? "channel" : credential === void 0 ? "codex" : "external",
@@ -26927,7 +26927,7 @@ async function prepareCodexRuntime(target, host, options = {}) {
       auth = acquireCodexAuth({ hub, cwd, config, env, credential, externalAllowed: route.firstParty, skipStoredCredential: true, debug: host.debug });
       await auth.start();
     }
-    const rejoinNativeDaemon = target.kind !== "resume" ? void 0 : async () => {
+    const rejoinNativeDaemon = host.launchArgs?.length || target.kind !== "resume" ? void 0 : async () => {
       if (launch.provider !== void 0 || auth.source === "dsh-auth" || auth.managedFailed || settings.credentialMode === "native-fallback") return void 0;
       const daemon = acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, { ...deps, handshakeTimeoutMs: 5e3 });
       const releaseDaemon = daemon.retain();
@@ -29203,7 +29203,7 @@ function createAcpBackend(spec, hostId) {
         sessionPrefs: acpSessionPrefs,
         resumeCommand: (sessionId) => {
           const quoted = process.platform === "win32" ? `"${sessionId.replace(/(\\*)"/gu, '$1$1""').replace(/(\\+)$/u, "$1$1")}"` : `'${sessionId.replace(/'/gu, "'\\''")}'`;
-          return `dsh-tui --backend ${id} --resume=${quoted}`;
+          return `pua attach --agent ${id} --session=${quoted}`;
         }
       }
     },
@@ -29265,7 +29265,7 @@ function createAcpBackend(spec, hostId) {
         }
       }
       const launchEnv = launchEnvFor(host, spec);
-      const launch = { command: resolved, args: spec.args, cwd: host.cwd, ...launchEnv ? { env: launchEnv } : {} };
+      const launch = { command: resolved, args: [...spec.args, ...host.launchArgs ?? []], cwd: host.cwd, ...launchEnv ? { env: launchEnv } : {} };
       if (current === selection) {
         detected = { command: resolved, version };
         context = { launch, host, discovery: discovery(resolved, version) };
@@ -29303,7 +29303,7 @@ function createAcpBackend(spec, hostId) {
         }
       }
       const launchEnv = launchEnvFor(host, spec);
-      const launch = { command, args: spec.args, cwd, ...launchEnv ? { env: launchEnv } : {} };
+      const launch = { command, args: [...spec.args, ...host.launchArgs ?? []], cwd, ...launchEnv ? { env: launchEnv } : {} };
       const shared = discovery(command, version);
       const session = await openAcpSession(id, launch, target, host, spec.key, shared);
       if (current === selection) context = { launch, host, discovery: shared };

@@ -1438,6 +1438,17 @@ extension AgentBackendsApi on DshClient {
     return AgentBackendsSnapshot.fromJson(_agentJson(agentBackendsPath, response));
   }
 
+  /// Omit [args] to read the current value. An empty string clears the override.
+  Future<String> agentLaunchArgs(String backendId, {String? args}) async {
+    final channel = openAgentChannel();
+    try {
+      final result = await channel.request('backend-launch-args', {'backend': backendId, 'args': ?args});
+      return asMapOrEmpty(result)['args'] as String;
+    } finally {
+      unawaited(channel.dispose());
+    }
+  }
+
   /// Sets or clears (`path` null/empty) a custom CLI path override for [backendId].
   Future<AgentBackendPathResult> setAgentBackendPath(String backendId, String? path) async {
     if (carrier is! DshHttpCarrier) {

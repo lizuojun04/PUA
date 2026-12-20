@@ -1,0 +1,528 @@
+use base64::{Engine, engine::general_purpose::STANDARD};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use ratatui::{prelude::*, style::Stylize};
+use serde::Deserialize;
+use std::sync::LazyLock;
+use syntect::{
+    easy::HighlightLines,
+    highlighting::{StyleModifier, Theme, ThemeItem},
+    parsing::SyntaxSet,
+};
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+pub type Lines = Vec<Line<'static>>;
+const CODE_RULE: Color = Color::Rgb(122, 162, 247);
+const TABLE_RULE: Color = Color::Rgb(77, 193, 186);
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct Row {
+    pub kind: String,
+    pub text: String,
+    pub body: Option<String>,
+    pub done: bool,
+    pub failed: bool,
+    #[serde(skip)]
+    cache: Option<(usize, bool, Lines)>,
+}
+pub fn clean(s: &str) -> String {
+    s.replace('\t', "    ")
+        .chars()
+        .filter(|c| *c == '\n' || !c.is_control())
+        .collect()
+}
+
+pub fn wrap(line: Line<'static>, width: usize) -> Lines {
+    if line.width() <= width {
+        return vec![line];
+    }
+    let mut lines = vec![];
+    let mut current = Line::default().style(line.style);
+    let mut x = 0;
+    for span in line.spans {
+        let mut text = String::new();
+        for g in span.content.graphemes(true) {
+            let size = g.width();
+            if x + size > width && x > 0 {
+                if !text.is_empty() {
+                    current.push_span(Span::styled(std::mem::take(&mut text), span.style));
+                }
+                lines.push(current);
+                current = Line::default().style(line.style);
+                x = 0;
+            }
+            text.push_str(g);
+            x += size;
+        }
+        if !text.is_empty() {
+            current.push_span(Span::styled(text, span.style));
+        }
+    }
+    lines.push(current);
+    lines
+}
+
+static SYNTAX: LazyLock<SyntaxSet> = LazyLock::new(SyntaxSet::load_defaults_newlines);
+static THEME: LazyLock<Theme> = LazyLock::new(|| {
+    let mut theme = Theme::default();
+    theme.settings.foreground = Some(syntect::highlighting::Color {
+        r: 192,
+        g: 202,
+        b: 245,
+        a: 255,
+    });
+    for (scope, (r, g, b)) in [
+        ("source, text", (192, 202, 245)),
+        ("comment", (113, 124, 160)),
+        ("string", (158, 206, 106)),
+        ("keyword, storage", (187, 154, 247)),
+        ("constant, variable.parameter", (255, 158, 100)),
+        (
+            "entity.name.function, support.function, variable.function",
+            (122, 162, 247),
+        ),
+        (
+            "entity.name.type, support.class, support.type",
+            (42, 195, 222),
+        ),
+        ("keyword.operator", (137, 221, 255)),
+    ] {
+        theme.scopes.push(ThemeItem {
+            scope: scope.parse().unwrap(),
+            style: StyleModifier {
+                foreground: Some(syntect::highlighting::Color { r, g, b, a: 255 }),
+                ..Default::default()
+            },
+        });
+    }
+    theme
+});
+fn code(src: &str, lang: &str) -> Lines {
+    let syntax = SYNTAX
+        .find_syntax_by_token(lang)
+        .or_else(|| SYNTAX.find_syntax_by_extension(lang))
+        .unwrap_or_else(|| SYNTAX.find_syntax_plain_text());
+    let mut highlighter = HighlightLines::new(syntax, &THEME);
+    src.split_inclusive('\n')
+        .map(|raw| {
+            let s = raw.trim_end_matches('\n');
+            if lang == "diff" {
+                let color = match s.chars().next() {
+                    Some('+') => Color::Green,
+                    Some('-') => Color::Red,
+                    Some('@') => Color::Cyan,
+                    _ => Color::Reset,
+                };
+                return Line::from(s.to_owned()).fg(color);
+            }
+            let spans = highlighter
+                .highlight_line(raw, &SYNTAX)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(style, t)| {
+                    let c = style.foreground;
+                    Span::styled(
+                        t.trim_end_matches('\n').to_owned(),
+                        Color::Rgb(c.r, c.g, c.b),
+                    )
+                })
+                .collect::<Vec<_>>();
+            if spans.is_empty() {
+                Line::from(s.to_owned())
+            } else {
+                Line::from(spans)
+            }
+        })
+        .collect()
+}
+fn code_block(src: &str, lang: &str, width: usize) -> Lines {
+    let mut body = code(src, lang);
+    if width < 7 {
+        return body;
+    }
+    let label = if lang.is_empty() { "text" } else { lang };
+    let label = crate::sessions::clip(label.to_owned(), (width - 6) as u16, false);
+    let inner = body
+        .iter()
+        .map(Line::width)
+        .max()
+        .unwrap_or(0)
+        .max(label.width() + 2)
+        .min(width - 4);
+    let rule = "─".repeat(inner - label.width() - 1);
+    let mut lines = vec![Line::from(format!("╭─ {label} {rule}╮")).fg(CODE_RULE)];
+    if body.is_empty() {
+        body.push(Line::default());
+    }
+    // Wrap styled content before adding the sides so continuation lines also
+    // close in the same display column, including after wide graphemes.
+    for mut row in body.into_iter().flat_map(|l| wrap(l, inner)) {
+        let pad = " ".repeat(inner - row.width());
+        row.spans.insert(0, "│ ".fg(CODE_RULE));
+        row.push_span(format!("{pad} │").fg(CODE_RULE));
+        lines.push(row);
+    }
+    lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(CODE_RULE));
+    lines
+}
+fn table(rows: Vec<Vec<String>>, width: usize) -> Lines {
+    let n = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if n == 0 {
+        return vec![];
+    }
+    let mut sizes = (0..n)
+        .map(|i| {
+            rows.iter()
+                .filter_map(|r| r.get(i))
+                .map(|s| s.width())
+                .max()
+                .unwrap_or(1)
+                .max(2)
+        })
+        .collect::<Vec<_>>();
+    let space = width.saturating_sub(3 * (n - 1));
+    let mut budget = space;
+    let mut indices = (0..n).collect::<Vec<_>>();
+    indices.sort_by_key(|&i| sizes[i]);
+    for (j, i) in indices.into_iter().enumerate() {
+        sizes[i] = sizes[i].min((budget / (n - j)).max(3));
+        budget = budget.saturating_sub(sizes[i]);
+    }
+    let mut out = vec![];
+    for (i, r) in rows.iter().enumerate() {
+        let cells = sizes
+            .iter()
+            .enumerate()
+            .map(|(k, &w)| wrap(Line::from(r.get(k).cloned().unwrap_or_default()), w))
+            .collect::<Vec<_>>();
+        for y in 0..cells.iter().map(Vec::len).max().unwrap_or(0) {
+            let mut line = Line::default();
+            for (k, (cell, &size)) in cells.iter().zip(&sizes).enumerate() {
+                if k > 0 {
+                    line.push_span(" │ ".fg(TABLE_RULE));
+                }
+                let value = cell.get(y).map(Line::to_string).unwrap_or_default();
+                let pad = size.saturating_sub(value.width());
+                line.push_span(value + &" ".repeat(pad));
+            }
+            out.push(if i == 0 { line.bold() } else { line });
+        }
+        if i == 0 {
+            out.push(
+                Line::from(
+                    sizes
+                        .iter()
+                        .map(|w| "─".repeat(*w))
+                        .collect::<Vec<_>>()
+                        .join("─┼─"),
+                )
+                .fg(TABLE_RULE),
+            );
+        }
+    }
+    out
+}
+fn flush(out: &mut Lines, line: &mut Line<'static>) {
+    if !line.spans.is_empty() {
+        out.push(std::mem::take(line));
+    }
+}
+fn markdown(s: &str, width: usize) -> Lines {
+    let mut out = vec![];
+    let mut line = Line::default();
+    let mut style = Style::default();
+    let mut styles = vec![];
+    let mut link = None;
+    let mut lists = Vec::<Option<u64>>::new();
+    let mut fence = None;
+    let mut body = String::new();
+    let mut rows: Vec<Vec<String>> = vec![];
+    let mut cell = None;
+    for e in Parser::new_ext(
+        s,
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS,
+    ) {
+        match e {
+            Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
+            Event::Start(Tag::TableCell) => cell = Some(String::new()),
+            Event::End(TagEnd::TableCell) => rows.last_mut().unwrap().push(cell.take().unwrap()),
+            Event::End(TagEnd::Table) => {
+                flush(&mut out, &mut line);
+                out.extend(table(std::mem::take(&mut rows), width));
+                out.push(Line::default());
+            }
+            Event::Start(Tag::Heading { .. }) => {
+                flush(&mut out, &mut line);
+                style = style.bold().cyan();
+            }
+            Event::End(TagEnd::Heading(_)) => {
+                flush(&mut out, &mut line);
+                style = Style::default();
+            }
+            Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough) => {
+                styles.push(style);
+                style = style.bold();
+            }
+            Event::End(TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) => {
+                style = styles.pop().unwrap_or_default()
+            }
+            Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
+                styles.push(style);
+                style = style.cyan().underlined();
+                link = Some(dest_url.into_string());
+            }
+            Event::End(TagEnd::Link | TagEnd::Image) => {
+                style = styles.pop().unwrap_or_default();
+                if let Some(dest) = link.take()
+                    && cell.is_none()
+                    && !line.to_string().ends_with(&dest)
+                {
+                    line.push_span(format!(" ({dest})").cyan());
+                }
+            }
+            Event::Start(Tag::List(n)) => lists.push(n),
+            Event::End(TagEnd::List(_)) => {
+                lists.pop();
+            }
+            Event::Start(Tag::Item) => {
+                flush(&mut out, &mut line);
+                let pad = "  ".repeat(lists.len().saturating_sub(1));
+                let marker = if let Some(Some(n)) = lists.last_mut() {
+                    *n += 1;
+                    format!("{}. ", *n - 1)
+                } else {
+                    "• ".to_string()
+                };
+                line.push_span((pad + &marker).dark_gray());
+            }
+            Event::Start(Tag::BlockQuote(_)) => line.push_span("│ ".dark_gray()),
+            Event::Start(Tag::CodeBlock(block)) => {
+                flush(&mut out, &mut line);
+                let lang = match block {
+                    CodeBlockKind::Fenced(n) => {
+                        n.split_whitespace().next().unwrap_or("").to_owned()
+                    }
+                    _ => String::new(),
+                };
+                fence = Some(lang);
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                out.extend(code_block(&body, &fence.take().unwrap_or_default(), width));
+                out.push(Line::default());
+                body.clear();
+            }
+            Event::Text(t) if fence.is_some() => body.push_str(&t),
+            Event::Text(t) | Event::Code(t) if cell.is_some() => {
+                cell.as_mut().unwrap().push_str(&t)
+            }
+            Event::Text(t) | Event::Html(t) | Event::InlineHtml(t) => {
+                line.push_span(Span::styled(t.into_string(), style))
+            }
+            Event::Code(t) => line.push_span(t.into_string().cyan()),
+            Event::TaskListMarker(checked) => line.push_span(if checked { "[x] " } else { "[ ] " }),
+            Event::SoftBreak
+            | Event::HardBreak
+            | Event::End(TagEnd::Item | TagEnd::BlockQuote(_)) => flush(&mut out, &mut line),
+            Event::End(TagEnd::Paragraph) => {
+                flush(&mut out, &mut line);
+                if lists.is_empty() {
+                    out.push(Line::default());
+                }
+            }
+            Event::Rule => out.push(Line::from("─".repeat(width)).dark_gray()),
+            _ => {}
+        }
+    }
+    flush(&mut out, &mut line);
+    while out.last().is_some_and(|r| r.spans.is_empty()) {
+        out.pop();
+    }
+    out
+}
+pub fn picture(data: &str, width: usize, height: usize) -> Lines {
+    let Ok(bytes) = STANDARD.decode(data) else {
+        return vec![];
+    };
+    let Ok(image) = image::load_from_memory(&bytes) else {
+        return vec!["Image unavailable".into()];
+    };
+    let thumb = image.thumbnail(width as u32, height as u32 * 2).to_rgb8();
+    (0..thumb.height())
+        .step_by(2)
+        .map(|y| {
+            let spans = (0..thumb.width())
+                .map(|x| {
+                    let color = |y| {
+                        let [r, g, b] = thumb.get_pixel(x, y).0;
+                        Color::Rgb(r, g, b)
+                    };
+                    Span::styled(
+                        "▀",
+                        Style::new()
+                            .fg(color(y))
+                            .bg(color((y + 1).min(thumb.height() - 1))),
+                    )
+                })
+                .collect::<Vec<_>>();
+            Line::from(spans)
+        })
+        .collect()
+}
+impl Row {
+    pub fn tool_summary(tools: &[Self]) -> Line<'static> {
+        let count = tools.len();
+        let failed = tools.iter().filter(|r| r.failed).count();
+        let running = tools.iter().filter(|r| !r.done).count();
+        let mark = if failed > 0 {
+            "× ".red()
+        } else if running > 0 {
+            "• ".yellow()
+        } else {
+            "✓ ".green()
+        };
+        let label = if count == 1 {
+            "tool call"
+        } else {
+            "tool calls"
+        };
+        let mut line = Line::from(vec![mark, format!("{count} {label}").dark_gray()]);
+        if failed > 0 {
+            line.push_span(format!(" · {failed} failed").red());
+        }
+        if running > 0 {
+            line.push_span(format!(" · {running} running").yellow());
+        }
+        line.push_span("  ·  Ctrl+T expand".dark_gray());
+        line
+    }
+
+    pub fn lines(&mut self, width: usize, expanded: bool) -> &Lines {
+        if !self
+            .cache
+            .as_ref()
+            .is_some_and(|(w, e, _)| *w == width && *e == expanded)
+        {
+            let text = clean(&self.text);
+            let mut raw = match self.kind.as_str() {
+                "user" => text
+                    .split('\n')
+                    .enumerate()
+                    .map(|(i, s)| {
+                        Line::from(vec![
+                            if i == 0 { "› ".cyan() } else { "  ".into() },
+                            s.to_owned().bold(),
+                        ])
+                    })
+                    .collect(),
+                "assistant" => markdown(&text, width),
+                "warning" | "error" => text
+                    .lines()
+                    .map(|s| {
+                        if self.kind == "error" {
+                            Line::from(format!("× {s}")).red()
+                        } else {
+                            Line::from(format!("! {s}")).yellow()
+                        }
+                    })
+                    .collect(),
+                "tool" => text
+                    .split('\n')
+                    .enumerate()
+                    .map(|(i, s)| {
+                        let mark = if i > 0 {
+                            "  ".into()
+                        } else if self.failed {
+                            "× ".red()
+                        } else if self.done {
+                            "✓ ".green()
+                        } else {
+                            "• ".yellow()
+                        };
+                        Line::from(vec![mark, s.to_owned().dark_gray()])
+                    })
+                    .collect(),
+                "image" => picture(&text, width, width),
+                lang if lang.starts_with("code:") => code(&text, &lang[5..]),
+                _ => {
+                    if text.is_empty() {
+                        vec![]
+                    } else {
+                        vec![Line::from(format!("· {text}")).dark_gray()]
+                    }
+                }
+            };
+            if let Some(body) = &self.body
+                && expanded
+            {
+                raw.extend(
+                    clean(body)
+                        .lines()
+                        .map(|line| Line::from(format!("  {line}")).dark_gray()),
+                );
+            }
+            if !raw.is_empty() && matches!(self.kind.as_str(), "assistant" | "user" | "meta") {
+                raw.push(Line::default());
+            }
+            self.cache = Some((
+                width,
+                expanded,
+                raw.into_iter().flat_map(|l| wrap(l, width)).collect(),
+            ));
+        }
+        &self.cache.as_ref().unwrap().2
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn block_borders_follow_wrapped_text_and_do_not_steal_a_column() {
+        for w in [12, 17, 30, 99] {
+            for lang in ["text", "diff", "", "verylonglanguage"] {
+                let example = format!("~~~{lang}\n磁盘 usage\n\n+ 268Mi ┌─ /home/测试\n~~~\n正文");
+                let lines = markdown(&example, w);
+                let bottom = lines.len() - 3;
+                let size = lines[0].width();
+                assert!(size <= w);
+                assert!(
+                    lines[0].to_string().starts_with('╭') && lines[0].to_string().ends_with('╮')
+                );
+                for line in &lines[1..bottom] {
+                    assert!(line.to_string().starts_with('│') && line.to_string().ends_with('│'));
+                    assert_eq!(line.width(), size);
+                }
+                assert_eq!(
+                    lines[bottom].to_string(),
+                    format!("╰{}╯", "─".repeat(size - 2))
+                );
+                assert_eq!(lines[bottom + 1].width(), 0);
+                assert_eq!(lines[bottom + 2].to_string(), "正文");
+            }
+        }
+    }
+
+    #[test]
+    fn text_and_table_have_one_blank_line_before_prose() {
+        let mut row=Row{kind:"assistant".into(),text:
+           "~~~text\n268Mi ┌─ /home/测试\n~~~\n其中 .pua 占用了 99%\n\n|目录|占用|\n|---|---|\n|.pua/runtime|205 MiB|\n\n上次迁移后".into(),..Default::default()};
+        let rendered = row.lines(46, false);
+        for label in ["其中 .pua 占用了 99%", "上次迁移后"] {
+            let i = rendered
+                .iter()
+                .position(|l| l.to_string() == label)
+                .unwrap();
+            assert_eq!(rendered[i - 1].width(), 0);
+            assert_ne!(rendered[i - 2].width(), 0);
+        }
+    }
+
+    #[test]
+    fn cjk_tables_and_fences() {
+        let lines = markdown("|名字|N|\n|---|---|\n|A|20|\n\n~~~diff\n+ok\n~~~", 40);
+        assert_eq!(lines[0].width(), lines[2].width());
+        assert_eq!(lines[3].width(), 0);
+        assert!(lines[4].to_string().contains("diff"));
+        assert!(lines[5].to_string().contains("+ok"));
+        assert_eq!(wrap("测试AB".into(), 4).len(), 2);
+    }
+}

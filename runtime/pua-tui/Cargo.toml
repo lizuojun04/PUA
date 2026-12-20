@@ -1,0 +1,22 @@
+[package]
+name = "pua-tui"
+version = "2.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "AGPL-3.0-only"
+
+[dependencies]
+rustix = { version = "0.38", features = ["event"] }
+ratatui = "0.29"
+crossterm = "0.28"
+unicode-width = "=0.2.0"
+unicode-segmentation = "1"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+syntect = { version = "5", default-features = false, features = ["default-fancy"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp"] }
+
+[profile.release]
+strip = true

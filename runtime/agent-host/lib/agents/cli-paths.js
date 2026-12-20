@@ -23,7 +23,7 @@ export function normalizeOverridePath(raw) {
   return cleaned;
 }
 
-function parseStoredMap(text) {
+function parseStoredMap(text, normalize) {
   const parsed = JSON.parse(text);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('cli-paths must be a JSON object');
@@ -33,7 +33,7 @@ function parseStoredMap(text) {
     if (typeof id !== 'string' || !id || id.length > 128 || CONTROL_CHARS.test(id)) {
       throw new Error('invalid backend id in cli-paths');
     }
-    const normalized = normalizeOverridePath(value);
+    const normalized = normalize(value);
     if (normalized) clean[id] = normalized;
   }
   return clean;
@@ -44,8 +44,10 @@ export class CliPaths {
   #entries;
   #pending = Promise.resolve();
 
-  constructor(dataRoot) {
-    this.#file = join(dataRoot, 'cli-paths.json');
+  #normalize;
+  constructor(dataRoot, file = 'cli-paths.json', normalize = normalizeOverridePath) {
+    this.#file = join(dataRoot, file);
+    this.#normalize = normalize;
   }
 
   get pending() { return this.#pending; }
@@ -53,9 +55,9 @@ export class CliPaths {
   async #read() {
     if (this.#entries === undefined) {
       try {
-        this.#entries = parseStoredMap(await readFile(this.#file, 'utf8'));
+        this.#entries = parseStoredMap(await readFile(this.#file, 'utf8'), this.#normalize);
       } catch (error) {
-        if (error.code !== 'ENOENT') throw new AgentError('cli-paths-invalid', 'custom CLI path settings could not be read');
+        if (error.code !== 'ENOENT') throw new AgentError('cli-paths-invalid', 'CLI settings could not be read');
         this.#entries = {};
       }
     }
@@ -66,7 +68,7 @@ export class CliPaths {
   getSync(backendId) {
     if (this.#entries === undefined) {
       try {
-        this.#entries = parseStoredMap(readFileSync(this.#file, 'utf8'));
+        this.#entries = parseStoredMap(readFileSync(this.#file, 'utf8'), this.#normalize);
       } catch (error) {
         if (error.code === 'ENOENT') this.#entries = {};
         else return undefined;
@@ -87,7 +89,7 @@ export class CliPaths {
     if (typeof backendId !== 'string' || !backendId || backendId.length > 128 || CONTROL_CHARS.test(backendId)) {
       throw new AgentError('bad-request', 'invalid backend id');
     }
-    const normalized = normalizeOverridePath(rawPath);
+    const normalized = this.#normalize(rawPath);
     return this.#run(async () => {
       const current = await this.#read();
       const next = { ...current };

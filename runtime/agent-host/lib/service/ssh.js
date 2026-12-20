@@ -11,7 +11,7 @@ import { managedPrefix } from '../agents/managed-prefix.js';
 
 const folder = join(homedir(), '.pua', 'hosts');
 const quote = s => "'" + s.replaceAll("'", "'\\''") + "'";
-const ssh = ['-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oServerAliveInterval=15','-oServerAliveCountMax=3','-oConnectTimeout=12'];
+export const ssh = ['-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oServerAliveInterval=15','-oServerAliveCountMax=3','-oConnectTimeout=12'];
 export function checkAlias(alias) {
   if (!alias || !/^[a-zA-Z0-9_][\w.-]*$/.test(alias)) throw Error('provide an SSH alias from ~/.ssh/config');
 }
@@ -29,7 +29,7 @@ async function transfer(alias, root, paths, script, dereference = false) {
   await Promise.all([success(tar), success(child), pipeline(tar.stdout, child.stdin)]);
 }
 
-async function ensureRemote(alias) {
+export async function ensureRemote(alias) {
   const probe = remote(alias, `set -eu; umask 077; mkdir -p "$HOME/.pua"; cd "$HOME/.pua"
 if [ -x bin/pua ] && bin/pua status >/dev/null; then echo PUA:running
 elif [ -x runtime/bin/node ]; then echo PUA:ready

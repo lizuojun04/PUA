@@ -4304,6 +4304,18 @@ abstract class L10n {
   /// **'找到了程序，但检查版本或启动时出错。可以重试扫描，或在下方指定正确的可执行路径。'**
   String get agentScanBrokenFallback;
 
+  /// No description provided for @agentLaunchArgs.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动参数'**
+  String get agentLaunchArgs;
+
+  /// No description provided for @agentLaunchArgsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在此主机下次启动该 Agent 进程时生效。支持引号、反斜杠续行和 \$HOME，留空恢复默认。参数按原文保存在主机上，请勿填写密钥。'**
+  String get agentLaunchArgsHint;
+
   /// No description provided for @agentScanCustomPath.
   ///
   /// In zh, this message translates to:

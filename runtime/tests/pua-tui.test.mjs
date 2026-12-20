@@ -1,0 +1,528 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { execFile } from 'node:child_process';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
+import { callHost, findHost } from '../agent-host/lib/instance.js';
+import { App } from '../agent-host/lib/tui/app.js';
+import { Transcript } from '../agent-host/lib/tui/transcript.js';
+import { history, respond } from '../agent-host/lib/tui/sessions.js';
+import { launchArgs } from '../agent-host/lib/tui/config.js';
+import { peer } from '../agent-host/lib/tui/peer.js';
+import { command } from '../agent-host/lib/tui/commands.js';
+import { trajectory } from '../agent-host/lib/tui/navigation.js';
+
+test('F2 switches agent and scopes history while leaving the global session picker intact', async () => {
+  const frames = [];
+  const app = new App((frame) => frames.push(frame));
+  app.link = { alias: 'qh01', catalog: [], scannedAt: Date.now() };
+  app.agents = [
+    { id: 'codex', installed: true, label: 'Codex' },
+    { id: 'acp:agy', installed: true, label: 'Antigravity', activeChannel: { name: 'Hub', transport: 'gateway' } },
+  ];
+  app.live = app.agents.map(({ id }) => ({ key: id + '/1', backendId: id, title: id + ' title', sessionId: '1' }));
+  app.agent = 'codex';
+  app.home();
+  const sidebar = () => frames.findLast((v) => v.recent).recent;
+  const history = () =>
+    sidebar()
+      .filter((row) => row.value.session)
+      .map((row) => row.title);
+  assert.deepEqual(history(), ['codex title']);
+  const agents = sidebar().filter((row) => row.value.action === 'agent');
+  assert.deepEqual(
+    agents.map((row) => row.detail),
+    ['Official sign-in', 'Hub · Gateway'],
+  );
+  await app.input({ action: 'quick', name: 'agent', arg: agents[1].value.agent });
+  assert.equal(app.agent, 'acp:agy');
+  assert.deepEqual(history(), ['acp:agy title']);
+  assert.equal(app.recent.length, 2);
+  const count = frames.length;
+  app.showRecent();
+  assert.equal(frames.length, count);
+});
+
+test('switcher disambiguates identical session keys from different hosts', async () => {
+  const make = (alias) => ({
+    alias,
+    call: async () => ({ backends: [], live: [{ backendId: 'codex', key: 'codex/1', sessionId: '1', cwd: '/work' }] }),
+  });
+  const sent = [];
+  const app = new App((v) => sent.push(v));
+  app.link = make('');
+  app.live = [];
+  app.links = new Map([
+    ['', app.link],
+    ['lab', make('lab')],
+  ]);
+  app.open = (t) => t;
+  const pending = command(app, 'switch');
+  await delay(0);
+  const { sessionRows: rows, update: id } = sent.at(-1);
+  assert.equal(rows[0].host, 'Local');
+  assert.equal(rows[1].host, 'lab');
+  app.ui.answer({ id, value: rows[1].value });
+  const target = await pending;
+  assert.equal(target.host, 'lab');
+  assert.equal(target.key, 'codex/1');
+});
+
+test('resume shows cached rows immediately and shares a slow catalog scan with Home', async () => {
+  const sent = [];
+  const app = new App((v) => sent.push(v));
+  const backend = { id: 'codex', label: 'Codex', resumable: true };
+  let scans = 0;
+  let publish;
+  app.link = {
+    alias: 'lab',
+    call: async (m, onFrame) => {
+      if (m.op === 'list') return { backends: [backend], live: [] };
+      scans++;
+      assert.deepEqual(m, { op: 'catalog', backends: ['codex'] });
+      publish = onFrame;
+    },
+    catalog: [{ sessionId: 't', backendId: 'codex', title: 'cached', cwd: '/work' }],
+  };
+  app.live = [];
+  app.agents = [backend];
+  const home = app.refreshRecent();
+  const result = command(app, 'resume');
+  assert.equal(sent[0].menu.rows[0].title, 'cached');
+  await delay(0);
+  assert.equal(scans, 1);
+  publish({ backend: 'codex', sessions: [{ id: 'v', title: 'snapshot' }] });
+  await home;
+  await delay(0);
+  assert.equal(sent.find((e) => e.update && !e.loading).sessionRows[0].title, 'snapshot');
+  publish({ backend: 'codex', sessions: [{ id: 'v', title: 'fresh' }] });
+  const latest = sent.at(-1);
+  assert.equal(latest.sessionRows[0].title, 'fresh');
+  app.open = (t) => t;
+  app.ui.answer({ id: latest.update, value: latest.sessionRows[0].value });
+  assert.equal((await result).session, 'v');
+  await app.refreshRecent();
+  assert.equal(scans, 1);
+});
+
+test('workspace skills can be edited without overwriting concurrent changes', async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), 'pua-skill-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const dir = join(cwd, '.agents/skills/demo');
+  await mkdir(dir, { recursive: true });
+  const path = join(dir, 'SKILL.md');
+  await writeFile(path, 'one');
+  let response;
+  const receive = await peer((value) => {
+    response = value;
+  });
+  const call = async (message) => {
+    await receive({ id: 1, message });
+    return response;
+  };
+  assert.ok((await call({ op: 'skill-files', cwd })).value.includes(path));
+  const edit = { op: 'skill-save', path, original: 'one', text: 'two' };
+  assert.equal((await call(edit)).error, undefined);
+  assert.match((await call(edit)).error, /changed/);
+  assert.match((await call({ ...edit, path: join(cwd, 'other') })).error, /Select/);
+  assert.equal(await readFile(path, 'utf8'), 'two');
+});
+
+test('streamed and committed assistant text share a row even across interruptions', () => {
+  const log = new Transcript();
+  log.apply({
+    events: [
+      { type: 'assistant.delta', attemptId: '1', delta: { kind: 'text', text: 'hel' } },
+      { type: 'assistant.delta', attemptId: '1', delta: { kind: 'text', text: 'lo' } },
+      { type: 'user.message', text: '插话' },
+      { type: 'assistant.message', attemptId: '1', blocks: [{ type: 'text', text: 'hello!' }] },
+      { type: 'pending.changed', items: [{ text: 'next' }] },
+    ],
+  });
+  assert.deepEqual(
+    log.messages().map((m) => m.text),
+    ['hello!', '插话'],
+  );
+  assert.equal(log.queued.length, 1);
+  assert.match(log.markdown(), /## You\n\n插话/);
+});
+
+test('failed commands remain foldable tools, independent of session errors', () => {
+  const log = new Transcript();
+  log.apply({
+    events: [
+      { type: 'tool.call', callId: 'a', name: 'sh', presentation: { command: 'run\ncheck.lua' } },
+      { type: 'tool.output', callId: 'a', text: 'stderr' },
+      { type: 'tool.result', callId: 'a', isError: true },
+      { type: 'error', message: 'Connection lost' },
+    ],
+  });
+  assert.deepEqual(log.rows, [
+    { kind: 'tool', text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
+    { kind: 'error', text: 'Connection lost' },
+  ]);
+  assert.match(trajectory(log), /× sh  run\ncheck.lua[\s\S]*stderr/);
+});
+
+test('running, waiting and historical sessions use the live key only once', async () => {
+  const link = { call: async () => ({ sessions: [{ id: 'a' }, { id: 'b', updatedAt: 1 }] }) };
+  const rows = await history(
+    link,
+    [{ id: 'codex', resumable: true }],
+    [{ key: 'codex/a', status: 'running', backendId: 'codex', sessionId: 'a', lastActive: 4 }],
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].key, 'codex/a');
+  assert.deepEqual(launchArgs({ host: 'qh01', agent: 'codex', session: 'a', cwd: '/data/with spaces' }).slice(2), [
+    '--host',
+    'qh01',
+    'attach',
+    '--agent',
+    'codex',
+    '--session',
+    'a',
+    '--cwd',
+    '/data/with spaces',
+  ]);
+});
+
+test('a turn can be steered, queued and cancelled by instance and token', async () => {
+  const calls = [];
+  const a = new App(() => {});
+  a.key = 'test/1';
+  a.link = { alias: 'lab' };
+  a.caps = { steer: true };
+  a.log.apply({ activeTurn: { turn: 3, turnToken: 5 }, instanceId: 'live' });
+  a.call = async (op, data) => {
+    calls.push({ op, ...data });
+    return { accepted: true };
+  };
+  await a.send('steer');
+  await a.send('next', true);
+  a.caps.steer = false;
+  await a.send('queued');
+  await a.stop();
+  assert.deepEqual(
+    calls.slice(0, 3).map((c) => c.placement),
+    ['steer', 'followup', 'followup'],
+  );
+  assert.deepEqual(calls[3], { op: 'cancel', target: { instanceId: 'live', turnToken: 5 } });
+});
+test('questions, approvals and a decision from another window settle by request ID', async () => {
+  const a = new App(() => {});
+  const log = a.log;
+  const req = (id) => ({ requestId: id, questions: [{ question: 'Select', id: 'q', options: [{ label: 'Yes' }] }] });
+  log.apply({
+    events: [
+      { type: 'question.request', request: req('q1') },
+      {
+        type: 'permission.request',
+        request: { requestId: 'p1', options: [{ kind: 'allow-once', id: 'allow', label: 'Allow' }] },
+      },
+    ],
+  });
+  const calls = [];
+  a.call = async (op, data) => calls.push({ op, ...data });
+  for (let i = 0; i < 2; i++) {
+    const pending = respond(a);
+    a.ui.answer({ id: a.ui.active.id, index: 0 });
+    await pending;
+  }
+  assert.deepEqual(calls[0].answers.answers[0].selected, ['Yes']);
+  assert.equal(calls[1].decision.kind, 'allow-once');
+  log.apply({
+    events: [
+      { type: 'question.request', request: req('q2') },
+      { type: 'question.settled', requestId: 'q2' },
+    ],
+  });
+  assert.equal(log.pending.size, 0);
+});
+
+const exec = promisify(execFile);
+const cli = fileURLToPath(new URL('../agent-host/bin/pua.js', import.meta.url));
+const renderer = process.env.PUA_TUI_BIN;
+test(
+  'tmux: shell-independent home, independent drafts, fork, split, restore and disconnect',
+  { skip: !renderer || process.platform !== 'linux', timeout: 60000 },
+  async (t) => {
+    await access(renderer);
+    const home = await mkdtemp(join(tmpdir(), 'pua terminal '));
+    const socket = join(home, 'socket');
+    const env = {
+      HOME: home,
+      LANG: 'C.UTF-8',
+      TERM: 'xterm-256color',
+      PATH: process.env.PATH,
+      PUA_ENTRY: cli,
+      PUA_NO_HOST_ENV_PROBE: '1',
+      PUA_TUI_BIN: renderer,
+    };
+    const run = (cmd, ...args) => exec(cmd, args, { env, cwd: home }).then((r) => r.stdout);
+    const tm = (...args) => run('tmux', '-f', '/dev/null', '-S', socket, ...args);
+    const pua = (...args) => run(process.execPath, cli, ...args);
+    t.after(async () => {
+      await tm('kill-server').catch(() => {});
+      await pua('stop').catch(() => {});
+      await rm(home, { recursive: true, force: true });
+    });
+    await pua('start');
+    const host = await findHost(join(home, '.pua/agents'));
+    const rpc = async (m) => (await callHost(host, '/pua/cli', { method: 'POST', body: JSON.stringify(m) })).json();
+    const script = join(home, 'echo.cjs');
+    await writeFile(
+      script,
+      `
+      require('node:fs').writeFileSync(process.env.HOME+'/last-launch',JSON.stringify(process.argv.slice(2)));
+      if(process.argv.includes('--version')){console.log('1.0.0');process.exit();}
+      require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
+        const {id,method,params}=JSON.parse(line);
+        function reply(result){console.log(JSON.stringify({jsonrpc:'2.0',id,result}));}
+        if(method==='initialize')return reply({protocolVersion:1,agentCapabilities:{},authMethods:[]});
+        if(method==='session/new')return reply({sessionId:'t-'+process.pid});
+        if(method==='session/prompt'){
+          const answer=params.prompt.at(-1).text==='scroll-test'?Array.from({length:80},(_,i)=>'scrollback-row-'+i).join('\\n'):'echo '+params.prompt.at(-1).text;
+          const update={sessionUpdate:'agent_message_chunk',content:{type:'text',text:answer}};
+          console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:params.sessionId,update}}));
+          if (answer === 'echo slow-turn') {
+            const check = setInterval(() => {
+              if (!require('node:fs').existsSync(process.env.HOME+'/done')) return;
+              clearInterval(check);
+              reply({stopReason:'end_turn'});
+            }, 50);
+            return;
+          }
+          return reply({stopReason:'end_turn'});
+        }
+        if(id!=null)reply({});
+      });`,
+    );
+    const agent = await rpc({
+      op: 'custom-agent-add',
+      agent: { label: 'Test Echo', command: process.execPath, args: [script] },
+    });
+    const workspace = join(home, 'Example Project');
+    await mkdir(workspace);
+    const send = (id, ...keys) => tm('send-keys', '-t', id, '--', ...keys);
+    const screen = (id) => tm('capture-pane', '-t', id, '-p');
+    async function expect(id, text) {
+      for (let i = 0; i < 100; i++) {
+        if ((await screen(id).catch(() => '')).includes(text)) return;
+        await delay(60);
+      }
+      assert.fail(text + ' missing in ' + (await screen(id)));
+    }
+    await tm('new-session', '-d', '-s', 'test', '-x', '106', '-y', '28', '/bin/sh');
+    await send('%0', 'node "$PUA_ENTRY" --agent ' + agent.id, 'Enter');
+    await expect('%0', 'Select before sending');
+    const homeScreen = await screen('%0');
+    assert.ok(homeScreen.includes('F2 Agents'));
+    assert.ok(!homeScreen.includes('Recent sessions'));
+    await send('%0', 'F2');
+    await expect('%0', '› ● Test Echo');
+    await send('%0', 'l');
+    await expect('%0', 'Launch arguments');
+    await send('%0', 'j', 'j', 'j', 'j', 'l');
+    await expect('%0', 'Next process on');
+    await send('%0', '--arg "hello world"', 'Enter');
+    await expect('%0', 'Launch arguments saved');
+    assert.deepEqual(await rpc({ op: 'backend-launch-args', backend: agent.id }), { args: '--arg "hello world"' });
+    await send('%0', 'g', 'j', 'l');
+    await expect('%0', 'Agents & connections');
+    await send('%0', 'l');
+    await expect('%0', 'Manage agents');
+    await send('%0', 'h');
+    await expect('%0', 'Jobs & collaboration');
+    await send('%0', 'h');
+    await expect('%0', 'F2 Agents');
+    await send('%0', 'F2', 'F3');
+    await expect('%0', 'Trajectory');
+    await send('%0', 'j', 'j', 'k', 'k', 'l');
+    await expect('%0', 'j/k scroll');
+    await send('%0', 'h');
+    await expect('%0', 'Trajectory');
+    await send('%0', 'F3', 'C-l');
+    await expect('%0', 'Choose agent');
+    await send('%0', 'Escape');
+    await expect('%0', 'Select before sending');
+    await send('%0', '/workspace ' + workspace, 'Enter');
+    await expect('%0', 'Workspace   ' + workspace);
+    await send('%0', '第一轮', 'Enter');
+    await expect('%0', 'echo 第一轮');
+    assert.deepEqual(JSON.parse(await readFile(join(home, 'last-launch'), 'utf8')), ['--arg', 'hello world']);
+    await send('%0', 'F2');
+    await expect('%0', 'Test Echo · Examp');
+    await send('%0', 'l');
+    await expect('%0', 'Move to another agent');
+    await send('%0', 'Enter');
+    await expect('%0', 'Title');
+    await send('%0', 'C-u', 'first-chat', 'Enter');
+    await expect('%0', '󰍡 first-chat');
+    await send('%0', 'l');
+    await expect('%0', 'Fork conversation');
+    await send('%0', 'j', 'Enter');
+    await expect('%0', '󰐃 first-chat');
+    await send('%0', 'l');
+    await expect('%0', 'Unpin');
+    await send('%0', 'jjjj', 'Enter');
+    await expect('%0', 'Archived · 1');
+    assert.doesNotMatch(await screen('%0'), /󰐃 first-chat/);
+    await send('%0', 'G', 'Enter');
+    await expect('%0', '󰐃 first-chat');
+    await send('%0', 'G', 'l');
+    await expect('%0', 'Unarchive');
+    await send('%0', 'jjjj', 'Enter');
+    await expect('%0', 'Recent · 1');
+    await send('%0', 'G', 'l');
+    await expect('%0', 'Unpin');
+    await send('%0', 'j', 'Enter');
+    await expect('%0', '󰍡 first-chat');
+    await send('%0', 'h', 'F2', 'C-r');
+    await expect('%0', 'Resume session');
+    // A live session is actionable even while another backend is still loading.
+    await expect('%0', 'Example Project');
+    await send('%0', 'C-o');
+    await expect('%0', 'New tmux window');
+    await send('%0', 'Escape');
+    await expect('%0', 'echo 第一轮');
+    await send('%0', '/fork forked', 'Enter');
+    await expect('%0', 'forked');
+    await send('%0', 'C-o');
+    await expect('%0', 'New tmux window');
+    await send('%0', 'C-n', 'Enter');
+    await expect('%1', 'forked');
+    await send('%0', 'unsent');
+    await send('%1', 'another window', 'Enter');
+    await expect('%0', 'another window');
+    assert.ok((await screen('%0')).includes('unsent'));
+    assert.ok(!(await screen('%1')).includes('unsent'));
+    await send('%0', 'C-u', 'C-o');
+    await expect('%0', 'Split to the right');
+    await send('%0', 'Down', 'Down', 'Enter');
+    await expect('%2', 'forked');
+    await send('%1', '/layout my-layout', 'Enter');
+    const layout = join(home, '.pua/config/tui/layout-my-layout.json');
+    for (let i = 0; i < 50; i++) {
+      if (
+        await access(layout).then(
+          () => true,
+          () => false,
+        )
+      )
+        break;
+      await delay(50);
+    }
+    const windows = JSON.parse(await readFile(layout));
+    assert.deepEqual(
+      windows.map((w) => w.targets.length),
+      [2, 1],
+    );
+    await send('%1', '/restore my-layout', 'Enter');
+    await expect('%5', 'forked');
+    await send('%1', 'slow-turn', 'Enter');
+    await expect('%1', 'echo slow-turn');
+    await send('%1', 'F2');
+    await expect('%1', '󰐊 forked');
+    await send('%1', 'G', 'Enter');
+    await expect('%1', '󰍡 first-chat');
+    await expect('%1', 'PUA  first-chat');
+    await expect('%1', '󰐊 forked');
+    await writeFile(join(home, 'done'), '');
+    await expect('%1', '󰍡 forked');
+    await send('%1', 'Tab', 'k', 'Enter');
+    await expect('%1', 'PUA  forked');
+    await expect('%1', 'F2 Agents');
+    await send('%1', 'F2');
+    await tm('resize-window', '-t', '%1', '-x', '42', '-y', '12');
+    await expect('%1', 'forked');
+    await send('%1', 'scroll-test', 'Enter');
+    await expect('%1', 'scrollback-row-79');
+    assert.equal((await tm('display-message', '-p', '-t', '%1', '#{alternate_on}')).trim(), '0');
+    assert.match(await tm('capture-pane', '-p', '-t', '%1', '-S', '-'), /scrollback-row-0/);
+    await tm('resize-window', '-t', '%1', '-x', '155', '-y', '35');
+    await expect('%1', 'scrollback-row-79');
+    await send('%1', 'F2');
+    await expect('%1', 'F2 Agents');
+    await tm('resize-window', '-t', '%1', '-x', '196', '-y', '50');
+    await expect('%1', 'Test Echo · Example Project');
+    const transcript = await tm('capture-pane', '-p', '-t', '%1', '-S', '-');
+    const last = transcript.slice(transcript.indexOf('scrollback-row-0'));
+    assert.deepEqual(
+      [...last.matchAll(/scrollback-row-(\d+)/g)].map((m) => Number(m[1])),
+      Array.from({ length: 80 }, (_, i) => i),
+    );
+    for (const label of ['F2 Agents', 'Ask anything', 'Recent ·']) {
+      assert.equal(last.split(label).length, 2, 'stale frame in tmux history: ' + label);
+    }
+    await tm('copy-mode', '-t', '%1');
+    await tm('send-keys', '-t', '%1', '-X', 'page-up');
+    assert.ok(Number(await tm('display-message', '-p', '-t', '%1', '#{scroll_position}')) > 0);
+    await tm('send-keys', '-t', '%1', '-X', 'cancel');
+    await send('%1', 'F3');
+    await expect('%1', 'F3 Details');
+    // A bare copy-mode is the default prefix-[ binding. A targeted command
+    // (above) must still leave native selection and the tmux history available.
+    const shell = (await tm('new-window', '-P', '-F', '#{pane_id}', '/bin/sh')).trim();
+    await tm('copy-mode');
+    assert.equal((await tm('display-message', '-p', '-t', shell, '#{pane_mode}')).trim(), 'copy-mode');
+    await tm('send-keys', '-t', shell, '-X', 'cancel');
+    await tm('select-window', '-t', '%1');
+    await tm('copy-mode');
+    await expect('%1', 'v tmux');
+    await send('%1', 'PageUp');
+    await expect('%1', 'scrollback-row-0');
+    const reading = await screen('%1');
+    assert.ok(reading.includes('F2 Agents') && reading.includes('F3 Details'));
+    assert.ok(!reading.includes('scrollback-row-79'));
+    await send('%1', 'q');
+    await expect('%1', 'scrollback-row-79');
+    await send('%1', 'F3', 'F2', '/exit', 'Enter');
+    for (let i = 0; i < 50 && (await tm('list-panes', '-a', '-F', '#{pane_id}')).split('\n').includes('%1'); i++)
+      await delay(50);
+    assert.ok(!(await tm('list-panes', '-a', '-F', '#{pane_id}')).split('\n').includes('%1'));
+    await tm('kill-server');
+    const { live } = await rpc({ op: 'list' });
+    assert.ok(live.some((s) => s.backendId === agent.id && s.cwd === workspace));
+    assert.equal(live.length, 2);
+  },
+);
+
+test('startup diagnostics stay accessible in Info and Doctor without hiding runtime failures', async () => {
+  const app = new App(() => {});
+  app.link = { alias: 'lab' };
+  app.agent = 'codex';
+  app.caps = {};
+  app.call = async () => ({});
+  app.ui.view = (_, content) => content;
+  const drift = { type: 'notice', level: 'warning', key: 'codex-drift', text: 'codex 1 未经本版 dsh-tui 验证' };
+  const ignored = {
+    type: 'notice',
+    level: 'warning',
+    key: 'warning:1',
+    text: 'Codex is ignoring 2 unrecognized configuration settings. Check for typos.',
+  };
+  app.log.apply({
+    events: [
+      drift,
+      ignored,
+      drift,
+      { type: 'user.message', text: 'Keep dsh-tui in user content' },
+      { type: 'notice', level: 'warning', key: 'warning:2', text: 'Workspace permissions changed' },
+      { type: 'notice', level: 'warning', key: 'retry:3', text: 'Reconnecting' },
+      { type: 'notice', level: 'error', key: 'codex-connection', text: 'Connection failed' },
+    ],
+  });
+  assert.deepEqual(
+    app.log.rows.map((r) => r.text),
+    ['Keep dsh-tui in user content', 'Workspace permissions changed', 'Reconnecting', 'Connection failed'],
+  );
+  assert.deepEqual((await command(app, 'doctor')).diagnostics, ['codex 1 未经本版 PUA 验证', ignored.text]);
+  const info = await command(app, 'status');
+  assert.match(info, /Diagnostics/);
+  assert.match(info, /unrecognized configuration settings/);
+  assert.doesNotMatch(info, /dsh-tui/i);
+});

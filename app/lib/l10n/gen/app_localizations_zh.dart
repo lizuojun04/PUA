@@ -2316,6 +2316,12 @@ class L10nZh extends L10n {
   String get agentScanBrokenFallback => '找到了程序，但检查版本或启动时出错。可以重试扫描，或在下方指定正确的可执行路径。';
 
   @override
+  String get agentLaunchArgs => '启动参数';
+
+  @override
+  String get agentLaunchArgsHint => '在此主机下次启动该 Agent 进程时生效。支持引号、反斜杠续行和 \$HOME，留空恢复默认。参数按原文保存在主机上，请勿填写密钥。';
+
+  @override
   String get agentScanCustomPath => '自定义 CLI 路径';
 
   @override

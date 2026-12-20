@@ -257,6 +257,8 @@
   },
   "agentScanInstallComponent": "Install component",
   "agentScanBrokenFallback": "The binary was found, but checking it failed. Retry scanning or set the executable path below.",
+  "agentLaunchArgs": "Launch arguments",
+  "agentLaunchArgsHint": "Applied to the next agent process on this host. Supports quotes, line continuations and $HOME. Clear to reset. Stored as plain text on the host. Keep secrets out.",
   "agentScanCustomPath": "Custom CLI path",
   "agentScanAutoDetect": "Auto-detect",
   "agentScanCustomPathHint": "Enter the full path to the executable. Leave empty to restore auto-detection.",

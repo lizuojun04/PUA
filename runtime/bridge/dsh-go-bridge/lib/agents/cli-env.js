@@ -342,7 +342,8 @@ export async function readPosixLoginShellEnv({
   const shell = ALLOWED_POSIX_SHELLS.has(name) ? rawShell : (platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   const shellName = basename(shell).toLowerCase();
   const mark = `__dsh_go_env_${randomBytes(6).toString('hex')}__`;
-  const script = `${shellSingleQuote(execPath)} -e 'process.stdout.write(process.env.PUA_ENV_MARK+JSON.stringify(process.env)+process.env.PUA_ENV_MARK)'`;
+  // A delimiter inside the JSON makes the final sentinel pair unparseable.
+  const script = `${shellSingleQuote(execPath)} -e 'const {PUA_ENV_MARK:m,...env}=process.env;process.stdout.write(m+JSON.stringify(env)+m)'`;
 
   const attempts = (shellName === 'zsh' || shellName === 'bash')
     ? [['-i', '-l', '-c', script], ['-l', '-c', script]]
@@ -424,7 +425,8 @@ export async function resolveCliEnvironment({
   const mergedPath = dedupePathEntries([...shellEntries, ...basePathEntries, nodeDir], platform);
   merged.PATH = mergedPath.join(sep);
   const extraVars = {};
-  for (const key of REG_INHERITED_VARS) {
+  const proxyKeys = Object.keys(probed).filter(key => /^(http|https|all|no)_proxy$/i.test(key));
+  for (const key of [...REG_INHERITED_VARS, ...proxyKeys]) {
     if (!Object.hasOwn(normalizedBase, key) && typeof probed[key] === 'string' && probed[key]) {
       extraVars[key] = probed[key];
     }

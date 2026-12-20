@@ -246,6 +246,9 @@ void main() {
       expect(endpoint, agentBackendsCallEndpoint);
       final req = (args['request']! as Map).cast<String, Object?>();
       remoteCalls.add(req);
+      if (req['op'] == 'backend-launch-args') {
+        return {'ok': true, 'result': {'args': req['args'] ?? '--example'}};
+      }
       if (req['op'] == 'backend-path-set') {
         return {
           'ok': true,
@@ -288,6 +291,8 @@ void main() {
     final cleared = await remoteClient.setAgentBackendPath('codex', null);
     expect(cleared.overridePath, isNull);
 
+    expect(await remoteClient.agentLaunchArgs('codex'), '--example');
+    expect(await remoteClient.agentLaunchArgs('codex', args: ''), '');
     final wslSettings = await remoteClient.setAgentHostScanWsl(false);
     expect(wslSettings.scanWsl, isFalse);
 
@@ -295,6 +300,8 @@ void main() {
       {'op': 'list', 'lang': 'zh', 'refresh': false, 'only': ['claude'], 'mode': 'full', 'wsl': true},
       {'op': 'backend-path-set', 'backend': 'codex', 'path': r'D:\bin\codex.exe'},
       {'op': 'backend-path-set', 'backend': 'codex', 'path': null},
+      {'op': 'backend-launch-args', 'backend': 'codex'},
+      {'op': 'backend-launch-args', 'backend': 'codex', 'args': ''},
       {'op': 'settings', 'scanWsl': false},
     ]);
   });

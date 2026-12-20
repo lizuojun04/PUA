@@ -1,0 +1,533 @@
+import { randomUUID } from 'node:crypto';
+import { basename, resolve } from 'node:path';
+import { dimensions } from '../agents/image-input.js';
+import { connect } from './link.js';
+import { UI, cancel, option } from './ui.js';
+import { read, save, update, pane, paneFile, tmux, exec } from './config.js';
+import { Transcript } from './transcript.js';
+import { mergeSessions, pickWorkspace, respond } from './sessions.js';
+import { sidebar, navigation } from './navigation.js';
+import { sessionOptions } from './session-options.js';
+import { refreshCatalog } from './catalog.js';
+import { commands, command, openTarget } from './commands.js';
+
+export class App {
+  links = new Map();
+  log = new Transcript();
+  agents = [];
+  recent = [];
+  live = [];
+  images = new Map();
+  settings = read('settings');
+  generation = 0;
+  constructor(send, version) {
+    this.ui = new UI(send);
+    this.version = version;
+  }
+  get host() {
+    return this.link.alias || this.link.info.hostname;
+  }
+  get prefs() {
+    return 'workspace-' + this.link.alias;
+  }
+  get id() {
+    return JSON.stringify([this.link.alias, this.key || null, this.agent]);
+  }
+  get target() {
+    return { host: this.link.alias, agent: this.agent, cwd: this.cwd, key: this.key, session: this.session };
+  }
+  get busy() {
+    return !!this.log.activeTurn || ['running', 'requires-action'].includes(this.log.status);
+  }
+  get current() {
+    return this.agents.find((b) => b.id === this.agent);
+  }
+  async connection(alias = '') {
+    let link = this.links.get(alias);
+    if (!link || link.closed) {
+      if (!alias && this.link?.alias) await (await import('./work.js')).cli('start');
+      link = await connect(alias);
+      this.links.set(alias, link);
+    }
+    return link;
+  }
+  call(op, data = {}) {
+    // The channel editor uses 'key' for an API secret. Only session-scoped
+    // methods accept the active session key.
+    const scoped =
+      [
+        'submit',
+        'cancel',
+        'permission',
+        'question',
+        'ask-answer',
+        'capabilities',
+        'mode',
+        'model',
+        'effort',
+        'handoff',
+        'compact',
+        'context',
+        'inventory',
+        'instruction-file',
+        'instruction-file-save',
+      ].includes(op) ||
+      (op === 'auth' && !data.backend);
+    return this.link.call({ op, ...(scoped ? { key: this.key } : {}), ...data });
+  }
+  path(cwd) {
+    return this.call('path', { cwd });
+  }
+  external(path) {
+    return exec(process.platform === 'darwin' ? 'open' : 'xdg-open', [path]);
+  }
+  async image(path) {
+    const bytes = Buffer.from(await this.call('read', { path, image: true }), 'base64');
+    this.addImage(basename(path), bytes);
+  }
+  addImage(name, bytes) {
+    const info = dimensions(bytes);
+    if (!info) throw Error('Choose PNG, JPEG, GIF or WebP');
+    if (bytes.length > 2 * 1024 * 1024) throw Error('Image exceeds the 2 MiB host limit');
+    const imgs = this.images.get(this.id) || [];
+    imgs.push({ mediaType: info.mediaType, base64: bytes.toString('base64'), name });
+    this.images.set(this.id, imgs);
+    this.showImages();
+  }
+  showImages() {
+    this.ui.send({ images: this.images.get(this.id) || [] });
+  }
+  async clipboard() {
+    const wayland = !!process.env.WAYLAND_DISPLAY;
+    const clip = (png) =>
+      exec(
+        wayland ? 'wl-paste' : 'xclip',
+        wayland
+          ? ['--no-newline', ...(png ? ['--type', 'image/png'] : [])]
+          : ['-selection', 'clipboard', '-o', ...(png ? ['-t', 'image/png'] : [])],
+        { encoding: 'buffer', maxBuffer: 8 * 1024 * 1024 },
+      );
+    const png = await clip(true).catch(() => null);
+    if (png?.stdout.length) this.addImage('Clipboard.png', png.stdout);
+    else this.ui.send({ insert: (await clip(false)).stdout.toString() });
+  }
+  agentId(name) {
+    const b = this.agents.find((b) =>
+      [b.id, b.id.replace(/^acp:/, ''), b.label].some((x) => x.toLowerCase() === name.toLowerCase()),
+    );
+    if (!b) throw Error('Unknown agent · ' + name);
+    return b.id;
+  }
+  async pickAgent(exclude) {
+    return this.ui.choose(
+      'Choose agent',
+      this.agents
+        .filter((b) => b.installed && b.id !== exclude)
+        .map((b) => option(b.label, b.id, b.activeChannel?.name || b.status)),
+    );
+  }
+  async init(opts) {
+    if (opts.profile) {
+      const saved = read('profile-' + opts.profile, null);
+      if (!saved) throw Error('Unknown profile · ' + opts.profile);
+      opts = { ...saved, ...opts };
+    }
+    await this.selectHost(opts.host);
+    const fallback = read(this.prefs);
+    this.agent = opts.agent
+      ? this.agentId(opts.agent)
+      : this.agents.find((a) => a.installed && a.id === fallback.defaultAgent)?.id || this.agent;
+    this.cwd = opts.cwd
+      ? await this.path(!opts.host && !opts.cwd.startsWith('~') ? resolve(opts.cwd) : opts.cwd)
+      : fallback.base;
+    this.defaults = { model: opts.model, mode: opts.mode, effort: opts.effort, channel: opts.channel };
+    this.home();
+    if (opts.key || opts.session || ((opts.agent || fallback.auto) && this.cwd))
+      await this.open({ ...opts, cwd: this.cwd, agent: this.agent });
+    else if (opts.agent || fallback.auto) this.ui.notice('Choose /workspace or send a message to pick a folder');
+  }
+  async selectHost(alias = '') {
+    const next = await this.connection(alias);
+    const { backends, live } = await this.snapshot(next);
+    Object.assign(next, { agents: backends, live });
+    if (this.link) this.detach();
+    this.link = next;
+    this.agents = backends;
+    this.live = live;
+    const prefs = read(this.prefs);
+    this.agent =
+      backends.find((a) => a.id === prefs.defaultAgent && a.installed)?.id || backends.find((a) => a.installed)?.id;
+    this.cwd = prefs.base;
+    this.defaults = {};
+    this.recent = [];
+  }
+  detach() {
+    this.generation++;
+    if (this.key) this.call('detach').catch(() => {});
+    this.key = this.session = this.git = undefined;
+    this.log = new Transcript();
+    this.caps = {};
+  }
+  home() {
+    this.archived = false;
+    this.detach();
+    this.ui.send({ rows: [] });
+    this.header();
+    this.showImages();
+    this.showRecent();
+    this.refreshRecent().catch((e) => this.ui.notice(e.message));
+  }
+  showRecent() {
+    this.recent = mergeSessions(this.live, this.link.catalog || [], true);
+    const recent = sidebar(this);
+    const signature = JSON.stringify(recent);
+    if (signature === this.lastSidebar) return;
+    this.lastSidebar = signature;
+    this.ui.send({ recent });
+  }
+  async refreshRecent() {
+    await refreshCatalog(this, this.link, this.agents);
+  }
+  async snapshot(link) {
+    // A warm host can already know Codex while a newly added ACP entry has
+    // never been probed. Only scan the missing entries.
+    const result = await link.call({ op: 'list', only: [] });
+    const only = result.backends.filter((b) => b.unknown).map((b) => b.id);
+    return only.length ? link.call({ op: 'list', only, wsl: false }) : result;
+  }
+  async refresh() {
+    const link = this.link;
+    const result = await this.snapshot(link);
+    if (link !== this.link) return;
+    this.live = link.live = result.live;
+    this.agents = link.agents = result.backends;
+    this.showRecent();
+    this.header();
+  }
+  header(edits) {
+    const { ui, log, current, settings } = this;
+    const native = (this.caps?.commands || []).map((c) => [
+      'agent:' + c.name.replace(/^\//, ''),
+      c.description || 'Agent command',
+    ]);
+    const status =
+      log.pending.size || log.status === 'requires-action'
+        ? 'Waiting'
+        : this.busy
+          ? 'Working'
+          : log.outbox.size
+            ? 'Sending'
+            : this.key
+              ? log.status || 'Ready'
+              : 'Home';
+    if (['Sending', 'Working', 'Waiting'].includes(status)) this.since ??= Date.now();
+    else this.since = undefined;
+    const model = log.model || this.defaults?.model || this.caps?.models?.current;
+    const head = {
+      id: this.id,
+      version: this.version,
+      host: this.host,
+      agentId: this.agent,
+      agent: current?.label || 'Choose agent',
+      cwd: this.cwd,
+      session: !!this.key,
+      key: this.key,
+      model: typeof model === 'object' ? model?.label || model?.id : model,
+      channel: current?.activeChannel?.name,
+      login: current?.apiKey ? 'API key' : current?.custom ? current.status : 'Official sign-in',
+      effort: log.metrics.effort || this.caps?.effort?.current,
+      stats: log.metrics.summary(),
+      diagnostics: log.diagnostics.size,
+      since: this.since && (log.metrics.start ?? this.since),
+      canStop: !!log.activeTurn,
+      sending: [...log.outbox.values()],
+      title: log.title,
+      status,
+      pending: log.pending.size,
+      queued: log.queued.length,
+      git: this.git,
+      context: log.context,
+      steer: this.caps?.steer,
+      theme: settings.theme,
+      keys: settings.keys,
+      mouse: settings.mouse,
+      running: this.live.filter((s) => s.status === 'running').length,
+      waiting: this.live.filter((s) => s.status === 'requires-action').length,
+    };
+    const signature = JSON.stringify(head);
+    if (signature === this.lastHeader) {
+      if (edits?.length) ui.send({ edits });
+      return;
+    }
+    this.lastHeader = signature;
+    const active = this.key && this.live.find((s) => s.key === this.key);
+    if (
+      active &&
+      ((log.title && active.title !== log.title) ||
+        active.status !== log.status ||
+        active.activeTurn !== log.activeTurn)
+    ) {
+      if (log.title) active.title = log.title;
+      active.status = log.status;
+      active.activeTurn = log.activeTurn;
+      this.showRecent();
+    }
+    ui.send({ head, edits, commands: [...Object.entries(commands), ...native] });
+    if (pane) {
+      const saved = { pid: process.pid, target: this.target };
+      if (JSON.stringify(saved) !== this.savedPane) {
+        this.savedPane = JSON.stringify(saved);
+        save(paneFile(pane), saved);
+      }
+      if (settings.titles !== false) {
+        const tag = log.pending.size ? '◆' : this.busy ? '●' : log.failed ? '×' : log.finished ? '✓' : '';
+        const title = tag + ' ' + head.agent + (this.cwd ? '·' + basename(this.cwd) : '');
+        if (title !== this.lastTitle) {
+          this.lastTitle = title;
+          void tmux('rename-window', '-t', pane, title.replace(/[\p{Cc}#]/gu, '')).catch(() => {});
+        }
+      }
+    }
+  }
+  async open(target, outbox) {
+    if (target.host !== undefined && target.host !== this.link.alias) {
+      await this.selectHost(target.host);
+      this.home();
+    }
+    const backend = target.agent ? this.agentId(target.agent) : this.agent;
+    const sessionId = target.session;
+    let key = target.key;
+    const link = this.link;
+    if (!key && sessionId) {
+      const { live } = await link.call({ op: 'list', only: [] });
+      key = live.find((s) => s.backendId === backend && s.sessionId === sessionId)?.key;
+    }
+    const defaults = backend === this.agent && !sessionId && !key ? this.defaults : {};
+    if (!key) {
+      const cwd = target.cwd || (sessionId ? undefined : await pickWorkspace(this));
+      if (defaults.channel !== undefined && defaults.channel !== (this.current?.activeChannel?.id ?? null)) {
+        await this.ui.confirm(
+          'Switch channel for ' + backend + ' on ' + this.host + '?',
+          'This applies to future chats on this host.',
+        );
+        await this.call('channel-use', { backend, channelId: defaults.channel });
+      }
+      const opened = await this.call('open', {
+        feed: true,
+        backend,
+        mode: defaults.mode,
+        target: sessionId ? { kind: 'resume', sessionId, cwd } : { kind: 'create', cwd },
+      });
+      key = opened.key;
+    }
+    const previous = this.generation;
+    const gen = ++this.generation;
+    let ready, fail;
+    const attached = new Promise((resolve, reject) => {
+      ready = resolve;
+      fail = reject;
+    });
+    let initial = true;
+    link
+      .call({ op: 'watch', key }, (frame) => {
+        if (gen !== this.generation) return;
+        if (frame.op === 'closed') {
+          this.log.outbox.clear();
+          this.log.status = 'Closed';
+          this.log.activeTurn = null;
+          this.header();
+          this.ui.notice('Session closed · /resume to reopen');
+          return;
+        }
+        if (initial) {
+          this.log = new Transcript();
+          if (outbox) this.log.outbox = outbox;
+          else this.since = undefined;
+          this.key = frame.key;
+          this.session = frame.sessionId;
+          if (this.agent !== frame.backendId) this.archived = false;
+          this.agent = frame.backendId;
+          this.live = [
+            {
+              key: frame.key,
+              title: frame.title,
+              sessionId: frame.sessionId,
+              backendId: frame.backendId,
+              status: frame.status,
+              lastActive: Date.now(),
+              cwd: frame.cwd,
+            },
+            ...this.live.filter((s) => s.key !== frame.key),
+          ];
+          this.cwd = frame.cwd;
+          this.caps = frame.capabilities;
+          this.git = undefined;
+          this.ui.send({ rows: [] });
+          this.showRecent();
+          this.showImages();
+        }
+        // Replace local echoes and paint the canonical rows in the same frame.
+        this.header(this.log.apply(frame));
+        if (this.answering && !this.log.pending.has(this.answering)) this.ui.dismiss();
+        if (!initial && this.log.pending.size && !this.working && !this.ui.active) this.offerAnswer();
+        if (initial) {
+          initial = false;
+          ready();
+        }
+      })
+      .then(() => {
+        if (initial) fail(Error('Session ended before attach'));
+      })
+      .catch((e) => {
+        if (initial) fail(e);
+        else if (gen === this.generation) {
+          this.log.outbox.clear();
+          this.log.activeTurn = null;
+          this.log.status = 'Disconnected';
+          this.header();
+          this.ui.notice(e.message + ' · /resume to reconnect');
+        }
+      });
+    try {
+      await attached;
+    } catch (e) {
+      this.generation = previous;
+      throw e;
+    }
+    if (this.cwd) {
+      const { recent = [] } = read(this.prefs);
+      update(this.prefs, { recent: [this.cwd, ...recent.filter((p) => p !== this.cwd)].slice(0, 30) });
+      void this.call('git', { cwd: this.cwd })
+        .then((s) => {
+          if (gen !== this.generation) return;
+          const [branch, ...files] = s.trim().split('\n');
+          this.git = branch.slice(3).split('...')[0] + (files.length ? ' *' + files.length : '');
+          this.header();
+        })
+        .catch(() => {});
+    }
+    for (const field of ['model', 'effort']) if (defaults[field]) await this.call(field, { [field]: defaults[field] });
+    if (defaults.model || defaults.effort) this.caps = await this.call('capabilities');
+    this.defaults = {};
+    if (this.log.pending.size && !this.ui.active) {
+      this.offered = this.log.pending.values().next().value;
+      await respond(this);
+    }
+  }
+  async send(text, queue) {
+    const draft = this.id;
+    const images = this.images.get(draft);
+    // The adapter can start long after the Host accepts an input. Keep an
+    // ephemeral echo until the matching user.message owns its transcript row.
+    const clientMessageId = randomUUID();
+    const { outbox } = this.log;
+    outbox.set(clientMessageId, {
+      kind: 'user',
+      text: text + (images?.length ? '  [' + images.length + ' images]' : ''),
+    });
+    this.header();
+    let placement;
+    try {
+      if (!this.key) {
+        if (!this.agent) this.agent = await this.pickAgent();
+        const cwd = this.cwd || (await pickWorkspace(this));
+        await this.open({ agent: this.agent, cwd }, outbox);
+        if (images) {
+          this.images.set(this.id, images);
+          this.images.delete(draft);
+          this.showImages();
+        }
+      }
+      placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
+      const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
+      if (!result.accepted) throw Error(result.reason || 'Input was declined');
+    } catch (e) {
+      outbox.delete(clientMessageId);
+      this.header();
+      throw e;
+    }
+    this.images.delete(this.id);
+    this.showImages();
+    if (placement === 'followup') this.ui.notice('Queued for next turn');
+  }
+  async stop() {
+    const { activeTurn, instanceId } = this.log;
+    if (!this.key || !activeTurn) throw Error('No active turn');
+    this.ui.dismiss();
+    await this.call('cancel', { target: { instanceId, turnToken: activeTurn.turnToken } });
+  }
+  offerAnswer() {
+    const question = this.log.pending.values().next().value;
+    if (!question || question === this.offered) return;
+    this.offered = question;
+    void this.run(() => respond(this));
+  }
+  async run(work, ticket) {
+    if (this.working) return;
+    this.working = true;
+    try {
+      await work();
+    } catch (e) {
+      if (ticket) this.ui.send({ rejected: ticket });
+      if (e !== cancel) this.ui.notice(e.stderr?.trim() || e.message);
+    } finally {
+      this.working = false;
+      if (this.link) this.header();
+      if (this.log.pending.size) this.offerAnswer();
+    }
+  }
+  async input(event) {
+    if (event.id) return this.ui.answer(event);
+    if (event.action === 'stop') return this.stop().catch((e) => this.ui.notice(e.message));
+    if (event.action === 'refreshRecent') {
+      this.sidebarVisible = event.visible;
+      if (event.visible) await Promise.all([this.refreshRecent(), this.refresh()]);
+      return;
+    }
+    if (event.action === 'complete') {
+      const prefix = event.text.slice(0, event.text.lastIndexOf('/') + 1) || '~/';
+      try {
+        const dir = await this.call('dir', { cwd: prefix });
+        const files = dir.files.filter((f) => f.dir && f.name.startsWith(event.text.split('/').pop()));
+        if (files.length) this.ui.send({ complete: prefix + files[0].name + '/', id: event.menu });
+      } catch (e) {
+        this.ui.notice(e.stderr?.trim() || e.message);
+      }
+      return;
+    }
+    if (this.working) return this.ui.send({ notice: 'Operation pending', rejected: event.ticket });
+    await this.run(async () => {
+      if (event.action === 'sessionOptions') return sessionOptions(this, event.value);
+      if (event.action === 'recent') return openTarget(this, event.value, event.open);
+      if (event.action === 'paste') return this.clipboard();
+      if (event.action === 'files') return command(this, 'files', '');
+      if (event.action === 'quick') {
+        if (event.name === 'archives' || (event.name === 'resume' && event.arg && this.archived)) {
+          this.archived = event.name === 'archives';
+          return this.showRecent();
+        }
+        const name = event.name === 'menu' ? await navigation(this.ui, commands) : event.name;
+        return command(this, name, event.arg || '');
+      }
+      const { text, queue } = event;
+      const match = text.match(/^\/(\S+)\s*([\s\S]*)$/);
+      if (match) {
+        if (Object.hasOwn(commands, match[1])) {
+          this.ui.send({ accepted: event.ticket });
+          return command(this, match[1], match[2]);
+        }
+        await this.send(text.replace(/^\/agent:/, '/'), queue);
+        this.ui.send({ accepted: event.ticket });
+      } else {
+        if (text.startsWith('!')) {
+          const cwd = this.cwd || (await pickWorkspace(this));
+          const out = await this.call('shell', { cwd, text: text.slice(1) });
+          this.ui.send({ accepted: event.ticket });
+          return this.ui.view('Shell · ' + cwd, out, 'code:txt');
+        }
+        await this.send(text, queue);
+        this.ui.send({ accepted: event.ticket });
+      }
+    }, event.ticket);
+  }
+}

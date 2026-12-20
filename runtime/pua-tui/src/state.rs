@@ -1,0 +1,521 @@
+use crate::{
+    editor::Edit,
+    panels::{Panels, Side},
+    rich::{self, Lines, Row},
+};
+use crossterm::event::{
+    Event, KeyCode::*, KeyEvent, KeyEventKind, KeyModifiers as M, MouseEventKind as Mouse,
+};
+use ratatui::layout::Rect;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+
+#[derive(Default)]
+pub struct Draft {
+    pub edit: Edit,
+    pub scroll: Option<usize>,
+}
+#[derive(Default)]
+pub struct Menu {
+    pub data: Value,
+    pub edit: Edit,
+    pub view: Option<Row>,
+    pub scroll: usize,
+    pub select: usize,
+    pub matches: Vec<usize>,
+    pub vim: bool,
+}
+impl Menu {
+    fn filter(&mut self) {
+        let query = self.edit.text.to_lowercase();
+        self.matches = self.data["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter(|(_, r)| {
+                query.is_empty()
+                    || fuzzy(
+                        &query,
+                        &["agent", "path", "title", "host", "label", "detail"]
+                            .map(|k| r[k].as_str().unwrap_or(""))
+                            .join(" "),
+                    )
+            })
+            .map(|(i, _)| i)
+            .collect();
+        self.select = 0;
+    }
+    fn update_sessions(&mut self, v: &mut Value) {
+        let selected = self
+            .matches
+            .get(self.select)
+            .map(|&i| self.data["rows"][i]["value"].clone());
+        self.data["rows"] = v["sessionRows"].take();
+        self.data["loading"] = v["loading"].take();
+        self.data["error"] = v["error"].take();
+        self.filter();
+        if let Some(value) = selected
+            && let Some(pos) = self
+                .matches
+                .iter()
+                .position(|&i| self.data["rows"][i]["value"] == value)
+        {
+            self.select = pos;
+        }
+    }
+}
+pub fn string(v: &Value) -> String {
+    rich::clean(v.as_str().unwrap_or("")).replace('\n', " ")
+}
+fn fuzzy(q: &str, s: &str) -> bool {
+    let text = s.to_lowercase();
+    let mut it = text.chars();
+    q.chars().all(|c| it.any(|v| v == c))
+}
+
+#[derive(Default)]
+pub struct State {
+    pub transcript: crate::scrollback::Transcript,
+    pub head: Value,
+    pub rows: Vec<Row>,
+    pub sending: Vec<Row>,
+    pub recent: Vec<Value>,
+    pub commands: Vec<(String, String)>,
+    pub draft: Draft,
+    pub drafts: HashMap<String, Draft>,
+    pub menu: Option<Menu>,
+    pub selected: Option<usize>,
+    pub panels: Panels,
+    pub page: usize,
+    pub max_scroll: usize,
+    pub expanded: bool,
+    pub reading: bool,
+    pub notice: String,
+    pub images: Vec<Lines>,
+    pub hit: Vec<(Rect, usize)>,
+    pub out: Vec<Value>,
+    pub edit: Option<(u64, String)>,
+    pub quit: bool,
+    ticket: u64,
+    sent: HashMap<u64, String>,
+    last: String,
+}
+impl State {
+    pub fn receive(&mut self, mut v: Value) -> Result<(), serde_json::Error> {
+        if v["dedicatedPane"] == true {
+            self.transcript.dedicated = self.transcript.tmux;
+        }
+        if let Some(h) = v.get("head") {
+            if !self.head.is_null() && h["id"] != self.head["id"] {
+                self.reading = false;
+                let id = string(&self.head["id"]);
+                self.drafts.insert(id, std::mem::take(&mut self.draft));
+                self.draft = self.drafts.remove(&string(&h["id"])).unwrap_or_default();
+                self.selected = None;
+                if h["session"] == true || self.panels.focus != Some(Side::Sessions) {
+                    self.panels.focus = None;
+                }
+            }
+            self.head = h.clone();
+            self.sending = if v["head"]["sending"].is_array() {
+                serde_json::from_value(v["head"]["sending"].take())?
+            } else {
+                vec![]
+            };
+            self.commands = serde_json::from_value(v["commands"].take())?;
+        }
+        if let Some(msg) = v["notice"].as_str() {
+            self.notice = rich::clean(msg).replace('\n', " ");
+        }
+        if let Some(s) = v["insert"].as_str() {
+            self.draft.edit.insert(&rich::clean(s));
+        }
+        if let Some(list) = v["images"].as_array() {
+            self.images = list
+                .iter()
+                .map(|img| rich::picture(img["base64"].as_str().unwrap_or(""), 12, 4))
+                .collect();
+        }
+        if v["quit"] == true {
+            self.quit = true;
+        }
+        match v["panel"].as_str() {
+            Some("sessions") => self.toggle_panel(Side::Sessions),
+            Some("details") => self.toggle_panel(Side::Details),
+            _ => {}
+        }
+        if v["toggle"] == true {
+            self.expanded = !self.expanded;
+        }
+        if let Some(n) = v["accepted"].as_u64()
+            && let Some(text) = self.sent.remove(&n)
+            && !text.starts_with('/')
+        {
+            self.last = text;
+        }
+        if let Some(n) = v["rejected"].as_u64()
+            && let Some(text) = self.sent.remove(&n)
+        {
+            self.draft.edit = Edit::new(text + &self.draft.edit.text);
+        }
+        if v["rows"].is_array() {
+            self.transcript.reset();
+            self.rows = serde_json::from_value(v["rows"].take())?;
+        }
+        if v["recent"].is_array() {
+            let rows: Vec<Value> = serde_json::from_value(v["recent"].take())?;
+            self.panels.update_selection(&self.recent, &rows);
+            self.recent = rows;
+        }
+        if let Some(changes) = v["edits"].as_array_mut() {
+            self.transcript.invalidate();
+            for item in changes {
+                let (i, row): (usize, Row) = serde_json::from_value(item.take())?;
+                if i == self.rows.len() {
+                    self.rows.push(row);
+                } else if let Some(old) = self.rows.get_mut(i) {
+                    *old = row;
+                }
+            }
+        }
+        if v["menu"].is_object() {
+            let mut data = v["menu"].take();
+            if data["editor"] == true {
+                // Preserve tabs and line endings in files passed through the editor.
+                self.edit = Some((
+                    data["id"].as_u64().unwrap(),
+                    data["value"].as_str().unwrap_or("").to_owned(),
+                ));
+            } else {
+                let edit = Edit::new(rich::clean(data["value"].as_str().unwrap_or("")));
+                let view = if data["view"].is_object() {
+                    Some(serde_json::from_value(data["view"].take())?)
+                } else {
+                    None
+                };
+                let mut menu = Menu {
+                    vim: self.panels.focus.is_some() && data["input"] != true,
+                    data,
+                    view,
+                    edit,
+                    ..Default::default()
+                };
+                menu.filter();
+                self.menu = Some(menu);
+            }
+        }
+        if let Some(m) = &mut self.menu {
+            if v["update"] == m.data["id"] {
+                m.update_sessions(&mut v);
+            }
+            if v["id"] == m.data["id"] && v["complete"].is_string() {
+                m.edit = Edit::new(string(&v["complete"]));
+            }
+            if v["dismiss"] == m.data["id"] {
+                self.menu = None;
+            }
+        }
+        Ok(())
+    }
+    pub fn suggestions(&self) -> Vec<&(String, String)> {
+        let s = &self.draft.edit.text;
+        if self.reading || !s.starts_with('/') || s.contains(char::is_whitespace) {
+            return vec![];
+        }
+        let q = &s[1..];
+        let mut options = self
+            .commands
+            .iter()
+            .filter(|(name, _)| fuzzy(q, name))
+            .collect::<Vec<_>>();
+        options.sort_by_key(|(n, _)| {
+            if n == q {
+                0
+            } else if n.starts_with(q) {
+                1
+            } else {
+                2
+            }
+        });
+        options
+    }
+    fn navigate(&mut self, dy: isize, wheel: bool) {
+        let step = if wheel { dy.signum() } else { dy };
+        if let Some(m) = &mut self.menu {
+            if m.view.is_some() {
+                m.scroll = m.scroll.saturating_add_signed(dy).min(self.max_scroll);
+            } else if m.data["input"] != true {
+                m.select = m
+                    .select
+                    .saturating_add_signed(step)
+                    .min(m.matches.len().saturating_sub(1));
+            }
+            return;
+        }
+        let n = self.suggestions().len();
+        if n > 0 {
+            let next = self.selected.unwrap_or(0) as isize + step;
+            self.selected = Some(if step.abs() == 1 {
+                next.rem_euclid(n as isize) as usize
+            } else {
+                next.clamp(0, n as isize - 1) as usize
+            });
+        } else if self.head["session"] == true {
+            let max = self.max_scroll;
+            let next = self
+                .draft
+                .scroll
+                .unwrap_or(max)
+                .saturating_add_signed(dy)
+                .min(max);
+            self.draft.scroll = (next < max).then_some(next);
+        }
+    }
+    pub(crate) fn open_recent(&mut self, index: usize, open: bool) {
+        if let Some(row) = self.recent.get(index) {
+            self.out
+                .push(json!({"action":"recent","value":row["value"],"open":open}));
+        }
+    }
+    fn choose(&mut self, open: bool) {
+        let m = self.menu.as_ref().unwrap();
+        let id = &m.data["id"];
+        if m.data["input"] == true {
+            self.out.push(json!({"id":id,"text":m.edit.text}));
+        } else if m.view.is_some() {
+            self.out.push(json!({"id":id}));
+        } else if let Some(&index) = m.matches.get(m.select) {
+            if m.data["sessions"] == true {
+                self.out
+                    .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open}));
+                return;
+            }
+            self.out.push(json!({"id":id,"index":index,"open":open}));
+        }
+    }
+    pub fn event(&mut self, e: Event) {
+        if self.reading_event(&e) {
+            return;
+        }
+        match e {
+            Event::Paste(s) => {
+                let text = rich::clean(&s.replace("\r\n", "\n").replace('\r', "\n"));
+                if let Some(m) = self.menu.as_mut() {
+                    m.vim = false;
+                    m.edit.insert(&text);
+                    m.filter();
+                } else {
+                    self.panels.focus = None;
+                    self.draft.edit.insert(&text);
+                    self.selected = None;
+                }
+            }
+            Event::Mouse(m) if self.menu.is_none() && self.panel_mouse(m) => {}
+            Event::Mouse(m) => match m.kind {
+                Mouse::ScrollUp => self.navigate(-3, true),
+                Mouse::ScrollDown => self.navigate(3, true),
+                Mouse::Down(_) => {
+                    if let Some((_, i)) = self
+                        .hit
+                        .iter()
+                        .find(|(area, _)| area.contains((m.column, m.row).into()))
+                    {
+                        if let Some(menu) = &mut self.menu {
+                            menu.select = *i;
+                            self.choose(false);
+                        } else {
+                            self.selected = Some(*i);
+                            self.key(KeyEvent::new(Enter, M::NONE));
+                        }
+                    }
+                }
+                _ => {}
+            },
+            Event::Key(k) if k.kind != KeyEventKind::Release => self.key(k),
+            _ => {}
+        }
+    }
+    fn key(&mut self, mut k: KeyEvent) {
+        let ctrl = k.modifiers.contains(M::CONTROL);
+        self.notice.clear();
+        if self.menu.is_none() && self.panel_key(k) {
+            return;
+        }
+        if self.menu.is_none() && self.panels.focus.is_none() && ctrl && k.code == Char('s') {
+            k.code = Tab;
+        }
+        if let Some(m) = &mut self.menu
+            && m.vim
+            && !ctrl
+        {
+            k.code = match k.code {
+                Char('j') => Down,
+                Char('k') => Up,
+                Char('h') => Esc,
+                Char('l') if m.data["sessionOptions"] == true => {
+                    if let Some(&index) = m.matches.get(m.select) {
+                        self.out.push(json!({"id":m.data["id"],"value":m.data["rows"][index]["value"],"options":true}));
+                    }
+                    return;
+                }
+                Char('l') => Enter,
+                Char('/') if m.view.is_none() => {
+                    m.vim = false;
+                    return;
+                }
+                Char(_) => {
+                    m.vim = false;
+                    k.code
+                }
+                other => other,
+            };
+        }
+        if matches!(k.code, PageUp | PageDown) {
+            let page = self.page.max(1) as isize;
+            self.navigate(if k.code == PageUp { -page } else { page }, false);
+            return;
+        }
+        let navigation = ctrl && matches!(k.code, Char('n' | 'p'));
+        if navigation {
+            k.code = if k.code == Char('n') { Down } else { Up };
+        }
+        if matches!(k.code, Up | Down) {
+            let list = match &self.menu {
+                Some(menu) => menu.data["input"] != true,
+                None => {
+                    !self.suggestions().is_empty()
+                        || (navigation
+                            && !self.draft.edit.text.contains('\n')
+                            && self.head["session"] == true)
+                }
+            };
+            if list {
+                self.navigate(if k.code == Up { -1 } else { 1 }, false);
+                return;
+            }
+        }
+        if let Some(m) = &mut self.menu {
+            let id = &m.data["id"];
+            match k.code {
+                Char('c') if ctrl && self.head["status"] == "Waiting" => {
+                    self.out.push(json!({"action":"stop"}))
+                }
+                Esc | Char('c') if k.code == Esc || ctrl => {
+                    self.out.push(json!({"id":id,"cancel":true}))
+                }
+                Enter => self.choose(false),
+                Char('o') if ctrl => self.choose(true),
+                Tab if m.data["complete"] == true => self
+                    .out
+                    .push(json!({"action":"complete","menu":id,"text":m.edit.text})),
+                _ if m.view.is_none() => {
+                    m.edit.key(k);
+                    m.filter();
+                }
+                _ => {}
+            }
+            return;
+        }
+        if ctrl && let Char(c) = k.code {
+            let combo = format!("ctrl+{c}");
+            let name = if self.head["keys"].is_object() {
+                self.head["keys"][&combo].as_str()
+            } else {
+                match c {
+                    'k' => Some("switch"),
+                    'x' => Some("new"),
+                    'o' => Some("open"),
+                    'l' => Some("agent"),
+                    'r' => Some("resume"),
+                    'y' => Some("answer"),
+                    't' => Some("tools"),
+                    _ => None,
+                }
+            };
+            if let Some(name) = name {
+                self.out.push(json!({"action":"quick","name":name}));
+                return;
+            }
+            match c {
+                'c' => {
+                    if !self.draft.edit.text.is_empty() {
+                        self.draft.edit = Edit::default();
+                    } else if self.head["status"] == "Working" || self.head["status"] == "Waiting" {
+                        self.out.push(json!({"action":"stop"}));
+                    } else {
+                        self.quit = true;
+                    }
+                    return;
+                }
+                'd' if self.draft.edit.text.is_empty() => {
+                    self.quit = true;
+                    return;
+                }
+                'g' => {
+                    self.edit = Some((0, self.draft.edit.text.clone()));
+                    return;
+                }
+                'v' => {
+                    self.out.push(json!({"action":"paste"}));
+                    return;
+                }
+                _ => {}
+            }
+        }
+        let choices = self.suggestions();
+        match k.code {
+            Up if self.draft.edit.text.is_empty() => self.draft.edit = Edit::new(self.last.clone()),
+            Esc => {
+                self.selected = None;
+                if self.draft.edit.text.starts_with('/') {
+                    self.draft.edit = Edit::default();
+                } else if self.draft.scroll.is_some() {
+                    self.draft.scroll = None;
+                } else {
+                    self.out.push(json!({"action":"stop"}));
+                }
+            }
+            Enter if k.modifiers.intersects(M::ALT | M::SHIFT) => self.draft.edit.insert("\n"),
+            Enter | Tab => {
+                let selected = self.selected.unwrap_or(0);
+                if let Some((name, _)) = choices.get(selected)
+                    && (self.selected.is_some()
+                        || k.code == Tab
+                        || self.draft.edit.text == "/"
+                        || name == &self.draft.edit.text[1..])
+                {
+                    let text = format!("/{name}");
+                    self.draft.edit = Edit::new(text);
+                    self.selected = None;
+                    if k.code == Tab {
+                        self.draft.edit.insert(" ");
+                        return;
+                    }
+                }
+                let text = &self.draft.edit.text;
+                if text.trim().is_empty() && self.images.is_empty() {
+                    return;
+                }
+                self.ticket += 1;
+                self.sent.insert(self.ticket, text.clone());
+                self.out
+                    .push(json!({"ticket":self.ticket,"text":text,"queue":k.code==Tab}));
+                self.draft.edit = Edit::default();
+                self.draft.scroll = None;
+            }
+            Char('@')
+                if self.draft.edit.text[..self.draft.edit.pos]
+                    .chars()
+                    .next_back()
+                    .is_none_or(char::is_whitespace) =>
+            {
+                self.out.push(json!({"action":"files"}));
+            }
+            _ => {
+                self.selected = None;
+                self.draft.edit.key(k);
+            }
+        }
+    }
+}

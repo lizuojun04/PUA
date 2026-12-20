@@ -76,7 +76,7 @@ if (command === 'login' && flag === '--device-auth') {
 }
 `;
 
-// `login --status` exits 0 once `agy-signed-in` exists; `login --no-browser` prints
+// `login --status` exits 0 once `agy-signed-in` exists; `acp --login` prints
 // agy 1.5.30's prompt, reads one line and accepts AGY_CODE or a callback URL carrying it.
 const AGY_CODE = '4/0AfixtureCode';
 const AGY_URL = 'https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=fixture&code_challenge=c&code_challenge_method=S256&prompt=consent&redirect_uri=https://antigravity.google/oauth-callback&response_type=code&scope=https://www.googleapis.com/auth/flexible-api&state=s';
@@ -86,7 +86,7 @@ const root = process.env.FAKE_AGY_ROOT, signedIn = path.join(root, 'agy-signed-i
 const [, , command, flag] = process.argv;
 fs.appendFileSync(path.join(root, 'agy-calls'), JSON.stringify([command, flag]) + '\\n');
 if (command === 'login' && flag === '--status') process.exit(fs.existsSync(signedIn) ? 0 : 1);
-if (command === 'login' && flag === '--no-browser') {
+if (command === 'acp' && flag === '--login') {
   // The pid is whole (renamed into place) before the link that ends the host's wait.
   const ready = path.join(root, 'agy-ready'), partial = ready + '.' + process.pid;
   fs.writeFileSync(partial, String(process.pid));

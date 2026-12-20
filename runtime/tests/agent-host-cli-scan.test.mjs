@@ -160,6 +160,18 @@ test('readWindowsRegistryEnvironment merges HKCU + HKLM PATH with priority expan
   assert.equal(entries.at(-1), 'C:\\App\\data\\node');
 });
 
+test('real login shell returns proxy settings without embedding the probe delimiter', { skip: process.platform === 'win32' }, async t => {
+  const home = makeTempDir(t, 'pua-probe-');
+  writeFileSync(join(home, '.bashrc'), 'export HTTPS_PROXY=http://localhost:4567\n');
+  writeFileSync(join(home, '.bash_profile'), '. ~/.bashrc\n');
+  const { env, delta } = await resolveCliEnvironment({
+    baseEnv: { SHELL: '/bin/bash', HOME: home, PATH: '/usr/bin:/bin' }, home,
+  });
+  assert.equal(env.HTTPS_PROXY, 'http://localhost:4567');
+  assert.equal(delta.HTTPS_PROXY, env.HTTPS_PROXY);
+  assert.equal(env.PUA_ENV_MARK, undefined);
+});
+
 test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and strips MOTD banners', async () => {
   const calls = [];
   const probed = await readPosixLoginShellEnv({
@@ -587,6 +599,7 @@ test('agent-host and bridge lib/agents modules remain in sync', () => {
   const identical = [
     'cli-env.js',
     'cli-paths.js',
+    'launch-args.js',
     'wsl-scan.js',
     'hub.js',
     'commands.js',
@@ -651,6 +664,11 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
     platform: process.platform,
     home: root,
     execPath: process.execPath,
+    // A real login shell can prepend the developer's own Codex to the fixture PATH.
+    spawnImpl: (_shell, _args, { env }) => {
+      const mark = env.PUA_ENV_MARK;
+      return fakeChildProcess({ stdout: mark + JSON.stringify({ PATH: fakeNpmDir }) + mark });
+    },
     runReg: async args => (args[1].startsWith('HKCU')
       ? `\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_SZ    "${fakeNpmDir}"\r\n`
       : ''),

@@ -28,7 +28,61 @@ pua session list --agent codex
 pua attach --agent codex --session SESSION_ID
 ```
 
-`host add` 安装或更新远端主机服务，自动创建名为 `pua` 的 tmux 会话。也可以登录服务器后执行 `tmux attach -t =pua`。按 Ctrl+B 再按 D 分离终端。TUI 内输入 `/help` 查看切换、提问、审批、停止和退出命令。退出只取消本次订阅。工作中的 Agent 继续执行，空闲会话的历史由各自的 Agent 保存。
+`host add` 安装或更新远端主机服务，自动创建名为 `pua` 的 tmux 会话。也可以登录服务器后执行 `tmux attach -t =pua`。按 Ctrl+B 再按 D 分离终端。TUI 内输入 `/help` 查看切换、提问、审批、停止和退出命令。输入 `/exit` 退出，只取消本次订阅。工作中的 Agent 继续执行，空闲会话的历史由各自的 Agent 保存。
+
+## 交互终端
+
+直接运行 `pua`，从最近会话继续，或选 Agent 与工作区开始新会话。默认从任何目录启动都进入同一首页。每个主机分别记住常用、固定和默认目录。`/workspace` 可以浏览文件夹、输入路径、选择启动目录或修改默认目录。打开历史会话时沿用它的工作区。
+
+```sh
+pua
+pua --agent codex --cwd .
+pua --host qh01
+pua --host qh01 --agent codex --cwd '~/project'
+pua --profile training
+pua restore lab
+```
+
+`pua --host qh01` 在当前终端打开独立客户端，使用服务器上的 Agent 和文件。远端路径中的 `~` 要加引号，避免本机 shell 提前展开。`pua connect qh01` 接入服务器的 tmux 控制台。两种方式都复用服务器上的 PUA Host。已有旧版控制台的服务器可在用户目录执行新版安装脚本，随后新开终端运行 `~/.pua/bin/pua`。
+
+| 操作 | 按键与命令 |
+|---|---|
+| 查找命令 | 输入 `/`，键入关键词筛选，方向键或 Ctrl+N/P 向下、向上选择，两侧栏收起时按 Tab 补全。使用 `/help` 查看清单 |
+| 会话与主机 | Ctrl+L 选 Agent，Ctrl+X 新建，Ctrl+K 切换已连接主机的会话，Ctrl+R 恢复当前主机的历史会话。`/search` 搜索消息，`/host` 切换主机，`/dashboard` 查看会话和任务 |
+| 输入与中断 | Enter 发送，工作中支持插话的 Agent 会立即收到追加输入。Ctrl+S 排到下一轮，两侧栏收起时也可按 Tab。Esc 停止。Ctrl+Y 回答审批或问题，弹窗内按 Esc 返回，Ctrl+C 停止等待中的回合 |
+| 编辑 | Ctrl+J 换行，Ctrl+G 调用 `$VISUAL` 或 `$EDITOR`，默认 vi。输入 `@` 浏览文件，Ctrl+V 调用本机 wl-paste 或 xclip，`/images` 添加和移除图片 |
+| 阅读 | PgUp、PgDn、Ctrl+N/P 或滚轮浏览，Esc 恢复跟随，Ctrl+T 展开工具输出。`/files` 预览文本、Markdown、代码和图片，`/diff` 查看 Git 差异。PDF、视频需要本地图形查看器 |
+| 交接 | `/fork` 分支，`/handoff` 选择交接内容和接收 Agent，检查生成的草稿后按 Enter 发送。`/export` 导出到当前主机的新文件 |
+| 管理 | `/agents`、`/login`、`/channel`、`/model`、`/permissions`、`/mcp`、`/skills` 和 `/instructions`。模型、权限与登录方式由各 Agent 提供 |
+| 任务 | `!命令` 在所选工作区执行短命令，`/jobs` 运行后台 Shell 或 Slurm 任务，`/logs` 查看日志，`/hive` 为任务选主代理与协作者 |
+| 偏好 | `/profile` 保存或切换主机、Agent、目录和模型组合。`/settings` 设置启动方式、主题、快捷键、鼠标和 tmux 标题。更换渠道影响该主机上该 Agent 的后续会话 |
+
+两侧栏默认收起。按 F2 或输入 `/sessions` 开关左侧会话栏，按 F3 或输入 `/details` 开关右侧详情栏。宽屏可同时展开，窄窗优先显示当前操作的侧栏。Tab 按左栏、主对话、右栏的顺序切换焦点，跳过已收起的栏目。Shift+Tab 反向切换，切换时保留草稿。侧栏使用 `j/k` 上下移动，`g/G` 跳到首尾，`h` 或 Esc 返回。按 `/` 搜索会话或筛选子菜单。输入框中可正常输入这些字符。
+
+F2 左栏依次显示主机、Menu、已安装的 Agent、工作目录、新对话和当前 Agent 的历史。Enter 选择 Agent，按 `l` 或点击登录方式打开该 Agent 的登录、模型渠道和启动参数。Menu 可进入主机、会话、任务和设置等操作，无须输入斜杠命令。F3 直接显示 Info，包含用时、步数、文件变更、上下文用量和 Agent 配置。用 `j/k` 切换 Info 和 Trajectory，按 Enter 查看完整内容。`/resume` 仍可跨 Agent 查看按 Agent、路径、标题分列的会话。各窗口复用主机内存中的会话索引，后台刷新期间仍可操作。
+
+在 F2 的会话列表按 Enter 进入会话，按 `l` 或右方向键打开操作菜单，可重命名、置顶、分支、交给另一 Agent、归档或删除。交接后先检查草稿，再发送。Archived 中可取消归档。删除需要确认，Host 拒绝时会保留原会话。Ctrl+O 可将选中的会话放进新 tmux 窗口或分屏。
+
+按 Enter 后，输入框上方立即显示提问。Sending 表示正在发送，Working 显示用时和正在执行的工具，Waiting 表示等待应答。主对话显示中断提示时可按 Esc 停止当前轮次。错误、重试和空回复会直接显示在对话中。版本兼容提示和 Codex 忽略的配置项可以按 F3 选中 Info 后回车查看，也可以使用 `/doctor`。
+
+多条会话能同时工作。切换只改变前台查看的会话，后台任务继续运行。默认主题下， 是历史会话，蓝色 󰍡 表示已打开、未执行任务，绿色 󰐊 表示正在工作，等待应答时显示绿色 󰏤。下划线标记当前对话，`›` 标记键盘选中的行，󰐃 标记置顶。图标使用 Nerd Font。
+
+在 Agent 详情的 Launch arguments 或 `/args` 中填写附加参数。GUI 和 TUI 在同一主机上共用配置。下次启动进程时生效，留空恢复默认值。支持引号、反斜杠续行和目标主机上的 `$HOME` 展开，不执行 shell 命令。参数以明文存储，密钥请使用模型渠道管理。在 SSH 延迟高的网络中，可在本地运行 `pua --host qh01`，让菜单和输入框在本地响应，Agent 仍在远端执行。
+
+在 tmux 里每个窗格可以独立运行 `pua`。使用默认前缀时，先按 Ctrl+B 再按 `[` 进入会话阅读模式，F2、F3 侧栏保持原位。PgUp/PgDn 翻页，j/k 逐行，g/G 到开头或末尾，q 或 Esc 返回。默认只显示工具调用摘要，Ctrl+T 展开或收起命令和输出。按 v 或再按一次 Ctrl+B `[` 可进入 tmux 原生复制模式，按 q 回到阅读模式。Ctrl+B PgUp 可直接打开原生历史。如果当前 tmux 会话已有自定义 `after-copy-mode` 钩子，PUA 保留它的行为，可用 Ctrl+Shift+F12 直接进入会话阅读模式。
+
+Ctrl+O 可在新窗口、右侧或下方打开所选会话。连接同一会话的窗口共享消息和审批结果，各自保留输入草稿及阅读位置。`/layout lab` 保存当前 tmux 会话里的 PUA 布局，`/restore lab` 或同一 tmux 内的 `pua restore lab` 在新窗口中恢复。布局只记录连接目标和窗格排列，草稿留在当前进程中。历史恢复取决于 Agent 对该会话的支持。
+
+## 从源码验证终端
+
+在仓库根目录运行。需要 Node 22 以上版本、Rust 1.89 以上版本和 tmux。Linux 发布构建另需 `rustup target add x86_64-unknown-linux-musl`。安装发布包的用户无需编译工具。
+
+```sh
+cargo build --locked --manifest-path runtime/pua-tui/Cargo.toml
+cargo test --locked --manifest-path runtime/pua-tui/Cargo.toml
+PUA_TUI_BIN="$PWD/runtime/pua-tui/target/debug/pua-tui" node --test runtime/tests/pua-tui.test.mjs
+node runtime/agent-host/bin/pua.js
+```
 
 ## 跨主机协作
 

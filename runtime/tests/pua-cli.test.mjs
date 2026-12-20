@@ -126,7 +126,7 @@ test('PUA TUI submits a chat and reattaches through the same Hub as the owner AP
   for (const pipe of [chat.stdout,chat.stderr]) pipe.on('data',b=>out+=b);
   chat.stdin.write('hello world\n');
   for (let i=0;i<100 && !out.includes('echo hello world') && chat.exitCode==null;i++) await delay(80);
-  chat.stdin.end('/quit\n');
+  chat.stdin.end('/exit\n');
   await exit;
   assert.match(out,/echo hello world/);
   const {live} = await rpc({op:'list'});

@@ -3,7 +3,14 @@ set -eu
 umask 077
 cd "$(dirname "$0")"
 base=$HOME/.pua
-mkdir -p "$base"
+mkdir -p "$base/bin"
+# Existing hosts keep their private Node and connector dependencies.
+renderer=$(mktemp "$base/bin/.pua-tui.XXXXXXXX")
+trap 'rm -f "$renderer"' EXIT
+tar -xOzf tools.tar.gz ./pua-tui > "$renderer"
+chmod 700 "$renderer"
+mv -f "$renderer" "$base/bin/pua-tui"
+trap - EXIT
 if [ ! -x "$base/runtime/bin/node" ]; then
   tmp=$(mktemp -d "$base/runtime.XXXXXXXX")
   trap 'rm -rf "$tmp"' EXIT

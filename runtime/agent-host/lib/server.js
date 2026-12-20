@@ -111,7 +111,8 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     }
     if (url.pathname === '/pua/cli' && req.method === 'POST') {
       if (!owner(req)) return error(res, 403, 'owner-required', 'owner required');
-      const message = await readJson(req, 2 * 1024 * 1024);
+      // Base64 expansion of the supported 2 MiB of images plus message text.
+      const message = await readJson(req, 4 * 1024 * 1024);
       try {
         if (message.op === 'watch') {
           const prepare = await hub.prepareAttachment(message.key);

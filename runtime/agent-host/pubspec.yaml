@@ -22,4 +22,5 @@ flutter:
     - lib/gateway/
     - lib/hive/
     - lib/service/
+    - lib/tui/
     - lib/vendor/agent-backends/

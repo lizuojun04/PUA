@@ -279,6 +279,11 @@ export function createAgentCommands(hub, {
         ...(snapshot.wsl ? { wsl: snapshot.wsl } : {}),
       };
     },
+    'backend-launch-args'(message) {
+      const backend = str(message.backend, 128);
+      if (!backend) throw bad('backend is required');
+      return hub.launchArgs(backend, message.args);
+    },
     async 'backend-path-set'(message) {
       const backend = str(message.backend, 128);
       if (!backend) throw bad('backend is required');
