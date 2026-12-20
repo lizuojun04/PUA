@@ -57,6 +57,7 @@ final class AssistantChatItem extends ChatItem {
     this.streaming = false,
     this.interrupted = false,
     this.isFinalAnswer = false,
+    this.isCommentary = false,
     this.screenLine = false,
     this.usage,
     this.model,
@@ -81,6 +82,9 @@ final class AssistantChatItem extends ChatItem {
 
   /// The committed message contains explicitly marked final-answer text.
   final bool isFinalAnswer;
+
+  /// Intermediate output remains such even in a preview without turn boundaries.
+  final bool isCommentary;
 
   /// An already spoken companion screen line committed without another model request.
   final bool screenLine;

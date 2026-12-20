@@ -2,7 +2,7 @@
 // log), so opening one draws it before the Host has answered.
 //
 // Memory: the last few conversations, as the chat held them. Disk: one file a
-// conversation under the app's cache folder, its newest events only. Neither
+// conversation, keeping the older dialogue without heavy tool output. Neither
 // is the truth: the Host's log replaces what they show as soon as it arrives.
 
 import 'dart:async';
@@ -40,6 +40,63 @@ List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
       })
         event,
   ];
+}
+
+bool _prompt(AgentEvent e) =>
+    e['type'] == 'user.message' && e['parentCallId'] == null && (e['source'] ?? 'user') == 'user';
+
+/// A resumed page can restart turn numbering from one. Only an overlapping
+/// prompt identifies its place in the old log. Never revive a cleared log.
+List<AgentEvent> joinAgentHistory(List<AgentEvent> kept, List<AgentEvent> page) {
+  if (kept.isEmpty || page.any((e) => e['type'] == 'session.reset')) return List.of(page);
+  final first = page.where(_prompt).firstOrNull;
+  final start = kept.lastIndexWhere((e) => e['type'] == 'session.reset') + 1;
+  // Some ACP harnesses acknowledge resume but send no replay.
+  if (first == null) {
+    if (page.any((e) => e['type'] == 'session.ready') &&
+        !page.any((e) => e['type'] == 'assistant.message' || e['type'] == 'turn.start')) {
+      return [..._dialogue(kept.skip(start)), ...page];
+    }
+    return List.of(page);
+  }
+  final match = kept.indexWhere(
+    (e) =>
+        _prompt(e) &&
+        ((first['id'] != null && e['id'] == first['id']) ||
+            (first['anchor'] != null && e['anchor'] == first['anchor'] && e['text'] == first['text'])),
+    start,
+  );
+  return [if (match > start) ..._dialogue(kept.getRange(start, match)), ...page];
+}
+
+/// Earlier messages must not collide with live positions or restore old
+/// tool state, reasoning and pending requests.
+List<AgentEvent> _dialogue(Iterable<AgentEvent> events) {
+  final rows = <AgentEvent>[];
+  AgentEvent? lastReply;
+  var inTurn = false;
+  for (final e in events) {
+    if (e['type'] == 'turn.start' || e['type'] == 'turn.end') {
+      inTurn = e['type'] == 'turn.start';
+      lastReply = null;
+    }
+    if (_prompt(e)) {
+      // Dropping traces must not turn a progress update before a steer into an answer.
+      if (inTurn && lastReply != null) lastReply['phase'] = 'commentary';
+      lastReply = null;
+      rows.add({...e}..remove('turn'));
+    } else if (e['type'] == 'assistant.message' && e['parentCallId'] == null && e['blocks'] is List) {
+      final blocks = (e['blocks'] as List).whereType<Map>().where((b) => b['type'] == 'text').toList();
+      if (blocks.isNotEmpty) {
+        lastReply = {...e, 'blocks': blocks}..remove('turn');
+        rows.add(lastReply);
+      }
+    }
+  }
+  for (var i = 0; i < rows.length; i++) {
+    rows[i]['seq'] = i - rows.length;
+  }
+  return rows;
 }
 
 /// Facts a session states once and a cut log would lose: the newest of each
@@ -85,6 +142,8 @@ List<String> _tail(List<AgentEvent> events, {required int maxEvents, required in
     kept = kept.sublist(turn - from);
     from = turn;
   }
+  final start = events.lastIndexWhere((e) => e['type'] == 'session.reset') + 1;
+  final earlier = start < from ? _dialogue(events.getRange(start, from)) : const <AgentEvent>[];
   final standing = <Object?, AgentEvent>{};
   for (var i = 0; i < from; i++) {
     final type = events[i]['type'];
@@ -96,6 +155,7 @@ List<String> _tail(List<AgentEvent> events, {required int maxEvents, required in
       if (event['type'] == 'session.ready') jsonEncode(event),
     for (final event in standing.values)
       if (event['type'] != 'session.ready') jsonEncode(event),
+    ...earlier.map(jsonEncode),
     ...kept,
   ];
 }

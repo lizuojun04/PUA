@@ -419,6 +419,21 @@ void main() {
     ]);
   });
 
+  test('preview follows the file cursor and delivers each page oldest first', () async {
+    final (socket, channel) = fixture();
+    socket.handle = (r) {
+      final page = r['before'] as int? ?? 3;
+      socket.reply(r, {
+        'events': [{'type': 'user.message', 'id': 'u$page'}],
+        'hasEarlier': page > 1,
+        if (page > 1) 'next': page - 1,
+      });
+    };
+    final preview = await channel.preview('codex', 's');
+    expect(preview!.events.map((e) => e['id']), ['u1', 'u2', 'u3']);
+    expect(preview.hasEarlier, isFalse);
+  });
+
   test('a preview is the saved history; null says the Host could not read it, not that it is empty', () async {
     final (socket, channel) = fixture();
     socket.result = {'events': [{'type': 'user.message', 'id': 'u1', 'text': 'hi'}], 'hasEarlier': true};

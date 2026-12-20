@@ -120,6 +120,8 @@ app/lib/main.dart (帧探针 -> 并行加载语言/LocalPaths -> Feel.load -> �
   - **iOS 专有**：`dsh/guest`（+ `/events`）、`dsh/phone_link`（+ `/events`）、`dsh/startup`（以及 `dsh/phone` 子集）。
   - **HarmonyOS 专有**：`dsh/attachment-files`、`dsh/authorized-workspaces`、`dsh/paste`、`dsh/secrets`、`dsh/streaming_asr`。
 
+桌面对话和工作区 Markdown 预览共用 `app/lib/ui/chat/render/markdown_body.dart`。表格列宽拖动由 `table_resize.dart` 处理，`mermaid_preview.dart` 在桌面使用 Flutter 本地绘图，移动端使用 WebView。
+
 ### 2.2 统一连接装配与对话事件流
 
 ```mermaid
@@ -181,6 +183,8 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 
 `runtime/agent-host/` 提供独立的 `dsh-go-agents serve` 入口，直接持有 AgentHub；连接关闭解除观察，会话是否回收由主机的空闲策略决定。服务仅监听指定 host，启动输出登录 URL，HTTP/WS 使用自己的 cookie 或 Bearer 鉴权；WS 只接受同源或无 Origin 请求。手机本机的 hub 挂在桥里，电脑上的是这个独立主机，同一台机器上只有一种（见 [独立 Agent 主机](design/agent-host.md)）。App 经 SSH 安装并直连它：`app/lib/remote/ssh/agent_host_package.dart`（随 App 带的程序文件，`runtime/agent-host` 本身就是资源包）、`agent_host_link.dart`（查找、安装、启动、转发）、`app/lib/state/agent_host_state.dart`（开关、自动更新）、`app/lib/ui/remote/agent_host_card.dart`；接上后 `DshClient.agentHost` 让所有外部 Agent 请求改走它。回归见 `runtime/tests/agent-host-service.test.mjs`、`agent-host-instance.test.mjs` 和 `app/test/remote/agent_host_*_test.dart`。
 
+Linux 输入框粘贴时通过 `pua/image_clipboard` 的 `readPng` 调用 `app/linux/runner/image_clipboard.cc`，GTK 返回 PNG 字节或空值。图片进入与加号选图共用的草稿附件栏，纯文本继续走 Flutter 粘贴操作。
+
 桌面工作区由 `app/lib/desktop/ui/workspace_panel.dart` 按会话管理目录树和预览标签。会话文件链接与目录共用 Host 工作区读取权限。目录和搜索支持指向工作区内常规文件的软链接，不递归遍历目录链接，读取时重新校验目标范围。Linux 通过 `dsh/files` 调用 `desktop/native/pdf.dart`（Poppler），通过 `dsh/media_video` 调用 `app/linux/runner/workspace_video.cc`（GStreamer 纹理）。
 
 Linux 窗口由 `app/linux/runner/my_application.cc` 选择 Skia 渲染。桌面消息由 `desktop/ui/desktop_notices.dart` 统一放在标题栏空白处。鼠标滚轮的距离和时长由 `ui/settings/wheel_settings.dart` 设置，`desktop/wheel_scroll.dart` 按 Flutter 帧时钟分配位移。试滚区只统计有滚动位移的应用帧间隔。
@@ -192,6 +196,8 @@ Linux 打包会把 `dsh-cli-account.diff` 和 `dsh-mcp-client.diff` 应用到独
 桥的主机终端由 `runtime/bridge/dsh-go-bridge/lib/terminals/{mount,engine,host-manager,remote}.js` 独立持有，经公开 `subprocess.spawnTerminal` 创建 PTY，DSH 会话终端路径保持原有配额。Host 池只读当前 terminalController 的公开有效配置，共用上限数值和空闲回收规则；`hostTerminal/*` 的 follow 与有序 write/resize 由桥注册，协议见 [主机终端](design/bridge-contract.md#主机终端)。HTTP 能力数组按可用性追加 `host-terminal`，Relay 通过 `hostTerminal/capabilities` 查当前状态。BrowserTerminal、TerminalRetention 和 shell 解析在运行时经 `profileContext.installAnchor` 从本机引擎的 `@deepseek-ai/dsh-api-terminal-controller/src/*` 加载（`terminals/engine.js`），桥里不带引擎代码；加载不到就不报能力。回归入口为 `runtime/tests/bridge-host-terminal-*.test.mjs`、`bridge-http-errors.test.mjs` 和 `agent-host-service.test.mjs`；实际 Relay allowlist 由部署方放行。
 
 外部 agent 的 live 列表提供 `startedAt`、`lastActive`（毫秒时间戳）与 `clients`（观察者数）；`startedAt` 是本次 live 实例的创建时间。`close-all {backend?}` 关闭调用时匹配的所有 live，包括忙会话，等待这些实例的清理后返回 `{closed:n}`；单个 `close {key}` 保持原行为。完整语义见 [桥契约](design/bridge-contract.md#外部-agent-会话状态与批量关闭)，回归见 `runtime/tests/agent-host-session-controls.test.mjs`。
+
+AgentHub 的 `preview` 按通道容量分页，Dart 客户端把返回的 `next` 作为下一次的 `before`，按时间顺序合并。大体积 Codex 记录只读取已完成的可见消息，续聊按首条重叠提问衔接历史。
 
 外部 agent 会话目录的 WS `sessions` 命令可用 `cached:true` 先取最近成功值，再由原通道接收后台刷新结果；缓存归 hub，通知归请求通道，旧值回包先于刷新推送。HTTP 与 Remote 保持现读；范围、失效与关闭规则见 [目录缓存契约](design/bridge-contract.md#外部-agent-会话目录缓存)。两个入口的 hub、命令校验和 WS 处理保持同一语义；回归见 `runtime/tests/agent-host-catalog-cache.test.mjs` 与 `agent-host-catalog-lifecycle.test.mjs`。
 

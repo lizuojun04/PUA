@@ -33,6 +33,7 @@ import 'markdown_prepare.dart';
 import 'markdown_split.dart';
 import 'math_syntax.dart';
 import 'stream_repair.dart';
+import 'table_resize.dart';
 import 'table_syntax.dart';
 import 'windows_markdown_paths.dart';
 
@@ -200,8 +201,8 @@ class MarkdownBody extends StatefulWidget {
       linkHoverColor: linkColor,
       autoAddDividerLineAfterH1: false,
       inlineCode: InlineCodeStyle(
-        fontFamily: isDesktop ? theme.textTheme.bodyLarge?.fontFamily ?? 'sans-serif' : AppType.monoFamily,
-        fontFamilyFallback: isDesktop ? theme.textTheme.bodyLarge?.fontFamilyFallback : AppType.monoFallback,
+        fontFamily: AppType.monoFamily,
+        fontFamilyFallback: AppType.monoFallback,
         fontSizeFactor: 0.875,
         color: reply?.inlineCodeFg ?? dsh.codeWellFg,
         backgroundColor: wallpaperInlineCode
@@ -843,7 +844,10 @@ class _MarkdownBodyState extends State<MarkdownBody> {
         ? Consumer(builder: (context, ref, _) => withTint(ref.watch(tableTintProvider)))
         : withTint(TableTint.follow);
     // 表格、成块公式横向放不下时,两端淡出提示还能横滑。
-    markdown = ScrollConfiguration(behavior: const EdgeFadeScrollBehavior(), child: markdown);
+    markdown = ScrollConfiguration(
+      behavior: isDesktop ? const MarkdownTableScrollBehavior() : const EdgeFadeScrollBehavior(),
+      child: markdown,
+    );
     if (reply) {
       markdown = MarkdownReplyScope(child: markdown);
     } else if (MarkdownReplyScope.of(context)) {
@@ -865,6 +869,10 @@ class _CappedIntrinsicColumnWidth extends TableColumnWidth {
   final double limit;
 
   double _widest(Iterable<RenderBox> cells, double Function(RenderBox) measure) {
+    if (cells.isNotEmpty) {
+      final width = manualColumnWidth(cells.first);
+      if (width != null) return width;
+    }
     var widest = 0.0;
     for (final cell in cells) {
       final width = measure(cell);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 // The SDK refuses uncompressed rollouts above 64 MiB. Only read the
 // paginated format's completed, visible messages. Never replay raw model
 // inputs (they include injected instructions), reasoning or tool outputs.
-export async function largeCodexPreview(sessionId, limit = 200, home = process.env.CODEX_HOME || join(homedir(), '.codex')) {
+export async function largeCodexPreview(sessionId, limit = 200, home = process.env.CODEX_HOME || join(homedir(), '.codex'), before) {
   if (!/^[a-f0-9-]{36}$/i.test(sessionId)) return;
   let path;
   for (const name of ['sessions', 'archived_sessions']) {
@@ -24,7 +24,7 @@ export async function largeCodexPreview(sessionId, limit = 200, home = process.e
   const file = await open(path, 'r');
   try {
     const { size } = await file.stat();
-    if (size <= 64 * 1024 * 1024) return;
+    if (size <= 64 * 1024 * 1024 || before > size) return;
     const header = Buffer.alloc(1024 * 1024);
     await file.read(header, 0, header.length, 0);
     const end = header.indexOf(10);
@@ -34,18 +34,19 @@ export async function largeCodexPreview(sessionId, limit = 200, home = process.e
     const tail = Buffer.alloc(8 * 1024 * 1024);
     const events = [];
     let bytes = 0;
-    let hasPrompt = false;
-    // A single screenshot/tool result can span several pages. Reuse the
-    // buffer until we have a prompt, re-reading the split line on each page.
-    pages: for (let end = size; end > 0 && !hasPrompt && events.length < limit;) {
+    let next;
+    // A prompt isn't a page boundary. Skip even multi-buffer tool output
+    // and keep scanning until the next visible item would exceed the budget.
+    pages: for (let end = before ?? size; end > 0;) {
       const offset = Math.max(0, end - tail.length);
       const { bytesRead } = await file.read(tail, 0, end - offset, offset);
       const page = tail.subarray(0, bytesRead);
       const last = page.lastIndexOf(10);
       let stop = last;
-      while (stop > 0 && events.length < limit) {
+      while (stop > 0) {
         const start = page.lastIndexOf(10, stop - 1);
         if (start < 0) break;
+        const lineEnd = offset + stop + 1;
         const line = page.subarray(start + 1, stop);
         stop = start;
         if (!line.subarray(0, 150).includes('"event_msg"')) continue;
@@ -59,16 +60,20 @@ export async function largeCodexPreview(sessionId, limit = 200, home = process.e
         const text = item.content.filter(p => p.type === (user ? 'text' : 'Text')).map(p => p.text).join('');
         if (!text) continue;
         bytes += Buffer.byteLength(text);
-        if (bytes > 1024 * 1024) break pages;
-        if (user) hasPrompt = true;
-        const common = { id: item.id, time: payload.completed_at_ms, anchor: item.id };
+        if (events.length >= limit || (events.length && bytes > 1024 * 1024)) {
+          next = lineEnd;
+          break pages;
+        }
+        const id = item.id || 'rollout-' + (offset + start);
+        const common = { id, time: payload.completed_at_ms, anchor: id };
         events.push(user
           ? { ...common, type: 'user.message', source: 'user', text, blocks: [] }
-          : { ...common, type: 'assistant.message', canonical: true, attemptId: item.id, blocks: [{ type: 'text', text }] });
+          : { ...common, type: 'assistant.message', canonical: true, attemptId: id,
+              ...(item.phase === 'commentary' ? { phase: 'commentary' } : {}), blocks: [{ type: 'text', text }] });
       }
       end = offset + (stop >= 0 && stop < last ? stop + 1 : 0);
     }
-    if (events.length) return { hasEarlier: true, events: events.reverse().map((event, i) => ({ ...event, seq: i + 1 })) };
+    if (events.length) return { hasEarlier: true, events: events.reverse(), next };
   } finally {
     await file.close();
   }

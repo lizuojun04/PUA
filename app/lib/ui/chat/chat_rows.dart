@@ -418,7 +418,7 @@ List<ChatRow> deriveRows({
     final footnote = last ? done : null;
     if (index != null) {
       final row = rows[index] as AssistantRow;
-      rows[index] = AssistantRow(row.item, showActions: last, footnote: footnote);
+      rows[index] = AssistantRow(row.item, showActions: last && !row.item.isCommentary, footnote: footnote);
     } else if (footnote != null && rows.isNotEmpty) {
       rows.insert(pieceEnd, TurnFootnoteRow(footnote));
       pieceEnd++;
@@ -558,5 +558,6 @@ List<ChatRow> deriveRows({
     usage: item.usage,
     model: item.model,
     isFinalAnswer: item.isFinalAnswer,
+    isCommentary: item.isCommentary,
   ),
 );

@@ -6,6 +6,7 @@
 // queues prompts sent mid-turn.
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -14,6 +15,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../desktop/image_clipboard.dart';
 import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
@@ -601,7 +603,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                     ),
                     child: KeyedSubtree(key: ValueKey(dictating), child: leading),
                   );
-            final field = Focus(
+            Widget field = Focus(
               key: _fieldKey,
               canRequestFocus: false,
               skipTraversal: true,
@@ -657,6 +659,16 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                 ),
               ),
             );
+            if (isDesktop && Platform.isLinux) {
+              final insert = widget.onContentInserted;
+              field = Actions(
+                actions: {
+                  if (insert != null && !dictating && phase != VoicePhase.starting)
+                    PasteTextIntent: PasteImageAction(context, insert),
+                },
+                child: field,
+              );
+            }
             if (fullscreen) {
               // Reparent the keyed editor in this frame: no second input connection or draft.
               return FullscreenDraft(

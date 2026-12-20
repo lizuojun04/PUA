@@ -35,8 +35,9 @@ import '../../state/workspaces_state.dart';
 import '../../ui/chat/agent/agent_mark.dart';
 import '../../ui/common/scroll_edge_fade.dart';
 import '../../ui/common/status_dot.dart';
-import '../../ui/remote/channels/agent_route_chip.dart';
-import '../../ui/remote/channels/channel_bits.dart' show agentHasChannels;
+import '../../ui/remote/agent_sign_in_page.dart' show AgentSignInPage;
+import '../../ui/remote/channels/agent_channel_sheet.dart';
+import '../../ui/remote/channels/channel_bits.dart' show agentHasChannels, agentRouteLabel;
 import '../../ui/shell/drawer/drawer_actions.dart' show openDrawerViewOptions;
 import '../../ui/shell/drawer/drawer_filter_bar.dart';
 import '../../ui/shell/sessions_drawer.dart';
@@ -77,7 +78,7 @@ class DesktopSidebar extends ConsumerWidget {
   final ValueChanged<DesktopSection> onSection;
   final VoidCallback onNewChat;
 
-  /// A conversation was picked in the list, or an agent engine pill was clicked.
+  /// A conversation was picked in the list, or an agent row was clicked.
   final VoidCallback onChatShown;
   final VoidCallback onFeatures;
   final VoidCallback onSettings;
@@ -352,49 +353,55 @@ class _Chats extends ConsumerWidget {
         ref.watch(workspacesProvider.select((s) => s.ready)) || ref.watch(drawerScopeProvider)?.readOnly == true;
     return Material(
       type: MaterialType.transparency,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RepaintBoundary(
-            child: DesktopAgentSwitcher(onChatShown: onChatShown, onSignIn: onAgentSignIn),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: DesktopSidebar.edge),
-            child: Row(
-              children: [
-                Expanded(
-                  child: switcher
-                      ? WorkspaceSwitcher(onManage: onManageWorkspaces)
-                      : Padding(
-                          padding: const EdgeInsets.only(left: 20),
-                          child: Text(
-                            l10n.desktopRecent,
-                            style: theme.textTheme.labelMedium?.copyWith(color: colors.textTertiary),
-                          ),
-                        ),
-                ),
-                if (!external) ...[
-                  DesktopKey(
-                    icon: AppIcons.more,
-                    tooltip: l10n.shellChatList,
-                    onPressed: () => openDrawerViewOptions(context, ref),
-                  ),
-                  const SizedBox(width: 2),
-                ],
-                DesktopKey(
-                  icon: AppIcons.newChat,
-                  tooltip: '${l10n.commonNewChat}  ${commandKeys('N')}',
-                  onPressed: onNewChat,
-                ),
-              ],
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Keep history reachable even with many agents or a short window.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.5),
+              child: RepaintBoundary(
+                child: DesktopAgentSwitcher(onChatShown: onChatShown, onSignIn: onAgentSignIn),
+              ),
             ),
-          ),
-          if (!external) ...[const SizedBox(height: 6), const DrawerFilterBar()],
-          const SizedBox(height: 4),
-          Expanded(
-            child: ScrollEdgeFade(child: DrawerSessionList(onClose: onChatShown)),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.only(right: DesktopSidebar.edge),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: switcher
+                        ? WorkspaceSwitcher(onManage: onManageWorkspaces)
+                        : Padding(
+                            padding: const EdgeInsets.only(left: 20),
+                            child: Text(
+                              l10n.desktopRecent,
+                              style: theme.textTheme.labelMedium?.copyWith(color: colors.textTertiary),
+                            ),
+                          ),
+                  ),
+                  if (!external) ...[
+                    DesktopKey(
+                      icon: AppIcons.more,
+                      tooltip: l10n.shellChatList,
+                      onPressed: () => openDrawerViewOptions(context, ref),
+                    ),
+                    const SizedBox(width: 2),
+                  ],
+                  DesktopKey(
+                    icon: AppIcons.newChat,
+                    tooltip: '${l10n.commonNewChat}  ${commandKeys('N')}',
+                    onPressed: onNewChat,
+                  ),
+                ],
+              ),
+            ),
+            if (!external) ...[const SizedBox(height: 6), const DrawerFilterBar()],
+            const SizedBox(height: 4),
+            Expanded(
+              child: ScrollEdgeFade(child: DrawerSessionList(onClose: onChatShown)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -429,7 +436,7 @@ class DesktopAgentSwitcher extends ConsumerWidget {
     final options = [for (final id in order) ?remaining.remove(id), ...remaining.values];
 
     final choice = ref.watch(activeAgentBackendProvider);
-    final chosen = backends?.where((b) => b.id == choice).firstOrNull;
+    final byId = {for (final b in backends ?? const <AgentBackendInfo>[]) b.id: b};
     final live = TickerMode.valuesOf(context).enabled
         ? ref.watch(agentLiveProvider).value ?? const <AgentLiveSession>[]
         : const <AgentLiveSession>[];
@@ -454,37 +461,48 @@ class DesktopAgentSwitcher extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(DesktopSidebar.edge, 0, DesktopSidebar.edge, 10),
-          child: Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              for (final option in options)
-                AgentDragSlot(
-                  key: ValueKey('agent-slot-${option.iconId}'),
-                  options: options,
-                  option: option,
-                  child: _DesktopAgentPill(
-                    key: ValueKey('desktop-agent-pill-${option.backendId ?? AgentMark.dshId}'),
+        Flexible(
+          child: ReorderableListView.builder(
+            primary: false,
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(horizontal: DesktopSidebar.edge),
+            buildDefaultDragHandles: false,
+            itemExtent: 36,
+            itemCount: options.length,
+            onReorderItem: (from, to) => unawaited(ref.read(desktopAgentOrder.notifier).move(options, from, to)),
+            proxyDecorator: (child, _, _) => Material(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: AppShape.radiusSm,
+              child: child,
+            ),
+            itemBuilder: (context, i) {
+              final option = options[i];
+              final id = option.iconId;
+              final backend = byId[id];
+              return ReorderableDragStartListener(
+                key: ValueKey('agent-slot-$id'),
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: _DesktopAgentRow(
+                    key: ValueKey('desktop-agent-row-$id'),
                     option: option,
+                    backend: backend,
                     selected: choice == option.backendId,
-                    tone: option.backendId == null ? null : toneOf(option.backendId!),
+                    tone: toneOf(id),
                     onTap: () => pick(option),
+                    onRoute: agentHasChannels(backend)
+                        ? () => unawaited(showAgentChannelSheet(context, ref, id))
+                        : backend != null
+                        ? () => unawaited(Navigator.of(context).push(AgentSignInPage.route(id)))
+                        : null,
                   ),
                 ),
-            ],
+              );
+            },
           ),
         ),
-        // What the chosen agent runs on; a click switches it.
-        if (choice != null && agentHasChannels(chosen))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(DesktopSidebar.edge, 0, DesktopSidebar.edge, 10),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: AgentRouteChip(backendId: choice),
-            ),
-          ),
+        const SizedBox(height: 8),
         const _SidebarDivider(key: ValueKey('desktop-sidebar-switcher-divider')),
         const SizedBox(height: 8),
       ],
@@ -508,77 +526,114 @@ class _SidebarDivider extends StatelessWidget {
   }
 }
 
-class _DesktopAgentPill extends StatelessWidget {
-  const _DesktopAgentPill({super.key, required this.option, required this.selected, required this.onTap, this.tone});
+class _DesktopAgentRow extends StatelessWidget {
+  const _DesktopAgentRow({
+    super.key,
+    required this.option,
+    required this.backend,
+    required this.selected,
+    required this.onTap,
+    required this.onRoute,
+    this.tone,
+  });
 
   final AgentEngineOption option;
+  final AgentBackendInfo? backend;
   final bool selected;
   final StatusTone? tone;
   final VoidCallback onTap;
-
-  static final _pillRadius = BorderRadius.circular(999);
+  final VoidCallback? onRoute;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final surfaces = DshSurfaces.maybeOf(context);
-    final pillSurface =
-        surfaces?.pill.fill ?? (dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.72));
-    final hairline = surfaces?.pill.hairline ?? scheme.outlineVariant.withValues(alpha: dark ? 0.34 : 0.55);
-    final ink = selected ? scheme.surface : scheme.onSurface.withValues(alpha: dark ? 0.84 : 0.78);
-    final rest = selected
-        ? scheme.onSurface
-        : Color.alphaBlend(scheme.primary.withValues(alpha: dark ? 0.055 : 0.035), pillSurface);
-    final border = selected
-        ? BorderSide(color: scheme.onSurface.withValues(alpha: dark ? 0.16 : 0.08), width: 0.5)
-        : BorderSide(
-            color: Color.alphaBlend(scheme.primary.withValues(alpha: dark ? 0.16 : 0.12), hairline),
-            width: 0.5,
-          );
-    final hoverBorder = selected
-        ? border
-        : BorderSide(
-            color: Color.alphaBlend(scheme.primary.withValues(alpha: dark ? 0.32 : 0.26), hairline),
-            width: 0.5,
-          );
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    final l10n = context.l10n;
+    final ink = selected ? scheme.onSurface : scheme.onSurfaceVariant;
+    final route = switch (backend) {
+      AgentBackendInfo(activeChannel: != null) => agentRouteLabel(l10n, backend),
+      AgentBackendInfo(apiKey: final key?) =>
+        key.name.isEmpty ? l10n.agentAccountViaKey : l10n.agentAccountViaKeyNamed(key.name),
+      AgentBackendInfo(auth: 'missing') => l10n.agentSignInMissing,
+      AgentBackendInfo(auth: 'ok') => l10n.channelOfficial,
+      AgentBackendInfo(oauth: 'missing') => l10n.agentSignInMissing,
+      _ when agentHasChannels(backend) => l10n.channelOfficial,
+      _ => onRoute == null ? '—' : l10n.agentSettingsSignIn,
+    };
+    final accent = scheme.primary.withValues(alpha: scheme.brightness == Brightness.dark ? 0.22 : 0.14);
     return DesktopHover(
       onTap: onTap,
       selected: selected,
       semanticLabel: option.label,
-      borderRadius: _pillRadius,
-      rest: rest,
-      border: border,
-      hoverBorder: hoverBorder,
+      rest: selected ? sessionSelectionColor(context) : null,
+      border: selected ? BorderSide(color: accent, width: 0.5) : null,
       cursor: SystemMouseCursors.click,
-      child: SizedBox(
-        height: 27,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9.5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AgentGlyph(id: option.iconId, label: option.label, size: 13.5, color: ink),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  option.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontSize: 12,
-                    height: 1.1,
-                    letterSpacing: 0.1,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: ink,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 10, right: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  AgentGlyph(id: option.iconId, label: option.label, size: 16, color: ink),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Tooltip(
+                      message: option.label,
+                      child: Text(
+                        option.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontSize: 13,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (tone case final tone?) ...[const SizedBox(width: 5), StatusDot(tone: tone, size: 6)],
+                ],
+              ),
+            ),
+            Flexible(
+              child: Tooltip(
+                message: route,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    key: ValueKey('agent-route-${option.iconId}'),
+                    borderRadius: AppShape.radiusSm,
+                    onTap: onRoute,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              route,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: backend?.activeChannel != null
+                                    ? scheme.primary
+                                    : DshColors.of(context).textTertiary,
+                              ),
+                            ),
+                          ),
+                          if (onRoute != null) ...[
+                            const SizedBox(width: 2),
+                            Icon(AppIcons.disclosure, size: 12, color: DshColors.of(context).textTertiary),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-              if (tone case final tone?) ...[const SizedBox(width: 5), StatusDot(tone: tone, size: 6)],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

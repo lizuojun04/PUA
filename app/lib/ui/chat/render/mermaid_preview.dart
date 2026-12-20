@@ -1,16 +1,14 @@
-// A full-screen preview of a ```mermaid chart from a reply. There is no
-// native Mermaid renderer for Flutter worth its weight, so the chart is drawn
-// by Mermaid itself in a WebView; the reply keeps showing the source
-// (copyable) and only this page needs the network, to fetch Mermaid from a
-// CDN (China mirror first). The chart source never leaves the phone.
+// Desktop paints diagrams locally. Mobile keeps the existing Mermaid.js viewer.
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mermaid_flutter/mermaid_flutter.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../shell/page_frame.dart';
 import '../../theme/app_icons.dart';
@@ -97,7 +95,7 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_controller == null) _open();
+    if (!isDesktop && _controller == null) _open();
   }
 
   @override
@@ -208,37 +206,49 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
                 ),
               ),
               Expanded(
-                child: Stack(
-                  children: [
-                    if (!_gone)
-                      Positioned.fill(
-                        child: WebViewWidget(key: ValueKey(_generation), controller: _controller!),
-                      ),
-                    if (_gone)
-                      Positioned.fill(
-                        child: ColoredBox(
-                          color: theme.colorScheme.surface,
-                          child: RendererGone(label: l10n.chatChartClosed, onReopen: _reopen),
-                        ),
+                child: isDesktop
+                    ? MermaidView(
+                        source: widget.source,
+                        theme: MaterialMermaidTheme.fromTheme(theme),
+                        backgroundColor: theme.colorScheme.surface,
+                        allowFullscreen: false,
+                        errorBuilder: (context, _) =>
+                            Padding(padding: const EdgeInsets.all(24), child: Text(l10n.chatMermaidSyntaxError)),
                       )
-                    else if (!_ready)
-                      Positioned.fill(
-                        child: ColoredBox(
-                          color: theme.colorScheme.surface,
-                          child: Center(
-                            child: _problem == null
-                                ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                                : Text(
-                                    _problem!,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: DshColors.of(context).textTertiary,
-                                    ),
-                                  ),
-                          ),
-                        ),
+                    : Stack(
+                        children: [
+                          if (!_gone)
+                            Positioned.fill(
+                              child: WebViewWidget(key: ValueKey(_generation), controller: _controller!),
+                            ),
+                          if (_gone)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: theme.colorScheme.surface,
+                                child: RendererGone(label: l10n.chatChartClosed, onReopen: _reopen),
+                              ),
+                            )
+                          else if (!_ready)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: theme.colorScheme.surface,
+                                child: Center(
+                                  child: _problem == null
+                                      ? const SizedBox.square(
+                                          dimension: 22,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : Text(
+                                          _problem!,
+                                          style: theme.textTheme.bodyMedium?.copyWith(
+                                            color: DshColors.of(context).textTertiary,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
             ],
           ),

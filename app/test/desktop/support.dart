@@ -260,6 +260,7 @@ List<Override> desktopOverrides({
   bool? firstRunDone = true,
   bool panelOpen = true,
   List<AgentBackendInfo> agents = sampleAgents,
+  ModelChannels? channels,
   List<KnownAgent> knownAgents = sampleKnownAgents,
   List<AgentLiveSession> liveAgents = const [],
   List<HiveSource> Function()? hive,
@@ -312,7 +313,7 @@ List<Override> desktopOverrides({
   agentBackendsProvider.overrideWith((ref) async => AgentBackendsSnapshot(backends: agents, live: liveAgents)),
   agentLiveProvider.overrideWith((ref) async => liveAgents),
   agentHostSettingsProvider.overrideWith((ref) async => null),
-  modelChannelsProvider.overrideWith((ref) async => null),
+  modelChannelsProvider.overrideWith((ref) async => channels),
   dshPresenceProvider.overrideWith(() => FakeDsh(dsh)),
 ];
 

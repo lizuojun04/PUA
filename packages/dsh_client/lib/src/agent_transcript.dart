@@ -774,6 +774,7 @@ class AgentTranscript {
         text: replace ? join('text') : previous.text,
         reasoning: replace ? join('reasoning') : previous.reasoning,
         interrupted: event['interrupted'] == true,
+        isCommentary: event['phase'] == 'commentary',
         usage: usage,
         // A message that names no model (ACP) was written by the session's.
         model: model ?? this.model,

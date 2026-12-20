@@ -111,6 +111,7 @@ dependencies:
   # winmm's PlaySound for the desktop's interface sounds (lib/desktop/native/feel_channel.dart).
   ffi: ^2.2.0
   flutter_widget_from_html_core: ^0.18.0
+  mermaid_flutter: ^0.8.0
 
 dev_dependencies:
   flutter_test:

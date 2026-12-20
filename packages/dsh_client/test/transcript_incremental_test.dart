@@ -27,6 +27,8 @@ Object? norm(dynamic v) {
   }
   // Records covered by the frozen full-build oracle predate the host phone-run field.
   if (v is oracle.ToolChatItem) out['phoneRunId'] = null;
+  // Native transcript events never carry an AgentHub preview phase.
+  if (v is oracle.AssistantChatItem) out['isCommentary'] = false;
   return out;
 }
 

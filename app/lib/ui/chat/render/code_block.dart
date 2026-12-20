@@ -74,6 +74,7 @@ import '../../common/overscroll_forwarder.dart';
 import '../../common/smooth_size.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
+import 'code_grid.dart';
 import 'diff_view.dart' show DiffLineKind, parseUnifiedDiff;
 import 'markdown_blocks.dart' show MarkdownReplyScope;
 import 'mermaid_preview.dart';
@@ -90,7 +91,21 @@ final Highlight _hl = Highlight()
     'cpp': langCpp,
     'csharp': langCsharp,
     'css': langCss,
-    'dart': langDart,
+    // The stock Dart grammar leaves custom types and calls unclassified.
+    // Add root modes so strings and comments keep their original scopes.
+    'dart': langDart.copyWith(
+      Mode(
+        contains: <Mode>[
+          ...langDart.contains as List<Mode>,
+          Mode(scope: 'type', begin: r'\b_?[A-Z]\w*\b'),
+          Mode(
+            scope: 'title.function',
+            begin: r'\b(?!(?:if|for|while|switch|catch|assert|return|await)\b)[a-z_]\w*(?=\()',
+          ),
+          Mode(scope: 'operator', begin: r'[?.:=+*!<>%&|~-]+|/(?![/*])'),
+        ],
+      ),
+    ),
     'diff': langDiff,
     'dockerfile': langDockerfile,
     'dos': langDos,
@@ -235,25 +250,6 @@ String? languageForPath(String path) {
   return _normalizeLanguage(name.substring(dot + 1));
 }
 
-// Tokyo Night night/day, following the system brightness.
-ThemeSyntaxColors workspaceSyntax(Brightness brightness) => brightness == Brightness.dark
-    ? const ThemeSyntaxColors(
-        keyword: Color(0xffbb9af7),
-        string: Color(0xff9ece6a),
-        number: Color(0xffff9e64),
-        comment: Color(0xff7982a9),
-        function: Color(0xff7aa2f7),
-        type: Color(0xff2ac3de),
-      )
-    : const ThemeSyntaxColors(
-        keyword: Color(0xff7847bd),
-        string: Color(0xff587539),
-        number: Color(0xff965027),
-        comment: Color(0xff6c7795),
-        function: Color(0xff2e5eaa),
-        type: Color(0xff007197),
-      );
-
 /// 语法高亮为 TextSpan;语言未知时是纯文本 span。
 ///
 /// 长代码按 [codeChunks] 分块高亮、按块缓存:流式追加时前面的块原样复用,
@@ -295,20 +291,10 @@ TextSpan _highlightChunk(
   var span = TextSpan(text: code, style: base);
   try {
     final result = _hl.highlight(code: code, language: language);
-    final tokens = dshHighlightTheme(brightness, accent, syntax);
-    final renderer = TextSpanRenderer(
-      base,
-      !isDesktop
-          ? tokens
-          : {
-              for (final entry in tokens.entries)
-                entry.key: entry.value.copyWith(
-                  fontStyle: syntax == workspaceSyntax(brightness) && (entry.key == 'comment' || entry.key == 'keyword')
-                      ? FontStyle.italic
-                      : FontStyle.normal,
-                ),
-            },
-    );
+    final tokens = syntax == tokyoSyntax(brightness)
+        ? tokyoHighlightTheme(brightness)
+        : dshHighlightTheme(brightness, accent, syntax);
+    final renderer = TextSpanRenderer(base, tokens);
     result.render(renderer);
     span = renderer.span ?? span;
   } catch (_) {}
@@ -528,15 +514,12 @@ class _CodeBlockState extends State<CodeBlock> {
     final hasWallpaper = surfaces.hasWallpaper;
     final code = _trimmedCode;
     final themeStyle = DshThemeStyle.of(context);
-    final syntax = widget.workspace ? workspaceSyntax(brightness) : themeStyle.syntax;
-    final baseStyle = widget.dense ? AppType.monoSmall(color: dsh.codeWellFg) : AppType.mono(color: dsh.codeWellFg);
+    final tokyo = widget.workspace || (isDesktop && themeStyle.syntax == null);
+    final syntax = tokyo ? tokyoSyntax(brightness) : themeStyle.syntax;
+    final foreground = tokyo ? tokyoForeground(brightness) : dsh.codeWellFg;
+    final baseStyle = widget.dense ? AppType.monoSmall(color: foreground) : AppType.mono(color: foreground);
     final style = isDesktop
-        ? theme.textTheme.bodyLarge!.copyWith(
-            fontSize: baseStyle.fontSize,
-            height: baseStyle.height,
-            color: dsh.codeWellFg,
-            fontFeatures: AppType.monoFeatures,
-          )
+        ? baseStyle.copyWith(letterSpacing: 0)
         : themeStyle.pack == null
         ? baseStyle
         : themeStyle.codeTextStyle(baseStyle);
@@ -605,7 +588,7 @@ class _CodeBlockState extends State<CodeBlock> {
           widget.dense ? 12 : 16,
           12,
         ),
-        child: Text.rich(_shown!),
+        child: Text.rich(codeGrid(context, _shown!, style)),
       );
       if (!_wrap) {
         body = HorizontalEdgeFade(
@@ -843,8 +826,8 @@ class _DiffLines extends StatelessWidget {
       return Container(
         color: bg,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
-          text.isEmpty ? ' ' : text,
+        child: Text.rich(
+          codeGrid(context, TextSpan(text: text.isEmpty ? ' ' : text), style),
           style: style.copyWith(color: fg),
           softWrap: wrap,
         ),

@@ -15,6 +15,7 @@ import 'package:dsh_app/ui/session/workspace_files.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderTable;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,6 +113,25 @@ void main() {
     await tester.tap(find.byIcon(AppIcons.close).last);
     await pumpFrames(tester, 4);
     expect(find.byType(WorkspaceTree), findsOneWidget);
+  });
+
+  testWidgets('a Markdown file column can shrink independently inside the workspace panel', (tester) async {
+    await mount(
+      tester,
+      sampleWorkspace()..write('README.md', '| Experiment | Run |\n| --- | --- |\n| Some long title | 3 |'),
+    );
+    await tester.tap(find.text('from chat'));
+    await pumpFrames(tester, 6);
+    final grid = tester.renderObject<RenderTable>(find.byType(Table));
+    final cells = grid.row(0).toList();
+    final width = cells.first.size.width;
+    final other = cells.last.size.width;
+    final edge = grid.localToGlobal(Offset(width, 12));
+    await tester.dragFrom(edge, const Offset(-40, 0), kind: PointerDeviceKind.mouse);
+    await pumpFrames(tester, 4);
+    expect(cells.first.size.width, closeTo(width - 40, 1));
+    expect(cells.last.size.width, other);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Markdown has the same inset in the panel and full screen', (tester) async {

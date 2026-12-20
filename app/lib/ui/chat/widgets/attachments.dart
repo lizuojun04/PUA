@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../desktop/platform.dart';
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../media/gallery.dart' show imageProviderBytes;
@@ -146,7 +147,9 @@ class ComposerTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final images = items.where((a) => a.isImage).toList();
+    // An agent without vision receives a file path, but the local draft
+    // can still display the original picture.
+    final images = items.where((a) => a.isImage || (isDesktop && inlineImageType(a.bytes) != null)).toList();
     final gallery = _draftGallery(images);
     return SizedBox(
       height: height,
@@ -158,12 +161,14 @@ class ComposerTray extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
             final a = items[i];
-            final tile = a.isImage
+            final imageIndex = images.indexOf(a);
+            final tile = imageIndex >= 0
                 ? _Thumb(
-                    size: const Size.square(56),
+                    size: isDesktop ? const Size(76, 56) : const Size.square(56),
+                    fit: isDesktop ? BoxFit.contain : null,
                     heroTag: 'draft-${a.id}',
                     image: MemoryImage(a.bytes),
-                    onTap: () => openAttachmentGallery(context, gallery, initialPage: images.indexOf(a)),
+                    onTap: () => openAttachmentGallery(context, gallery, initialPage: imageIndex),
                   )
                 : FileCard(name: a.name, bytes: a.size, height: 56, tinted: true);
             final label = i < labels.length ? labels[i] : null;
@@ -322,9 +327,18 @@ class SentAttachments extends StatelessWidget {
 const _singleMax = 208.0;
 
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.image, required this.heroTag, this.size, this.aspect, this.onTap, this.onLongPress});
+  const _Thumb({
+    required this.image,
+    required this.heroTag,
+    this.size,
+    this.aspect,
+    this.fit,
+    this.onTap,
+    this.onLongPress,
+  });
 
   final ImageProvider image;
+  final BoxFit? fit;
   final Object heroTag;
 
   /// Fixed box (cover); null = natural aspect within [_singleMax].
@@ -345,7 +359,7 @@ class _Thumb extends StatelessWidget {
     final decodeWidth = ((size?.width ?? _singleMax) * dpr).round();
     Widget picture = Image(
       image: ResizeImage(image, width: decodeWidth, policy: ResizeImagePolicy.fit),
-      fit: size == null ? BoxFit.contain : BoxFit.cover,
+      fit: fit ?? (size == null ? BoxFit.contain : BoxFit.cover),
       gaplessPlayback: true,
       frameBuilder: (context, child, frame, sync) =>
           frame == null && !sync ? ColoredBox(color: placeholder, child: const SizedBox.expand()) : child,

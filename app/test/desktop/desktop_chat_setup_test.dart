@@ -20,6 +20,7 @@ class _Computer extends ActiveHostController {
 }
 
 void main() {
+  setUpAll(loadTestFonts);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     debugDesktop = true;
@@ -115,27 +116,47 @@ void main() {
     expect(wrapDocumentLinks(fenced), fenced);
   });
 
-  testWidgets('shell code and Chinese comments use the UI font and upright text', (tester) async {
-    await tester.pumpWidget(
-      testApp(
-        const Scaffold(
-          body: CodeBlock(code: 'iperf3 -t 30 # 测本机上传', language: 'bash'),
+  testWidgets('desktop replies and source previews use the same monospaced Tokyo Night tokens', (tester) async {
+    const code = "client: link is SshHostLink\n  ? ref.read('FakeType()') : client, // 测试";
+    for (final workspace in [false, true]) {
+      await tester.pumpWidget(
+        testApp(
+          Scaffold(
+            body: CodeBlock(code: code, language: 'dart', workspace: workspace),
+          ),
+          brightness: Brightness.dark,
         ),
-      ),
-    );
-    await tester.pump();
-    final spans = tester
-        .widgetList<RichText>(find.byType(RichText))
-        .map((r) => r.text)
-        .where((s) => s.toPlainText().contains('测本机上传'));
-    expect(spans, isNotEmpty);
-    final body = Theme.of(tester.element(find.byType(CodeBlock))).textTheme.bodyLarge!;
-    for (final span in spans) {
-      expect(span.style?.fontFamily, body.fontFamily);
+      );
+      await tester.pump();
+      final span = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.textSpan)
+          .whereType<TextSpan>()
+          .singleWhere((s) => s.toPlainText() == code);
+      expect(span.style?.fontFamily, 'JetBrainsMono');
+      final styles = <String, TextStyle?>{};
       span.visitChildren((s) {
-        if (s.toPlainText().contains('测本机上传')) expect(s.style?.fontStyle, isNot(FontStyle.italic));
+        if (s is TextSpan && s.text != null) styles[s.text!] = s.style;
         return true;
       });
+      expect(styles['is']?.fontStyle, FontStyle.italic);
+      expect(styles['is']?.color, const Color(0xffbb9af7));
+      expect(styles['read']?.color, const Color(0xff7aa2f7));
+      expect(styles['SshHostLink']?.color, const Color(0xff2ac3de));
+      expect(styles["'FakeType()'"]?.color, const Color(0xff9ece6a));
+      expect(styles['测试']?.fontStyle, FontStyle.normal);
+      double width(String value, TextStyle? token) {
+        final painter = TextPainter(
+          text: TextSpan(text: value, style: span.style!.merge(token)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final measured = painter.width;
+        painter.dispose();
+        return measured;
+      }
+
+      expect(width('测试', styles['测试']), closeTo(width('WWWW', styles['read']), .05));
+      expect(width('iiii', styles['is']), closeTo(width('WWWW', styles['read']), .01));
     }
   });
 }

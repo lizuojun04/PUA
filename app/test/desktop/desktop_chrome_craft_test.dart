@@ -525,15 +525,19 @@ void main() {
           expect(tester.getSize(divider).height, closeTo(0.5, 0.01));
         }
 
-        // Unselected agent pills carry crisp 0.5px hairline borders + hover borders.
+        // Agent selection uses the same quiet fill as the navigation rows.
         final claudeHover = tester.widget<DesktopHover>(
           find.descendant(
-            of: find.byKey(const ValueKey('desktop-agent-pill-claude')),
+            of: find.byKey(const ValueKey('desktop-agent-row-claude')),
             matching: find.byType(DesktopHover),
           ),
         );
-        expect(claudeHover.border?.width, 0.5);
-        expect(claudeHover.hoverBorder?.width, 0.5);
+        expect(claudeHover.rest, isNull);
+        final selected = find.byKey(const ValueKey('desktop-agent-row-dsh'));
+        final current = tester.widget<DesktopHover>(find.descendant(of: selected, matching: find.byType(DesktopHover)));
+        expect(current.selected, isTrue);
+        expect(current.rest, sessionSelectionColor(tester.element(selected)));
+        expect(current.border?.width, 0.5);
         expect(claudeHover.cursor, SystemMouseCursors.click);
 
         // Fold to 68px and verify zero overflow + cleanly constrained dividers.

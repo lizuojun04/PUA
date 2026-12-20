@@ -7,6 +7,9 @@
 // - AgentSettingsPage requiring fullAccess risk confirmation before saving risky default mode.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
+
+import 'package:dsh_app/state/attachments.dart';
 
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
@@ -493,6 +496,74 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'Linux paste and picker show removable thumbnails even for file-only agents',
+    (tester) async {
+      debugDesktop = true;
+      final controller = _ScriptedAgentChat(_liveView('codex'));
+      final picker = FakePicker()..images = [DraftAttachment.sniff('pick.png', tinyPng)];
+      var image = true;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(const MethodChannel('pua/image_clipboard'), (call) async {
+        expect(call.method, 'readPng');
+        return image ? tinyPng : null;
+      });
+      messenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData' ? {'text': 'hello'} : null,
+      );
+      await tester.pumpWidget(
+        testApp(
+          overrides: [
+            attachmentPickerProvider.overrideWithValue(picker),
+            activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+            activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+            localConnectionProvider.overrideWith(NoLocalEngine.new),
+            sessionsProvider.overrideWith(() => FakeSessions()),
+            engineSettingsProvider.overrideWith(_NoEngineSettings.new),
+            agentBackendsProvider.overrideWith((ref) async => null),
+            agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
+            agentChatProvider.overrideWith(() => controller),
+            settingsProvider.overrideWith(() => TestSettings()),
+            riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
+          ],
+          const AgentChatScreen(),
+        ),
+      );
+      await pumpFrames(tester);
+
+      final field = find.byType(TextField).last;
+      Future<void> paste() async {
+        await tester.tap(field);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await pumpFrames(tester);
+      }
+
+      final thumbs = find.descendant(of: find.byType(ComposerTray), matching: find.byType(Image));
+      await paste();
+      expect(thumbs, findsOneWidget);
+      expect(tester.getBottomLeft(thumbs).dy, lessThan(tester.getTopLeft(field).dy));
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      image = false;
+      await paste();
+      expect(tester.widget<TextField>(field).controller!.text, 'hello');
+      await tester.tap(find.byType(AttachButton));
+      await pumpFrames(tester);
+      await tester.tap(find.text('相册'));
+      await pumpFrames(tester);
+      expect(thumbs, findsNWidgets(2));
+      await tester.tap(find.bySemanticsLabel('移除「pick.png」'));
+      await pumpFrames(tester);
+      expect(thumbs, findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
 
   testWidgets('AgentChatScreen moves permissions to plus and one-tap resets bypass', (tester) async {
     usePhoneView(tester);

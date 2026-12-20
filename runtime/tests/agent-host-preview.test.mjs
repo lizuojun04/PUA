@@ -58,3 +58,21 @@ test('preview rejects what it cannot serve before reading anything', async t => 
   assert.equal(await code(ops.preview({ backend: 'claude', sessionId: 's1', limit: 1.5 })), 'bad-request');
   assert.deepEqual(calls, []);
 });
+
+test('a tool-heavy preview spans frames without losing any questions or answers', async t => {
+  const events = [1, 2, 3].flatMap(turn => [
+    { type: 'user.message', id: 'u' + turn, text: 'ask ' + turn },
+    { type: 'tool.result', callId: 'tool' + turn, text: 'x'.repeat(1200000) },
+    { type: 'assistant.message', attemptId: 'a' + turn, blocks: [{ type: 'text', text: 'answer ' + turn }] },
+  ]);
+  const { ops } = fixture(t, (_, { limit }) => ({ events: events.slice(-limit), hasEarlier: false }));
+  const query = { backend: 'claude', sessionId: 's1' };
+  const tail = await ops.preview(query);
+  assert.ok(tail.next > 0 && tail.hasEarlier);
+  const head = await ops.preview({ ...query, before: tail.next });
+  assert.equal(head.hasEarlier, false);
+  assert.deepEqual([...head.events, ...tail.events], events);
+  for (const before of [-1, 1.5, events.length + 1]) {
+    await assert.rejects(ops.preview({ ...query, before }), { code: 'bad-request' });
+  }
+});

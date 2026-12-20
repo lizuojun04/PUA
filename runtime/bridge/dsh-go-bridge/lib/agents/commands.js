@@ -292,7 +292,9 @@ export function createAgentCommands(hub, {
       if (!sessionId) throw bad('sessionId is required');
       const { limit } = message;
       if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw bad('limit must be a positive integer');
-      return hub.preview(str(message.backend, 128) ?? '', sessionId, { cwd: folderOf(str(message.cwd)), limit });
+      const { before } = message;
+      if (before !== undefined && !(Number.isSafeInteger(before) && before > 0)) throw bad('invalid preview cursor');
+      return hub.preview(str(message.backend, 128) ?? '', sessionId, { cwd: folderOf(str(message.cwd)), limit, before });
     },
     async 'external-enabled'(message) {
       const backend = str(message.backend, 128);

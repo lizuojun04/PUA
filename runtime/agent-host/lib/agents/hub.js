@@ -1233,7 +1233,7 @@ export class AgentHub {
     return {};
   }
 
-  async preview(backendId, sessionId, { cwd, limit } = {}) {
+  async preview(backendId, sessionId, { cwd, limit, before } = {}) {
     this.#checkEnabled(backendId);
     const backend = (await this.#backends()).backends.get(backendId);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -1244,14 +1244,24 @@ export class AgentHub {
     if (record?.id && !record.nativeId) return { events: this.#library.project(key,branch,[],true), hasEarlier:false };
     if (backend.catalog?.preview === undefined) throw new AgentError('unsupported', `${backendId} cannot preview a saved session`);
     const nativeId = record?.nativeId ?? sessionId;
-    const recent = backendId === 'codex' ? await largeCodexPreview(nativeId, limit) : undefined;
-    const preview = recent ?? await backend.catalog.preview(nativeId, { cwd, limit });
+    const recent = backendId === 'codex' ? await largeCodexPreview(nativeId, limit, undefined, before) : undefined;
+    const preview = recent ?? await backend.catalog.preview(nativeId, { cwd, limit: limit ?? Number.MAX_SAFE_INTEGER });
     // null survives JSON; a session the backend cannot read is not an empty one.
     if (preview === undefined) return null;
-    return {
-      events: this.#library.project(key,branch,preview.events,true).map(event => (IMAGE_EVENTS.has(event.type) && event.images?.length ? { ...event, images: event.images.map(imageOf) } : event)),
-      hasEarlier: preview.hasEarlier,
-    };
+    // Project branch history once, on the oldest page. Ordinary SDK logs
+    // are paged after projection so tool-heavy turns also fit the channel.
+    const events = this.#library.project(key, branch, preview.events, !recent?.next)
+      .map(event => (IMAGE_EVENTS.has(event.type) && event.images?.length ? { ...event, images: event.images.map(imageOf) } : event));
+    if (recent) return { events, hasEarlier: recent.hasEarlier, next: recent.next };
+    if (before > events.length) throw new AgentError('bad-request', 'stale preview cursor');
+    const end = before ?? events.length;
+    let from = end, bytes = 0;
+    while (from > 0) {
+      bytes += Buffer.byteLength(JSON.stringify(events[from - 1])) + 1;
+      if (bytes > 3 * 1024 * 1024 && from < end) break;
+      from--;
+    }
+    return { events: events.slice(from, end), hasEarlier: preview.hasEarlier || from > 0, ...(from && { next: from }) };
   }
 
   /** The backend's own session catalog (resume picker), when it has one. */

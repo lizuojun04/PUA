@@ -205,3 +205,45 @@ const _dark = <String, TextStyle>{
   'emphasis': TextStyle(fontStyle: FontStyle.italic),
   'strong': TextStyle(fontWeight: FontWeight.bold),
 };
+
+// Tokyo Night (night / day), with italic comments and keywords.
+ThemeSyntaxColors tokyoSyntax(Brightness brightness) => brightness == Brightness.dark
+    ? const ThemeSyntaxColors(
+        keyword: Color(0xffbb9af7),
+        string: Color(0xff9ece6a),
+        number: Color(0xffff9e64),
+        comment: Color(0xff565f89),
+        function: Color(0xff7aa2f7),
+        type: Color(0xff2ac3de),
+      )
+    : const ThemeSyntaxColors(
+        keyword: Color(0xff9854f1),
+        string: Color(0xff587539),
+        number: Color(0xffb15c00),
+        comment: Color(0xff848cb5),
+        function: Color(0xff2e7de9),
+        type: Color(0xff188092),
+      );
+
+Color tokyoForeground(Brightness brightness) =>
+    brightness == Brightness.dark ? const Color(0xffc0caf5) : const Color(0xff3760bf);
+
+final _tokyo = <Brightness, Map<String, TextStyle>>{};
+
+Map<String, TextStyle> tokyoHighlightTheme(Brightness brightness) => _tokyo.putIfAbsent(brightness, () {
+  final syntax = tokyoSyntax(brightness);
+  final dark = brightness == Brightness.dark;
+  final operatorStyle = TextStyle(color: dark ? const Color(0xff89ddff) : const Color(0xff006a83));
+  final propertyStyle = TextStyle(color: dark ? const Color(0xff7dcfff) : const Color(0xff007197));
+  return {
+    ...dshHighlightTheme(brightness, AppAccent.mist, syntax),
+    'root': TextStyle(color: tokyoForeground(brightness)),
+    'keyword': TextStyle(color: syntax.keyword, fontStyle: FontStyle.italic),
+    'literal': TextStyle(color: syntax.number),
+    'operator': operatorStyle,
+    'punctuation': operatorStyle,
+    'property': propertyStyle,
+    'attr': propertyStyle,
+    'meta': TextStyle(color: syntax.function),
+  };
+});

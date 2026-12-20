@@ -4,6 +4,8 @@
 #include <flutter_linux/flutter_linux.h>
 #include "flutter/generated_plugin_registrant.h"
 
+void register_image_clipboard(FlEngine* engine);
+
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
@@ -59,6 +61,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  register_image_clipboard(fl_view_get_engine(view));
   g_autofree gchar* module = g_build_filename(directory, "lib", "libpua_video.so", nullptr);
   if (auto* video = dlopen(module, RTLD_NOW | RTLD_LOCAL)) {
     using Register = void (*)(FlEngine*);

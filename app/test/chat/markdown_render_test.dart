@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/state/artifact_files.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
@@ -16,6 +17,7 @@ import 'package:dsh_app/ui/chat/render/markdown_math.dart';
 import 'package:dsh_app/ui/common/streaming_cursor.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +74,50 @@ Widget _reply(String text, {bool streaming = false, double width = 358}) => Mate
 
 void main() {
   setUpAll(loadTestFonts);
+
+  testWidgets('a column divider resizes one rich column and allows horizontal overflow', (tester) async {
+    debugDesktop = true;
+    addTearDown(() => debugDesktop = false);
+    await tester.pumpWidget(
+      testApp(_reply('|Title|Count|\n|---|---:|\n|[link](https://example.org)|`10`|', width: 220)),
+    );
+    await tester.pumpAndSettle();
+    final grid = tester.renderObject<RenderTable>(find.byType(Table));
+    final cells = grid.row(0).toList();
+    final first = cells.first.size.width;
+    final last = cells.last.size.width;
+    final at = grid.localToGlobal(Offset(first, grid.size.height * .75));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: at);
+    await mouse.moveTo(at);
+    await tester.pump();
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.resizeColumn);
+    await mouse.down(at);
+    await mouse.moveBy(const Offset(115, 0));
+    await tester.pump();
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(cells.first.size.width, closeTo(first + 115, 1));
+    expect(cells.last.size.width, last);
+    expect(grid.size.width, greaterThan(220));
+    expect(_paintedText(tester), contains('link'));
+
+    final scrollable = Scrollable.of(tester.element(find.byType(Table)), axis: Axis.horizontal);
+    await tester.pump(const Duration(seconds: 2));
+    final rect = tester.getRect(find.byWidget(scrollable.widget));
+    final thumb = Offset(rect.left + 30, rect.bottom - 4);
+    await mouse.moveTo(thumb);
+    await mouse.down(thumb);
+    expect(find.byType(RawScrollbar), findsOneWidget);
+    await mouse.moveBy(const Offset(15, 0));
+    await tester.pump();
+    await mouse.moveBy(const Offset(50, 0));
+    await tester.pump();
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(0));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   group('maths', () {
     testWidgets('formulas render as maths, not source', (tester) async {

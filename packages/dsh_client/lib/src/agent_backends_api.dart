@@ -892,13 +892,31 @@ class AgentChannel {
   /// Host cannot read it: resuming it is the way to its history then. Throws
   /// `unsupported` for a backend that keeps no readable history.
   Future<AgentSessionPreview?> preview(String backend, String sessionId, {String? cwd, int? limit}) async {
-    final result = await request('preview', {
-      'backend': backend,
-      'sessionId': sessionId,
-      'cwd': ?cwd,
-      'limit': ?limit,
-    }, timeout: const Duration(seconds: 20));
-    return result == null ? null : AgentSessionPreview.fromJson(result);
+    final pages = <AgentSessionPreview>[];
+    int? before;
+    var count = 0;
+    while (true) {
+      final result = await request('preview', {
+        'backend': backend,
+        'sessionId': sessionId,
+        'cwd': ?cwd,
+        'limit': ?limit,
+        'before': ?before,
+      }, timeout: const Duration(seconds: 20));
+      if (result == null) return null;
+      final page = AgentSessionPreview.fromJson(result);
+      final next = asInt(asMapOrEmpty(result)['next']);
+      if (next == null && pages.isEmpty) return page;
+      pages.add(page);
+      count += page.events.length;
+      if (limit != null && count >= limit) break;
+      if (next == null || (before != null && next >= before)) break;
+      before = next;
+    }
+    return AgentSessionPreview(
+      events: [for (final page in pages.reversed) ...page.events],
+      hasEarlier: pages.last.hasEarlier,
+    );
   }
 
   Future<AgentAttachment> attach(String key) => _attachment('attach', {'key': key});

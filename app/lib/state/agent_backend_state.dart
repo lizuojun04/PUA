@@ -600,13 +600,7 @@ class AgentChatController extends Notifier<AgentChatView> {
           final recent = await _preview(channel, saved);
           if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return false;
           if (recent != null && recent.events.isNotEmpty && !_sameLog(_events, recent.events)) {
-            // Keep the richer live log when a bounded preview only repeats its tail.
-            final lastId = recent.events.last['id'];
-            if (recent.hasEarlier && lastId != null && _events.any((e) => e['id'] == lastId)) {
-              _sleep(saved);
-              return true;
-            }
-            _take(List.of(recent.events));
+            _take(recent.hasEarlier ? joinAgentHistory(_events, recent.events) : List.of(recent.events));
             _unsaved = true;
             _save();
           }
@@ -733,12 +727,13 @@ class AgentChatController extends Notifier<AgentChatView> {
     _turn = session.turn;
     // The log already on screen (kept from last time) changes nothing there,
     // and is in the cache as it is.
-    if (_touched || _key != session.key || !_sameLog(_events, attachment.events)) {
-      _transcript.reset(attachment.events);
+    final events = _key == session.key ? joinAgentHistory(_events, attachment.events) : List.of(attachment.events);
+    if (_touched || _key != session.key || !_sameLog(_events, events)) {
+      _transcript.reset(events);
       _touched = false;
       _unsaved = true;
     }
-    _events = List.of(attachment.events);
+    _events = events;
     _settledAt = _events.length;
     _key = session.key;
     _again = null;
@@ -905,8 +900,8 @@ class AgentChatController extends Notifier<AgentChatView> {
         final sameTurn = _turn == turn;
         _turn = turn;
         if (reset) {
-          _transcript.reset(events);
-          _events = List.of(events);
+          _events = joinAgentHistory(_events, events);
+          _transcript.reset(_events);
           _settledAt = _events.length;
         } else {
           _transcript.apply(events);
