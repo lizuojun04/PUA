@@ -184,7 +184,7 @@ List<HiveSource> _hiveSources(Ref ref, {required bool across}) {
   if (!hiveAcross) return near;
   final others = [
     for (final ssh in ref.watch(hostsProvider).ssh)
-      if (ssh.dshMode == SshDshMode.pua && HostRef.ssh(ssh.id) != active) HostRef.ssh(ssh.id),
+      if (HostRef.ssh(ssh.id) != active) HostRef.ssh(ssh.id),
     for (final computer in ref.watch(computersProvider.select((s) => s.computers.map((c) => c.id).toList())))
       if (HostRef.computer(computer) != active && HostRef.computer(computer) != here) HostRef.computer(computer),
   ];

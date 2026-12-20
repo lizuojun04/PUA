@@ -222,12 +222,8 @@ class HostsController extends Notifier<HostsState> {
       await put(SshSecrets.passphraseKey(id), key ? secrets.passphrase : null);
       await _secrets.delete(SshSecrets.passwordKey(id));
     }
-    // A failure writing the credential the person just entered must be
-    // reported as that failure, not hidden behind unrelated token cleanup.
-    await put(
-      SshSecrets.attachTokenKey(id),
-      config.dshMode == SshDshMode.attachOnly ? secrets.attachToken?.trim() : null,
-    );
+    // Old SSH profiles kept a separate DSH Web token. Never read it into PUA.
+    await _secrets.delete('ssh.$id.attachToken');
   }
 
   /// Editors need a complete read before writing the loaded credentials back.
@@ -245,7 +241,6 @@ class HostsController extends Notifier<HostsState> {
       password: await get(SshSecrets.passwordKey(id)),
       privateKey: await get(SshSecrets.privateKeyKey(id)),
       passphrase: await get(SshSecrets.passphraseKey(id)),
-      attachToken: await get(SshSecrets.attachTokenKey(id)),
     );
   }
 
@@ -258,7 +253,7 @@ class HostsController extends Notifier<HostsState> {
       SshSecrets.passwordKey(id),
       SshSecrets.privateKeyKey(id),
       SshSecrets.passphraseKey(id),
-      SshSecrets.attachTokenKey(id),
+      'ssh.$id.attachToken',
     ]) {
       try {
         await _secrets.delete(key);

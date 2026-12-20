@@ -20,7 +20,7 @@ enum HostLinkPhase {
   /// Lost (or never reached) and retrying with backoff.
   reconnecting,
 
-  /// Gave up: a non-retryable error (auth, host key, missing dsh) or too
+  /// Gave up: a non-retryable error (auth, host key, missing runtime) or too
   /// many attempts. Needs the person to act or to tap "重试".
   failed,
 }
@@ -30,14 +30,14 @@ enum HostLinkPhase {
 enum HostLinkStep {
   connect,
   verifyHostKey,
-  startDsh,
+  startHost,
   tunnel,
   login;
 
   String get label => switch (this) {
     HostLinkStep.connect => appL10n.remoteStepConnect,
     HostLinkStep.verifyHostKey => appL10n.remoteStepVerifyHostKey,
-    HostLinkStep.startDsh => appL10n.remoteStepStartDsh,
+    HostLinkStep.startHost => appL10n.remoteStepStartHost,
     HostLinkStep.tunnel => appL10n.remoteStepTunnel,
     HostLinkStep.login => appL10n.commonSignIn,
   };
@@ -91,9 +91,8 @@ enum HostLinkErrorKind {
   hostKeyRejected,
   hostKeyUnverified,
   noShell,
-  dshNotFound,
-  dshStartFailed,
-  dshTimeout,
+  hostStartFailed,
+  hostTimeout,
   tunnelFailed,
   loginFailed,
   notLoggedIn,

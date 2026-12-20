@@ -59,6 +59,11 @@ void main() {
     final fields = find.byType(TextField);
     expect(tester.getSize(fields.first).width, greaterThan(1450));
     expect(tester.getTopLeft(fields.first).dx, 1650 - tester.getTopRight(fields.first).dx);
+    expect(find.text('OpenSSH'), findsOneWidget);
+    expect(find.text('密码'), findsOneWidget);
+    expect(find.text('私钥'), findsOneWidget);
+    expect(find.text('DSH'), findsNothing);
+    expect(find.text('只连接'), findsNothing);
     await tester.tap(find.text('qh01'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(fields.first).controller!.text, 'qh01');
@@ -70,7 +75,7 @@ void main() {
     expect(saved?.name, 'Cluster');
     expect(saved?.host, 'lab');
     expect(saved?.auth, SshAuthMethod.openSsh);
-    expect(saved?.dshMode, SshDshMode.pua);
+    expect(saved?.needsStoredSecrets, isFalse);
   });
 
   testWidgets('secondary pages match the settings gutters while resizing', (tester) async {

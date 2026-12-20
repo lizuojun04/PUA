@@ -30,12 +30,55 @@ void main() {
         }
       });
       final pkg = AgentHostPackage(id: '2.1.0+1', files: agentHostSources());
-      final first = await link.ensurePua(pkg);
-      final next = await link.ensurePua(pkg);
+      expect(await link.runningPua(), isNull);
+      final first = await link.startPua(pkg);
+      final next = (await link.runningPua())!;
       expect(first.port, next.port);
-      expect(next.reused, isTrue);
+      expect(next.home, home.path);
       expect(File('${home.path}/.pua/bin/pua').existsSync(), isTrue);
       expect(Directory('${home.path}/.dsh-go').existsSync(), isFalse);
+    },
+    skip: missingForAgentHost(),
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'a stale address is replaced once and reconnect skips deployment',
+    () async {
+      final home = await Directory.systemTemp.createTemp('pua ssh ');
+      final probe = AgentHostLink(() async => LocalComputer(home));
+      addTearDown(() async {
+        try {
+          if ((await probe.find()).service != null) await probe.stop();
+        } finally {
+          await probe.close();
+          await LocalComputer(home).discard();
+        }
+      });
+      final expired = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final record = File('${home.path}/.pua/agents/host.json');
+      await record.create(recursive: true);
+      await record.writeAsString('{"url":"http://127.0.0.1:${expired.port}","token":"expired"}');
+      await expired.close();
+      Future<int> connect(LocalComputer computer) async {
+        final link = SshHostLink(
+          config: const SshHostConfig(id: 'test', name: 'test', host: 'loopback', user: 'test'),
+          loadSecrets: () async => const SshSecrets(password: 'synthetic'),
+          transportFactory: (_, _) async => computer,
+          retryFirstOpen: false,
+        );
+        try {
+          await link.open();
+          return link.endpoint!.port;
+        } finally {
+          await link.close();
+        }
+      }
+
+      final port = await connect(LocalComputer(home));
+      final next = LocalComputer(home);
+      expect(await connect(next), port);
+      expect(next.scripts, 1);
     },
     skip: missingForAgentHost(),
     timeout: const Timeout(Duration(minutes: 2)),
@@ -74,7 +117,6 @@ void main() {
         host: alias,
         user: 'OpenSSH',
         auth: SshAuthMethod.openSsh,
-        dshMode: SshDshMode.pua,
       );
       final restored = SshHostConfig.fromJson(config.toJson())!;
       Future<int> connect() async {
@@ -85,7 +127,7 @@ void main() {
         );
         try {
           final client = await link.open();
-          expect(link.standalone, isTrue);
+          expect(link.toolsAddress, isNotNull);
           final channel = client.openAgentChannel();
           try {
             final result = await channel.request('job', {'action': 'list'}) as Map;

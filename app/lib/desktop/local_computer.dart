@@ -16,7 +16,6 @@ import '../state/agent_host_state.dart' show agentHostPackageProvider;
 import '../state/app_info.dart';
 import '../state/connection_state.dart' show thisHostPlaceProvider;
 import '../state/hosts_state.dart' show HostRef, defaultHostProvider;
-import 'dsh_presence.dart';
 import 'this_computer.dart';
 import 'windows_firewall.dart';
 
@@ -411,71 +410,11 @@ class LocalComputerController extends ThisComputerController {
 
 final localComputerProvider = NotifierProvider<LocalComputerController, ThisComputer>(LocalComputerController.new);
 
-/// The DSH of this computer as its host tells it. Read again whenever the host is another one.
-class LocalDshPresence extends DshPresenceController {
-  String? _host;
-  int _looks = 0;
-  Timer? _poll;
-
-  LocalComputerController get _computer => ref.read(thisComputerProvider.notifier) as LocalComputerController;
-
-  void _cancelPoll() {
-    _poll?.cancel();
-    _poll = null;
-  }
-
-  @override
-  Future<DshPresence?> build() async {
-    _cancelPoll();
-    ref.onDispose(_cancelPoll);
-    ref.listen(thisComputerProvider, (_, _) {
-      if (_computer.hostKey != _host) ref.invalidateSelf();
-    });
-    final computer = ref.watch(thisComputerProvider.select((c) => c.phase));
-    final connection = computer == ThisComputerPhase.ready ? _computer.connection : null;
-    if (_host != _computer.hostKey) _looks = 0;
-    _host = _computer.hostKey;
-    if (connection == null) return null;
-    final found = _presence(await connection.dshOnComputer());
-    if (!ref.mounted) return found;
-    // The connection to this computer starts DSH by itself, which this does not see happen: look again for a while.
-    if (found.installed && !found.running && _looks++ < 20) {
-      _poll = Timer(const Duration(seconds: 3), ref.invalidateSelf);
-    }
-    return found;
-  }
-
-  static DshPresence _presence(DshOnComputer found) =>
-      DshPresence(installed: found.installed, version: found.version, running: found.running);
-
-  @override
-  Future<DshPresence> installOnComputer() async {
-    final connection = _computer.connection;
-    if (connection == null) throw const DshClosedException();
-    return _presence(await connection.installDshOnComputer());
-  }
-
-  /// A refusal or a failure is kept as the error of the state, beside what was known before.
-  @override
-  Future<void> start() async {
-    final connection = _computer.connection;
-    if (connection == null) return;
-    try {
-      final found = await connection.startDshOnComputer();
-      if (found.running) _cancelPoll();
-      if (ref.mounted) state = AsyncData(_presence(found));
-    } on Object catch (error, stack) {
-      if (ref.mounted) state = AsyncError<DshPresence?>(error, stack);
-    }
-  }
-}
-
 /// What the desktop app puts over the providers so that this computer is a host of the app, and
 /// the one it starts on.
 List<Override> thisComputerOverrides() => [
   defaultHostProvider.overrideWithValue(HostRef.thisComputer),
   thisComputerProvider.overrideWith(LocalComputerController.new),
-  dshPresenceProvider.overrideWith(LocalDshPresence.new),
   thisHostPlaceProvider.overrideWith(
     (ref) =>
         () => (ref.read(thisComputerProvider.notifier) as LocalComputerController).place(),

@@ -148,7 +148,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final failedKey in [SshSecrets.privateKeyKey(_host.id), SshSecrets.attachTokenKey(_host.id)]) {
+  for (final failedKey in [SshSecrets.privateKeyKey(_host.id), SshSecrets.passphraseKey(_host.id)]) {
     testWidgets('re-entering a private key after a failed read of $failedKey cannot erase other secrets', (
       tester,
     ) async {

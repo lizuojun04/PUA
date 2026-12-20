@@ -21,11 +21,7 @@ import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_install_state.dart';
 import '../../state/app_info.dart';
-import '../../state/connection_state.dart';
-import '../../state/agent_known_state.dart' show acpDshBackendId;
 import '../../ui/chat/agent/agent_mark.dart';
-import '../../ui/chat/run_info.dart' show formatClock;
-import '../../ui/chat/widgets/live_clock.dart';
 import '../../ui/common/fluid_bits.dart' show DrawnCheck;
 import '../../ui/common/status_dot.dart' show StatusTone;
 import '../../ui/providers/provider_widgets.dart' show ProviderDot;
@@ -36,7 +32,6 @@ import '../../ui/remote/agent_sign_in_page.dart' show AgentRowSpinner;
 import '../../ui/shell/brand_mark.dart';
 import '../../ui/theme/app_icons.dart';
 import '../../ui/theme/theme.dart';
-import '../dsh_presence.dart';
 import '../this_computer.dart';
 import 'desktop_bits.dart';
 import 'pair_card.dart';
@@ -247,26 +242,18 @@ class _ScanState extends ConsumerState<_Scan> {
     final theme = Theme.of(context);
     final snapshot = _started ? ref.watch(agentBackendsProvider) : null;
     final scanState = ref.watch(agentBackendsScanProvider);
-    final dsh = ref.watch(activeConnectionProvider).value?.toolsAddress == null
-        ? ref.watch(dshPresenceProvider).value
-        : null;
     final starting = ref.watch(thisComputerProvider.select((c) => c.phase == ThisComputerPhase.starting));
-    final hideAcpDsh = dsh != null && dsh.installed;
     final backends = [
       for (final backend in snapshot?.value?.backends ?? const <AgentBackendInfo>[])
-        if ((!hideAcpDsh || backend.id != acpDshBackendId) &&
-            (!backend.acp ||
-                backend.installed ||
-                backend.cliFound ||
-                backend.isChecking ||
-                backend.installVersion != null ||
-                backend.id == 'acp:agy'))
+        if (!backend.acp ||
+            backend.installed ||
+            backend.cliFound ||
+            backend.isChecking ||
+            backend.installVersion != null ||
+            backend.id == 'acp:agy')
           backend,
     ];
-    final rows = <Widget>[
-      if (dsh != null) _DshRow(dsh: dsh, lit: true),
-      for (final backend in backends) _AgentRow(backend: backend, lit: true),
-    ];
+    final rows = <Widget>[for (final backend in backends) _AgentRow(backend: backend, lit: true)];
     final looking = starting || snapshot == null || (snapshot.isLoading && backends.isEmpty);
     final checkingCount = backends.where((b) => b.isChecking).length;
     final totalCount = rows.length;
@@ -524,88 +511,6 @@ class _FoundRow extends StatelessWidget {
   }
 }
 
-/// DSH, if this computer has it: found and running, found, or one the host can install.
-class _DshRow extends ConsumerWidget {
-  const _DshRow({required this.dsh, required this.lit});
-
-  final DshPresence dsh;
-  final bool lit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n, theme = Theme.of(context), colors = DshColors.of(context);
-    final status = ref.watch(dshPresenceProvider);
-    final installing = !dsh.installed && status.isLoading;
-    final failure = !dsh.installed && !installing ? status.error : null;
-    final about = switch ((installing, failure)) {
-      (true, _) => l10n.agentBackendInstalling,
-      (_, final error?) => _installError(l10n, error),
-      _ when dsh.installed => [?dsh.version, dsh.running ? l10n.desktopDshRunning : l10n.commonInstalled].join(' · '),
-      _ => l10n.desktopCanInstall,
-    };
-    return _FoundRow(
-      lit: lit,
-      mark: const AgentMark.dsh(size: 34),
-      label: l10n.agentBackendDsh,
-      about: about,
-      trailing: dsh.installed
-          ? DrawnCheck(size: 16, color: colors.success)
-          : installing
-          ? const _InstallClock()
-          : OutlinedButton(
-              key: const ValueKey('desktop-install-dsh'),
-              style: _AgentRow._small(theme),
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.maybeOf(context);
-                final result = await ref.read(dshPresenceProvider.notifier).install();
-                // The user may already have advanced to phone pairing or chat.
-                if (result == null || context.mounted || messenger == null || !messenger.mounted) return;
-                final message = result.hasError
-                    ? _installError(l10n, result.error!)
-                    : l10n.agentBackendInstalled(l10n.agentBackendDsh);
-                messenger.showSnackBar(SnackBar(content: Text(message)));
-              },
-              child: Text(failure == null ? l10n.agentSettingsInstall : l10n.commonRetry),
-            ),
-    );
-  }
-
-  // npm can print private registry URLs or local paths. Only display known causes.
-  static String _installError(L10n l10n, Object error) => switch (error) {
-    DshNotDetected() => l10n.desktopDshNotDetected,
-    DshClosedException() || DshTransportException() || TimeoutException() => l10n.desktopDshDisconnected,
-    DshHttpException(:final message) when message.contains('EACCES') || message.contains('EPERM') =>
-      l10n.desktopDshNoWrite,
-    DshHttpException(:final message) when message.contains('ENOSPC') => l10n.desktopDshNoSpace,
-    _ => l10n.desktopDshInstallFailed,
-  };
-}
-
-class _InstallClock extends StatefulWidget {
-  const _InstallClock();
-
-  @override
-  State<_InstallClock> createState() => _InstallClockState();
-}
-
-class _InstallClockState extends State<_InstallClock> {
-  final _since = runClock();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    spacing: 10,
-    children: [
-      LiveElapsed(
-        since: _since,
-        builder: (context, elapsed) =>
-            Text(formatClock(elapsed!), style: AppType.tabular(Theme.of(context).textTheme.labelMedium!)),
-      ),
-      if (!AppMotion.reduced(context)) const AgentRowSpinner(),
-    ],
-  );
-}
-
 /// One agent the host found: ready, wanting a sign-in, or one it can install.
 class _AgentRow extends ConsumerWidget {
   const _AgentRow({required this.backend, required this.lit});
@@ -726,14 +631,8 @@ class _Ready extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n, theme = Theme.of(context);
-    final dsh = ref.watch(activeConnectionProvider).value?.toolsAddress == null
-        ? ref.watch(dshPresenceProvider).value
-        : null;
-    final hideAcpDsh = dsh != null && dsh.installed;
     final backends = ref.watch(agentBackendsProvider).value?.backends ?? const <AgentBackendInfo>[];
-    final ready = backends
-        .where((b) => (!hideAcpDsh || b.id != acpDshBackendId) && agentBackendStatus(l10n, b).$1 == StatusTone.ok)
-        .length;
+    final ready = backends.where((b) => agentBackendStatus(l10n, b).$1 == StatusTone.ok).length;
     final said = [
       if (ready > 0) l10n.desktopReadyAgents(ready),
       if (phone != null) l10n.desktopReadyPhone(phone!.name),

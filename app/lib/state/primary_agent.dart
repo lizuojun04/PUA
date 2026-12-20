@@ -38,7 +38,7 @@ void startPrimaryChat(WidgetRef ref) {
   final current = ref.read(activeAgentBackendProvider);
   final connection = ref.read(activeConnectionProvider).value;
   final target = switch (selected) {
-    'dsh' when connection?.toolsAddress != null => acpDshBackendId,
+    'dsh' when connection?.isLocal == false && connection?.hasDsh == false => acpDshBackendId,
     'dsh' when connection?.isLocal == true && ref.read(mobileRuntimeProvider) != null => bundledAgentId,
     'dsh' when connection?.hasDsh == true || connection?.isLocal == true => null,
     final id?

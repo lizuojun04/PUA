@@ -105,7 +105,7 @@ flowchart TB
 
 ### PUA 对等主机和任务
 
-- SSH 主机由 `app/lib/remote/ssh/ssh_link.dart` 连接。Linux 新增主机页通过 `open_ssh_config.dart` 读取 `~/.ssh/config` 和 Include 里的明确别名。`open_ssh_transport.dart` 在连接时交由系统 OpenSSH 解析地址、账号、密钥和跳板机，移动端用 dartssh2。`agent_host_link.dart` 在用户目录部署服务，再做回环端口转发。SSH 的 PUA 模式不启动 DSH。
+- SSH 主机由 `app/lib/remote/ssh/ssh_link.dart` 连接。Linux 新增主机页通过 `open_ssh_config.dart` 读取 `~/.ssh/config` 和 Include 里的明确别名。`open_ssh_transport.dart` 在连接时交由系统 OpenSSH 解析地址、账号、密钥和跳板机，移动端用 dartssh2。`agent_host_link.dart` 读取 `~/.pua/agents/host.json`，客户端通过 SSH 回环转发验证 PUA Host，成功就直接复用。服务未运行时在用户目录按需部署并启动。SSH、本机电脑和配对电脑都通过 AgentHub 使用可选的 DSH、Codex 等 Agent。
 - `runtime/agent-host/bin/pua.js` 为命令行入口。`lib/service/install.js` 管理 `~/.pua/host/versions/<hash>`，`~/.pua/bin/pua` 跟随当前版本。`lib/server.js` 为同一个 AgentHub 提供 GUI 通道和限所有者使用的 `/pua/cli`。断开订阅保留运行中的会话。
 - `app/lib/ui/hive/new_room_sheet.dart` 按任务选主代理和协作者。`lib/agents/rooms.js` 记录成员、首个执行者和任务进度。显式连接的 `/pua/peer` 与配对主机复用蜂巢协议过滤规则。各主机独立保存授权和工作目录。
 - `lib/service/jobs.js` 在 Linux 上启动独立进程组或向 Slurm 提交脚本。任务状态、日志归发起主机所有。桌面和手机经 `app/lib/ui/remote/host_jobs.dart` 管理 SSH 主机的任务。详见 [PUA CLI](../runtime/agent-host/README.md)。
@@ -135,14 +135,15 @@ app/lib/main.dart (帧探针 -> 并行加载语言/LocalPaths -> Feel.load -> �
 flowchart LR
     Host["hosts_state.dart (ActiveHostController)"] --> Conn["connection_state.dart (_connectionForHost)"]
     Conn -->|本机| Local["127.0.0.1 token -> cookie (DshHttpCarrier)"]
-    Conn -->|SSH| SSH["dartssh2 本地转发 (DshHttpCarrier)"]
+    Conn -->|SSH| SSH["OpenSSH / dartssh2 本地转发"] --> Hub["PUA Host (AgentHub)"]
+    Conn -->|本机电脑或配对电脑| Hub
     Conn -->|Relay| Relay["dsh_remote: Relay WS + WebRTC + Noise IK (RemoteTunnelCarrier)"]
-    Local & SSH & Relay --> Carrier["统一 DshCarrier -> DshClient"]
+    Local & Relay --> Carrier["统一 DshCarrier -> DshClient"]
     Carrier -->|POST /api/session/prompt| RPC["DshRpc (unary)"]
     Carrier -->|WS /api/remote.mux $events| Mux["DshMux -> watch() -> ChatTranscript -> ChatState -> ChatRowsCache"]
 ```
 
-DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 提供：`deepSeekImportLimits()` 探测 `deepseekChatImport/limits`，只有精确接口缺失或不支持 HTTP 流的承载返回 null。账户导入和已知长度归档上传通过现有 `DshHttpCarrier`（本机、SSH）访问 `/api/deepseek-chat-import/account` 与 `/api/deepseek-chat-import/archive`，按 NDJSON 解析进度及终末结果；普通 HTTP/权限/业务错误原样暴露。
+DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 提供：`deepSeekImportLimits()` 探测 `deepseekChatImport/limits`，只有精确接口缺失或不支持 HTTP 流的承载返回 null。账户导入和已知长度归档上传通过现有 `DshHttpCarrier`（本机引擎）访问 `/api/deepseek-chat-import/account` 与 `/api/deepseek-chat-import/archive`，按 NDJSON 解析进度及终末结果；普通 HTTP/权限/业务错误原样暴露。
 
 `RemoteTunnelCarrier` 尚无这两条 HTTP 流式通路，limits 返回 null，强行导入返回 unsupported。取消订阅撤销本次上传来源和响应读取，不回滚 Host 已写成的 Session，也不自动重试导入。
 
@@ -188,7 +189,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 | `/companion`（记忆/召回/signals/tasks/prompt-context/screen-lines/usage/session-tools/auxiliary/lookup） | `runtime/bridge/dsh-go-bridge/lib/companion/routes.js`、`runtime/bridge/dsh-go-bridge/lib/companion/task-routes.js` | `packages/dsh_client/lib/src/companion_api.dart`（保留引擎协议兼容，移动客户端不再调用） |
 | `/usage/collect`（POST，仅 loopback） | `runtime/bridge/dsh-go-bridge/lib/usage.js` | `app/lib/usage/usage_stats.dart` |
 
-`runtime/agent-host/` 提供独立的 `pua serve` 入口，直接持有 AgentHub；连接关闭解除观察，会话是否回收由主机的空闲策略决定。服务仅监听指定 host，启动输出登录 URL，HTTP/WS 使用自己的 cookie 或 Bearer 鉴权；WS 只接受同源或无 Origin 请求。手机本机的 hub 挂在桥里，电脑上的是这个独立主机，同一台机器上只有一种（见 [独立 Agent 主机](design/agent-host.md)）。App 经 SSH 安装并直连它：`app/lib/remote/ssh/agent_host_package.dart`（随 App 带的程序文件，`runtime/agent-host` 本身就是资源包）、`agent_host_link.dart`（查找、安装、启动、转发）、`app/lib/state/agent_host_state.dart`（开关、自动更新）、`app/lib/ui/remote/agent_host_card.dart`；接上后 `DshClient.agentHost` 让所有外部 Agent 请求改走它。回归见 `runtime/tests/agent-host-service.test.mjs`、`agent-host-instance.test.mjs` 和 `app/test/remote/agent_host_*_test.dart`。
+`runtime/agent-host/` 的 `pua serve` 持有 AgentHub。服务使用自己的 cookie 或 Bearer 凭据，WS 只接受同源或无 Origin 的请求。客户端断开时解除观察，远端任务由主机管理。SSH 部署使用 `app/lib/remote/ssh/agent_host_package.dart` 打包的资源（`runtime/agent-host` 本身就是资源包），`app/lib/remote/ssh/agent_host_link.dart` 负责发现和部署，`app/lib/remote/ssh/ssh_link.dart` 负责转发、验证和重连。本机电脑和配对电脑使用 `app/lib/remote/computer/computer_link.dart`。详见[独立 Agent 主机](design/agent-host.md)。回归见 `runtime/tests/agent-host-service.test.mjs`、`runtime/tests/pua-cli.test.mjs`、`app/test/remote/pua_ssh_test.dart` 和 `app/test/desktop/computer_link_test.dart`。
 
 Linux 输入框粘贴时通过 `pua/image_clipboard` 的 `readPng` 调用 `app/linux/runner/image_clipboard.cc`，GTK 返回 PNG 字节或空值。图片进入与加号选图共用的草稿附件栏，纯文本继续走 Flutter 粘贴操作。
 

@@ -5,7 +5,6 @@
 import 'dart:io';
 import 'dart:ui' show loadFontFromList;
 
-import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
@@ -227,31 +226,6 @@ class FixedFirstRun extends DesktopFirstRunController {
   Future<void> finish() async => state = true;
 }
 
-class FakeDsh extends DshPresenceController {
-  FakeDsh(this.presence);
-
-  final DshPresence? presence;
-  Future<DshPresence>? installResponse;
-  final calls = <String>[];
-
-  @override
-  Future<DshPresence?> build() async => presence;
-
-  @override
-  Future<void> start() async {
-    calls.add('start');
-    state = AsyncData(DshPresence(installed: true, version: state.value?.version, running: true));
-  }
-
-  @override
-  Future<DshPresence> installOnComputer() async {
-    calls.add('install');
-    return installResponse ?? const DshPresence(installed: true, version: '0.3.0');
-  }
-}
-
-const sampleDsh = DshPresence(installed: true, version: '0.3.0-rc.1');
-
 List<Override> desktopOverrides({
   String? session = 's1',
   ThisComputer? computer,
@@ -264,7 +238,6 @@ List<Override> desktopOverrides({
   List<KnownAgent> knownAgents = sampleKnownAgents,
   List<AgentLiveSession> liveAgents = const [],
   List<HiveSource> Function()? hive,
-  DshPresence? dsh = sampleDsh,
 }) => [
   ...homeOverrides(
     session: session,
@@ -314,7 +287,6 @@ List<Override> desktopOverrides({
   agentLiveProvider.overrideWith((ref) async => liveAgents),
   agentHostSettingsProvider.overrideWith((ref) async => null),
   modelChannelsProvider.overrideWith((ref) async => channels),
-  dshPresenceProvider.overrideWith(() => FakeDsh(dsh)),
 ];
 
 /// The home screen as the desktop app shows it.

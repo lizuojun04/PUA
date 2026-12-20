@@ -3,7 +3,6 @@
 
 import 'dart:async';
 
-import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/ui/agent_order.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
@@ -98,7 +97,6 @@ Future<ProviderContainer> _pumpDesktop(
   ModelChannels? channels,
   List<KnownAgent> knownAgents = _knownWithAcpDsh,
   List<AgentLiveSession> liveAgents = const [],
-  DshPresence? dsh = sampleDsh,
   List<Override> extra = const [],
 }) async {
   useDesktop(tester, size);
@@ -113,7 +111,6 @@ Future<ProviderContainer> _pumpDesktop(
           channels: channels,
           knownAgents: knownAgents,
           liveAgents: liveAgents,
-          dsh: dsh,
         ),
         ...extra,
       ],
@@ -316,7 +313,7 @@ void main() {
   });
 
   testWidgets(
-    'active host without native DSH routes single DSH entry to acp:dsh even when local DSH is installed',
+    'active host without native DSH routes single DSH entry to acp:dsh',
     (tester) async {
       useDesktop(tester, const Size(1000, 700));
       final noDshConn = HostConnection(
@@ -332,7 +329,6 @@ void main() {
           overrides: [
             activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(noDshConn)),
             // Local computer has DSH installed, but the active connection has hasDsh: false.
-            dshPresenceProvider.overrideWith(() => FakeDsh(sampleDsh)),
             knownAgentsProvider.overrideWith(() => _FixedKnown(_knownWithAcpDsh)),
             agentBackendsProvider.overrideWith(
               (ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: []),

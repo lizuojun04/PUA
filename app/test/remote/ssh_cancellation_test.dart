@@ -126,7 +126,7 @@ void main() {
       config: sampleSsh,
       loadSecrets: () async => const SshSecrets(password: 'pw'),
       transportFactory: (_, _) async => transport,
-      connectClient: ({required baseUri, required token, required hostHeader}) async {
+      connectClient: (_) async {
         logins++;
         throw StateError('Unexpected login after cancellation');
       },
@@ -155,7 +155,7 @@ void main() {
       config: sampleSsh,
       loadSecrets: () async => const SshSecrets(password: 'pw'),
       transportFactory: (_, _) async => transport,
-      connectClient: ({required baseUri, required token, required hostHeader}) {
+      connectClient: (_) {
         entered.complete();
         return release.future;
       },

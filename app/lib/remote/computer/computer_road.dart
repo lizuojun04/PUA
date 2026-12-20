@@ -31,9 +31,6 @@ abstract interface class ComputerRoad {
   /// One attempt at the way to the host: [GatewayException] when the computer cannot be reached.
   Future<AgentsAddress> connectAgents();
 
-  /// Where the DSH of that computer, at [port] on its loopback, answers on this device.
-  Future<Uri> dshAddress(int port);
-
   /// Cuts what runs over the way now, so its readers notice and try again.
   void dropConnections();
 
@@ -56,9 +53,6 @@ class LoopbackRoad implements ComputerRoad {
   }
 
   @override
-  Future<Uri> dshAddress(int port) async => _loopback(port);
-
-  @override
   void dropConnections() {}
 
   @override
@@ -78,7 +72,7 @@ class GatewayRoad implements ComputerRoad {
 
   GatewaySession? _session;
   Completer<GatewaySession> _ready = Completer<GatewaySession>();
-  LocalForwarder? _agents, _dsh;
+  LocalForwarder? _agents;
   bool _closed = false;
 
   @override
@@ -97,17 +91,11 @@ class GatewayRoad implements ComputerRoad {
             _ended(session, error is GatewayException ? error : GatewayException('closed', '$error')),
       ),
     );
-    final forwarder = _agents ??= await LocalForwarder.bind(() => _open('agents'));
+    final forwarder = _agents ??= await LocalForwarder.bind(_open);
     return AgentsAddress(
       uri: Uri(scheme: 'http', host: '127.0.0.1', port: forwarder.port),
       token: session.host.token,
     );
-  }
-
-  @override
-  Future<Uri> dshAddress(int port) async {
-    final forwarder = _dsh ??= await LocalForwarder.bind(() => _open('dsh'));
-    return Uri(scheme: 'http', host: '127.0.0.1', port: forwarder.port);
   }
 
   void _ended(GatewaySession session, GatewayException reason) {
@@ -119,16 +107,15 @@ class GatewayRoad implements ComputerRoad {
   }
 
   /// Waits (bounded) for a live session: the sockets a reader opens while it reconnects.
-  Future<TunnelChannel> _open(String service) async {
+  Future<TunnelChannel> _open() async {
     final session = _session ?? await _ready.future.timeout(const Duration(seconds: 20));
     if (session.closed) throw const GatewayException('closed');
-    return GatewayTunnel(session.open(service));
+    return GatewayTunnel(session.open('agents'));
   }
 
   @override
   void dropConnections() {
     _agents?.dropConnections();
-    _dsh?.dropConnections();
   }
 
   @override
@@ -138,7 +125,6 @@ class GatewayRoad implements ComputerRoad {
     _session = null;
     await session?.close();
     await _agents?.close();
-    await _dsh?.close();
   }
 }
 

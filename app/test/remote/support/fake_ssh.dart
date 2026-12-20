@@ -2,54 +2,44 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dsh_app/remote/link_status.dart';
+import 'package:dsh_app/remote/computer/computer_road.dart';
 import 'package:dsh_app/remote/ssh/remote_shell.dart';
 import 'package:dsh_app/remote/ssh/ssh_host_config.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 import 'package:dsh_client/dsh_client.dart';
 
-/// Imitates the remote machine: dsh-app's managed `dsh web` and its log.
+/// An already-running PUA Host. A reconnect must only read its address.
 class FakeRemote {
   int launches = 0;
-  int? pid;
+  int pid = 500;
   int port = 40100;
   String token = 'tok-0';
-  bool sameCommand = true;
-  bool hasLaunchLine = true;
-
-  /// What `dsh` does when started.
-  bool dshInstalled = true;
   final List<Object> tunnelErrors = [];
 
-  /// Kills the managed server (reboot / crash).
-  void killServer() => pid = null;
+  void restartServer() {
+    pid++;
+    port++;
+    token = 'tok-$pid';
+  }
 
   RemoteExecResult run(String script) {
-    if (script.contains('DSHAPP started')) {
-      if (!dshInstalled) return const RemoteExecResult(127, 'DSHAPP home /home/me\nDSHAPP nodsh\n', '');
-      launches++;
-      pid = 1000 + launches;
-      port = 40100 + launches;
-      token = 'tok-$launches';
-      return RemoteExecResult(
+    if (script.contains('start --json')) launches++;
+    if (script.contains('DSHAPP machine')) {
+      return const RemoteExecResult(
         0,
-        'DSHAPP home /home/me\nDSHAPP dsh /usr/bin/dsh\nDSHAPP started $pid\n'
-            'DSHAPP url dsh web: http://127.0.0.1:$port/?token=$token\n',
+        'DSHAPP ready\nDSHAPP home /home/me\nDSHAPP state {"current":{"id":"999.0.0","hash":"installed"}}\n',
         '',
       );
     }
-    if (script.contains('DSHAPP alive')) {
-      final alive = pid;
+    if (script.contains('NODE=""; OLD=""')) return const RemoteExecResult(0, 'DSHAPP ready\n', '');
+    if (script.contains('agents/host.json') || script.contains('start --json')) {
       return RemoteExecResult(
         0,
-        alive == null
-            ? 'DSHAPP home /home/me\n'
-            : 'DSHAPP home /home/me\nDSHAPP alive $alive\n'
-                  '${sameCommand ? 'DSHAPP samecmd\n' : ''}'
-                  '${hasLaunchLine ? 'DSHAPP url dsh web: http://127.0.0.1:$port/?token=$token\n' : ''}',
+        'DSHAPP ready\nDSHAPP home /home/me\nDSHAPP host {"url":"http://127.0.0.1:$port","token":"$token","pid":$pid}\n',
         '',
       );
     }
-    return const RemoteExecResult(0, '', '');
+    throw StateError('Unexpected command on a live PUA host');
   }
 }
 
@@ -106,7 +96,7 @@ class FakeTransport implements SshTransport {
   Future<TunnelChannel> openTunnel(String host, int port) async {
     tunnels.add((host, port));
     if (remote.tunnelErrors.isNotEmpty) throw remote.tunnelErrors.removeAt(0);
-    if (remote.pid == null || port != remote.port) throw const TunnelRefused();
+    if (port != remote.port) throw const TunnelRefused();
     return FakeChannel(echo: true);
   }
 
@@ -154,12 +144,12 @@ class FakeSshServer {
 
 /// Records connector calls and hands out unconnected clients.
 class FakeConnector {
-  final List<({Uri baseUri, String token, String hostHeader})> calls = [];
+  final List<AgentsAddress> calls = [];
   final List<DshClient> clients = [];
   final List<Object> failNext = [];
 
-  Future<DshClient> call({required Uri baseUri, required String token, required String hostHeader}) async {
-    calls.add((baseUri: baseUri, token: token, hostHeader: hostHeader));
+  Future<DshClient> call(AgentsAddress address) async {
+    calls.add(address);
     if (failNext.isNotEmpty) throw failNext.removeAt(0);
     // Never connected: points at a closed port. Only identity matters here.
     final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:9')));

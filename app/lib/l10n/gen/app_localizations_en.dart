@@ -8607,26 +8607,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get computerNoDshTitle =>
-      'This computer has no DSH. Its other agents and the hive work as usual; conversations and files need DSH.';
-
-  @override
-  String get computerDshIdleTitle =>
-      'DSH is not running. Other agents and the hive work as usual; chats and files need it started.';
-
-  @override
-  String get computerNoChatsYet => 'Chats appear here once DSH runs';
-
-  @override
-  String get computerStartDsh => 'Start DSH';
-
-  @override
-  String get computerInstallDsh => 'Install DSH';
-
-  @override
-  String computerDshFailed(String error) {
-    return 'DSH did not start: $error';
-  }
+  String get computerChooseAgent => 'Choose or install an agent on this host to start a chat.';
 
   @override
   String get computerSectionTitle => 'Computers';
@@ -8929,27 +8910,6 @@ class L10nEn extends L10n {
 
   @override
   String get desktopHiveActivity => 'Activity';
-
-  @override
-  String get desktopDshRunning => 'Running';
-
-  @override
-  String get desktopDshFound => 'Found';
-
-  @override
-  String get desktopDshNotDetected => 'DSH was not detected after installation';
-
-  @override
-  String get desktopDshDisconnected => 'Connection lost. Check the local host.';
-
-  @override
-  String get desktopDshInstallFailed => 'Install failed. Check your network or npm settings.';
-
-  @override
-  String get desktopDshNoWrite => 'Install failed. No write access to the folder.';
-
-  @override
-  String get desktopDshNoSpace => 'Install failed. Not enough disk space.';
 
   @override
   String get desktopNeedsPart => 'Needs one component';
@@ -21611,7 +21571,19 @@ class L10nEn extends L10n {
   String get puaConnected => 'PUA connected';
 
   @override
-  String get puaStarting => 'Starting PUA…';
+  String get puaNativeOnly => 'Switch to the native interface to use PUA over SSH.';
+
+  @override
+  String get puaStartFailed => 'Could not start PUA Host';
+
+  @override
+  String get puaLoginFailed => 'PUA Host authentication failed';
+
+  @override
+  String get puaTunnelFailed => 'Could not reach PUA Host through the SSH tunnel';
+
+  @override
+  String get puaStarting => 'Connecting to PUA Host…';
 
   @override
   String get puaNeedsNode => 'Install Node.js 22+ in ~/.local/bin or connect once from PUA on Linux x64.';
@@ -21626,41 +21598,11 @@ class L10nEn extends L10n {
   String get puaAliasHelp => 'Use the SSH alias as the host. PUA uses your SSH config, agent and verified host keys.';
 
   @override
-  String get puaHelp => 'Installs PUA in ~/.pua and starts a tmux console when available. No root access required.';
+  String get puaHelp =>
+      'PUA reuses a running host or starts it for you. The first connection installs PUA in ~/.pua without root access. A tmux console opens on startup when available.';
 
   @override
-  String get puaService => 'Host service';
-
-  @override
-  String get remoteDshMode => 'Instance management';
-
-  @override
-  String get remoteManaged => 'Managed';
-
-  @override
-  String get remoteAttachOnly => 'Attach only';
-
-  @override
-  String get remoteManagedHelp =>
-      'Starts or reuses app-managed DSH. Never auto-replaces a live instance that can’t be reused.';
-
-  @override
-  String get remoteAttachOnlyHelp =>
-      'Forwards to a fixed port on remote 127.0.0.1 only—never starts, stops, or restarts DSH.';
-
-  @override
-  String get remoteDshPort => 'Remote DSH port';
-
-  @override
-  String get remoteDshToken => 'DSH launch token';
-
-  @override
-  String get remoteDshTokenHelp =>
-      'Paste the token from the existing instance’s launch URL. Stored securely on this phone only.';
-
-  @override
-  String get remoteAttachWorkingDirectoryHelp =>
-      'Existing instances aren’t probed for a home folder. Enter a remote absolute path, or leave blank for DSH’s default.';
+  String get puaService => 'Connection options';
 
   @override
   String get remoteSshCompression => 'SSH compression';
@@ -21668,23 +21610,6 @@ class L10nEn extends L10n {
   @override
   String get remoteSshCompressionHelp =>
       'On by default. Enables compression after auth, falling back to uncompressed if unsupported.';
-
-  @override
-  String get remoteRestartManaged => 'Restart managed DSH';
-
-  @override
-  String get remoteRestartManagedWarning =>
-      'Stops and restarts the remote DSH tracked by the app, which may interrupt other clients and active chats.\n\nMake sure no one else is using it first. Regular connection tests never do this.';
-
-  @override
-  String get remoteErrSharedInstance =>
-      'Managed DSH is running on the host, but its start command differs or its launch log is missing.\n\nIt wasn’t auto-restarted to protect shared use. Check settings, switch to “Attach only”, or choose “Restart managed DSH” in Edit host.';
-
-  @override
-  String get remoteErrAttachSettings => 'Enter a valid remote DSH port and launch token';
-
-  @override
-  String get remoteDshAttached => 'Connected to existing DSH';
 
   @override
   String get remoteConnectionSettings => 'Connection settings';
@@ -21702,7 +21627,7 @@ class L10nEn extends L10n {
   String get remoteStepVerifyHostKey => 'Verify host fingerprint';
 
   @override
-  String get remoteStepStartDsh => 'Start host service';
+  String get remoteStepStartHost => 'Connect to PUA Host';
 
   @override
   String get remoteStepTunnel => 'Create tunnel';
@@ -21799,40 +21724,6 @@ class L10nEn extends L10n {
   String get remoteConnectionStopped => 'Remote connection stopped';
 
   @override
-  String remoteBootstrapReusePort(int port) {
-    return 'Using running DSH (port $port)';
-  }
-
-  @override
-  String get remoteBootstrapStarting => 'Starting remote DSH…';
-
-  @override
-  String remoteErrCommandNotFound(String command) {
-    return '“$command” not found on the host';
-  }
-
-  @override
-  String get remoteErrDshMissing =>
-      'dsh isn’t installed on this host. Install it first, or enter its full path as the start command.';
-
-  @override
-  String get remoteStartCommandExample => 'Example start command: ~/.nvm/versions/node/v22.0.0/bin/dsh web';
-
-  @override
-  String get remoteErrDshStartTimeout => 'Remote DSH took too long to start';
-
-  @override
-  String get remoteErrDshExited => 'Remote DSH exited right after starting';
-
-  @override
-  String get remoteErrDshStart => 'Couldn’t start remote DSH';
-
-  @override
-  String remoteExitCode(int code) {
-    return 'Exit code $code';
-  }
-
-  @override
   String get remoteErrNoShell => 'Host has no usable sh. A Windows host needs Git for Windows.';
 
   @override
@@ -21843,34 +21734,6 @@ class L10nEn extends L10n {
 
   @override
   String get remoteHostTrustCancelled => 'Host trust cancelled';
-
-  @override
-  String get remoteCheckingDsh => 'Checking remote DSH…';
-
-  @override
-  String get remoteErrDshPort => 'Can’t reach the remote DSH port';
-
-  @override
-  String get remoteDshReused => 'Using DSH already running on the host';
-
-  @override
-  String get remoteDshStarted => 'Started DSH on the host';
-
-  @override
-  String get remoteErrDshTokenRejected =>
-      'Remote DSH rejected the token and wasn’t auto-restarted. Check the token, or manually restart the managed instance in Edit host.';
-
-  @override
-  String get remoteErrDshSignIn => 'Couldn’t sign in to remote DSH';
-
-  @override
-  String get remoteErrDshTunnel => 'Couldn’t connect to DSH through the tunnel';
-
-  @override
-  String get remoteErrDshSignInExpired => 'Remote DSH sign-in expired';
-
-  @override
-  String get remoteErrDshStopped => 'Remote DSH stopped running';
 
   @override
   String get remoteErrSshDisconnected => 'SSH disconnected';
@@ -22440,7 +22303,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get remoteHostKeyChangeWarning => 'DSH will refuse to connect if the fingerprint changes.';
+  String get remoteHostKeyChangeWarning => 'PUA will refuse to connect if the fingerprint changes.';
 
   @override
   String get remoteHostKeyTrustAgain => 'Trust again';
@@ -22457,7 +22320,7 @@ class L10nEn extends L10n {
   String get remoteSwitchHost => 'Switch host';
 
   @override
-  String get remoteThisPhoneDsh => 'DSH on this phone';
+  String get remoteThisPhoneHost => 'PUA on this phone';
 
   @override
   String get remoteRemoteLabel => 'Remote';
@@ -22512,7 +22375,7 @@ class L10nEn extends L10n {
   String get remoteConsole => 'Remote console';
 
   @override
-  String get remoteHostsIntro => 'Keep using DSH from your computer or server on your phone';
+  String get remoteHostsIntro => 'Continue working on a computer or server with PUA';
 
   @override
   String get remoteSshHosts => 'SSH hosts';
@@ -22667,7 +22530,7 @@ class L10nEn extends L10n {
 
   @override
   String get remoteDeleteHostBody =>
-      'Deletes this host’s settings, saved password, and private key from this phone. DSH and chats on the host stay intact.';
+      'Remove this host and its saved credentials from this device. Remote services, jobs and chats will remain on the host.';
 
   @override
   String remoteErrReadKey(String error) {
@@ -22732,12 +22595,6 @@ class L10nEn extends L10n {
 
   @override
   String get remotePrivateKeyPassword => 'Private key passphrase (optional)';
-
-  @override
-  String get remoteStartCommand => 'Start command';
-
-  @override
-  String get remoteStartCommandHelp => 'If installed with nvm, you can enter the full path';
 
   @override
   String get remoteWorkingDirectory => 'Working directory (optional)';
@@ -23117,11 +22974,6 @@ class L10nEn extends L10n {
   @override
   String remoteHostKeyVerifyCommand(String command) {
     return 'Run $command on the host to verify this fingerprint. DSH will block connections if it ever changes.';
-  }
-
-  @override
-  String remoteSshInstallCommand(String command) {
-    return 'DSH not installed? Run $command on the host.';
   }
 
   @override

@@ -84,7 +84,7 @@ final localDshProvider = StreamProvider<LocalDsh?>((ref) async* {
   if (!ref.mounted) return;
   final selected = prefs.getString('primary_agent.local.local') ?? prefs.getString('agent_backend.local.local');
   var state = await service.request('init', {
-    'agent': selected ?? bundledAgentId,
+    'agent': ?selected,
     'searchKey': ref.read(settingsProvider).apiKey,
   });
   while (ref.mounted) {

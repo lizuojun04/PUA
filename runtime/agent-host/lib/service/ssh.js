@@ -29,14 +29,16 @@ async function transfer(alias, root, paths, script, dereference = false) {
   await Promise.all([success(tar), success(child), pipeline(tar.stdout, child.stdin)]);
 }
 
-async function deploy(alias) {
+async function ensureRemote(alias) {
   const probe = remote(alias, `set -eu; umask 077; mkdir -p "$HOME/.pua"; cd "$HOME/.pua"
-if [ -x runtime/bin/node ]; then echo PUA:ready
+if [ -x bin/pua ] && bin/pua status >/dev/null; then echo PUA:running
+elif [ -x runtime/bin/node ]; then echo PUA:ready
 elif [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then echo PUA:x64
 else echo PUA:system; fi`, ['ignore','pipe','inherit']);
   let state = '';
   probe.stdout.on('data', b => state += b);
   await success(probe);
+  if (state.includes('PUA:running')) return;
   if (state.includes('PUA:x64') && managedPrefix && process.arch === 'x64') {
     await transfer(alias, managedPrefix, ['bin/node','lib/node_modules/npm','pua-tools'],
       `t=$(mktemp -d runtime.XXXXXXXX); trap 'rm -rf "$t"' EXIT
@@ -49,7 +51,12 @@ else echo PUA:system; fi`, ['ignore','pipe','inherit']);
      tar -xzf - -C "$t"
      PATH="$HOME/.pua/runtime/bin:$HOME/.local/bin:$PATH"
      node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || { echo "PUA needs Node 22+ in ~/.local/bin or the Linux desktop bundle" >&2; exit 1; }
-     node "$t/bin/pua.js" update; bin/pua server start; bin/pua console`);
+     node "$t/bin/pua.js" update; bin/pua server start`);
+}
+
+async function addHost(alias) {
+  await ensureRemote(alias);
+  await success(remote(alias, '"$HOME/.pua/bin/pua" console'));
   await mkdir(folder, {recursive:true, mode:0o700});
   await writeFile(join(folder,alias), alias, {mode:0o600});
 }
@@ -100,7 +107,7 @@ export async function sshClient([cmd, alias, ...args]) {
       return;
     }
     checkAlias(alias);
-    if (action === 'add') return deploy(alias);
+    if (action === 'add') return addHost(alias);
     if (action === 'remove') return unlink(join(folder,alias));
     if (action !== 'link') throw Error('host add|list|link|remove');
     // Explicit consent per link. Disconnecting this process withdraws the route.
@@ -113,7 +120,8 @@ export async function sshClient([cmd, alias, ...args]) {
     return success(sshPeer);
   }
   checkAlias(alias);
+  if (cmd === 'connect') await ensureRemote(alias);
   const interactive = cmd === 'connect' || !args.length || ['tui','chat','attach'].includes(args[0]);
-  const command = cmd === 'connect' ? '"$HOME/.pua/bin/pua" start >/dev/null && "$HOME/.pua/bin/pua" console && { tmux attach -t "=pua" || "$HOME/.pua/bin/pua" tui; }' : 'exec "$HOME/.pua/bin/pua" ' + args.map(quote).join(' ');
+  const command = cmd === 'connect' ? '"$HOME/.pua/bin/pua" console && { tmux attach -t "=pua" || "$HOME/.pua/bin/pua" tui; }' : 'exec "$HOME/.pua/bin/pua" ' + args.map(quote).join(' ');
   return success(spawn('ssh',[...ssh,interactive && process.stdin.isTTY ? '-t':'-T','--',alias,command],{stdio:'inherit'}));
 }

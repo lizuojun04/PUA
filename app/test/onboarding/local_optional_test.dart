@@ -602,7 +602,7 @@ void main() {
       await tester.tap(find.text('open'));
       await _frames(tester, 6);
       expect(find.text('未安装'), findsOneWidget);
-      await tester.tap(find.text('这台手机上的 DSH'));
+      await tester.tap(find.text('这台手机上的 PUA'));
       await _frames(tester, 8);
       expect(find.byType(HostSheet), findsNothing);
       expect(find.byType(LocalInstallPage), findsOneWidget);
@@ -671,7 +671,7 @@ void main() {
       unawaited(showHostSheet(context, onManage: () {}));
       await _frames(tester, 6);
       expect(find.byType(HostSheet), findsOneWidget);
-      expect(find.text('这台手机上的 DSH'), findsNothing);
+      expect(find.text('这台手机上的 PUA'), findsNothing);
       expect(find.text(sampleSsh.name), findsWidgets);
     });
 

@@ -1,15 +1,13 @@
-// The DSH of this computer as the app learns it from the real host (lib/desktop/local_computer.dart):
-// a temporary home and a fake `dsh` on PATH.
-
 @Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/local_computer.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
+import 'package:dsh_app/remote/computer/computer_link.dart';
+import 'package:dsh_app/remote/computer/computer_road.dart';
 import 'package:dsh_app/remote/ssh/agent_host_package.dart';
 import 'package:dsh_app/state/agent_host_state.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -20,33 +18,10 @@ import '../remote/support/agent_host_sources.dart';
 import 'support/real_host.dart';
 
 const _fake = '''
-const args = process.argv.slice(2);
-if (args.includes('--version')) { console.log('0.9.9'); process.exit(0); }
-if (args[0] === 'web') {
-  const server = require('node:http').createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'GET' && url.pathname === '/' && url.searchParams.get('token') === 'fake-token') {
-      res.writeHead(303, { location: './', 'set-cookie': 'dsh-auth-fake=v1.fake; Path=/; HttpOnly; SameSite=Strict' });
-      res.end();
-      return;
-    }
-    res.statusCode = 401;
-    res.end('unauthorized');
-  });
-  server.listen(0, '127.0.0.1', () => console.log('DSH web: http://127.0.0.1:' + server.address().port + '/?token=fake-token'));
-}
+if (process.argv[2] === 'web') require('node:fs').writeFileSync(require('node:path').join(__dirname,'web-started'), '');
+console.log('0.9.9');
 ''';
 
-const _brokenFake = '''
-const args = process.argv.slice(2);
-if (args.includes('--version')) { console.log('0.9.9'); process.exit(0); }
-if (args[0] === 'web') {
-  console.log('dsh web: http://127.0.0.1:9/?token=leaked-secret-token');
-  process.exit(1);
-}
-''';
-
-/// A `dsh` in [folder]: `--version` answers, `web` serves until it is killed.
 void _installFakeDsh(Directory folder, {String script = _fake}) {
   folder.createSync(recursive: true);
   File('${folder.path}/fake-dsh.js').writeAsStringSync(script);
@@ -105,9 +80,6 @@ void main() {
         }
         connection.close();
       }
-      // The DSH the host started outlives it by design.
-      final pid = File('${home.path}/.pua/agents/dsh/web.pid');
-      if (pid.existsSync()) Process.killPid(int.tryParse(pid.readAsStringSync()) ?? 0);
       for (var i = 0; home.existsSync() && i < 40; i++) {
         try {
           home.deleteSync(recursive: true);
@@ -119,62 +91,17 @@ void main() {
     return container;
   }
 
-  test('a computer without DSH says so, and one with it can start it', () async {
+  test('a computer connects to AgentHub without launching an installed DSH', () async {
     final bin = Directory('${home.path}/bin');
+    _installFakeDsh(bin);
     final container = open(RealHost.placeIn(home, onPath: [bin.path]));
     final computer = container.read(thisComputerProvider.notifier) as LocalComputerController;
-    container.listen(dshPresenceProvider, (_, _) {});
-    await _until(() => container.read(dshPresenceProvider).value != null, 'first answer');
-    final none = container.read(dshPresenceProvider).value!;
-    expect((none.installed, none.running, none.version), (false, false, null));
-
-    // It turns up on PATH and the host is another one: the answer is read again.
-    _installFakeDsh(bin);
-    final before = computer.hostKey;
-    await computer.connection!.changeAgentHost(action: 'stop');
-    await _until(() => computer.hostKey != null && computer.hostKey != before, 'host again');
-    await _until(() => container.read(dshPresenceProvider).value?.installed == true, 'installed seen');
-    final found = container.read(dshPresenceProvider).value!;
-    expect((found.version, found.running), ('0.9.9', false));
-
-    await container.read(dshPresenceProvider.notifier).start();
-    final started = container.read(dshPresenceProvider).value!;
-    expect((started.installed, started.running), (true, true));
+    final address = await computer.place();
+    final link = ComputerLink(road: LoopbackRoad(() async => address));
+    addTearDown(link.close);
+    final client = await link.open();
+    final snapshot = await client.agentBackends();
+    expect(snapshot.backends.any((b) => b.id == 'acp:dsh' && b.installed), isTrue);
+    expect(File('${bin.path}/web-started').existsSync(), isFalse);
   }, skip: skip);
-
-  test('installing without a way to install keeps what was known and says why', () async {
-    final container = open(RealHost.placeIn(home));
-    container.listen(dshPresenceProvider, (_, _) {});
-    await _until(() => container.read(dshPresenceProvider).value != null);
-    await container.read(dshPresenceProvider.notifier).start();
-    final state = container.read(dshPresenceProvider);
-    expect(state.hasError, isTrue, reason: 'there is no DSH to start');
-    expect(state.value?.installed, isFalse);
-  }, skip: skip);
-
-  test('a broken DSH that exits after printing a URL reports failure and redacts the token', () async {
-    final bin = Directory('${home.path}/bin');
-    _installFakeDsh(bin, script: _brokenFake);
-    final container = open(RealHost.placeIn(home, onPath: [bin.path]));
-    container.listen(dshPresenceProvider, (_, _) {});
-    await _until(() => container.read(dshPresenceProvider).value?.installed == true, 'installed seen');
-    await container.read(dshPresenceProvider.notifier).start();
-    final state = container.read(dshPresenceProvider);
-    expect(state.hasError, isTrue, reason: 'start must fail instead of returning running=false');
-    expect('${state.error}', isNot(contains('leaked-secret-token')));
-    expect(state.value?.running, isFalse);
-  }, skip: skip);
-
-  test('it is unknown while the host is not up', () async {
-    final container = open(RealHost.placeIn(home));
-    expect(await container.read(dshPresenceProvider.future), isNull);
-    expect(container.read(thisComputerProvider).phase, ThisComputerPhase.starting);
-  }, skip: skip);
-}
-
-Future<void> _until(bool Function() done, [String what = 'the wait']) async {
-  for (var i = 0; i < 400 && !done(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-  }
-  expect(done(), isTrue, reason: '$what: waited 40 s');
 }

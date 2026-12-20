@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../remote/ssh/ssh_link.dart';
 import '../../state/android_features.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
@@ -79,16 +78,7 @@ final dshWebAccessProvider = Provider.autoDispose<DshWebAccess>((ref) {
       if (isLiveTunnel(connection)) return NoDshWeb(appL10n.remoteWebHostNotReady);
       return NoDshWeb(appL10n.webConnectHostFirst(ref.watch(hostNameProvider(host)) ?? appL10n.commonRemoteHost));
     case HostKind.ssh:
-      // Rebuild once the link connects (or reconnects to a new process).
-      ref.watch(hostLinkStatusProvider(host));
-      final link = ref.watch(hostLinkProvider(host));
-      final name = ref.watch(hostNameProvider(host)) ?? appL10n.webSshHost;
-      final port = link is SshHostLink ? link.localPort : null;
-      final token = link is SshHostLink ? link.endpoint?.token : null;
-      if (port == null || token == null) {
-        return NoDshWeb(appL10n.webConnectHostFirst(name));
-      }
-      return SshDshWeb(localWebUri('http://127.0.0.1:$port', token), name);
+      return NoDshWeb(appL10n.puaNativeOnly);
   }
 });
 

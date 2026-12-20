@@ -10,12 +10,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/first_run.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
-import 'package:dsh_app/state/agent_host_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
@@ -85,13 +83,6 @@ class _FixedActiveHost extends ActiveHostController {
   HostRef build() => _testHost;
 }
 
-class _UnsupportedAgentHost extends AgentHostController {
-  _UnsupportedAgentHost(super.host);
-
-  @override
-  AgentHostView build() => const AgentHostView(supported: false);
-}
-
 Widget _wrapApp(Widget home, List<Override> overrides) => ProviderScope(
   overrides: overrides,
   child: MaterialApp(
@@ -107,7 +98,6 @@ Widget _wrapApp(Widget home, List<Override> overrides) => ProviderScope(
 List<Override> _baseOverrides(_FakeScanCarrier carrier, {DateTime Function()? clock}) => [
   activeHostProvider.overrideWith(_FixedActiveHost.new),
   activeConnectionProvider.overrideWith((ref) => AsyncValue.data(_fakeConnection(carrier))),
-  agentHostProvider(_testHost).overrideWith(() => _UnsupportedAgentHost(_testHost)),
   modelChannelsProvider.overrideWith((ref) async => null),
   if (clock != null) agentScanClockProvider.overrideWithValue(clock),
 ];
@@ -760,9 +750,6 @@ void main() {
         _wrapApp(DesktopFirstRun(onDone: () {}), [
           ..._baseOverrides(carrier),
           thisComputerProvider.overrideWith(() => FakeComputer(const ThisComputer(phase: ThisComputerPhase.ready))),
-          dshPresenceProvider.overrideWith(
-            () => FakeDsh(const DshPresence(installed: true, running: true, version: '2.0.0')),
-          ),
         ]),
       );
       expect(carrier.calls, isEmpty, reason: 'Paint the welcome card before starting discovery');
@@ -860,7 +847,6 @@ void main() {
           child: _wrapApp(DesktopFirstRun(onDone: () {}), [
             ..._baseOverrides(carrier),
             thisComputerProvider.overrideWith(() => FakeComputer(const ThisComputer(phase: ThisComputerPhase.ready))),
-            dshPresenceProvider.overrideWith(() => FakeDsh(const DshPresence(installed: true, running: true))),
           ]),
         ),
       );

@@ -38,7 +38,7 @@ Future<void> openTerminal(
   final typed = command == null || command.isEmpty ? null : command;
   final host = ref.read(activeHostProvider);
   final ssh = host.kind == HostKind.ssh ? ref.read(hostsProvider).sshById(host.id) : null;
-  final system = ssh?.auth == SshAuthMethod.openSsh && ssh?.dshMode == SshDshMode.pua;
+  final system = ssh?.auth == SshAuthMethod.openSsh;
   if (sessionId == null && Platform.isLinux && (host.isThisComputer || system)) {
     // AgentHub-only hosts don't have a DSH PTY. Never execute supplied text.
     if (typed != null) {

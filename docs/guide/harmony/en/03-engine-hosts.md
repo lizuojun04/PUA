@@ -99,22 +99,16 @@ On launch, the app reconnects to the host you used last. To start on this phone 
 
 ## Add an SSH host
 
-The host needs SSH enabled and DSH installed (`npm i -g @deepseek-ai/dsh`).
+Enable SSH and port forwarding on the server. Your home directory must allow writing and running programs. You do not need root access or DSH.
 
-1. On the remote hosts page, tap **Add SSH host**.
-2. Enter the **Host** and **Username**. **Port** defaults to 22. The name is optional.
-3. Sign in with a **Password** or a **Private key**. You can **Import from file**, and add a **Private key passphrase (optional)**. Passwords and keys stay on this phone.
-4. **Instance management** defaults to **Managed**: **Start command** defaults to `dsh web`; if you installed DSH with nvm, enter its full path. For an instance you manage yourself, select **Attach only** and enter its **Remote DSH port** and **DSH launch token** from its launch URL. **Working directory (optional)** is where new chats start; use an absolute path in attach-only mode.
-5. Tap **Test connection**. The first time, **Trust this host?** appears: check the fingerprint on the host, and tap **Trust and connect** if it matches.
-6. Tap **Save**, then select the host in the list.
+1. Select **Add SSH host** on the remote hosts page.
+2. On Linux desktops, choose OpenSSH to use an alias from `~/.ssh/config` that you have verified in a terminal. System SSH handles the account, keys and jump hosts.
+3. For **Password** or **Private key**, enter the address, username and port (22 by default). You can import a key file and enter its passphrase. Verify the host fingerprint before trusting it on first connection.
+4. Optionally set the working directory for new chats. Select **Test**, then **Save** and choose the host.
 
-In managed mode, testing starts or reuses DSH on the host, and it keeps running afterwards. **Attach only** opens an SSH tunnel to the specified port on remote `127.0.0.1`. It never discovers instances, starts, stops or restarts DSH, or reads/writes managed state files. Start the instance yourself first and keep it running. If connection fails, check the port and token; the app never restarts it as a repair. The token stays on this phone, like the password and private key.
+The app connects directly to a running PUA Host or starts it for you. It installs into `~/.pua` on first use. The host needs Node.js 22 or later. The Linux x86_64 desktop package can also deploy Node to Linux servers of the same architecture. A phone can then connect to that installation.
 
-Managed mode refuses to replace a live instance whose start command differs or launch log is missing. A rejected token or refused reused port never authorizes a restart either. Check the settings or use **Attach only** first. If you really intend to replace the app-recorded instance, choose **Restart managed DSH** in the DSH section of Edit host and confirm. This may interrupt other clients and active chats; normal **Test connection** never performs it. Confirmed dead managed processes can still be started automatically.
-
-**SSH compression** is on by default, negotiating compression after authentication. Unsupported servers continue uncompressed. Turn it off in the host form if needed; save and establish a new SSH connection to apply.
-
-To change or delete a host, tap **Edit** next to it to open **Edit host**; **Delete this host** is at the bottom. Deleting removes only the settings, password, key and launch token saved on this phone; DSH and chats on the host stay.
+Background jobs keep running after SSH disconnects. When tmux is available, starting the service also opens a CLI console. Editing or removing a saved host only affects this device.
 
 ## DSH Remote
 

@@ -160,9 +160,9 @@ void main() {
       existing: sampleSsh,
       initialStatus: HostLinkStatus(
         HostLinkPhase.connecting,
-        step: HostLinkStep.startDsh,
+        step: HostLinkStep.startHost,
         completed: {HostLinkStep.connect, HostLinkStep.verifyHostKey},
-        detail: '正在远端启动 DSH…',
+        detail: '正在连接 PUA Host…',
       ),
     ),
     overrides: _remote,
@@ -175,12 +175,12 @@ void main() {
       existing: sampleSsh,
       initialStatus: HostLinkStatus(
         HostLinkPhase.failed,
-        step: HostLinkStep.startDsh,
+        step: HostLinkStep.startHost,
         completed: {HostLinkStep.connect, HostLinkStep.verifyHostKey},
         error: HostLinkError(
-          HostLinkErrorKind.dshNotFound,
-          '主机上没有 dsh，装好后重试，或在启动命令里填完整路径',
-          detail: 'npm install -g @deepseek-ai/dsh\n启动命令示例：~/.nvm/versions/node/v22.0.0/bin/dsh web',
+          HostLinkErrorKind.hostStartFailed,
+          '无法启动 PUA Host',
+          detail: '请在 ~/.local/bin 安装 Node.js 22 或更新版本，或先用 Linux x64 版 PUA 连接一次。',
         ),
       ),
     ),

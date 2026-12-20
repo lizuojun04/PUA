@@ -1,4 +1,4 @@
-// Live end-to-end: real dartssh2 → real sshd → real `dsh web`, through the
+// Live end-to-end: real dartssh2 → real sshd → real PUA Host, through the
 // local forward, logged in with DshClient. Opt-in:
 //
 //   DSH_APP_LIVE_SSH=1 \
@@ -7,56 +7,59 @@
 //   DSH_APP_LIVE_SSH_HOST_PUB=/path/to/host_ed25519.pub \
 //   flutter test test/remote/live_ssh_test.dart
 //
+// To test password authentication, supply DSH_APP_LIVE_SSH_PASSWORD instead of a key.
 // Any sshd works. Without a system one, an unprivileged sshd on loopback is
 // enough: host key + authorized_keys in a temp dir, `UsePAM no`,
 // `StrictModes no`, `ListenAddress 127.0.0.1`, `Port 22422`, run with
 // `/usr/bin/sshd -D -e -f <config>` (nothing in ~/.ssh is touched).
 //
-// The remote side gets an isolated temp HOME and DSH_HOME (exported by the
-// bootstrap), so the account's real ~/.dsh and ~/.dsh-app-remote are never
-// touched. No model prompts are sent.
-
+// Use a disposable account with a private home. The test installs PUA there
+// exactly as a real login would and leaves the host running for reconnection.
 import 'dart:io';
 
 import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_app/remote/secret_store.dart';
-import 'package:dsh_app/remote/ssh/remote_bootstrap.dart';
-import 'package:dsh_app/remote/ssh/remote_shell.dart';
 import 'package:dsh_app/remote/ssh/ssh_link.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
-import 'package:dsh_app/state/sessions_state.dart';
+import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
   final env = Platform.environment;
   final enabled = env['DSH_APP_LIVE_SSH'] == '1';
   final skip = enabled ? false : 'set DSH_APP_LIVE_SSH=1 (see file header)';
 
-  late Directory home;
   late SshHostConfig config;
   late SshSecrets secrets;
-  late Map<String, String> remoteEnv;
   final links = <SshHostLink>[];
+
+  // A bare Node host supports chats even without the desktop connector bundle.
+  Future<void> checkHost(SshHostLink link, DshClient client) async {
+    final managed = await client.connection.agentHostPing();
+    expect(link.toolsAddress != null, managed);
+    expect(client.canReachAgentBackends, isTrue);
+  }
 
   setUpAll(() {
     if (!enabled) return;
-    home = Directory.systemTemp.createTempSync('dsh-app-live-home-');
-    remoteEnv = {'HOME': home.path, 'DSH_HOME': '${home.path}/.dsh'};
     config = SshHostConfig(
       id: 'ssh-live',
       name: '本机 SSH',
       host: env['DSH_APP_LIVE_SSH_HOST'] ?? '127.0.0.1',
       port: int.parse(env['DSH_APP_LIVE_SSH_PORT'] ?? '22'),
       user: env['DSH_APP_LIVE_SSH_USER'] ?? env['USER']!,
-      auth: SshAuthMethod.privateKey,
+      auth: env.containsKey('DSH_APP_LIVE_SSH_PASSWORD') ? SshAuthMethod.password : SshAuthMethod.privateKey,
       workingDirectory: '~/work',
     );
-    secrets = SshSecrets(privateKey: File(env['DSH_APP_LIVE_SSH_KEY']!).readAsStringSync());
-    Directory('${home.path}/work').createSync();
+    secrets = config.auth == SshAuthMethod.password
+        ? SshSecrets(password: env['DSH_APP_LIVE_SSH_PASSWORD'])
+        : SshSecrets(privateKey: File(env['DSH_APP_LIVE_SSH_KEY']!).readAsStringSync());
   });
 
   tearDownAll(() async {
@@ -64,9 +67,6 @@ void main() {
     for (final link in links) {
       await link.close();
     }
-    // Stop the dsh web the tests started (same machine, same isolated HOME).
-    await RemoteDshBootstrap(LocalProcessShell(), environment: remoteEnv).stop();
-    home.deleteSync(recursive: true);
   });
 
   SshHostLink link(SshHostConfig c, {HostKeyPrompter? prompt}) {
@@ -74,7 +74,6 @@ void main() {
       config: c,
       loadSecrets: () async => secrets,
       promptHostKey: prompt,
-      remoteEnvironment: remoteEnv,
       backoff: Backoff(initial: const Duration(milliseconds: 200), max: const Duration(seconds: 1), maxAttempts: 6),
     );
     links.add(l);
@@ -93,7 +92,7 @@ void main() {
   }, skip: skip);
 
   test(
-    'connect: start dsh, tunnel, log in, list and create sessions',
+    'connect to a PUA host and list its agents over SSH',
     () async {
       final l = link(config);
       final steps = <HostLinkStep>{};
@@ -105,18 +104,14 @@ void main() {
       // ignore: avoid_print
       print('connected in ${sw.elapsedMilliseconds} ms; remote port ${l.endpoint!.port}, local ${l.localPort}');
       expect(steps, HostLinkStep.values.toSet());
-      expect(l.endpoint!.reused, isFalse);
-
-      final before = await client.listSessions();
-      final created = await client.createSession(cwd: l.resolvedWorkingDirectory);
-      expect(l.resolvedWorkingDirectory, '${home.path}/work');
-      final after = await client.listSessions();
-      expect(after.map((s) => s.sessionId), contains(created.sessionId));
-      expect(after.length, before.length + 1);
-      // ignore: avoid_print
-      print(
-        'sessions: ${before.length} → ${after.length}; cwd ${after.firstWhere((s) => s.sessionId == created.sessionId).cwd}',
-      );
+      expect(l.resolvedWorkingDirectory, '${l.endpoint!.home}/work');
+      await checkHost(l, client);
+      final channel = client.openAgentChannel();
+      try {
+        expect((await channel.request('list', {}) as Map)['backends'], isA<List>());
+      } finally {
+        await channel.dispose();
+      }
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
@@ -136,21 +131,21 @@ void main() {
       }
       expect(l.status.isConnected, isTrue);
       expect(identical(l.currentClient, client), isTrue);
-      final sessions = await client.listSessions().timeout(const Duration(seconds: 20));
-      expect(sessions, isNotEmpty);
+      await checkHost(l, client);
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test(
-    'second connection reuses the running dsh',
+    'second connection reuses the running PUA host',
     () async {
+      final port = links.last.endpoint!.port;
       await links.last.close();
       final l = link(config);
       final client = await l.open().timeout(const Duration(seconds: 60));
-      expect(l.endpoint!.reused, isTrue);
-      expect(await client.listSessions(), isNotEmpty);
+      expect(l.endpoint!.port, port);
+      await checkHost(l, client);
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 2)),
@@ -165,30 +160,24 @@ void main() {
   }, skip: skip);
 
   test(
-    'app state: active SSH host → HostConnection → new chat in the configured cwd',
+    'app state: active SSH host exposes its capabilities and the configured cwd',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final secrets = MemorySecretStore();
+      final store = MemorySecretStore();
       final c = ProviderContainer(
         overrides: [
-          secretStoreProvider.overrideWithValue(secrets),
+          secretStoreProvider.overrideWithValue(store),
           networkKicksProvider.overrideWithValue(const Stream.empty()),
           sshLinkFactoryProvider.overrideWithValue(
-            (ref, cfg) => SshHostLink(
-              config: cfg,
-              loadSecrets: () => ref.read(hostsProvider.notifier).loadSecrets(cfg.id),
-              remoteEnvironment: remoteEnv,
-            ),
+            (ref, cfg) =>
+                SshHostLink(config: cfg, loadSecrets: () => ref.read(hostsProvider.notifier).loadSecrets(cfg.id)),
           ),
         ],
       );
       addTearDown(c.dispose);
       final hosts = c.read(hostsProvider.notifier);
       await hosts.ready;
-      await hosts.saveSsh(
-        config,
-        secrets: SshSecrets(privateKey: File(env['DSH_APP_LIVE_SSH_KEY']!).readAsStringSync()),
-      );
+      await hosts.saveSsh(config, secrets: secrets);
       c.read(activeHostProvider.notifier).select(HostRef.ssh(config.id));
       final sub = c.listen(activeConnectionProvider, (_, _) {});
       addTearDown(sub.close);
@@ -199,20 +188,16 @@ void main() {
       }
       final conn = c.read(activeConnectionProvider).value!;
       expect(conn.label, '本机 SSH · SSH');
-      expect(conn.workingDirectory, '${home.path}/work');
-
-      final sessions = c.listen(sessionsProvider, (_, _) {});
-      addTearDown(sessions.close);
-      final id = await c.read(sessionsProvider.notifier).create();
-      final listed = await conn.client.listSessions();
-      expect(listed.firstWhere((s) => s.sessionId == id).cwd, '${home.path}/work');
+      expect(conn.hasDsh, isFalse);
+      expect(conn.toolsAddress != null, await conn.client.connection.agentHostPing());
+      expect(conn.workingDirectory, endsWith('/work'));
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('a rejected key is a clear auth error', () async {
-    final other = Directory.systemTemp.createTempSync('dsh-app-live-key-');
+    final other = Directory.systemTemp.createTempSync('pua-live-key-');
     addTearDown(() => other.deleteSync(recursive: true));
     Process.runSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', '${other.path}/k']);
     final params = SshConnectParams(

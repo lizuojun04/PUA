@@ -148,7 +148,7 @@ void main() {
     });
   }
 
-  test('an interrupted reauthentication recreates SSH and reuses the DSH session', () async {
+  test('an interrupted reauthentication recreates SSH and reuses the PUA session', () async {
     final server = FakeSshServer();
     var clientConnections = 0;
     final client = DshClient.withCarrier(_OfflineCarrier());
@@ -168,7 +168,7 @@ void main() {
         }
         return server.connect(params, verify);
       },
-      connectClient: ({required baseUri, required token, required hostHeader}) async {
+      connectClient: (_) async {
         clientConnections++;
         return client;
       },
@@ -187,7 +187,7 @@ void main() {
     expect(link.currentClient, same(original));
     expect(link.localPort, port);
     expect(clientConnections, 1);
-    expect(server.remote.launches, 1);
+    expect(server.remote.launches, 0);
     expect(usedSecrets, hasLength(3));
     expect(usedSecrets.every((secrets) => identical(secrets, _params.secrets)), isTrue);
   });

@@ -24,6 +24,11 @@ class _Known extends KnownAgents {
   List<KnownAgent> build() => const [KnownAgent(id: 'dsh', label: 'DSH'), ..._agents];
 }
 
+class _CodexFirst extends KnownAgents {
+  @override
+  List<KnownAgent> build() => const [..._agents, KnownAgent(id: 'dsh', label: 'DSH')];
+}
+
 class _Runtime extends MobileRuntime {
   _Runtime() : super(AgentsAddress(uri: Uri.parse('http://127.0.0.1:1'), token: 'fixture'));
   final choices = <String>[];
@@ -150,6 +155,20 @@ void main() {
     expect(chat.created, ['codex']);
     expect(container.read(activeAgentBackendProvider), 'codex');
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('a mobile host follows the first available agent when there is no saved choice', () async {
+    SharedPreferences.setMockInitialValues({});
+    final runtime = _Runtime();
+    addTearDown(runtime.close);
+    final container = ProviderContainer(
+      overrides: [mobileRuntimeProvider.overrideWithValue(runtime), knownAgentsProvider.overrideWith(_CodexFirst.new)],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(agentBackendChoiceProvider), isNull);
+    expect(container.read(activeAgentBackendProvider), 'codex');
+    await container.pump();
+    expect(runtime.choices, isEmpty);
   });
 
   testWidgets('Android selects DSH through the same agent controller as Codex', (tester) async {

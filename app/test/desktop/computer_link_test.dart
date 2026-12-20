@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:dsh_app/remote/computer/computer_link.dart';
 import 'package:dsh_app/remote/computer/computer_road.dart';
 import 'package:dsh_app/remote/link_status.dart';
-import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_remote/dsh_remote.dart' show GatewayException;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,9 +70,6 @@ class _Road implements ComputerRoad {
   }
 
   @override
-  Future<Uri> dshAddress(int port) async => host.uri;
-
-  @override
   void dropConnections() => drops++;
 
   @override
@@ -83,7 +79,6 @@ class _Road implements ComputerRoad {
 void main() {
   late _Host host;
   late _Road road;
-  final clients = <String>[];
   final links = <ComputerLink>[];
 
   ComputerLink link({bool retryFirstOpen = true, Stream<void>? kicks}) {
@@ -98,10 +93,6 @@ void main() {
         max: const Duration(milliseconds: 20),
         maxAttempts: 3,
       ),
-      connectClient: ({required baseUri, required token, required hostHeader}) async {
-        clients.add('$token $hostHeader');
-        return DshClient(DshConnection(baseUri, hostHeader: hostHeader));
-      },
     );
     links.add(made);
     return made;
@@ -110,7 +101,6 @@ void main() {
   setUp(() async {
     host = await _Host.start();
     road = _Road(host);
-    clients.clear();
   });
 
   tearDown(() async {
@@ -121,66 +111,17 @@ void main() {
     await host.server.close(force: true);
   });
 
-  test('a computer without DSH is connected for its agents and says it has none', () async {
-    final l = link();
-    final client = await l.open();
-    expect(l.status.isConnected, isTrue);
-    expect(l.hasDsh, isFalse);
-    expect(l.dshInstalled, isFalse);
-    expect(clients, isEmpty, reason: 'no DSH to log in to');
-    expect(await client.agentHost!.call(), isNotNull);
-    expect(l.agents, isNotNull);
-    expect(host.seen, containsAll(['GET /dsh-go/v1/agent-host', 'GET /dsh-go/v1/dsh']));
-    expect(host.seen.where((s) => s.startsWith('POST')), isEmpty, reason: 'nothing is started that is not there');
-  });
-
-  test('a managed computer uses AgentHub even when DSH is installed', () async {
-    host.managed = true;
-    host.dsh = {'v': 1, 'installed': true};
-    final l = link();
-    await l.open();
-    expect(l.hasDsh, isFalse);
-    expect(l.toolsAddress?.uri, host.uri);
-    expect(host.seen, ['GET /dsh-go/v1/agent-host']);
-    expect(clients, isEmpty);
-  });
-
-  test('DSH that is installed is started, and the client is of it', () async {
-    host.dsh = {'v': 1, 'installed': true, 'running': false};
-    final l = link();
-    await l.open();
-    expect(l.hasDsh, isTrue);
-    expect(clients, ['dsh-token 127.0.0.1:4000']);
-    expect(host.seen, contains('POST /dsh-go/v1/dsh'));
-  });
-
-  test('a running DSH is used as it is', () async {
-    host.dsh = host.started;
-    final l = link();
-    await l.open();
-    expect(l.hasDsh, isTrue);
-    expect(host.seen.where((s) => s.startsWith('POST')), isEmpty);
-  });
-
-  test('DSH can be started later, and the new client is published', () async {
-    final l = link();
-    await l.open();
-    expect(l.hasDsh, isFalse);
-    host.dsh = {'v': 1, 'installed': true, 'running': false};
-    final replaced = l.clients.first;
-    await l.useDsh();
-    expect(l.hasDsh, isTrue);
-    expect(await replaced, same(l.currentClient));
-  });
-
-  test('installing first when it is not there', () async {
-    final l = link();
-    await l.open();
-    await l.useDsh(install: true);
-    expect(host.seen, contains('POST /dsh-go/v1/dsh'));
-    expect(l.dshInstalled, isTrue);
-    expect(l.hasDsh, isTrue);
-  });
+  for (final managed in [false, true]) {
+    test('connecting never starts installed DSH (managed tools: $managed)', () async {
+      host.managed = managed;
+      host.dsh = {'v': 1, 'installed': true, 'running': false};
+      final l = link();
+      final client = await l.open();
+      expect(l.toolsAddress?.uri, managed ? host.uri : null);
+      expect(await client.agentHost!.call(), same(l.agents));
+      expect(host.seen, ['GET /dsh-go/v1/agent-host']);
+    });
+  }
 
   test('statuses go through the steps to connected', () async {
     final l = link();

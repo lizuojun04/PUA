@@ -1,5 +1,6 @@
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/ui/chat/agent/agent_handoff_sheet.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('an SSH host restores its own primary ahead of its last active agent', () async {
+    const host = HostRef.ssh('lab');
+    SharedPreferences.setMockInitialValues({
+      ActiveHostController.prefsKey: host.encode(),
+      'primary_agent.local.local': 'claude',
+      'primary_agent.ssh.lab': 'codex',
+      AgentBackendChoiceController.keyFor(host): 'acp:dsh',
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(activeHostProvider.notifier).ready;
+    expect(container.read(activeHostProvider), host);
+    container.read(agentBackendChoiceProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(agentBackendChoiceProvider), 'codex');
+  });
 
   test('local primary starts on a cold launch even after a native DSH session', () async {
     SharedPreferences.setMockInitialValues({'primary_agent.local.local': 'codex'});

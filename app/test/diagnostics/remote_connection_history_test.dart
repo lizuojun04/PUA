@@ -300,8 +300,7 @@ SshHostLink _sshLink(FakeTransport transport, {Duration keepAliveInterval = cons
   config: _sshConfig,
   loadSecrets: () async => const SshSecrets(password: 'synthetic-password'),
   transportFactory: (_, _) async => transport,
-  connectClient: ({required baseUri, required token, required hostHeader}) async =>
-      DshClient.withCarrier(_OfflineCarrier()),
+  connectClient: (_) async => DshClient.withCarrier(_OfflineCarrier()),
   keepAliveInterval: keepAliveInterval,
   backoff: Backoff(maxAttempts: 0),
   retryFirstOpen: false,
@@ -316,12 +315,12 @@ void main() {
     final f = _Fixture(link);
     await f.container.pump();
     link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.verifyHostKey));
-    link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startDsh));
-    link.emit(const HostLinkStatus(HostLinkPhase.failed, step: HostLinkStep.startDsh, error: _privateError));
+    link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startHost));
+    link.emit(const HostLinkStatus(HostLinkPhase.failed, step: HostLinkStep.startHost, error: _privateError));
     link.failOpening(_privateError);
     await until(f.container, activeConnectionProvider, (v) => v.hasError, what: 'opening failed');
     final events = _events(f.snapshot);
-    expect(events.map((e) => e['step']), ['connect', 'verifyHostKey', 'startDsh', 'startDsh']);
+    expect(events.map((e) => e['step']), ['connect', 'verifyHostKey', 'startHost', 'startHost']);
     expect(events.last['phase'], 'failed');
     expect(events.last['errorKind'], 'tunnelFailed');
     expect(events.last['retryable'], true);
@@ -394,7 +393,7 @@ void main() {
     final link = _ManualLink();
     final f = _Fixture(link);
     await f.container.pump();
-    link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startDsh));
+    link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startHost));
     final old = f.snapshot;
     final encoded = jsonEncode(old);
     final history = _history(old);
@@ -433,7 +432,7 @@ void main() {
     f.links[_relay] = second;
     await f.container.pump();
     first.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.verifyHostKey));
-    first.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startDsh));
+    first.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startHost));
     f.select(_relay);
     await f.container.pump();
     expect(_events(f.snapshot), hasLength(1));
@@ -443,7 +442,7 @@ void main() {
     final events = _events(f.snapshot);
     expect(events, hasLength(1), reason: 'the latest state is newly observed, the old sequence is retired');
     expect(events.single['sequence'], 1);
-    expect(events.single['step'], 'startDsh');
+    expect(events.single['step'], 'startHost');
   });
 
   test('host changes without an intermediate rebuild retire the old history', () async {
@@ -452,14 +451,14 @@ void main() {
     f.links[_relay] = _ManualLink();
     await f.container.pump();
     link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.verifyHostKey));
-    link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startDsh));
+    link.emit(const HostLinkStatus(HostLinkPhase.connecting, step: HostLinkStep.startHost));
     f.select(_relay);
     f.select(_ssh);
     await f.container.pump();
     final events = _events(f.snapshot);
     expect(events, hasLength(1));
     expect(events.single['sequence'], 1);
-    expect(events.single['step'], 'startDsh');
+    expect(events.single['step'], 'startHost');
   });
 
   test('host changes in an observation gap cannot revive a still-owned link history', () async {
@@ -643,6 +642,7 @@ void main() {
     test('real SSH initial probe $label has a safe reason without changing failure policy', () async {
       final remoteHost = FakeRemote()..pid = 500;
       remoteHost.tunnelErrors.add(error);
+      if (error is TunnelRefused) remoteHost.tunnelErrors.add(error);
       final transport = FakeTransport(remoteHost);
       final link = _sshLink(transport);
       final f = _Fixture(link);
@@ -651,8 +651,8 @@ void main() {
       expect(link.status.error?.retryable, true);
       expect(transport.isClosed, true);
       expect(_events(f.snapshot).last['reasonCode'], reason);
-      expect(_events(f.snapshot).map((e) => e['step']), contains('startDsh'));
-      expect(remoteHost.launches, 0);
+      expect(_events(f.snapshot).map((e) => e['step']), contains('startHost'));
+      expect(remoteHost.launches, error is TunnelRefused ? 1 : 0);
     });
   }
 

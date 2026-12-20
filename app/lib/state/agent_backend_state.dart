@@ -29,12 +29,11 @@ export 'agent_backends_scan_state.dart'
 
 String get _lang => appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
 
-/// Every Hub chat has a backend id. Null selects a legacy standalone web host.
+/// A Hub with no saved choice uses the first available agent after detection.
 class AgentBackendChoiceController extends Notifier<String?> {
   static String keyFor(HostRef host) => 'agent_backend.${host.kind.name}.${host.id}';
   String _key = '';
   int _seq = 0;
-  String? _defaultId;
 
   @override
   String? build() {
@@ -42,23 +41,22 @@ class AgentBackendChoiceController extends Notifier<String?> {
     final key = keyFor(host);
     _key = key;
     final hub = key == keyFor(HostRef.local) && ref.watch(mobileRuntimeProvider.select((s) => s != null));
-    _defaultId = hub ? bundledAgentId : null;
-    unawaited(_load(host, key, ++_seq));
-    return _defaultId;
+    unawaited(_load(host, key, ++_seq, hub));
+    return null;
   }
 
-  Future<void> _load(HostRef host, String key, int seq) async {
+  Future<void> _load(HostRef host, String key, int seq, bool hub) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final primary = host.isLocal || host.kind == HostKind.computer
+      final primary = host.isLocal || host.kind == HostKind.computer || host.kind == HostKind.ssh
           ? prefs.getString('primary_agent.${host.kind.name}.${host.id}')
           : null;
-      final stored = primary == 'dsh' && host.isLocal ? _defaultId : primary ?? prefs.getString(key);
+      final stored = primary == 'dsh' && host.isLocal && !hub ? null : primary ?? prefs.getString(key);
       if (ref.mounted && _key == key && _seq == seq && stored != null && stored.isNotEmpty) state = stored;
     } catch (_) {}
   }
 
-  Future<void> select(String? backendId) => replaceSelection(backendId ?? _defaultId);
+  Future<void> select(String? backendId) => replaceSelection(backendId);
 
   Future<void> replaceSelection(String? backendId) async {
     ++_seq;
@@ -126,14 +124,14 @@ final _chatConnectionProvider = Provider<HostConnection?>((ref) {
 final activeAgentBackendProvider = Provider<String?>((ref) {
   final choice = ref.watch(agentBackendChoiceProvider);
   final kind = ref.watch(activeHostProvider).kind;
-  if (choice == null && kind != HostKind.computer && kind != HostKind.ssh) return null;
+  final mobile = kind == HostKind.local && ref.watch(mobileRuntimeProvider) != null;
+  final computer = kind == HostKind.ssh || kind == HostKind.computer;
+  if (choice == null && !computer && !mobile) return null;
   final connection = ref.watch(_chatConnectionProvider);
   if (connection?.client.canReachAgentBackends != true) return null;
-  if ((kind == HostKind.ssh && connection?.hasDsh == false) ||
-      connection?.toolsAddress != null ||
-      (connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null)) {
+  if ((computer && connection?.hasDsh == false) || connection?.toolsAddress != null || mobile) {
     final installed = ref.watch(knownAgentsProvider);
-    final id = connection?.toolsAddress != null && choice == 'dsh' ? acpDshBackendId : choice;
+    final id = computer && choice == 'dsh' ? acpDshBackendId : choice;
     if (installed.any((agent) => agent.id == id)) return id;
     // A partial scan must not redirect a restored conversation to another engine.
     final snapshot = ref.watch(agentBackendsProvider).value;

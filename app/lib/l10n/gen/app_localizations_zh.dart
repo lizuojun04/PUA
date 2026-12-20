@@ -8195,24 +8195,7 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get computerNoDshTitle => '这台电脑上没有 DSH。其他 Agent 和蜂巢照常可用，对话、文件这些要 DSH。';
-
-  @override
-  String get computerDshIdleTitle => 'DSH 还没启动。其他 Agent 和蜂巢照常可用，对话和文件要先启动它。';
-
-  @override
-  String get computerNoChatsYet => '启动 DSH 后，对话会列在这里';
-
-  @override
-  String get computerStartDsh => '启动 DSH';
-
-  @override
-  String get computerInstallDsh => '安装 DSH';
-
-  @override
-  String computerDshFailed(String error) {
-    return 'DSH 没能启动：$error';
-  }
+  String get computerChooseAgent => '在这台主机上选择或安装一个 Agent，即可开始对话。';
 
   @override
   String get computerSectionTitle => '电脑';
@@ -8505,27 +8488,6 @@ class L10nZh extends L10n {
 
   @override
   String get desktopHiveActivity => '动态';
-
-  @override
-  String get desktopDshRunning => '在运行';
-
-  @override
-  String get desktopDshFound => '已找到';
-
-  @override
-  String get desktopDshNotDetected => '安装后未检测到 DSH';
-
-  @override
-  String get desktopDshDisconnected => '连接中断，请检查本机服务';
-
-  @override
-  String get desktopDshInstallFailed => '安装失败，请检查网络或 npm 配置';
-
-  @override
-  String get desktopDshNoWrite => '安装失败，目录没有写入权限';
-
-  @override
-  String get desktopDshNoSpace => '安装失败，磁盘空间不足';
 
   @override
   String get desktopNeedsPart => '还差一个运行组件';
@@ -20649,7 +20611,19 @@ class L10nZh extends L10n {
   String get puaConnected => '已连接 PUA';
 
   @override
-  String get puaStarting => '正在启动 PUA…';
+  String get puaNativeOnly => 'SSH 主机使用 PUA 原生界面，请切换到原生模式。';
+
+  @override
+  String get puaStartFailed => '无法启动 PUA Host';
+
+  @override
+  String get puaLoginFailed => 'PUA Host 身份验证失败';
+
+  @override
+  String get puaTunnelFailed => '无法通过 SSH 隧道连接 PUA Host';
+
+  @override
+  String get puaStarting => '正在连接 PUA Host…';
 
   @override
   String get puaNeedsNode => '请在 ~/.local/bin 安装 Node.js 22 或更新版本，或先用 Linux x64 版 PUA 连接一次。';
@@ -20664,59 +20638,16 @@ class L10nZh extends L10n {
   String get puaAliasHelp => '主机地址填写 ~/.ssh/config 中的别名。沿用系统 SSH 密钥和已验证的主机指纹。';
 
   @override
-  String get puaHelp => '自动部署到 ~/.pua，有 tmux 时同步开启终端。无需 root 权限。';
+  String get puaHelp => '优先连接运行中的 PUA Host。首次连接时自动安装到 ~/.pua，无需 root 权限。有 tmux 时会在启动服务时打开控制台。';
 
   @override
-  String get puaService => '主机服务';
-
-  @override
-  String get remoteDshMode => '实例管理';
-
-  @override
-  String get remoteManaged => '托管启动';
-
-  @override
-  String get remoteAttachOnly => '只连接';
-
-  @override
-  String get remoteManagedHelp => '自动启动或复用托管 DSH；若已有实例无法复用，不会自动替换。';
-
-  @override
-  String get remoteAttachOnlyHelp => '仅转发到远端 127.0.0.1 指定端口，不启停或重启 DSH。';
-
-  @override
-  String get remoteDshPort => '远端 DSH 端口';
-
-  @override
-  String get remoteDshToken => 'DSH 登录令牌';
-
-  @override
-  String get remoteDshTokenHelp => '填入既有实例启动链接中的 token，仅存于本机安全存储。';
-
-  @override
-  String get remoteAttachWorkingDirectoryHelp => '既有实例不自动探测目录；请填远端绝对路径，留空则用 DSH 默认目录。';
+  String get puaService => '连接选项';
 
   @override
   String get remoteSshCompression => 'SSH 压缩';
 
   @override
   String get remoteSshCompressionHelp => '默认开启；认证后协商压缩，服务器不支持时自动回退无压缩。';
-
-  @override
-  String get remoteRestartManaged => '重启托管 DSH';
-
-  @override
-  String get remoteRestartManagedWarning => '将停止并重启 App 记录的远端 DSH，可能中断其他客户端和进行中的对话。\n\n请确认无人使用后再继续。普通测试连接不会触发此操作。';
-
-  @override
-  String get remoteErrSharedInstance =>
-      '远端托管 DSH 仍在运行，但启动命令不一致或缺少启动日志。\n\n为保护共享实例未自动重启。请核对配置、改用「只连接」，或在「编辑主机」中手动选择「重启托管 DSH」。';
-
-  @override
-  String get remoteErrAttachSettings => '请填写有效的远端 DSH 端口和登录令牌';
-
-  @override
-  String get remoteDshAttached => '已连接既有 DSH';
 
   @override
   String get remoteConnectionSettings => '连接设置';
@@ -20734,7 +20665,7 @@ class L10nZh extends L10n {
   String get remoteStepVerifyHostKey => '验证主机指纹';
 
   @override
-  String get remoteStepStartDsh => '启动主机服务';
+  String get remoteStepStartHost => '连接 PUA Host';
 
   @override
   String get remoteStepTunnel => '建立隧道';
@@ -20831,39 +20762,6 @@ class L10nZh extends L10n {
   String get remoteConnectionStopped => '远程连接已停止';
 
   @override
-  String remoteBootstrapReusePort(int port) {
-    return '复用已在运行的 DSH（端口 $port）';
-  }
-
-  @override
-  String get remoteBootstrapStarting => '正在远端启动 DSH…';
-
-  @override
-  String remoteErrCommandNotFound(String command) {
-    return '远端找不到「$command」';
-  }
-
-  @override
-  String get remoteErrDshMissing => '主机未安装 dsh，请安装后重试，或在启动命令填完整路径';
-
-  @override
-  String get remoteStartCommandExample => '启动命令示例：~/.nvm/versions/node/v22.0.0/bin/dsh web';
-
-  @override
-  String get remoteErrDshStartTimeout => '远端 DSH 启动超时';
-
-  @override
-  String get remoteErrDshExited => '远端 DSH 启动后立即退出';
-
-  @override
-  String get remoteErrDshStart => '没能在远端启动 DSH';
-
-  @override
-  String remoteExitCode(int code) {
-    return '退出码 $code';
-  }
-
-  @override
   String get remoteErrNoShell => '主机上没有可用的 sh。Windows 主机要先装 Git for Windows';
 
   @override
@@ -20874,33 +20772,6 @@ class L10nZh extends L10n {
 
   @override
   String get remoteHostTrustCancelled => '已取消信任主机';
-
-  @override
-  String get remoteCheckingDsh => '检查远端的 DSH…';
-
-  @override
-  String get remoteErrDshPort => '远端 DSH 端口连不上';
-
-  @override
-  String get remoteDshReused => '复用了远端已在运行的 DSH';
-
-  @override
-  String get remoteDshStarted => '已在远端启动 DSH';
-
-  @override
-  String get remoteErrDshTokenRejected => '远端 DSH 拒绝了登录令牌，未自动重启。请检查令牌，或在「编辑主机」中手动重启托管实例';
-
-  @override
-  String get remoteErrDshSignIn => '没能登录远端 DSH';
-
-  @override
-  String get remoteErrDshTunnel => '没能通过隧道连接 DSH';
-
-  @override
-  String get remoteErrDshSignInExpired => '远端 DSH 登录已失效';
-
-  @override
-  String get remoteErrDshStopped => '远端 DSH 已停止运行';
 
   @override
   String get remoteErrSshDisconnected => 'SSH 连接已断开';
@@ -21457,7 +21328,7 @@ class L10nZh extends L10n {
   String get remoteSwitchHost => '切换主机';
 
   @override
-  String get remoteThisPhoneDsh => '这台手机上的 DSH';
+  String get remoteThisPhoneHost => '这台手机上的 PUA';
 
   @override
   String get remoteRemoteLabel => '远程';
@@ -21510,7 +21381,7 @@ class L10nZh extends L10n {
   String get remoteConsole => '远程控制台';
 
   @override
-  String get remoteHostsIntro => '在手机上接着用电脑或服务器上的 DSH';
+  String get remoteHostsIntro => '连接电脑或服务器上的 PUA，继续处理任务';
 
   @override
   String get remoteSshHosts => 'SSH 主机';
@@ -21662,7 +21533,7 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get remoteDeleteHostBody => '将删除这台主机的配置及手机上保存的密码与私钥；主机上的 DSH 和对话不受影响。';
+  String get remoteDeleteHostBody => '移除这台主机的配置和本机保存的登录凭据。远程服务、后台任务和对话将保留。';
 
   @override
   String remoteErrReadKey(String error) {
@@ -21725,12 +21596,6 @@ class L10nZh extends L10n {
 
   @override
   String get remotePrivateKeyPassword => '私钥密码（可选）';
-
-  @override
-  String get remoteStartCommand => '启动命令';
-
-  @override
-  String get remoteStartCommandHelp => '用 nvm 安装的可以填完整路径';
 
   @override
   String get remoteWorkingDirectory => '工作目录（可选）';
@@ -22057,11 +21922,6 @@ class L10nZh extends L10n {
   @override
   String remoteHostKeyVerifyCommand(String command) {
     return '在主机运行 $command 可核对同一指纹。此后指纹若有变化，App 会拒绝连接。';
-  }
-
-  @override
-  String remoteSshInstallCommand(String command) {
-    return '还没装 DSH？在主机上运行 $command';
   }
 
   @override

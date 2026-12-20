@@ -63,39 +63,6 @@ void main() {
     return l;
   }
 
-  test('a mux stuck reconnecting over live SSH restarts a dead DSH', () async {
-    final l = link();
-    final original = await l.open();
-    final replaced = l.clients.first;
-    server.remote.killServer();
-    // The client points at a closed port: its mux keeps retrying, as through a dead tunnel.
-    original.mux.ready().ignore();
-    expect(await replaced.timeout(const Duration(seconds: 5)), isNot(same(original)));
-    expect(server.remote.launches, 2);
-    expect(connector.calls.last.hostHeader, '127.0.0.1:${server.remote.port}');
-  });
-
-  test('a live DSH is left alone while the mux retries', () async {
-    final l = link();
-    final original = await l.open();
-    original.mux.ready().ignore();
-    // A few keepalive ticks, each probing the DSH port.
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(server.last.tunnels.length, greaterThan(2));
-    expect(server.transports, hasLength(1));
-    expect(server.remote.launches, 1);
-    expect(l.currentClient, same(original));
-  });
-
-  test('a refused reused port never replaces a live server', () async {
-    server.remote.pid = 500;
-    server.remote.tunnelErrors.add(const TunnelRefused());
-    final l = link();
-    await l.open();
-    expect(server.remote.launches, 0);
-    expect(l.status.isConnected, isTrue);
-  });
-
   test('one transport login failure does not restart a reusable process', () async {
     server.remote.pid = 500;
     connector.failNext.add(const DshTransportException('temporary'));
@@ -109,10 +76,10 @@ void main() {
     server.remote.tunnelErrors.addAll(List<Object>.filled(8, StateError('forwarding forbidden')));
     final l = link();
     await expectLater(l.open(), throwsA(isA<HostLinkError>()));
-    expect(server.remote.launches, 1);
+    expect(server.remote.launches, 0);
   });
 
-  test('a token rejected by a reused DSH is final and never kills it', () async {
+  test('a token rejected by a reused PUA host is final and never kills it', () async {
     server.remote.pid = 500;
     connector.failNext.add(const DshHttpException(401, 'stale'));
     final l = link();
@@ -122,109 +89,10 @@ void main() {
     expect(server.remote.pid, 500);
   });
 
-  for (final missingLog in [false, true]) {
-    test('live but non-reusable process survives (missing log: $missingLog)', () async {
-      server.remote.pid = 500;
-      server.remote.sameCommand = missingLog;
-      server.remote.hasLaunchLine = !missingLog;
-      final l = link();
-      await expectLater(l.open(), throwsA(isA<HostLinkError>().having((e) => e.retryable, 'retryable', isFalse)));
-      expect(server.remote.launches, 0);
-      expect(server.remote.pid, 500);
-      expect(server.last.scripts, hasLength(1));
-      expect(server.last.tunnels, isEmpty);
-    });
-  }
-
-  test('explicit managed restart replaces a live instance', () async {
-    server.remote.pid = 500;
-    final l = link();
-    await l.restartManaged();
-    expect(server.remote.launches, 1);
-    expect(server.last.scripts.single, contains('kill "\$P"'));
-  });
-
-  test('one restart action is not reused after a transient login failure', () async {
-    server.remote.pid = 500;
-    connector.failNext.add(const DshTransportException('temporary'));
-    final l = link();
-    await l.restartManaged();
-    expect(server.remote.launches, 1);
-    expect(server.transports.expand((t) => t.scripts).where((s) => s.contains(r'kill "$P"')), hasLength(1));
-  });
-
-  test('failed SSH authentication consumes restart consent before ordinary open', () async {
-    server.remote.pid = 500;
-    server.failNext.add(const HostLinkError(HostLinkErrorKind.authFailed, 'denied'));
-    final l = link();
-    await expectLater(l.restartManaged(), throwsA(isA<HostLinkError>()));
-    await l.open();
-    expect(server.remote.pid, 500);
-    expect(server.remote.launches, 0);
-    expect(server.last.scripts, hasLength(1));
-    expect(server.last.scripts.single, isNot(contains(r'kill "$P"')));
-  });
-
-  test('a network retry cannot inherit restart consent from the failed SSH attempt', () async {
-    server.remote.pid = 500;
-    server.failNext.add(const HostLinkError(HostLinkErrorKind.unreachable, 'offline', retryable: true));
-    final l = link();
-    await l.restartManaged();
-    expect(server.connects, hasLength(2));
-    expect(server.remote.pid, 500);
-    expect(server.remote.launches, 0);
-    expect(server.last.scripts.single, isNot(contains(r'kill "$P"')));
-  });
-
   test('compression preference reaches SSH connection parameters', () {
     expect(SshConnectParams.of(sampleSsh, const SshSecrets()).compression, isTrue);
     expect(SshConnectParams.of(sampleSsh.copyWith(compression: false), const SshSecrets()).compression, isFalse);
   });
-
-  test('attach-only opens the fixed loopback port and never executes shell commands', () async {
-    server.remote.pid = 500;
-    final l = link(
-      config: sampleSsh.copyWith(dshMode: SshDshMode.attachOnly, remotePort: server.remote.port),
-      secrets: const SshSecrets(password: 'pw', attachToken: 'existing-token'),
-    );
-    await l.open();
-    expect(server.last.scripts, isEmpty);
-    expect(server.last.tunnels.single, ('127.0.0.1', server.remote.port));
-    expect(connector.calls.single.token, 'existing-token');
-    expect(connector.calls.single.hostHeader, '127.0.0.1:${server.remote.port}');
-    await expectLater(l.restartManaged(), throwsStateError);
-    await l.close();
-    expect(server.remote.launches, 0);
-    expect(server.remote.pid, 500);
-    expect(server.transports.expand((t) => t.scripts), isEmpty);
-  });
-
-  test('attach-only missing token fails without bootstrap', () async {
-    final l = link(config: sampleSsh.copyWith(dshMode: SshDshMode.attachOnly));
-    await expectLater(l.open(), throwsA(isA<HostLinkError>()));
-    expect(server.last.scripts, isEmpty);
-    expect(server.last.tunnels, isEmpty);
-  });
-
-  for (final loginFailure in [false, true]) {
-    test('attach-only failure never starts a server (login: $loginFailure)', () async {
-      server.remote.pid = 500;
-      if (loginFailure) {
-        connector.failNext.add(const DshHttpException(401, 'rejected'));
-      } else {
-        server.remote.tunnelErrors.add(const TunnelRefused());
-      }
-      final l = link(
-        config: sampleSsh.copyWith(dshMode: SshDshMode.attachOnly, remotePort: server.remote.port),
-        secrets: const SshSecrets(password: 'pw', attachToken: 'existing-token'),
-      );
-      await expectLater(l.open(), throwsA(isA<HostLinkError>()));
-      expect(server.transports, hasLength(1));
-      expect(server.last.scripts, isEmpty);
-      expect(server.remote.launches, 0);
-      expect(server.remote.pid, 500);
-    });
-  }
 
   test('first connect walks every step and logs in through the tunnel', () async {
     final l = link();
@@ -237,13 +105,13 @@ void main() {
     expect(
       seen.map((s) => s.step).whereType<HostLinkStep>().toSet().toList(),
       HostLinkStep.values,
-      reason: 'connect → 验证主机指纹 → 启动 DSH → 建立隧道 → 登录',
+      reason: 'connect → 验证主机指纹 → 连接 PUA Host → 建立隧道 → 登录',
     );
     expect(identical(client, connector.clients.single), isTrue);
     final call = connector.calls.single;
-    expect(call.baseUri.host, '127.0.0.1');
-    expect(call.baseUri.port, l.localPort);
-    expect(call.hostHeader, '127.0.0.1:${server.remote.port}', reason: 'Host fence sees the remote loopback');
+    expect(call.uri.host, '127.0.0.1');
+    expect(call.uri.port, l.localPort);
+    expect(server.last.scripts.single, contains('agents/host.json'));
     expect(call.token, server.remote.token);
     expect(server.last.tunnels.first, ('127.0.0.1', server.remote.port));
     expect(l.resolvedWorkingDirectory, isNull);
@@ -316,17 +184,6 @@ void main() {
     });
   });
 
-  test('missing dsh is reported at 启动 DSH, without retries', () async {
-    server.remote.dshInstalled = false;
-    final l = link();
-    await expectLater(
-      l.open(),
-      throwsA(isA<HostLinkError>().having((e) => e.kind, 'kind', HostLinkErrorKind.dshNotFound)),
-    );
-    expect(l.status.step, HostLinkStep.startDsh);
-    expect(server.connects, hasLength(1));
-  });
-
   test('auth failure is final', () async {
     server.failNext.add(const HostLinkError(HostLinkErrorKind.authFailed, '登录被拒绝'));
     final l = link();
@@ -366,7 +223,7 @@ void main() {
     expect(server.connects, hasLength(3));
   });
 
-  test('SSH drop: reconnects and keeps the same client when dsh is still running', () async {
+  test('SSH drop: reconnects and keeps the same client when PUA is still running', () async {
     final l = link();
     final first = await l.open();
     final published = <Object>[];
@@ -380,29 +237,29 @@ void main() {
     expect(l.status.isConnected, isTrue);
     expect(identical(l.currentClient, first), isTrue);
     expect(published, isEmpty);
-    expect(server.remote.launches, 1, reason: 'reused the running dsh');
+    expect(server.remote.launches, 0, reason: 'reused the running host');
   });
 
-  test('remote dsh restarted: logs in again and publishes the new client', () async {
+  test('remote PUA restarted: logs in again and publishes the new client', () async {
     final l = link();
     final first = await l.open();
     final published = <Object>[];
     l.clients.listen(published.add);
 
     final changed = l.clients.first;
-    final connected = nextStatus(l, (s) => s.isConnected, what: 'DSH 重启后连接');
-    server.remote.killServer();
+    final connected = nextStatus(l, (s) => s.isConnected, what: 'PUA 重启后连接');
+    server.remote.restartServer();
     server.last.drop();
     await connected;
     await changed;
 
-    expect(server.remote.launches, 2);
+    expect(server.remote.launches, 0);
     expect(published, hasLength(1));
     expect(identical(published.single, first), isFalse);
-    expect(connector.calls.last.hostHeader, '127.0.0.1:${server.remote.port}');
+    expect(connector.calls.last.token, server.remote.token);
     expect(
-      connector.calls.last.baseUri.port,
-      connector.calls.first.baseUri.port,
+      connector.calls.last.uri.port,
+      connector.calls.first.uri.port,
       reason: 'local forward port is stable across reconnects',
     );
   });

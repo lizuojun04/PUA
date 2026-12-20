@@ -40,5 +40,5 @@ Further down **Interface** are DSH Web's own options, kept in the current host's
 ## If it won't open
 
 - **This phone**: if the engine isn't running, tap **Start engine**; if DSH isn't installed on this phone, tap **Install runtime**.
-- **SSH hosts**: DSH Web appears once the host is connected.
+- **SSH hosts** use the native interface to connect to PUA Host.
 - DSH Remote hosts: the host needs DS Harness Remote plugin 0.6.6 or later with DSH Web running; see [Open DSH Web on a Remote host](03-engine-hosts.md#open-dsh-web-on-a-remote-host).

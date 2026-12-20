@@ -19,7 +19,6 @@ import '../../diagnostics/app_error_log.dart';
 import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../remote/computer/computer_link.dart' show ComputerLink;
 import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionText;
 import '../../runtime/local_footprint.dart' show RuntimeMissing;
 import '../../runtime/runtime_bridge.dart' show RuntimePhase;
@@ -56,7 +55,6 @@ import '../../state/reply_versions_state.dart';
 import '../../state/safe_mode_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
-import '../../state/mobile_runtime.dart';
 import '../../state/slim_mode_state.dart';
 import '../../state/usage_state.dart';
 import '../../state/voice_state.dart';
@@ -77,6 +75,7 @@ import '../plugins/native/composer_strip.dart' show ComposerStripSlot;
 import '../plugins/native/native_composer_bar.dart';
 import '../plugins/native/native_taps.dart' show NativeComposerHost, NativeComposerScope, runNativeAction;
 import '../plugins/seats/plugin_overlay_layer.dart';
+import '../remote/agents_page.dart';
 import '../remote/host_status.dart';
 import '../safe_mode/engine_failure_card.dart';
 import '../safe_mode/safe_mode_banner.dart';
@@ -1707,29 +1706,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     };
   }
 
-  /// What a computer without DSH offers: start it, or install it first.
-  ChatIdleAction _noDshAction(HostRef host) {
-    final l10n = context.l10n;
-    final service = host.isLocal ? ref.read(mobileRuntimeProvider) : null;
-    final link = service == null ? ref.read(hostLinkProvider(host)) : null;
-    final install = link is ComputerLink && !link.dshInstalled;
-    return ChatIdleAction(
-      message: install ? l10n.computerNoDshTitle : l10n.computerDshIdleTitle,
-      label: install ? l10n.computerInstallDsh : l10n.computerStartDsh,
-      onTap: () async {
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        try {
-          if (service != null) {
-            await service.focus(bundledAgentId);
-          } else {
-            await (link as ComputerLink).useDsh(install: install);
-          }
-        } catch (e) {
-          messenger?.showSnackBar(SnackBar(content: Text(l10n.computerDshFailed('$e'))));
-        }
-      },
-    );
-  }
+  ChatIdleAction _chooseAgent() => ChatIdleAction(
+    message: context.l10n.computerChooseAgent,
+    label: context.l10n.agentsManage,
+    onTap: () => Navigator.of(context).push(AgentsPage.route()),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1738,7 +1719,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final connAsync = ref.watch(activeConnectionProvider);
     final conn = connAsync.value;
     final host = ref.watch(activeHostProvider);
-    // A computer without DSH is connected for its agents, not for conversations.
     final connected = conn != null && conn.hasDsh;
     final local = host.isLocal;
     final starting = local && ref.watch(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.starting));
@@ -2073,7 +2053,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                   connecting: connAsync.isLoading,
                                   starting: starting,
                                   tidying: tidying,
-                                  idle: idle ?? (conn != null && !conn.hasDsh ? _noDshAction(host) : null),
+                                  idle: idle ?? (conn != null && !conn.hasDsh ? _chooseAgent() : null),
                                   onReconnect: connAsync.hasError && !connAsync.isLoading && !failureCard
                                       ? _reconnect
                                       : null,

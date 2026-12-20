@@ -35,13 +35,15 @@ abstract interface class RemotePlatformShell implements RemoteShell {
 }
 
 /// A URL query value ends at a query separator, fragment or whitespace.
-String redactRemoteTokens(String text) => text.replaceAll(RegExp(r'token=[^\s&#]+', caseSensitive: false), 'token=•••');
+String redactRemoteTokens(String text) => text
+    .replaceAll(RegExp(r'"token"\s*:\s*"[^"\r\n]*'), '"token":"•••')
+    .replaceAll(RegExp(r'token=[^\s&#]+', caseSensitive: false), 'token=•••');
 
 /// Single-quotes [value] for POSIX sh.
 String shQuote(String value) => "'${value.replaceAll("'", r"'\''")}'";
 
 /// `sh -lc '<script>'`: works under bash, zsh, fish and busybox accounts alike.
-String loginShell(String script, {bool login=true}) {
+String loginShell(String script, {bool login = true}) {
   // Unlike POSIX sh, fish interprets \\ and \' inside single quotes. Keep
   // both backslashes and quotes outside quoted spans so the account shell
   // passes the same script to sh, including its nested trap quoting.

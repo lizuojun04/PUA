@@ -79,8 +79,18 @@ class LocalComputer implements SshTransport, SshExecTransport {
     }
   }
 
+  final _done = Completer<void>();
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<void> get done => _done.future;
+  @override
+  bool get isClosed => _done.isCompleted;
+  @override
+  void close() {
+    if (!isClosed) _done.complete();
+  }
+
+  @override
+  Future<void> ping({Duration timeout = const Duration(seconds: 10)}) async {}
 }
 
 class _Exec implements SshExecChannel {

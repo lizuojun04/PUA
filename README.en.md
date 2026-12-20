@@ -4,7 +4,7 @@
 
 PUA connects phones, computers and servers as peers. Each host manages its own agents, sessions and workspace. Choose a lead agent for each task.
 
-Add an SSH host in the host switcher and choose PUA. Linux desktops can use OpenSSH aliases. The [host service and CLI](runtime/agent-host/README.md) install in your home directory and support reconnecting, tmux and background jobs. No root access is required.
+Add an SSH host in the host switcher. The app connects directly to a running PUA Host or installs and starts it as needed. Linux desktops can use OpenSSH aliases. The [host service and CLI](runtime/agent-host/README.md) install in your home directory and support reconnecting, tmux and background jobs. No root access is required.
 
 **Choose the agent for new conversations and decide which tools each agent can use.** For example, you can ask Codex to edit a project and hand a summary to Claude Agent for review. Both can share a workspace and search tools while only one has permission to use your Feishu account through the app.
 

@@ -2,9 +2,6 @@
 // sidebar folding and resizing, a right click standing in for a long press, and a phone
 // taking the pairing code.
 
-import 'dart:async';
-
-import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
@@ -14,7 +11,6 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/phone_state.dart' show phoneChannelProvider;
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
-import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
 import 'package:dsh_app/ui/hive/hive_page.dart';
@@ -269,42 +265,22 @@ void main() {
     });
   }
 
-  testWidgets('install shows live elapsed time, ignores a second click and allows retry after failure', (tester) async {
+  testWidgets('first run shows DSH exactly once as a detected ACP agent', (tester) async {
     useDesktop(tester, const Size(1280, 800));
-    await tester.pumpWidget(desktopApp(overrides: desktopOverrides(firstRunDone: false, dsh: const DshPresence())));
+    await tester.pumpWidget(
+      desktopApp(
+        overrides: desktopOverrides(
+          firstRunDone: false,
+          agents: const [
+            AgentBackendInfo(id: 'acp:dsh', label: 'DSH', acp: true, installed: true, auth: 'ok'),
+            ...sampleAgents,
+          ],
+        ),
+      ),
+    );
     await _settle(tester);
-    final container = ProviderScope.containerOf(tester.element(find.byType(DesktopFirstRun)));
-    final host = container.read(dshPresenceProvider.notifier) as FakeDsh;
-    final pending = Completer<DshPresence>();
-    host.installResponse = pending.future;
-    final install = find.byKey(const ValueKey('desktop-install-dsh'));
-    await tester.tap(install);
-    await tester.tap(install);
-    await tester.pump();
-    expect(host.calls, ['install']);
-    expect(install, findsNothing);
-    expect(find.text('正在安装…'), findsOneWidget);
-    expect(find.text('0:00'), findsOneWidget);
-    final start = runClock();
-    runClock = () => start.add(const Duration(seconds: 3));
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.text('0:03'), findsOneWidget);
-
-    pending.completeError(const DshHttpException(502, 'EACCES private diagnostic'));
-    await tester.pump();
-    expect(find.textContaining('private diagnostic'), findsNothing);
-    expect(find.textContaining('没有写入权限'), findsOneWidget);
-    expect(find.text('重试'), findsOneWidget);
-    expect(find.text('0:03'), findsNothing);
-    host.installResponse = Future.value(const DshPresence());
-    await tester.tap(install);
-    await tester.pump();
-    expect(find.text('安装后未检测到 DSH'), findsOneWidget);
-    host.installResponse = null;
-    await tester.tap(install);
-    await tester.pump();
-    expect(find.text('0.3.0 · 已安装'), findsOneWidget);
-    expect(install, findsNothing);
+    expect(find.text('DSH'), findsOneWidget);
+    expect(find.text('Claude Code'), findsOneWidget);
   });
 
   testWidgets('the first run goes through its three steps, the phone skippable', (tester) async {

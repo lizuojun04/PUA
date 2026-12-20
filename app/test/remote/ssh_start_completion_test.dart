@@ -11,7 +11,7 @@ import 'package:dartssh2/src/message/msg_channel.dart';
 // ignore: implementation_imports
 import 'package:dartssh2/src/ssh_channel.dart';
 import 'package:dsh_app/remote/link_status.dart';
-import 'package:dsh_app/remote/ssh/remote_bootstrap.dart';
+import 'package:dsh_app/remote/ssh/agent_host_link.dart';
 import 'package:dsh_app/remote/ssh/remote_shell.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,9 +103,8 @@ class _Execution {
       RegExp(r'DSHAPP_DONE_[0-9a-f]{32}').firstMatch('$command\n$script')?.group(0) ?? 'DSHAPP_DONE_BASELINE';
 
   /// Everything written to the command's stdin.
-  String get stdin => ascii.decode([
-    for (final message in channel.sent.whereType<SSH_Message_Channel_Data>()) ...message.data,
-  ]);
+  String get stdin =>
+      ascii.decode([for (final message in channel.sent.whereType<SSH_Message_Channel_Data>()) ...message.data]);
 
   bool get stdinClosed => channel.sent.whereType<SSH_Message_Channel_EOF>().isNotEmpty;
 
@@ -145,7 +144,7 @@ class _Client extends SSHClient {
 
   @override
   Future<SSHSession> execute(String command, {SSHPtyConfig? pty, SSHX11Config? x11, Map<String, String>? environment}) {
-    expect(pty, isNull);
+    assert(pty == null);
     final execution = _Execution(command);
     executions.add(execution);
     if (!holdExecute) execution.pending.complete(execution.channel.session);
@@ -177,12 +176,15 @@ class _Outcome<T> {
 class _Harness {
   _Harness({bool holdExecute = false, String? banner}) : client = _Client(holdExecute: holdExecute, banner: banner) {
     transport = DartSshTransport.fromClient(client);
-    bootstrap = RemoteDshBootstrap(transport, startTimeout: const Duration(seconds: 5));
+    bootstrap = AgentHostLink(() async => transport);
   }
 
   final _Client client;
   late final DartSshTransport transport;
-  late final RemoteDshBootstrap bootstrap;
+  late final AgentHostLink bootstrap;
+
+  Future<RemoteExecResult> command(String home, int status) =>
+      transport.runBootstrap('printf "home %s\\n" ${shQuote(home)}; exit $status', timeout: const Duration(seconds: 5));
 
   _Execution get execution => client.executions.single;
 
@@ -210,21 +212,20 @@ Future<void> _using(
   }
 }
 
-const _url = 'DSHAPP url http://127.0.0.1:43123/?token=synthetic-full-token\n';
+const _url = 'DSHAPP ready\nDSHAPP host {"url":"http://127.0.0.1:43123","token":"synthetic-full-token"}\n';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('startup completes after its two output frames without remote EOF', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.text('DSHAPP home /synthetic\nDSHAPP started 42\n$_url');
       h.execution.frames();
       await tester.pump();
       expect(result.value?.port, 43123);
       expect(result.value?.token, 'synthetic-full-token');
-      expect(result.value?.pid, 42);
       expect(result.value?.home, '/synthetic');
       expect(result.error, isNull);
       expect(h.execution.channel.closeRequests, 1);
@@ -234,14 +235,16 @@ void main() {
 
   testWidgets('split UTF-8, URL and frames wait for the last stderr frame', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
-      for (final byte in utf8.encode('DSHAPP home /家/测试\nDSHAPP url http://127.0.0.1:43123/?token=synthetic-')) {
+      for (final byte in utf8.encode(
+        'DSHAPP ready\nDSHAPP home /家/测试\nDSHAPP host {"url":"http://127.0.0.1:43123","token":"synthetic-',
+      )) {
         h.execution.channel.bytes([byte]);
       }
       await tester.pump();
       expect(result.settled, isFalse);
-      h.execution.channel.text('full-token\n');
+      h.execution.channel.text('full-token"}\n');
       for (final byte in utf8.encode(h.execution.frame())) {
         h.execution.channel.bytes([byte]);
       }
@@ -260,31 +263,28 @@ void main() {
     });
   });
 
-  for (final terminal in ['exited', 'timeout']) {
-    testWidgets('$terminal is not terminal until its complete log tail arrives', (tester) async {
-      await _using(tester, (h) async {
-        final result = _Outcome(h.bootstrap.start());
-        await tester.pump();
-        h.execution.channel.text('DSHAPP $terminal\nDSHAPP log first failure\n');
-        await tester.pump();
-        expect(result.settled, isFalse);
-        h.execution.channel.text('DSHAPP log final failure token=synthetic-secret\n');
-        h.execution.frames(status: 1);
-        await tester.pump();
-        expect(result.error, isA<HostLinkError>());
-        final error = result.error! as HostLinkError;
-        expect(error.kind, terminal == 'timeout' ? HostLinkErrorKind.dshTimeout : HostLinkErrorKind.dshStartFailed);
-        expect(error.detail, contains('first failure'));
-        expect(error.detail, contains('final failure'));
-        expect(error.detail, isNot(contains('synthetic-secret')));
-        expect(h.execution.channel.closeRequests, 1);
-      });
+  testWidgets('a PUA startup failure includes the complete redacted log tail', (tester) async {
+    await _using(tester, (h) async {
+      final result = _Outcome(h.bootstrap.runningPua());
+      await tester.pump();
+      h.execution.channel.text('DSHAPP ready\nDSHAPP failed\nDSHAPP log first failure\n');
+      await tester.pump();
+      expect(result.settled, isFalse);
+      h.execution.channel.text('DSHAPP log final failure token=synthetic-secret\n');
+      h.execution.frames(status: 1);
+      await tester.pump();
+      final error = result.error! as AgentHostException;
+      expect(error.kind, AgentHostFailure.failed);
+      expect(error.detail, contains('first failure'));
+      expect(error.detail, contains('final failure'));
+      expect(error.detail, isNot(contains('synthetic-secret')));
+      expect(h.execution.channel.closeRequests, 1);
     });
-  }
+  });
 
   testWidgets('a stderr marker on stdout does not count as stderr completion', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.text(_url);
       h.execution.channel.text(h.execution.frame());
@@ -300,9 +300,9 @@ void main() {
 
   testWidgets('merged stderr diagnostics after a stdout frame survive the EOF fallback', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
-      h.execution.channel.text('DSHAPP exited\nDSHAPP log first failure\n');
+      h.execution.channel.text('DSHAPP ready\nDSHAPP failed\nDSHAPP log first failure\n');
       h.execution.channel.text(h.execution.frame(status: 1));
       await tester.pump();
       expect(result.settled, isFalse);
@@ -310,9 +310,8 @@ void main() {
       h.execution.channel.text(h.execution.frame(stderr: true, status: 1));
       h.execution.channel.finish(1);
       await tester.pump();
-      expect(result.error, isA<HostLinkError>());
-      final error = result.error! as HostLinkError;
-      expect(error.kind, HostLinkErrorKind.dshStartFailed);
+      final error = result.error! as AgentHostException;
+      expect(error.kind, AgentHostFailure.failed);
       expect(error.detail, contains('first failure'));
       expect(error.detail, contains('final merged failure'));
     });
@@ -320,11 +319,12 @@ void main() {
 
   testWidgets('timeout retains both diagnostic streams and redacts a whole query token', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.text('DSHAPP home /synthetic\nDSHAPP started 42\n');
       h.execution.channel.text('partial http://127.0.0.1:43123/?token=ab+SECRET/');
       h.execution.channel.text('TAIL%2B&next=safe\n');
+      h.execution.channel.text('DSHAPP host {"token":"partial-SECRET');
       h.execution.channel.text('stderr failure token=cd/SECRET+TAIL\n', stderr: true);
       h.execution.channel.text('DEEPSEEK_API_KEY=sk-synthetic-key-value\n', stderr: true);
       await tester.pump();
@@ -346,7 +346,7 @@ void main() {
 
   testWidgets('diagnostics redact before retaining only their bounded tail', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.text('old header\n${List.filled(20, 'ordinary-' * 70).join('\n')}\n');
       h.execution.channel.text('token=${'SYNTHETIC_SECRET_' * 700}\nlast useful failure\n');
@@ -364,7 +364,7 @@ void main() {
 
   testWidgets('the same deadline covers execute and destroys a late returned session', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump(const Duration(seconds: 25));
       expect(result.error, isA<HostLinkError>());
       expect(h.execution.channel.closeRequests, 0);
@@ -377,7 +377,7 @@ void main() {
 
   testWidgets('an execute error arriving after the deadline is consumed', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump(const Duration(seconds: 25));
       expect(result.error, isA<HostLinkError>());
       h.execution.pending.completeError(SSHChannelRequestError('late synthetic refusal'));
@@ -388,28 +388,26 @@ void main() {
 
   testWidgets('exit status alone cannot discard output that follows it', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.exitStatus(1);
       await tester.pump();
       expect(result.settled, isFalse);
-      h.execution.channel.text('DSHAPP exited\nDSHAPP log buffered final failure\n');
+      h.execution.channel.text('DSHAPP ready\nDSHAPP failed\nDSHAPP log buffered final failure\n');
       h.execution.channel.finish(1);
       await tester.pump();
-      expect(result.error, isA<HostLinkError>());
-      expect((result.error! as HostLinkError).detail, contains('buffered final failure'));
+      expect((result.error! as AgentHostException).detail, contains('buffered final failure'));
     });
   });
 
   testWidgets('a shell missing before the trap still uses its normal error classification', (tester) async {
     await _using(tester, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.text('sh: command not found\n', stderr: true);
       h.execution.channel.finish(127);
       await tester.pump();
-      expect(result.error, isA<HostLinkError>());
-      expect((result.error! as HostLinkError).kind, HostLinkErrorKind.noShell);
+      expect((result.error! as AgentHostException).kind, AgentHostFailure.noShell);
     });
   });
 
@@ -424,15 +422,7 @@ void main() {
           final badHome = File('${home.path}/not-a-directory')..writeAsStringSync('synthetic');
           // The synthetic launch writes its URL synchronously before the
           // background no-op. Neither path needs the script's sleep loop.
-          final bootstrap = RemoteDshBootstrap(
-            h.transport,
-            launchCommand:
-                "printf '%s\\n' ${shQuote('dsh web: http://127.0.0.1:43123/?token=synthetic-shell-token')} "
-                r'> "$D/web.log"; :',
-            environment: {'HOME': exitCode == 0 ? home.path : badHome.path},
-            startTimeout: const Duration(seconds: 5),
-          );
-          final result = _Outcome(bootstrap.start());
+          final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
           // Let POSIX sh itself remove the outer login-shell quoting. Running
           // the resulting script directly avoids reading this machine's profile.
           final unquoted = await Process.run('/bin/sh', ['-c', 'set -- ${h.execution.command}; printf %s "\$3"']);
@@ -443,12 +433,7 @@ void main() {
           expect(ran.stdout, contains(h.execution.frame(status: exitCode)));
           expect(ran.stdout, endsWith('OUTER_EXIT $exitCode\n'));
           expect(ran.stderr, endsWith(h.execution.frame(stderr: true, status: exitCode)));
-          if (exitCode == 0) {
-            expect(ran.stdout, contains('DSHAPP url dsh web: http://127.0.0.1:43123/?token=synthetic-shell-token\n'));
-          } else {
-            expect(ran.stdout, contains('DSHAPP nodir\n'));
-            expect(ran.stderr, contains('mkdir'));
-          }
+          expect(ran.stdout, contains('home ${exitCode == 0 ? home.path : badHome.path}'));
           expect(result.settled, isFalse);
         } finally {
           await h.dispose();
@@ -476,15 +461,7 @@ void main() {
           final h = _Harness();
           try {
             final badHome = File('${home.path}/not-a-directory')..writeAsStringSync('synthetic');
-            final bootstrap = RemoteDshBootstrap(
-              h.transport,
-              launchCommand:
-                  "printf '%s\\n' ${shQuote('dsh web: http://127.0.0.1:43123/?token=synthetic-shell-token')} "
-                  r'> "$D/web.log"; :',
-              environment: {'HOME': exitCode == 0 ? home.path : badHome.path},
-              startTimeout: const Duration(seconds: 5),
-            );
-            final result = _Outcome(bootstrap.start());
+            final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
             // SSH passes the complete command to the account's shell first.
             // Do not remove its outer quoting before executing it here.
             final ran = await Process.run(shell.value, [
@@ -495,14 +472,7 @@ void main() {
             expect(ran.exitCode, exitCode, reason: '${ran.stderr}');
             expect(ran.stdout, endsWith(h.execution.frame(status: exitCode)));
             expect(ran.stderr, endsWith(h.execution.frame(stderr: true, status: exitCode)));
-            expect(
-              ran.stdout,
-              contains(
-                exitCode == 0
-                    ? 'DSHAPP url dsh web: http://127.0.0.1:43123/?token=synthetic-shell-token\n'
-                    : 'DSHAPP nodir\n',
-              ),
-            );
+            expect(ran.stdout, contains('home ${exitCode == 0 ? home.path : badHome.path}'));
             expect(result.settled, isFalse);
           } finally {
             await h.dispose();
@@ -558,10 +528,10 @@ void main() {
 
   testWidgets('Windows startup takes its frames and Windows home from the script on stdin', (tester) async {
     await _using(tester, banner: windowsBanner, (h) async {
-      final result = _Outcome(h.bootstrap.start());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       expect(h.execution.command, matches(plainWindowsCommand));
-      expect(h.execution.script, contains('cygpath -m "\$HOME"'));
+      expect(h.execution.script, contains('cygpath -m "\$USERPROFILE"'));
       h.execution.channel.text('DSHAPP home C:/Users/me\nDSHAPP started 42\n$_url');
       h.execution.frames();
       await tester.pump();
@@ -573,12 +543,12 @@ void main() {
 
   testWidgets('a Windows host without Git Bash is told to install Git for Windows', (tester) async {
     await _using(tester, banner: windowsBanner, (h) async {
-      final result = _Outcome(h.bootstrap.probe());
+      final result = _Outcome(h.bootstrap.runningPua());
       await tester.pump();
       h.execution.channel.text('PUA found no Git Bash on this Windows host.\n', stderr: true);
       h.execution.channel.finish(127);
       await tester.pump();
-      expect((result.error! as HostLinkError).kind, HostLinkErrorKind.noShell);
+      expect((result.error! as AgentHostException).kind, AgentHostFailure.noShell);
     });
   });
 
@@ -604,15 +574,7 @@ void main() {
         final h = _Harness(banner: windowsBanner);
         try {
           final badHome = File('${home.path}/not-a-directory')..writeAsStringSync('synthetic');
-          final bootstrap = RemoteDshBootstrap(
-            h.transport,
-            launchCommand:
-                "printf '%s\\n' ${shQuote('dsh web: http://127.0.0.1:43123/?token=synthetic-shell-token')} "
-                r'> "$D/web.log"; :',
-            environment: {'HOME': exitCode == 0 ? home.path : badHome.path},
-            startTimeout: const Duration(seconds: 5),
-          );
-          final result = _Outcome(bootstrap.start());
+          final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
           await pumpEventQueue();
           expect(h.execution.stdinClosed, isTrue);
           // What the PowerShell launcher asks Git Bash to run, without -l so
@@ -629,16 +591,7 @@ void main() {
           expect(ran.exitCode, exitCode, reason: '${ran.stderr}');
           expect(ran.stdout, endsWith(h.execution.frame(status: exitCode)));
           expect(ran.stderr, endsWith(h.execution.frame(stderr: true, status: exitCode)));
-          // No cygpath here: the home line falls back to $HOME.
-          expect(ran.stdout, contains('DSHAPP home ${exitCode == 0 ? home.path : badHome.path}\n'));
-          expect(
-            ran.stdout,
-            contains(
-              exitCode == 0
-                  ? 'DSHAPP url dsh web: http://127.0.0.1:43123/?token=synthetic-shell-token\n'
-                  : 'DSHAPP nodir\n',
-            ),
-          );
+          expect(ran.stdout, contains('home ${exitCode == 0 ? home.path : badHome.path}'));
           expect(result.settled, isFalse);
         } finally {
           await h.dispose();

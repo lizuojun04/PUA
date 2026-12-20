@@ -19,7 +19,6 @@ import 'dart:ui' as ui;
 
 import 'package:dsh_app/app.dart';
 import 'package:dsh_app/desktop/local_computer.dart';
-import 'package:dsh_app/desktop/dsh_presence.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/window.dart';
 import 'package:dsh_app/desktop/ui/window_controls.dart' show windowControlsProvider;
@@ -114,7 +113,7 @@ Future<bool> _walk() async {
 
   await step('the app starts and the first run opens', () async {
     _facts['bundled node'] = LocalHostPlace.ofThisComputer().bundledNode;
-    await _until(() => _texts().contains('欢迎使用 DSH Go'), 60, 'the welcome of the first run');
+    await _until(() => _texts().contains('欢迎使用 PUA'), 60, 'the welcome of the first run');
     return {'language': Platform.localeName};
   });
 
@@ -125,10 +124,8 @@ Future<bool> _walk() async {
     // The scan lights its rows one by one: give it time to finish.
     await _wait(6000);
     final backends = await _container.read(agentBackendsProvider.future);
-    final dsh = await _container.read(dshPresenceProvider.future);
     await _shot('01-first-run-computer');
     return {
-      'dsh': dsh == null ? null : {'installed': dsh.installed, 'version': dsh.version, 'running': dsh.running},
       'backends': [
         for (final b in backends?.backends ?? const <AgentBackendInfo>[])
           {'id': b.id, 'installed': b.installed, 'auth': b.auth, 'version': b.version},
@@ -274,15 +271,12 @@ Future<DshConnection> _startSecond() async {
   return place.connection(Uri(scheme: 'http', host: '127.0.0.1', port: place.port));
 }
 
-/// What the app's own connection to this computer is, and what the host says of DSH.
 Map<String, Object?> _connection() {
   final active = _container.read(activeConnectionProvider);
-  final dsh = _container.read(dshPresenceProvider);
   return {
     'has dsh': active.value?.hasDsh,
     'error': active.hasError ? '${active.error}' : null,
     'loading': active.isLoading,
-    'presence': dsh.value == null ? null : {'installed': dsh.value!.installed, 'running': dsh.value!.running},
   };
 }
 

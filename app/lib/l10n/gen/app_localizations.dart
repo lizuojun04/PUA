@@ -15020,41 +15020,11 @@ abstract class L10n {
   /// **'连不上 {name}。请确认它开着，并且和这台设备在同一个网络里。'**
   String computerErrUnreachable(String name);
 
-  /// No description provided for @computerNoDshTitle.
+  /// No description provided for @computerChooseAgent.
   ///
   /// In zh, this message translates to:
-  /// **'这台电脑上没有 DSH。其他 Agent 和蜂巢照常可用，对话、文件这些要 DSH。'**
-  String get computerNoDshTitle;
-
-  /// No description provided for @computerDshIdleTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'DSH 还没启动。其他 Agent 和蜂巢照常可用，对话和文件要先启动它。'**
-  String get computerDshIdleTitle;
-
-  /// No description provided for @computerNoChatsYet.
-  ///
-  /// In zh, this message translates to:
-  /// **'启动 DSH 后，对话会列在这里'**
-  String get computerNoChatsYet;
-
-  /// No description provided for @computerStartDsh.
-  ///
-  /// In zh, this message translates to:
-  /// **'启动 DSH'**
-  String get computerStartDsh;
-
-  /// No description provided for @computerInstallDsh.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装 DSH'**
-  String get computerInstallDsh;
-
-  /// No description provided for @computerDshFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'DSH 没能启动：{error}'**
-  String computerDshFailed(String error);
+  /// **'在这台主机上选择或安装一个 Agent，即可开始对话。'**
+  String get computerChooseAgent;
 
   /// No description provided for @computerSectionTitle.
   ///
@@ -15619,48 +15589,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'动态'**
   String get desktopHiveActivity;
-
-  /// No description provided for @desktopDshRunning.
-  ///
-  /// In zh, this message translates to:
-  /// **'在运行'**
-  String get desktopDshRunning;
-
-  /// No description provided for @desktopDshFound.
-  ///
-  /// In zh, this message translates to:
-  /// **'已找到'**
-  String get desktopDshFound;
-
-  /// No description provided for @desktopDshNotDetected.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装后未检测到 DSH'**
-  String get desktopDshNotDetected;
-
-  /// No description provided for @desktopDshDisconnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接中断，请检查本机服务'**
-  String get desktopDshDisconnected;
-
-  /// No description provided for @desktopDshInstallFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装失败，请检查网络或 npm 配置'**
-  String get desktopDshInstallFailed;
-
-  /// No description provided for @desktopDshNoWrite.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装失败，目录没有写入权限'**
-  String get desktopDshNoWrite;
-
-  /// No description provided for @desktopDshNoSpace.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装失败，磁盘空间不足'**
-  String get desktopDshNoSpace;
 
   /// No description provided for @desktopNeedsPart.
   ///
@@ -37700,10 +37628,34 @@ abstract class L10n {
   /// **'已连接 PUA'**
   String get puaConnected;
 
+  /// No description provided for @puaNativeOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'SSH 主机使用 PUA 原生界面，请切换到原生模式。'**
+  String get puaNativeOnly;
+
+  /// No description provided for @puaStartFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动 PUA Host'**
+  String get puaStartFailed;
+
+  /// No description provided for @puaLoginFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'PUA Host 身份验证失败'**
+  String get puaLoginFailed;
+
+  /// No description provided for @puaTunnelFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法通过 SSH 隧道连接 PUA Host'**
+  String get puaTunnelFailed;
+
   /// No description provided for @puaStarting.
   ///
   /// In zh, this message translates to:
-  /// **'正在启动 PUA…'**
+  /// **'正在连接 PUA Host…'**
   String get puaStarting;
 
   /// No description provided for @puaNeedsNode.
@@ -37733,68 +37685,14 @@ abstract class L10n {
   /// No description provided for @puaHelp.
   ///
   /// In zh, this message translates to:
-  /// **'自动部署到 ~/.pua，有 tmux 时同步开启终端。无需 root 权限。'**
+  /// **'优先连接运行中的 PUA Host。首次连接时自动安装到 ~/.pua，无需 root 权限。有 tmux 时会在启动服务时打开控制台。'**
   String get puaHelp;
 
   /// No description provided for @puaService.
   ///
   /// In zh, this message translates to:
-  /// **'主机服务'**
+  /// **'连接选项'**
   String get puaService;
-
-  /// No description provided for @remoteDshMode.
-  ///
-  /// In zh, this message translates to:
-  /// **'实例管理'**
-  String get remoteDshMode;
-
-  /// No description provided for @remoteManaged.
-  ///
-  /// In zh, this message translates to:
-  /// **'托管启动'**
-  String get remoteManaged;
-
-  /// No description provided for @remoteAttachOnly.
-  ///
-  /// In zh, this message translates to:
-  /// **'只连接'**
-  String get remoteAttachOnly;
-
-  /// No description provided for @remoteManagedHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动启动或复用托管 DSH；若已有实例无法复用，不会自动替换。'**
-  String get remoteManagedHelp;
-
-  /// No description provided for @remoteAttachOnlyHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'仅转发到远端 127.0.0.1 指定端口，不启停或重启 DSH。'**
-  String get remoteAttachOnlyHelp;
-
-  /// No description provided for @remoteDshPort.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 端口'**
-  String get remoteDshPort;
-
-  /// No description provided for @remoteDshToken.
-  ///
-  /// In zh, this message translates to:
-  /// **'DSH 登录令牌'**
-  String get remoteDshToken;
-
-  /// No description provided for @remoteDshTokenHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'填入既有实例启动链接中的 token，仅存于本机安全存储。'**
-  String get remoteDshTokenHelp;
-
-  /// No description provided for @remoteAttachWorkingDirectoryHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'既有实例不自动探测目录；请填远端绝对路径，留空则用 DSH 默认目录。'**
-  String get remoteAttachWorkingDirectoryHelp;
 
   /// No description provided for @remoteSshCompression.
   ///
@@ -37807,36 +37705,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'默认开启；认证后协商压缩，服务器不支持时自动回退无压缩。'**
   String get remoteSshCompressionHelp;
-
-  /// No description provided for @remoteRestartManaged.
-  ///
-  /// In zh, this message translates to:
-  /// **'重启托管 DSH'**
-  String get remoteRestartManaged;
-
-  /// No description provided for @remoteRestartManagedWarning.
-  ///
-  /// In zh, this message translates to:
-  /// **'将停止并重启 App 记录的远端 DSH，可能中断其他客户端和进行中的对话。\n\n请确认无人使用后再继续。普通测试连接不会触发此操作。'**
-  String get remoteRestartManagedWarning;
-
-  /// No description provided for @remoteErrSharedInstance.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端托管 DSH 仍在运行，但启动命令不一致或缺少启动日志。\n\n为保护共享实例未自动重启。请核对配置、改用「只连接」，或在「编辑主机」中手动选择「重启托管 DSH」。'**
-  String get remoteErrSharedInstance;
-
-  /// No description provided for @remoteErrAttachSettings.
-  ///
-  /// In zh, this message translates to:
-  /// **'请填写有效的远端 DSH 端口和登录令牌'**
-  String get remoteErrAttachSettings;
-
-  /// No description provided for @remoteDshAttached.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接既有 DSH'**
-  String get remoteDshAttached;
 
   /// No description provided for @remoteConnectionSettings.
   ///
@@ -37868,11 +37736,11 @@ abstract class L10n {
   /// **'验证主机指纹'**
   String get remoteStepVerifyHostKey;
 
-  /// No description provided for @remoteStepStartDsh.
+  /// No description provided for @remoteStepStartHost.
   ///
   /// In zh, this message translates to:
-  /// **'启动主机服务'**
-  String get remoteStepStartDsh;
+  /// **'连接 PUA Host'**
+  String get remoteStepStartHost;
 
   /// No description provided for @remoteStepTunnel.
   ///
@@ -38054,60 +37922,6 @@ abstract class L10n {
   /// **'远程连接已停止'**
   String get remoteConnectionStopped;
 
-  /// No description provided for @remoteBootstrapReusePort.
-  ///
-  /// In zh, this message translates to:
-  /// **'复用已在运行的 DSH（端口 {port}）'**
-  String remoteBootstrapReusePort(int port);
-
-  /// No description provided for @remoteBootstrapStarting.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在远端启动 DSH…'**
-  String get remoteBootstrapStarting;
-
-  /// No description provided for @remoteErrCommandNotFound.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端找不到「{command}」'**
-  String remoteErrCommandNotFound(String command);
-
-  /// No description provided for @remoteErrDshMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'主机未安装 dsh，请安装后重试，或在启动命令填完整路径'**
-  String get remoteErrDshMissing;
-
-  /// No description provided for @remoteStartCommandExample.
-  ///
-  /// In zh, this message translates to:
-  /// **'启动命令示例：~/.nvm/versions/node/v22.0.0/bin/dsh web'**
-  String get remoteStartCommandExample;
-
-  /// No description provided for @remoteErrDshStartTimeout.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 启动超时'**
-  String get remoteErrDshStartTimeout;
-
-  /// No description provided for @remoteErrDshExited.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 启动后立即退出'**
-  String get remoteErrDshExited;
-
-  /// No description provided for @remoteErrDshStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能在远端启动 DSH'**
-  String get remoteErrDshStart;
-
-  /// No description provided for @remoteExitCode.
-  ///
-  /// In zh, this message translates to:
-  /// **'退出码 {code}'**
-  String remoteExitCode(int code);
-
   /// No description provided for @remoteErrNoShell.
   ///
   /// In zh, this message translates to:
@@ -38131,60 +37945,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'已取消信任主机'**
   String get remoteHostTrustCancelled;
-
-  /// No description provided for @remoteCheckingDsh.
-  ///
-  /// In zh, this message translates to:
-  /// **'检查远端的 DSH…'**
-  String get remoteCheckingDsh;
-
-  /// No description provided for @remoteErrDshPort.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 端口连不上'**
-  String get remoteErrDshPort;
-
-  /// No description provided for @remoteDshReused.
-  ///
-  /// In zh, this message translates to:
-  /// **'复用了远端已在运行的 DSH'**
-  String get remoteDshReused;
-
-  /// No description provided for @remoteDshStarted.
-  ///
-  /// In zh, this message translates to:
-  /// **'已在远端启动 DSH'**
-  String get remoteDshStarted;
-
-  /// No description provided for @remoteErrDshTokenRejected.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 拒绝了登录令牌，未自动重启。请检查令牌，或在「编辑主机」中手动重启托管实例'**
-  String get remoteErrDshTokenRejected;
-
-  /// No description provided for @remoteErrDshSignIn.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能登录远端 DSH'**
-  String get remoteErrDshSignIn;
-
-  /// No description provided for @remoteErrDshTunnel.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能通过隧道连接 DSH'**
-  String get remoteErrDshTunnel;
-
-  /// No description provided for @remoteErrDshSignInExpired.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 登录已失效'**
-  String get remoteErrDshSignInExpired;
-
-  /// No description provided for @remoteErrDshStopped.
-  ///
-  /// In zh, this message translates to:
-  /// **'远端 DSH 已停止运行'**
-  String get remoteErrDshStopped;
 
   /// No description provided for @remoteErrSshDisconnected.
   ///
@@ -39134,11 +38894,11 @@ abstract class L10n {
   /// **'切换主机'**
   String get remoteSwitchHost;
 
-  /// No description provided for @remoteThisPhoneDsh.
+  /// No description provided for @remoteThisPhoneHost.
   ///
   /// In zh, this message translates to:
-  /// **'这台手机上的 DSH'**
-  String get remoteThisPhoneDsh;
+  /// **'这台手机上的 PUA'**
+  String get remoteThisPhoneHost;
 
   /// No description provided for @remoteRemoteLabel.
   ///
@@ -39239,7 +38999,7 @@ abstract class L10n {
   /// No description provided for @remoteHostsIntro.
   ///
   /// In zh, this message translates to:
-  /// **'在手机上接着用电脑或服务器上的 DSH'**
+  /// **'连接电脑或服务器上的 PUA，继续处理任务'**
   String get remoteHostsIntro;
 
   /// No description provided for @remoteSshHosts.
@@ -39515,7 +39275,7 @@ abstract class L10n {
   /// No description provided for @remoteDeleteHostBody.
   ///
   /// In zh, this message translates to:
-  /// **'将删除这台主机的配置及手机上保存的密码与私钥；主机上的 DSH 和对话不受影响。'**
+  /// **'移除这台主机的配置和本机保存的登录凭据。远程服务、后台任务和对话将保留。'**
   String get remoteDeleteHostBody;
 
   /// No description provided for @remoteErrReadKey.
@@ -39637,18 +39397,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'私钥密码（可选）'**
   String get remotePrivateKeyPassword;
-
-  /// No description provided for @remoteStartCommand.
-  ///
-  /// In zh, this message translates to:
-  /// **'启动命令'**
-  String get remoteStartCommand;
-
-  /// No description provided for @remoteStartCommandHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'用 nvm 安装的可以填完整路径'**
-  String get remoteStartCommandHelp;
 
   /// No description provided for @remoteWorkingDirectory.
   ///
@@ -40219,12 +39967,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'在主机运行 {command} 可核对同一指纹。此后指纹若有变化，App 会拒绝连接。'**
   String remoteHostKeyVerifyCommand(String command);
-
-  /// No description provided for @remoteSshInstallCommand.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没装 DSH？在主机上运行 {command}'**
-  String remoteSshInstallCommand(String command);
 
   /// Under the DSH Remote card; project is the upstream GitHub project (liguobao/ds-harness-remote), drawn as a link.
   ///

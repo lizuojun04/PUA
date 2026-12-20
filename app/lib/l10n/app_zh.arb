@@ -5139,19 +5139,7 @@
       }
     }
   },
-  "computerNoDshTitle": "这台电脑上没有 DSH。其他 Agent 和蜂巢照常可用，对话、文件这些要 DSH。",
-  "computerDshIdleTitle": "DSH 还没启动。其他 Agent 和蜂巢照常可用，对话和文件要先启动它。",
-  "computerNoChatsYet": "启动 DSH 后，对话会列在这里",
-  "computerStartDsh": "启动 DSH",
-  "computerInstallDsh": "安装 DSH",
-  "computerDshFailed": "DSH 没能启动：{error}",
-  "@computerDshFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "computerChooseAgent": "在这台主机上选择或安装一个 Agent，即可开始对话。",
   "computerSectionTitle": "电脑",
   "computerSectionFooter": "装有 PUA 桌面版的电脑，扫它的配对二维码即可，不需要账号和 SSH。",
   "computerPairEntry": "扫码配对电脑",
@@ -5281,13 +5269,6 @@
   "desktopJoinFailed": "没有加入，链接可能已失效",
   "desktopHiveRooms": "群",
   "desktopHiveActivity": "动态",
-  "desktopDshRunning": "在运行",
-  "desktopDshFound": "已找到",
-  "desktopDshNotDetected": "安装后未检测到 DSH",
-  "desktopDshDisconnected": "连接中断，请检查本机服务",
-  "desktopDshInstallFailed": "安装失败，请检查网络或 npm 配置",
-  "desktopDshNoWrite": "安装失败，目录没有写入权限",
-  "desktopDshNoSpace": "安装失败，磁盘空间不足",
   "desktopNeedsPart": "还差一个运行组件",
   "desktopWelcome": "欢迎使用 {appName}",
   "@desktopWelcome": {
@@ -12668,35 +12649,25 @@
   "puaJobInterrupted": "已中断",
   "puaJobs": "后台任务",
   "puaConnected": "已连接 PUA",
-  "puaStarting": "正在启动 PUA…",
+  "puaNativeOnly": "SSH 主机使用 PUA 原生界面，请切换到原生模式。",
+  "puaStartFailed": "无法启动 PUA Host",
+  "puaLoginFailed": "PUA Host 身份验证失败",
+  "puaTunnelFailed": "无法通过 SSH 隧道连接 PUA Host",
+  "puaStarting": "正在连接 PUA Host…",
   "puaNeedsNode": "请在 ~/.local/bin 安装 Node.js 22 或更新版本，或先用 Linux x64 版 PUA 连接一次。",
   "puaSshConfigHosts": "从 SSH 配置中选择 · ~/.ssh/config",
   "puaDesktopSecretHelp": "凭据仅保存在这台电脑的系统密钥环中。",
   "puaAliasHelp": "主机地址填写 ~/.ssh/config 中的别名。沿用系统 SSH 密钥和已验证的主机指纹。",
-  "puaHelp": "自动部署到 ~/.pua，有 tmux 时同步开启终端。无需 root 权限。",
-  "puaService": "主机服务",
-  "remoteDshMode": "实例管理",
-  "remoteManaged": "托管启动",
-  "remoteAttachOnly": "只连接",
-  "remoteManagedHelp": "自动启动或复用托管 DSH；若已有实例无法复用，不会自动替换。",
-  "remoteAttachOnlyHelp": "仅转发到远端 127.0.0.1 指定端口，不启停或重启 DSH。",
-  "remoteDshPort": "远端 DSH 端口",
-  "remoteDshToken": "DSH 登录令牌",
-  "remoteDshTokenHelp": "填入既有实例启动链接中的 token，仅存于本机安全存储。",
-  "remoteAttachWorkingDirectoryHelp": "既有实例不自动探测目录；请填远端绝对路径，留空则用 DSH 默认目录。",
+  "puaHelp": "优先连接运行中的 PUA Host。首次连接时自动安装到 ~/.pua，无需 root 权限。有 tmux 时会在启动服务时打开控制台。",
+  "puaService": "连接选项",
   "remoteSshCompression": "SSH 压缩",
   "remoteSshCompressionHelp": "默认开启；认证后协商压缩，服务器不支持时自动回退无压缩。",
-  "remoteRestartManaged": "重启托管 DSH",
-  "remoteRestartManagedWarning": "将停止并重启 App 记录的远端 DSH，可能中断其他客户端和进行中的对话。\n\n请确认无人使用后再继续。普通测试连接不会触发此操作。",
-  "remoteErrSharedInstance": "远端托管 DSH 仍在运行，但启动命令不一致或缺少启动日志。\n\n为保护共享实例未自动重启。请核对配置、改用「只连接」，或在「编辑主机」中手动选择「重启托管 DSH」。",
-  "remoteErrAttachSettings": "请填写有效的远端 DSH 端口和登录令牌",
-  "remoteDshAttached": "已连接既有 DSH",
   "remoteConnectionSettings": "连接设置",
   "remoteAutoConnectOnStartup": "连接上次使用的主机",
   "remoteAutoConnectOnStartupHint": "关闭后从本机开始",
   "remoteStepConnect": "连接服务器",
   "remoteStepVerifyHostKey": "验证主机指纹",
-  "remoteStepStartDsh": "启动主机服务",
+  "remoteStepStartHost": "连接 PUA Host",
   "remoteStepTunnel": "建立隧道",
   "remoteConnecting": "正在连接",
   "remoteConnected": "已连接",
@@ -12741,49 +12712,10 @@
   "remoteUnavailable": "暂不可用",
   "remoteErrHostNotFound": "找不到这台主机",
   "remoteConnectionStopped": "远程连接已停止",
-  "remoteBootstrapReusePort": "复用已在运行的 DSH（端口 {port}）",
-  "@remoteBootstrapReusePort": {
-    "placeholders": {
-      "port": {
-        "type": "int"
-      }
-    }
-  },
-  "remoteBootstrapStarting": "正在远端启动 DSH…",
-  "remoteErrCommandNotFound": "远端找不到「{command}」",
-  "@remoteErrCommandNotFound": {
-    "placeholders": {
-      "command": {
-        "type": "String"
-      }
-    }
-  },
-  "remoteErrDshMissing": "主机未安装 dsh，请安装后重试，或在启动命令填完整路径",
-  "remoteStartCommandExample": "启动命令示例：~/.nvm/versions/node/v22.0.0/bin/dsh web",
-  "remoteErrDshStartTimeout": "远端 DSH 启动超时",
-  "remoteErrDshExited": "远端 DSH 启动后立即退出",
-  "remoteErrDshStart": "没能在远端启动 DSH",
-  "remoteExitCode": "退出码 {code}",
-  "@remoteExitCode": {
-    "placeholders": {
-      "code": {
-        "type": "int"
-      }
-    }
-  },
   "remoteErrNoShell": "主机上没有可用的 sh。Windows 主机要先装 Git for Windows",
   "remoteErrFingerprintChanged": "主机指纹和上次不一致，已断开",
   "remoteErrFingerprintUnconfirmed": "还没有确认主机指纹",
   "remoteHostTrustCancelled": "已取消信任主机",
-  "remoteCheckingDsh": "检查远端的 DSH…",
-  "remoteErrDshPort": "远端 DSH 端口连不上",
-  "remoteDshReused": "复用了远端已在运行的 DSH",
-  "remoteDshStarted": "已在远端启动 DSH",
-  "remoteErrDshTokenRejected": "远端 DSH 拒绝了登录令牌，未自动重启。请检查令牌，或在「编辑主机」中手动重启托管实例",
-  "remoteErrDshSignIn": "没能登录远端 DSH",
-  "remoteErrDshTunnel": "没能通过隧道连接 DSH",
-  "remoteErrDshSignInExpired": "远端 DSH 登录已失效",
-  "remoteErrDshStopped": "远端 DSH 已停止运行",
   "remoteErrSshDisconnected": "SSH 连接已断开",
   "remoteErrSshUnresponsive": "SSH 连接没有响应",
   "remoteRetryCount": "已重试 {count} 次",
@@ -13243,7 +13175,7 @@
     }
   },
   "remoteSwitchHost": "切换主机",
-  "remoteThisPhoneDsh": "这台手机上的 DSH",
+  "remoteThisPhoneHost": "这台手机上的 PUA",
   "remoteRemoteLabel": "远程",
   "remoteRemotePlatform": "远程 · {platform}",
   "@remoteRemotePlatform": {
@@ -13267,7 +13199,7 @@
   "remotePassword": "密码",
   "remoteRestoreServer": "改回默认服务器 dsh.r2049.cn",
   "remoteConsole": "远程控制台",
-  "remoteHostsIntro": "在手机上接着用电脑或服务器上的 DSH",
+  "remoteHostsIntro": "连接电脑或服务器上的 PUA，继续处理任务",
   "remoteSshHosts": "SSH 主机",
   "remoteSshRequirements": "只需 SSH 访问权限和可写的用户目录，PUA 以当前用户身份运行。",
   "remoteAddSshHost": "添加 SSH 主机",
@@ -13362,7 +13294,7 @@
       }
     }
   },
-  "remoteDeleteHostBody": "将删除这台主机的配置及手机上保存的密码与私钥；主机上的 DSH 和对话不受影响。",
+  "remoteDeleteHostBody": "移除这台主机的配置和本机保存的登录凭据。远程服务、后台任务和对话将保留。",
   "remoteErrReadKey": "没能读取：{error}",
   "@remoteErrReadKey": {
     "placeholders": {
@@ -13390,8 +13322,6 @@
   "remoteShow": "显示",
   "remoteImportKeyFile": "从文件导入",
   "remotePrivateKeyPassword": "私钥密码（可选）",
-  "remoteStartCommand": "启动命令",
-  "remoteStartCommandHelp": "用 nvm 安装的可以填完整路径",
   "remoteWorkingDirectory": "工作目录（可选）",
   "remoteWorkingDirectoryHelp": "新对话默认在这里，支持 ~/",
   "remoteHostFingerprint": "主机指纹",
@@ -13651,14 +13581,6 @@
   "remoteForumSemanticsSeparator": "，",
   "remoteHostKeyVerifyCommand": "在主机运行 {command} 可核对同一指纹。此后指纹若有变化，App 会拒绝连接。",
   "@remoteHostKeyVerifyCommand": {
-    "placeholders": {
-      "command": {
-        "type": "String"
-      }
-    }
-  },
-  "remoteSshInstallCommand": "还没装 DSH？在主机上运行 {command}",
-  "@remoteSshInstallCommand": {
     "placeholders": {
       "command": {
         "type": "String"

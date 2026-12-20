@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../remote/support/wait.dart';
 
 const _privateError = HostLinkError(
-  HostLinkErrorKind.dshTimeout,
+  HostLinkErrorKind.hostTimeout,
   'secret-host.example',
   detail: 'token=private-token SHA256:private-fingerprint',
 );
@@ -75,7 +75,7 @@ class _Local extends LocalConnectionController {
 }
 
 class _Link implements HostLink {
-  _Link({this.step = HostLinkStep.startDsh, this.errorKind = HostLinkErrorKind.dshTimeout});
+  _Link({this.step = HostLinkStep.startHost, this.errorKind = HostLinkErrorKind.hostTimeout});
   final HostLinkStep step;
   final HostLinkErrorKind errorKind;
   final changes = StreamController<HostLinkStatus>.broadcast(sync: true);
@@ -146,8 +146,8 @@ void main() {
   for (final host in [HostRef.local, const HostRef.ssh('private-host-id'), const HostRef.relay('private-host-id')]) {
     test('diagnostics capture existing ${host.kind.name} status without private connection text', () async {
       final link = _Link(
-        step: host.kind == HostKind.relay ? HostLinkStep.connect : HostLinkStep.startDsh,
-        errorKind: host.kind == HostKind.relay ? HostLinkErrorKind.hostOffline : HostLinkErrorKind.dshTimeout,
+        step: host.kind == HostKind.relay ? HostLinkStep.connect : HostLinkStep.startHost,
+        errorKind: host.kind == HostKind.relay ? HostLinkErrorKind.hostOffline : HostLinkErrorKind.hostTimeout,
       );
       final c = _observed(host, link);
       await until(c, activeConnectionProvider, (value) => value.hasError, what: 'observed failure');

@@ -9,9 +9,14 @@ import 'package:dsh_client/dsh_client.dart';
 import 'agent_host_package.dart';
 import 'local_forward.dart';
 import 'remote_shell.dart';
-import 'remote_bootstrap.dart';
 import 'ssh_transport.dart';
 import 'windows_shell.dart';
+
+class PuaEndpoint extends AgentHostPlace {
+  PuaEndpoint(AgentHostPlace host, this.home) : super(port: host.port, token: host.token);
+
+  final String? home;
+}
 
 /// Why the agent host could not be set up on a computer.
 enum AgentHostFailure { noNode, oldNode, noShell, failed }
@@ -63,10 +68,25 @@ printf 'DSHAPP host %s\n' "$(tr -d '\n' < "$H/agents/host.json" 2>/dev/null)"
     return (installed: AgentHostInstalled.parse(lines['state']), service: await _connectTo(lines['host']));
   }
 
-  Future<RemoteDshEndpoint> ensurePua(AgentHostPackage package) async {
+  /// A live host may belong to a different client. Only read its address here.
+  /// The forwarded, authenticated ping decides whether this record is still live.
+  Future<PuaEndpoint?> runningPua() async {
     final info = _tagged(
       await _run(r'''
-printf 'DSHAPP home %s\n' "$HOME"
+printf 'DSHAPP home %s\n' "${H%/.pua}"
+if [ -f "$H/agents/host.json" ]; then
+  printf 'DSHAPP host %s\n' "$(tr -d '\n' < "$H/agents/host.json")"
+fi
+''', const Duration(seconds: 20)),
+    );
+    final host = AgentHostPlace.parse(info['host']);
+    return host == null ? null : PuaEndpoint(host, info['home']);
+  }
+
+  Future<PuaEndpoint> startPua(AgentHostPackage package) async {
+    final info = _tagged(
+      await _run(r'''
+printf 'DSHAPP home %s\n' "${H%/.pua}"
 printf 'DSHAPP machine %s-%s\n' "$(uname -s)" "$(uname -m)"
 if [ -x "$H/runtime/bin/node" ]; then echo 'DSHAPP private'; fi
 if [ -e "$H/host/state.json" ]; then printf 'DSHAPP state %s\n' "$(cat "$H/host/state.json")"; fi
@@ -105,7 +125,7 @@ printf 'DSHAPP host %s\n' "$(printf '%s\n' "$OUT"|tail -n 1)"
     );
     final host = AgentHostPlace.parse(result['host']);
     if (host == null) throw const AgentHostException(AgentHostFailure.failed);
-    return RemoteDshEndpoint(port: host.port, token: host.token, home: info['home'], reused: !update);
+    return PuaEndpoint(host, info['home']);
   }
 
   /// Starts the version installed as [hash] and connects to it.

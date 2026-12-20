@@ -14,12 +14,10 @@ import '../../desktop/ui/desktop_bits.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/agent_host_state.dart';
 import '../../state/agent_install_state.dart';
 import '../../state/agent_known_state.dart';
 import '../../state/agent_live_state.dart';
 import '../../state/connection_state.dart';
-import '../../state/hosts_state.dart';
 import '../../state/mobile_runtime.dart';
 import '../../state/primary_agent.dart';
 import '../../state/model_channels_state.dart';
@@ -35,7 +33,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_custom_page.dart';
-import 'agent_host_card.dart';
 import 'agent_live_card.dart';
 import 'agent_scan_widgets.dart';
 import 'agent_settings_page.dart';
@@ -71,18 +68,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final connection = ref.watch(activeConnectionProvider).value;
     final snapshot = ref.watch(agentBackendsProvider);
     final backends = snapshot.value?.backends;
-    final host = ref.watch(activeHostProvider);
-    final hostView = ref.watch(agentHostProvider(host));
-    // A computer where agents are off, being set up, or could not be: the switch says it.
-    if (connection != null &&
-        hostView.supported &&
-        (!hostView.on && backends == null || hostView.service == null && hostView.on)) {
-      return AppPage.list(
-        title: l10n.agentsTitle,
-        subtitle: Text(connection.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        children: [AgentHostCard(host: host)],
-      );
-    }
     if (connection == null || backends == null) {
       return AppPage.list(
         title: l10n.agentsTitle,
@@ -337,7 +322,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         if (snapshot.value?.wsl case final wsl? when wsl.available) AgentWslCard(wsl: wsl),
         FeatureNote(l10n.agentsNote),
         const AgentHostLimitsCard(),
-        if (hostView.on) AgentHostCard(host: host),
       ],
     );
     if (!isDesktop) return page;

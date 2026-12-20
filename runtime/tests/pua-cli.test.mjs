@@ -136,3 +136,35 @@ test('PUA TUI submits a chat and reattaches through the same Hub as the owner AP
   assert.ok((await run('task','show',room)).includes('verify'));
   await run('task','stop',room);
 });
+
+test('host add and connect reuse a running SSH host without uploading it again', linux, async t => {
+  const home = await mkdtemp(join(tmpdir(), 'pua ssh '));
+  const server = join(home, 'server');
+  const env = {HOME: home, PATH: home + ':' + process.env.PATH, PUA_NO_HOST_ENV_PROBE: '1'};
+  const remoteEnv = {...env, HOME: server};
+  const remote = join(server, '.pua/bin/pua');
+  t.after(async () => {
+    if (await findHost(join(server, '.pua/agents'))) await exec(remote, ['stop'], {env: remoteEnv});
+    await rm(home, {recursive:true,force:true});
+  });
+  await mkdir(server);
+  await writeFile(join(home, 'ssh'), `#!/bin/sh
+while [ "$1" != "--" ]; do shift; done
+[ "$2" = lab ] || exit 2
+export HOME="$HOME/server"
+cd "$HOME" || exit 1
+case "$3" in *"tar -x"*) echo upload >> transfers;; esac
+exec sh -c "$3"
+`, {mode:0o700});
+  await writeFile(join(home, 'tmux'), '#!/bin/sh\nexit 0\n', {mode:0o700});
+  const run = (...args) => exec(process.execPath, [cli, ...args], {env, cwd:home});
+  await run('host', 'add', 'lab');
+  const before = await findHost(join(server, '.pua/agents'));
+  assert.ok(before);
+  const transfers = await readFile(join(server, 'transfers'), 'utf8');
+  await run('host', 'add', 'lab');
+  await run('connect', 'lab');
+  assert.equal((await findHost(join(server, '.pua/agents'))).pid, before.pid);
+  assert.equal(await readFile(join(server, 'transfers'), 'utf8'), transfers);
+  assert.equal(await readFile(join(home, '.pua/hosts/lab'), 'utf8'), 'lab');
+});

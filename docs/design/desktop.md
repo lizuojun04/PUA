@@ -8,7 +8,7 @@
 
 工作区在右列提供可折叠目录树、文件标签和全屏预览。HTML 为静态预览，不执行脚本。PDF 使用 Poppler，视频使用 GStreamer，格式支持取决于本机解码器。Ubuntu / Debian 可安装 `poppler-utils gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav`，Arch / Manjaro 可安装 `poppler gst-plugins-base gst-plugins-good gst-libav`。
 
-两个包共用 `tooling/desktop/linux/AppRun`。首次启动将随包的 Node.js 、npm 和连接器运行库解到 `$XDG_DATA_HOME/pua/`（默认 `~/.local/share/pua/`）下的版本目录，约需 280 MB。启动器通过 `PUA_NODE_BIN` 告知 Dart 可执行文件的位置。主机程序与数据沿用 `~/.dsh-go/host` 和 `~/.dsh-go/agents`，不依赖 AppImage 临时挂载点。
+两个包共用 `tooling/desktop/linux/AppRun`。首次启动将随包的 Node.js 、npm 和连接器运行库解到 `$XDG_DATA_HOME/pua/`（默认 `~/.local/share/pua/`）下的版本目录，约需 280 MB。启动器通过 `PUA_NODE_BIN` 告知 Dart 可执行文件的位置。主机程序与数据分别存放在 `~/.pua/host` 和 `~/.pua/agents`，不依赖 AppImage 临时挂载点。
 
 Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /dsh-go/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。系统已有的 CLI 可通过 `external-enabled` 停用或重新启用，主机在 `disabled-agents/` 保存选择，停用期间跳过扫描并拒绝创建会话。
 
@@ -41,12 +41,12 @@ bash tooling/build-linux.sh
 
 `HostKind.computer` 指一台有主机的电脑，`HostRef.computer(id)`。这台电脑的 id 是 `this`，配对过的电脑用它的公钥指纹。两者的区别只在怎样到达：
 
-- 这台电脑：读 `~/.dsh-go/agents/host.json`，直接连 `127.0.0.1`。没装就从 App 自带的文件装上并启动。
+- 这台电脑：读 `~/.pua/agents/host.json`，直接连 `127.0.0.1`。没装就从 App 自带的文件装上并启动。
 - 配对的电脑：经过网关的加密连接，在本机开一个转发端口。
 
 到达之后走的是同一套 HTTP 和 WebSocket 接口，所以对话、Agent、蜂巢不区分它们。
 
-未声明 `applicationTools` 的旧版主机通过 `GET /dsh-go/v1/dsh` 说它在不在；`POST {"action":"start"}` 找到并启动（`dsh web --host 127.0.0.1 --port 0 --no-open`，已经在跑的就用它），回 `{v:1, installed, version, running, port, token}`；`{"action":"install"}` 装上。没有 DSH 的电脑照样能用其他 Agent。用户自己的 DSH 设置和密钥不改。
+连接时只验证 PUA Host。旧版主机未声明 `applicationTools` 时仍通过 AgentHub 使用可用 Agent，不再探测或启动 DSH Web。
 
 ## 网关
 

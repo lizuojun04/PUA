@@ -132,7 +132,7 @@ class HostSheet extends ConsumerWidget {
                     _HostRow(
                       host: HostRef.local,
                       title: l10n.commonThisPhone,
-                      subtitle: l10n.remoteThisPhoneDsh,
+                      subtitle: l10n.remoteThisPhoneHost,
                       active: active.isLocal,
                       onTap: localMissing ? installLocal : () => pick(HostRef.local),
                     ),
@@ -187,8 +187,7 @@ class HostSheet extends ConsumerWidget {
                 children: [
                   // The hive is a tap from the drawer: all the agents of all Hosts, and their rooms.
                   if (!isDesktop) const HiveEntryTile(),
-                  if (active.kind == HostKind.ssh &&
-                      ref.watch(hostsProvider).sshById(active.id)?.dshMode == SshDshMode.pua)
+                  if (active.kind == HostKind.ssh)
                     SettingsTile(icon: AppIcons.jobs, title: l10n.puaJobs, onTap: () => showHostJobs(context, ref)),
                   SettingsTile(
                     icon: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty ? AppIcons.add : AppIcons.configure,
