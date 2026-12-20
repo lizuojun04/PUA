@@ -74,6 +74,7 @@ export async function connectMcp(anchor, settings) {
 export class McpAccess {
   #dir; #file; #read; #connect; #tail = Promise.resolve();
   #clients = new Map();
+  #schemas = new Map();
   #grants;
   constructor(dir, read, connect) {
     this.#dir = dir;
@@ -140,7 +141,7 @@ export class McpAccess {
         catch (error) { await this.#store(this.#grants); throw error; }
       }
       this.#grants = next;
-      await this.#release(slot => slot.name === name);
+      await this.release(name);
       return this.list();
     });
     return this.onChange ? save.then(async result => {
@@ -172,13 +173,24 @@ export class McpAccess {
     }
   }
 
+  // Only complete tool definitions, never call results. Keep the cache
+  // in this Host process and scope it to the granted configuration.
+  rememberTools(row, result) {
+    if (!result.nextCursor && result.tools?.length) {
+      this.#schemas.set(row.name, { revision: row.revision, tools: result.tools });
+    }
+  }
+
   async lend(backend, lifetime) {
     await this.#load();
     const id = randomUUID();
     const allowed = new Map();
+    const deferred = new Set();
     if (this.#grants.size || this.restrictPeers) {
       for (const row of (await this.#read()).values()) {
-        if (this.#policy(row).agents.includes(backend)) allowed.set(row.name, row.revision);
+        if (!this.#policy(row).agents.includes(backend)) continue;
+        allowed.set(row.name, row.revision);
+        if (this.manager && row.source !== 'builtin') deferred.add(row.name);
       }
     }
     const servers = [...allowed.keys()];
@@ -188,7 +200,7 @@ export class McpAccess {
     if (servers.length) lifetime.addEventListener('abort', () => {
       void this.#release(slot => slot.owner === id);
     }, { once: true });
-    const loan = { servers, permits: async name => {
+    const loan = { servers, deferred, permits: async name => {
       const row = (await this.#read()).get(name);
       return !lifetime.aborted && row && allowed.get(name) === row.revision && this.#policy(row).agents.includes(backend);
     }, request: async (name, method, params, signal) => {
@@ -202,6 +214,10 @@ export class McpAccess {
       const row = (await this.#read()).get(name);
       if (lifetime.aborted || !row || allowed.get(name) !== row.revision || !this.#policy(row).agents.includes(backend)) {
         throw fail('denied', 'MCP access revoked');
+      }
+      if (method === 'tools/catalog') {
+        const known = this.#schemas.get(name);
+        return { tools: known?.revision === row.revision ? known.tools : [] };
       }
       let generation;
       if (row.service) {
@@ -230,7 +246,11 @@ export class McpAccess {
         slot.ready = true;
         signal.throwIfAborted();
         if (this.#clients.get(key) !== slot) throw fail('denied', 'MCP access changed');
-        if (method === 'tools/list') return await client.listTools({ cursor: params?.cursor }, { signal });
+        if (method === 'tools/list') {
+          const result = await client.listTools({ cursor: params?.cursor }, { signal });
+          if (!params?.cursor && deferred.has(name)) this.rememberTools(row, result);
+          return result;
+        }
         if (method === 'tools/call') return await client.callTool({ name: params.name, arguments: params.arguments ?? {} },
           { signal, timeout: row.settings.toolCallTimeoutMs ?? 60000 });
         throw fail('unsupported', 'Unknown MCP operation');
@@ -267,6 +287,9 @@ export class McpAccess {
     await Promise.all(closing);
   }
 
-  release(name) { return this.#release(slot => slot.name === name); }
+  release(name) {
+    this.#schemas.delete(name);
+    return this.#release(slot => slot.name === name);
+  }
   close() { return this.#release(() => true); }
 }

@@ -55,6 +55,16 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
+  testWidgets('wheel speed persists independently of zoom', (tester) async {
+    final container = await _pump(tester);
+    expect(container.read(settingsProvider).wheelSpeed, 100);
+    await container.read(settingsProvider.notifier).setWheelSpeed(200);
+    container.invalidate(settingsProvider);
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).wheelSpeed, 200);
+    expect(container.read(settingsProvider).desktopScale, 100);
+  });
+
   testWidgets('desktop zoom persists independently of the chat text size', (tester) async {
     final container = await _pump(tester);
     expect(container.read(settingsProvider).desktopScale, 100);

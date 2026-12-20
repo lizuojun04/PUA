@@ -5,8 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../clipboard/paste_button_messenger.dart';
 import '../../desktop/channels.dart';
-import '../../desktop/platform.dart';
-import '../../desktop/wheel_glide.dart';
+import '../../desktop/wheel_scroll.dart';
 
 /// 动画时钟防跳帧。
 ///
@@ -58,13 +57,11 @@ class SteadyFrameBinding extends WidgetsFlutterBinding {
     super.handleBeginFrame(rawTimeStamp == null ? null : FrameClock.instance.adjust(rawTimeStamp));
   }
 
-  /// On a computer a wheel's notches are played out over a few frames (wheel_glide.dart).
-  late final WheelGlide? _wheel = isDesktop ? WheelGlide(send: super.handlePointerEvent) : null;
+  static double wheelFactor = 1;
 
   @override
   void handlePointerEvent(PointerEvent event) {
-    if (_wheel?.take(event) ?? false) return;
-    super.handlePointerEvent(event);
+    super.handlePointerEvent(scaleWheel(event, wheelFactor));
   }
 
   @override

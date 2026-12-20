@@ -90,7 +90,15 @@ export async function preparePackage(dir, pkg, signal) {
 
 export async function launchSettings(dir, settings) {
   const pkg = packageOf(settings);
-  if (pkg?.kind === 'pypi') return { ...settings, args: ['-I', fileURLToPath(new URL('./pypi_mcp.py', import.meta.url)), ...settings.args.slice(2)] };
+  if (pkg?.kind === 'pypi') {
+    const args = ['-I', fileURLToPath(new URL('./pypi_mcp.py', import.meta.url)), ...settings.args.slice(2)];
+    // Existing installs also use this runner. The package defaults to HTTP,
+    // which never answers the initialization request on stdin.
+    if (pkg.name === 'xiaohongshu-mcp-server' && !pkg.args.some(arg => /^--transport(?:=|$)/.test(arg))) {
+      args.push('--transport', 'stdio');
+    }
+    return { ...settings, args };
+  }
   if (pkg?.kind !== 'npm') return settings;
   const command = await preparePackage(dir, pkg, AbortSignal.timeout(settings.startupTimeoutMs ?? 120000));
   return { ...settings, command, args: pkg.args };

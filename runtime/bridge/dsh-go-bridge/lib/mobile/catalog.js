@@ -128,6 +128,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       await access.prepare(updated.row);
       client = await connectMcp(anchor, updated.row.settings);
       const tools = await client.listTools({}, { timeout: updated.row.settings.startupTimeoutMs ?? 30000 });
+      access.rememberTools(updated.row, tools);
       return { enabled: true, status: 'online', count: tools.tools.length };
     } catch (error) {
       return { enabled: true, status: mcpFailure(error) };

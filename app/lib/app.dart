@@ -21,6 +21,7 @@ import 'state/appearance_state.dart';
 import 'state/live_activity_state.dart' show liveActivityProvider;
 import 'state/locale_state.dart';
 import 'state/notify_state.dart' show notifyChannelProvider;
+import 'state/settings_state.dart' show settingsProvider;
 import 'state/talk_days_state.dart' show talkDaysProvider;
 import 'state/tile_style_state.dart';
 import 'state/visit_days_state.dart' show visitDaysProvider;
@@ -258,6 +259,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
         performance.reduceMotion || WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     final fluid = performance.fluidMotion && !reduced;
     FrameClock.instance.enabled = !isDesktop && fluid;
+    SteadyFrameBinding.wheelFactor = isDesktop ? ref.watch(settingsProvider.select((s) => s.wheelSpeed)) / 100 : 1;
     final platformBrightness =
         MediaQuery.maybePlatformBrightnessOf(context) ?? WidgetsBinding.instance.platformDispatcher.platformBrightness;
     final needDark =

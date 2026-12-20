@@ -264,6 +264,20 @@ class SettingsScreen extends ConsumerWidget {
                   onSelect: (value) => unawaited(notifier.setDesktopScale(value! as int)),
                 ),
               ),
+            if (desktop)
+              SettingsTile(
+                icon: AppIcons.wheelSpeed,
+                tint: SettingsHues.appearance,
+                spot: Spots.wheelSpeed,
+                value: Text('${settings.wheelSpeed / 100}×'),
+                onTap: () => showChoiceSheet(
+                  context,
+                  title: l10n.wheelSpeed,
+                  options: [for (final percent in AppSettings.wheelSpeeds) (percent, '${percent / 100}×')],
+                  selected: settings.wheelSpeed,
+                  onSelect: (value) => unawaited(notifier.setWheelSpeed(value! as int)),
+                ),
+              ),
             SettingsSwitchTile(
               icon: AppIcons.foldTurns,
               tint: SettingsHues.appearance,

@@ -714,6 +714,13 @@ abstract final class Spots {
     title: (l) => l.desktopScale,
     keywords: (l) => l.desktopScaleKeywords,
   );
+  static final wheelSpeed = SettingSpot(
+    'wheel-speed',
+    page: SettingsPageId.hub,
+    group: _look,
+    title: (l) => l.wheelSpeed,
+    keywords: (l) => l.wheelSpeedKeywords,
+  );
   static final chatTextSize = SettingSpot(
     'chat-text-size',
     page: SettingsPageId.hub,
@@ -1380,6 +1387,7 @@ abstract final class Spots {
 final _rows = <SettingSpot>[
   Spots.chatTextSize,
   if (isDesktop) Spots.desktopScale,
+  if (isDesktop) Spots.wheelSpeed,
   Spots.foldTurns,
   Spots.language,
   Spots.askAi,

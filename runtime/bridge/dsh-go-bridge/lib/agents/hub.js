@@ -1,3 +1,4 @@
+import { dshHistory } from './dsh-history.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { largeCodexPreview } from './codex-preview.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
@@ -1275,14 +1276,15 @@ export class AgentHub {
       const query = backend.catalog.list(cwd ? { cwd } : { allProjects: true });
       const querying = query.catch(() => {}).finally(() => this.#querying.delete(querying));
       this.#querying.add(querying);
-      const rows = (await query).map(row => ({
+      const summaries = (await query).map(row => ({
         id: row.id,
-        title: row.title?.text ?? '',
+        title: backendId === 'acp:dsh' && row.title?.source === 'fallback' ? '' : row.title?.text ?? '',
         cwd: row.cwd,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         model: row.model,
       }));
+      const rows = backendId === 'acp:dsh' ? await dshHistory(summaries) : summaries;
       if (current() && sequence > entry.committed) {
         entry.rows = rows;
         entry.committed = sequence;

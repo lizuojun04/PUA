@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/agent_settings_state.dart';
 import 'package:dsh_app/state/agent_transcript_cache.dart';
@@ -166,6 +167,7 @@ void main() {
     });
 
     final cache = AgentTranscriptCache(root: () async => tempDir);
+    addTearDown(cache.flush);
     cache.write('ssh.pc-stale', 'codex/s-old', [
       {'type': 'session.ready', 'permissionMode': 'default'},
       {
@@ -246,6 +248,7 @@ void main() {
     });
 
     final cache = AgentTranscriptCache(root: () async => tempDir);
+    addTearDown(cache.flush);
     cache.write('ssh.pc-asleep', 'claude/s-old', [
       {'type': 'session.ready', 'permissionMode': 'default'},
       {'type': 'user.message', 'id': 'u1', 'seq': 1, 'time': 1, 'source': 'user', 'text': 'hello', 'blocks': <Object?>[]},
@@ -329,6 +332,7 @@ void main() {
     });
 
     final cache = AgentTranscriptCache(root: () async => tempDir);
+    addTearDown(cache.flush);
     cache.write('ssh.pc-asleep-old', 'claude/s-old2', [
       {'type': 'session.ready', 'permissionMode': 'default'},
       {'type': 'user.message', 'id': 'u1', 'seq': 1, 'time': 1, 'source': 'user', 'text': 'hi', 'blocks': <Object?>[]},
@@ -410,10 +414,47 @@ void main() {
     expect(capturedRef.read(agentChatDefaultsProvider('claude')).mode, 'default');
   });
 
+  test('opening errors name the failed phase and leave the first message available to retry', () async {
+    const host = HostRef.ssh('pc-startup');
+    SharedPreferences.setMockInitialValues({});
+    final server = _FakeAgentServer();
+    final client = server.client();
+    addTearDown(client.close);
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(() => _FixedHost(host)),
+        agentBackendChoiceProvider.overrideWith(() => _FixedChoice('acp:dsh')),
+        activeConnectionProvider.overrideWithValue(
+          AsyncData<HostConnection?>(HostConnection(client: client, isLocal: false, kind: HostKind.ssh, hostId: host.id)),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(agentChatProvider, (_, _) {});
+    addTearDown(sub.close);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    for (final failure in ['session/new timed out', 'Internal error']) {
+      server.handlers['open'] = (req, s) => s.push({
+        'id': req['id'], 'ok': false, 'error': {'code': 'failed', 'message': failure},
+      });
+      expect(await container.read(agentChatProvider.notifier).send('帮我安装xiaohongshu-mcp'), isFalse);
+      final view = container.read(agentChatProvider);
+      expect(view.pending, isNull);
+      expect(view.opening, isFalse);
+      expect(view.sessionId, isNull);
+      expect(view.error, failure == 'Internal error'
+          ? appL10n.agentCreateFailed('acp:dsh')
+          : appL10n.agentCreateTimeout('acp:dsh'));
+    }
+    expect(server.requests.where((r) => r['op'] == 'submit'), isEmpty);
+  });
+
   test('create passes default mode, setMode surfaces errors, and allowForSession switches to bypass with fallback', () async {
     const host = HostRef.ssh('pc-live');
     final tempDir = await Directory.systemTemp.createTemp('agent_perm_live_');
     addTearDown(() => tempDir.delete(recursive: true));
+    final cache = AgentTranscriptCache(root: () async => tempDir);
+    addTearDown(cache.flush);
 
     SharedPreferences.setMockInitialValues({
       'agent_defaults.ssh.pc-live.claude': jsonEncode({'mode': 'acceptEdits'}),
@@ -460,7 +501,7 @@ void main() {
       overrides: [
         activeHostProvider.overrideWith(() => _FixedHost(host)),
         agentBackendChoiceProvider.overrideWith(() => _FixedChoice('claude')),
-        agentTranscriptCacheProvider.overrideWithValue(AgentTranscriptCache(root: () async => tempDir)),
+        agentTranscriptCacheProvider.overrideWithValue(cache),
         activeConnectionProvider.overrideWithValue(
           AsyncData<HostConnection?>(HostConnection(client: client, isLocal: false, kind: HostKind.ssh, hostId: 'pc-live')),
         ),

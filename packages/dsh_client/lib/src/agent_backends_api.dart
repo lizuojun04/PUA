@@ -414,7 +414,7 @@ class AgentSessionSummary {
       id: asString(map['id']) ?? '',
       title: asString(map['title']) ?? '',
       cwd: asString(map['cwd']) ?? '',
-      updatedAt: asEpochMs(map['updatedAt']),
+      updatedAt: AgentLiveSession._instant(map['updatedAt']),
       model: asString(map['model']),
     );
   }

@@ -94,6 +94,15 @@ void main() {
     await tester.tap(find.text('100%'));
     await _settle(tester);
     expect(container.read(settingsProvider).desktopScale, 100);
+    final wheel = find.text('鼠标滚轮速度');
+    await tester.ensureVisible(wheel);
+    await _settle(tester);
+    await tester.tap(wheel);
+    await _settle(tester);
+    await tester.tap(find.text('2.0×'));
+    await _settle(tester);
+    expect(container.read(settingsProvider).wheelSpeed, 200);
+    expect(container.read(settingsProvider).desktopScale, 100);
   });
 
   group('Desktop ChatHeader, ChatList & ActivityStrip non-overlap geometry', () {

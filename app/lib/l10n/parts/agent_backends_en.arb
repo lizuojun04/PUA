@@ -1,4 +1,12 @@
 {
+  "agentCreatingSession": "Creating session",
+  "agentSendingMessage": "Submitting message",
+  "agentCreateTimeout": "{name} timed out while creating the session. The message was not sent. Check the agent startup and MCP configuration.",
+  "@agentCreateTimeout": {"placeholders": {"name": {"type": "String"}}},
+  "agentCreateFailed": "{name} could not create a session. The message was not sent. Check the agent sign-in and startup settings.",
+  "@agentCreateFailed": {"placeholders": {"name": {"type": "String"}}},
+  "agentResumeFailed": "{name} could not resume this session. Check that the agent starts or open a new chat.",
+  "@agentResumeFailed": {"placeholders": {"name": {"type": "String"}}},
   "agentBackendGroup": "Agent engine",
   "agentBackendDsh": "DSH",
   "agentBackendDshSubtitle": "Built into DSH Go",

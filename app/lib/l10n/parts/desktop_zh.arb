@@ -1,4 +1,6 @@
 {
+  "wheelSpeed": "鼠标滚轮速度",
+  "wheelSpeedKeywords": "滚动 倍率 鼠标 灵敏度",
   "desktopScale": "界面缩放",
   "desktopScaleKeywords": "比例 放大 缩小 显示大小",
   "desktopChats": "对话",

@@ -1906,6 +1906,27 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get agentCreatingSession => 'Creating session';
+
+  @override
+  String get agentSendingMessage => 'Submitting message';
+
+  @override
+  String agentCreateTimeout(String name) {
+    return '$name timed out while creating the session. The message was not sent. Check the agent startup and MCP configuration.';
+  }
+
+  @override
+  String agentCreateFailed(String name) {
+    return '$name could not create a session. The message was not sent. Check the agent sign-in and startup settings.';
+  }
+
+  @override
+  String agentResumeFailed(String name) {
+    return '$name could not resume this session. Check that the agent starts or open a new chat.';
+  }
+
+  @override
   String get agentBackendGroup => 'Agent engine';
 
   @override
@@ -8649,6 +8670,12 @@ class L10nEn extends L10n {
 
   @override
   String get computerRename => 'Name';
+
+  @override
+  String get wheelSpeed => 'Mouse wheel speed';
+
+  @override
+  String get wheelSpeedKeywords => 'scroll multiplier mouse sensitivity';
 
   @override
   String get desktopScale => 'Interface scale';

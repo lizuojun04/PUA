@@ -26,6 +26,7 @@ class AppSettings {
     this.hardwareEnterSends = false,
     this.chatTextScale = 1.0,
     this.desktopScale = 100,
+    this.wheelSpeed = 100,
     this.foldCompletedTurns = true,
     this.visualReplies = true,
     this.hiveAcross = true,
@@ -67,6 +68,8 @@ class AppSettings {
   final double chatTextScale;
   static const desktopScales = [80, 90, 100, 110, 120, 125, 135, 150];
   final int desktopScale;
+  static const wheelSpeeds = [50, 75, 100, 125, 150, 200, 250, 300, 400];
+  final int wheelSpeed;
 
   /// A normally finished turn folds its thinking, tool calls and interim
   /// messages into one summary line above the answer (DSH Web's default).
@@ -108,6 +111,7 @@ class AppSettings {
     bool? hardwareEnterSends,
     double? chatTextScale,
     int? desktopScale,
+    int? wheelSpeed,
     bool? foldCompletedTurns,
     bool? visualReplies,
     bool? hiveAcross,
@@ -127,6 +131,7 @@ class AppSettings {
     hardwareEnterSends: hardwareEnterSends ?? this.hardwareEnterSends,
     chatTextScale: chatTextScale ?? this.chatTextScale,
     desktopScale: desktopScale ?? this.desktopScale,
+    wheelSpeed: wheelSpeed ?? this.wheelSpeed,
     foldCompletedTurns: foldCompletedTurns ?? this.foldCompletedTurns,
     visualReplies: visualReplies ?? this.visualReplies,
     hiveAcross: hiveAcross ?? this.hiveAcross,
@@ -158,6 +163,7 @@ class SettingsController extends Notifier<AppSettings> {
   static const _chatSuggestionsKey = 'chat_suggestions';
   static const _hardwareEnterKey = 'hardware_enter_sends';
   static const _desktopScaleKey = 'desktop_ui_scale';
+  static const _wheelSpeedKey = 'desktop_wheel_speed';
   static const _chatTextScaleKey = 'chat_text_scale';
   static const _foldTurnsKey = 'fold_completed_turns';
   static const _visualRepliesKey = 'visual_replies';
@@ -223,6 +229,7 @@ class SettingsController extends Notifier<AppSettings> {
     final explicitAutoStart = prefs?.containsKey(_autoStartKey) ?? false;
     final scale = prefs?.get(_chatTextScaleKey);
     final desktopScale = prefs?.get(_desktopScaleKey);
+    final wheelSpeed = prefs?.get(_wheelSpeedKey);
     state = AppSettings(
       apiKey: creds.apiKey,
       themeMode: ThemeMode.values.firstWhere(
@@ -239,6 +246,7 @@ class SettingsController extends Notifier<AppSettings> {
       // A computer's keyboard: Enter sends, Shift+Enter breaks the line.
       hardwareEnterSends: prefs?.getBool(_hardwareEnterKey) ?? isDesktop,
       desktopScale: desktopScale is int && AppSettings.desktopScales.contains(desktopScale) ? desktopScale : 100,
+      wheelSpeed: wheelSpeed is int && AppSettings.wheelSpeeds.contains(wheelSpeed) ? wheelSpeed : 100,
       chatTextScale: scale is double && ChatTextSize.isValidScale(scale) ? scale : 1.0,
       foldCompletedTurns: prefs?.getBool(_foldTurnsKey) ?? true,
       visualReplies: prefs?.getBool(_visualRepliesKey) ?? true,
@@ -335,6 +343,14 @@ class SettingsController extends Notifier<AppSettings> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_desktopScaleKey, percent);
     if (ref.mounted) state = state.copyWith(desktopScale: percent);
+  }
+
+  Future<void> setWheelSpeed(int percent) async {
+    if (!AppSettings.wheelSpeeds.contains(percent)) return;
+    if (!state.loaded) await _loaded;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_wheelSpeedKey, percent);
+    if (ref.mounted) state = state.copyWith(wheelSpeed: percent);
   }
 
   Future<void> setChatTextScale(double value) async {

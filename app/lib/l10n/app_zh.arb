@@ -1078,6 +1078,32 @@
       }
     }
   },
+  "agentCreatingSession": "正在创建会话",
+  "agentSendingMessage": "正在提交消息",
+  "agentCreateTimeout": "{name} 创建会话超时，消息尚未发送。请检查 Agent 是否能启动，以及它的 MCP 配置。",
+  "@agentCreateTimeout": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentCreateFailed": "{name} 创建会话失败，消息尚未发送。请检查 Agent 的登录状态和启动配置。",
+  "@agentCreateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentResumeFailed": "{name} 无法恢复此会话。请检查 Agent 是否能正常启动，或新建会话。",
+  "@agentResumeFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "agentBackendGroup": "Agent 引擎",
   "agentBackendDsh": "DSH",
   "agentBackendDshSubtitle": "DSH Go 自带",
@@ -5139,6 +5165,8 @@
   "computerRemoveBody": "移除后这台设备不再连它；要再连需要重新配对。电脑那边的记录不会自动删除。",
   "computerRemove": "移除",
   "computerRename": "名称",
+  "wheelSpeed": "鼠标滚轮速度",
+  "wheelSpeedKeywords": "滚动 倍率 鼠标 灵敏度",
   "desktopScale": "界面缩放",
   "desktopScaleKeywords": "比例 放大 缩小 显示大小",
   "desktopChats": "对话",

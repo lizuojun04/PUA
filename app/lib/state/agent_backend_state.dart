@@ -695,7 +695,7 @@ class AgentChatController extends Notifier<AgentChatView> {
         }
       default:
         _again = () => _open(saved, _generation, wake: wake);
-        state = _view(session: null, saved: saved, connected: true, error: _describe(error), retryable: true);
+        state = _view(session: null, saved: saved, connected: true, error: _openError(error, resume: true), retryable: true);
     }
   }
 
@@ -1105,7 +1105,12 @@ class AgentChatController extends Notifier<AgentChatView> {
             _Problem.unsure || _Problem.timeout || _Problem.offline => true,
             _ => false,
           };
-      state = _view(error: unsure ? appL10n.agentSubmitUnsure : _describe(error));
+      final message = !submitted && state.session == null
+          ? _openError(error, resume: state.saved != null)
+          : unsure
+          ? appL10n.agentSubmitUnsure
+          : _describe(error);
+      state = _view(error: message);
       return submitted;
     }
   }
@@ -1521,6 +1526,17 @@ class AgentChatController extends Notifier<AgentChatView> {
       if (_notLive(error)) _ended();
       if (!quiet) state = _view(error: _describe(error));
     }
+  }
+
+  String _openError(Object error, {required bool resume}) {
+    final message = _describe(error);
+    if (!resume && (_problemOf(error) == _Problem.timeout || message.contains('session/new timed out'))) {
+      return appL10n.agentCreateTimeout(_label);
+    }
+    if (message.trim().toLowerCase() == 'internal error') {
+      return resume ? appL10n.agentResumeFailed(_label) : appL10n.agentCreateFailed(_label);
+    }
+    return message;
   }
 
   static bool _notLive(Object error) => error is DshRemoteException && error.code == 'agent-backends/not-live';

@@ -1,4 +1,6 @@
 {
+  "wheelSpeed": "Mouse wheel speed",
+  "wheelSpeedKeywords": "scroll multiplier mouse sensitivity",
   "desktopScale": "Interface scale",
   "desktopScaleKeywords": "zoom enlarge display size",
   "desktopChats": "Chats",

@@ -1827,6 +1827,27 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get agentCreatingSession => '正在创建会话';
+
+  @override
+  String get agentSendingMessage => '正在提交消息';
+
+  @override
+  String agentCreateTimeout(String name) {
+    return '$name 创建会话超时，消息尚未发送。请检查 Agent 是否能启动，以及它的 MCP 配置。';
+  }
+
+  @override
+  String agentCreateFailed(String name) {
+    return '$name 创建会话失败，消息尚未发送。请检查 Agent 的登录状态和启动配置。';
+  }
+
+  @override
+  String agentResumeFailed(String name) {
+    return '$name 无法恢复此会话。请检查 Agent 是否能正常启动，或新建会话。';
+  }
+
+  @override
   String get agentBackendGroup => 'Agent 引擎';
 
   @override
@@ -8231,6 +8252,12 @@ class L10nZh extends L10n {
 
   @override
   String get computerRename => '名称';
+
+  @override
+  String get wheelSpeed => '鼠标滚轮速度';
+
+  @override
+  String get wheelSpeedKeywords => '滚动 倍率 鼠标 灵敏度';
 
   @override
   String get desktopScale => '界面缩放';

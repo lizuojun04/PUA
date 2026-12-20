@@ -810,11 +810,11 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     // a conversation of which nothing is here yet. Asking the Host whether a
     // conversation runs there, with its rows already on screen, says nothing.
     final starting = !view.opening
-        ? null
+        ? (view.pending != null && view.session != null && !view.running ? l10n.agentSendingMessage : null)
         : view.waking
         ? l10n.agentWaking
         : view.saved == null
-        ? l10n.chatStarting
+        ? l10n.agentCreatingSession
         : view.loading
         ? l10n.agentOpeningSession
         : null;

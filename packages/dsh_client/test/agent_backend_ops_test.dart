@@ -39,6 +39,13 @@ class _Socket extends StreamView<dynamic> implements WebSocket {
 }
 
 void main() {
+  test('missing or zero session timestamps are unknown, not January 1970', () {
+    for (final value in [null, 0, -1]) {
+      expect(AgentSessionSummary.fromJson({'updatedAt': value}).updatedAt, isNull);
+    }
+    expect(AgentSessionSummary.fromJson({'updatedAt': 1234}).updatedAt?.millisecondsSinceEpoch, 1234);
+  });
+
   test('only an advertised uninstall target survives caching and a positive host reply confirms removal', () async {
     final (socket, channel) = fixture();
     const row = {'id': 'claude', 'installed': true};

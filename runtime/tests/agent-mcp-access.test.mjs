@@ -149,3 +149,43 @@ test('Streamable HTTP keeps request headers on the host and forwards tool result
     upstream.closeAllConnections();
   }
 });
+
+test('managed server handshake never starts the upstream and lazy calls still enforce revocation', { skip: !process.env.DSH_PREFIX }, async t => {
+  const { root, make, grant } = await setup(t);
+  let started = 0;
+  const access = make(async () => {
+    started++;
+    return {
+      listTools: async () => ({ tools: [{ name: 'lookup', inputSchema: { type: 'object' } }] }),
+      callTool: async ({ name, arguments: input }) => ({ content: [{ type: 'text', text: name + input.value }] }),
+      close() {},
+    };
+  });
+  access.manager = () => async () => ({ tools: [] });
+  const server = new PeerServer({}, root);
+  await grant(access, ['acp:dsh']);
+  const loan = await server.lend(access, 'acp:dsh');
+  t.after(async () => { loan.end(); await access.close(); await server.close(); });
+  const spec = loan.servers.find(s => s.name === 'notes');
+  const client = await connectMcp(join(process.env.DSH_PREFIX, 'package.json'), { ...spec, transport: 'stdio' });
+  try {
+    assert.deepEqual((await client.listTools()).tools.map(t => t.name), ['list_tools', 'call_tool']);
+    assert.equal(started, 0);
+    const found = await client.callTool({ name: 'list_tools', arguments: {} });
+    assert.equal(JSON.parse(found.content[0].text).tools[0].name, 'lookup');
+    const lookup = { name: 'call_tool', arguments: { tool: 'lookup', arguments: { value: 3 } } };
+    assert.equal((await client.callTool(lookup)).content[0].text, 'lookup3');
+    assert.equal(started, 1);
+    const later = await server.lend(access, 'acp:dsh');
+    const direct = await connectMcp(join(process.env.DSH_PREFIX, 'package.json'),
+      { ...later.servers.find(s => s.name === 'notes'), transport: 'stdio' });
+    try {
+      assert.equal((await direct.listTools()).tools[0].name, 'lookup');
+      assert.equal(started, 1);
+      assert.equal((await client.listTools()).tools[0].name, 'list_tools');
+      await grant(access, []);
+      await assert.rejects(client.callTool(lookup), /mcp-denied/);
+      await assert.rejects(direct.callTool({ name: 'lookup', arguments: { value: 3 } }), /mcp-denied/);
+    } finally { await direct.close(); later.end(); }
+  } finally { await client.close(); }
+});

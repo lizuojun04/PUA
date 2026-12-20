@@ -233,7 +233,7 @@ final agentSessionRowsProvider = Provider.autoDispose.family<List<AgentSessionRo
   final view = ref.watch(
     agentChatProvider.select(
       (v) => (
-        id: v.sessionId,
+        id: v.session == null && v.items.isEmpty && v.error != null ? null : v.sessionId,
         title: v.title ?? '',
         cwd: v.cwd,
         running: v.running,

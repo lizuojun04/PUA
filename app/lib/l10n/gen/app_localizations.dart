@@ -3458,6 +3458,36 @@ abstract class L10n {
   /// **'没能保存：{reason}'**
   String agentApiKeySaveFailed(String reason);
 
+  /// No description provided for @agentCreatingSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在创建会话'**
+  String get agentCreatingSession;
+
+  /// No description provided for @agentSendingMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在提交消息'**
+  String get agentSendingMessage;
+
+  /// No description provided for @agentCreateTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 创建会话超时，消息尚未发送。请检查 Agent 是否能启动，以及它的 MCP 配置。'**
+  String agentCreateTimeout(String name);
+
+  /// No description provided for @agentCreateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 创建会话失败，消息尚未发送。请检查 Agent 的登录状态和启动配置。'**
+  String agentCreateFailed(String name);
+
+  /// No description provided for @agentResumeFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 无法恢复此会话。请检查 Agent 是否能正常启动，或新建会话。'**
+  String agentResumeFailed(String name);
+
   /// No description provided for @agentBackendGroup.
   ///
   /// In zh, this message translates to:
@@ -15103,6 +15133,18 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'名称'**
   String get computerRename;
+
+  /// No description provided for @wheelSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'鼠标滚轮速度'**
+  String get wheelSpeed;
+
+  /// No description provided for @wheelSpeedKeywords.
+  ///
+  /// In zh, this message translates to:
+  /// **'滚动 倍率 鼠标 灵敏度'**
+  String get wheelSpeedKeywords;
 
   /// No description provided for @desktopScale.
   ///

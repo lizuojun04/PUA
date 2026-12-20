@@ -37,6 +37,7 @@ abstract final class AppIcons {
   static const openWith = DshGlyphs.dotsNine;
   static const allFeatures = DshGlyphs.dotsNine;
   static const browser = DshGlyphs.browser;
+  static const wheelSpeed = DshGlyphs.arrowsDownUp;
   static const scrollToBottom = DshGlyphs.arrowDown;
   static const scrollToTop = DshGlyphs.arrowUp;
   static const sidebar = DshGlyphs.sidebarSimpleRight;
