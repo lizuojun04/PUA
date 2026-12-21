@@ -98,13 +98,15 @@ export class SessionLibrary {
   }
   list(backend, cwd, rows) {
     const prefix = backend+'/';
-    const branches = [], internal = new Set();
+    const branches = [], internal = new Set(), aliases = new Map();
     for (const [key,row] of this.#rows) {
       if (!key.startsWith(prefix)) continue;
-      if (row.nativeId) internal.add(row.nativeId);
+      if (row.nativeId && !row.id && !row.deleted) aliases.set(row.nativeId, key.slice(prefix.length));
+      else if (row.nativeId) internal.add(row.nativeId);
       if (row.id && (!cwd || cwd === row.cwd)) branches.push({ id:row.id, title:row.title, cwd:row.cwd, updatedAt:row.updatedAt });
     }
     return [...branches,...rows].flatMap(item => {
+      if (aliases.has(item.id)) item = { ...item, id: aliases.get(item.id) };
       const row = this.#rows.get(prefix+item.id);
       if (row?.deleted || internal.has(item.id)) return [];
       if (!row) return [item];

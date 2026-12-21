@@ -51,17 +51,19 @@ final agentInventoryProvider = FutureProvider.autoDispose.family<AgentInventory?
   return ref.read(agentChatProvider.notifier).inventory();
 }, retry: (_, _) => null);
 
-/// Installs [backend] on the Host (again, when it is there already). [onLine]
+/// Installs, updates or reloads [backend] on the Host. [onLine]
 /// gets the installer's latest output line. Null when it worked, else the
 /// last thing it said; throws when the Host would not run it.
-Future<String?> installAgentBackend(DshClient client, String backend, {required ValueChanged<String> onLine}) async {
+Future<String?> installAgentBackend(DshClient client, String backend, {required ValueChanged<String> onLine, String? version, bool reload = false}) async {
   final channel = client.openAgentChannel();
   final progress = channel.installProgress.listen((update) {
     final line = update.text?.trim();
     if (update.backend == backend && line != null && line.isNotEmpty) onLine(line);
   });
   try {
-    final result = await channel.installBackend(backend);
+    final result = reload
+        ? await channel.reloadBackend(backend)
+        : version != null ? await channel.updateBackend(backend, version) : await channel.installBackend(backend);
     return result.ok ? null : (result.tail.isEmpty ? '' : result.tail.last);
   } finally {
     unawaited(progress.cancel());

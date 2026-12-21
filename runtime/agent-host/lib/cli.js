@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
-import { findHost } from './instance.js';
+import { DEFAULT_DATA_ROOT, findHost } from './instance.js';
 import { install, start, readInstalled } from './service/install.js';
 import { checkAlias, sshClient } from './service/ssh.js';
 
@@ -15,6 +15,7 @@ export const help = `PUA
   pua job list | logs ID | stop ID
   pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background] | unlink SSH_ALIAS
   pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
+  pua native codex|agy|opencode [SESSION]
   pua server start|status|stop|autostart on|off`;
 const safe = s => stripVTControlCharacters(String(s)).replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'');
 async function request(message, signal) {
@@ -141,6 +142,7 @@ async function tui(initial, opts) {
 export async function client(args,version) {
   if (['--help','help','-h'].includes(args[0])) return console.log(help);
   if (['peer','relay','console'].includes(args[0])) return sshClient(args);
+  if (args[0] === 'native') return (await import('./agents/native-agent.js')).nativeAgent(DEFAULT_DATA_ROOT, args.slice(1));
   if (args[0]==='restore') return (await import('./tui/config.js')).restore(args[1]);
   if (!await findHost()) {
     if (!await readInstalled()) await install({id:version});

@@ -68,6 +68,7 @@ export function createAgentRoutes({ send, getHub }) {
         send(res, 200, {
           v: 1,
           backends: snapshot.backends,
+          ...(hub.maintenanceRevision !== undefined && { maintenanceRevision: hub.maintenanceRevision }),
           live: hub.liveSessions(),
           ...(snapshot.wsl ? { wsl: snapshot.wsl } : {}),
         });

@@ -3,6 +3,7 @@
 // /usr/local, kept across engine upgrades), agy from its release manifest the
 // way its official install.sh does, in Node because a phone has no curl. No
 // login, session or input here.
+import { updateStandalone } from './codex-standalone.js';
 import { managedPrefix } from './managed-prefix.js';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
@@ -64,7 +65,7 @@ async function download(url, signal) {
 }
 
 /** Fetch the manifest, check the payload's SHA-512, take `antigravity` out of a .tar.gz, rename it into place. */
-async function installAgy({ signal, onProgress }) {
+async function installAgy({ signal, onProgress, destination = agyRelease.dir, expected }) {
   const tail = [];
   const line = (text, bytes) => {
     tail.push(text);
@@ -74,6 +75,7 @@ async function installAgy({ signal, onProgress }) {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-agent-install-'));
   try {
     const { version = 'latest', url, sha512 } = await (await download(`${agyRelease.manifests}/${agyRelease.platform}.json`, signal)).json();
+    if (expected && version !== expected) throw new Error('The agy release changed. Check for updates again.');
     if (typeof url !== 'string' || !/^[0-9a-f]{128}$/i.test(sha512)) throw new Error('The agy release manifest has no download URL or SHA-512.');
     const response = await download(url, signal);
     const total = Number(response.headers.get('content-length')) || 0;
@@ -104,12 +106,12 @@ async function installAgy({ signal, onProgress }) {
       binary = join(dir, 'antigravity');
     }
     signal?.throwIfAborted();
-    mkdirSync(agyRelease.dir, { recursive: true });
-    const staged = join(agyRelease.dir, `.agy-${process.pid}`);
+    mkdirSync(destination, { recursive: true });
+    const staged = join(destination, `.agy-${process.pid}`);
     try {
       copyFileSync(binary, staged);
       chmodSync(staged, 0o755);
-      renameSync(staged, join(agyRelease.dir, 'agy'));
+      renameSync(staged, join(destination, 'agy'));
     } finally {
       rmSync(staged, { force: true });
     }
@@ -134,11 +136,11 @@ async function verifyUntilStopped(verify, signal) {
 }
 
 /** `verify()` detects the backend again; an install only counts once detection finds it. */
-export async function installAgent(id, module, dataRoot, { signal: shutdown, installTimeoutMs = 10 * 60_000, onProgress, verify }) {
+export async function installAgent(id, module, dataRoot, { signal: shutdown, installTimeoutMs = 10 * 60_000, onProgress, verify, update }) {
   // Registry checks, retries, downloads and verification share one deadline per job.
   const deadline = AbortSignal.timeout(installTimeoutMs);
   const signal = shutdown ? AbortSignal.any([shutdown, deadline]) : deadline;
-  const spec = installationOf(id, module);
+  const spec = update?.spec ?? installationOf(id, module);
   if (id === 'claude') {
     const result = await installClaudeSdk(dataRoot, spec.version, { signal, onProgress });
     // The SDK reports every abort as cancellation in the final diagnostic.
@@ -147,16 +149,29 @@ export async function installAgent(id, module, dataRoot, { signal: shutdown, ins
     }
     return result;
   }
+  if (update?.standalone) {
+    const manager = 'codex';
+    onProgress?.({ stage: 'starting', manager, text: 'Updating standalone Codex' });
+    try { await updateStandalone(update, signal, onProgress); }
+    catch (error) { return { ok: false, tail: [cleanAgentDiagnostic(error.message)] }; }
+    const detected = await verifyUntilStopped(verify, signal);
+    return detected.installed && detected.version === spec.version ? { ok: true }
+      : { ok: false, tail: ['Codex did not switch to ' + spec.version] };
+  }
   const manager = spec.kind === 'agy-release' ? 'agy' : 'npm';
   try {
     const result = spec.kind === 'agy-release'
-      ? await installAgy({ signal, onProgress })
-      : await installPackages(spec.packages, { global: true, prefix: managedPrefix, signal, onProgress });
+      ? await installAgy({ signal, onProgress, destination: update?.destination, expected: update?.spec.version })
+      : await installPackages(spec.packages, { global: true, prefix: update?.prefix ?? managedPrefix, signal, onProgress });
     let ok = result.code === 0 && !signal.aborted;
     if (ok) {
       const detected = await verifyUntilStopped(verify, signal);
       ok = detected.installed;
-      if (!ok && !signal.aborted) result.tail.push(cleanAgentDiagnostic(detected.hint ?? 'The installed command was not found on this host.'));
+      if (ok && update && detected.version && detected.version !== spec.version && id !== 'acp:pi') {
+        ok = false;
+        result.tail.push('Expected ' + spec.version + ', found ' + detected.version);
+      }
+      if (!detected.installed && !signal.aborted) result.tail.push(cleanAgentDiagnostic(detected.hint ?? 'The installed command was not found on this host.'));
     }
     if (signal.aborted) {
       ok = false;

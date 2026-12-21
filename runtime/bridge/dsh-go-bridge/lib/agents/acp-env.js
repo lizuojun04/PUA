@@ -152,6 +152,7 @@ function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
   };
   const config = {
     $schema: 'https://opencode.ai/config.json',
+    enabled_providers: [providerId],
     provider: {
       [providerId]: {
         npm: target.npm,
@@ -281,8 +282,20 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
   if (backendId === 'acp:opencode') {
     const configFile = ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
     if (!configFile) return {};
+    // OpenCode keeps auth and conversations in XDG data. A channel home is
+    // disposable, so keep custom sessions outside it when switching to native.
+    const home = join(dataRoot, 'backends', 'acp-opencode', 'custom');
     return {
       ...extra,
+      XDG_DATA_HOME: join(home, 'data'),
+      XDG_CONFIG_HOME: join(home, 'config'),
+      XDG_STATE_HOME: join(home, 'state'),
+      XDG_CACHE_HOME: join(home, 'cache'),
+      OPENCODE_CONFIG_DIR: undefined,
+      OPENCODE_CONFIG_CONTENT: undefined,
+      OPENCODE_AUTH_CONTENT: undefined,
+      OPENCODE_SERVER_PASSWORD: undefined,
+      OPENCODE_SERVER_USERNAME: undefined,
       OPENCODE_CONFIG: configFile,
       PUA_OPENCODE_API_KEY: effectiveKey,
     };

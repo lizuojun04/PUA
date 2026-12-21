@@ -4,8 +4,26 @@ export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   for (const [from, to] of [
     ['args: ["app-server", ...launch.args]', 'args: [...host.launchArgs ?? [], "app-server", ...launch.args]'],
-    ['const rejoinNativeDaemon = target.kind !== "resume"', 'const rejoinNativeDaemon = host.launchArgs?.length || target.kind !== "resume"'],
+    ['const rejoinNativeDaemon = target.kind !== "resume"', 'const rejoinNativeDaemon = host.sharedCodex || host.launchArgs?.length || target.kind !== "resume"'],
+    ['let hub = acquireCodexHub(settings, deps);\n  let release = hub.retain();',
+      `const shared = await host.sharedCodex?.(settings, host.launchArgs,
+    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000, restartDelaysMs: [] }),
+    config => codexAuthRoute(config, env).firstParty, host.debug);
+  let hub = shared?.hub ?? acquireCodexHub(settings, deps);
+  let release = shared?.release ?? hub.retain();`],
+    ['catalogSource: catalogSource(settings.env, hub.info?.codexHome),', 'sharedSandbox: shared?.sandbox,\n      catalogSource: catalogSource(settings.env, hub.info?.codexHome),'],
+    ['const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);',
+      `const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);
+  if (deps.sharedSandbox && !startPrefs.mode) startOverrides.sandbox = deps.sharedSandbox;`],
     ['return openClaudeSession({\n      sdk,', 'return openClaudeSession({\n      sdk: host.configureClaudeSdk?.(sdk) ?? sdk,'],
+    ['const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };',
+      `const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };
+  const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection);`],
+    ['const startConnection = (next) => {\n    const agent = new AcpConnection(next, {',
+      `const startConnection = (next) => {
+    const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
+    const agent = connect({`],
+    ['if (supportsAcpResume(init)) {', 'if (supportsAcpResume(init) && !(sharedAcp && init.agentCapabilities?.loadSession)) {'],
     ...['command: resolved', 'command'].map(key => [
       'const launch = { ' + key + ', args: spec.args,',
       'const launch = { ' + key + ', args: [...spec.args, ...host.launchArgs ?? []],',
@@ -14,5 +32,14 @@ export function withLaunchOptions(bundle) {
     if (source.split(from).length !== 2) throw Error('Review agent launch integration at ' + from);
     source = source.replace(from, to);
   }
-  return Buffer.from(source);
+  return withCodexMaintenance(source);
+}
+
+// The Host queries the native daemon with the same proxy and handshake as resume.
+export function withCodexMaintenance(source) {
+  const marker = '    fingerprint,\n    get diagnostics()';
+  if (source.split(marker).length !== 2 || !source.includes('function acquireCodexHub('))
+    throw Error('Review Codex app-server maintenance integration');
+  return Buffer.from(source.replace(marker, '    get pid() { return transport?.pid; },\n' + marker) +
+    '\nexport { acquireCodexHub };\nexport function codexHubPids() { return [...registry.values()].map(hub => hub.pid); }\n');
 }

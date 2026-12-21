@@ -3705,6 +3705,42 @@ class L10nZh extends L10n {
   String get agentUninstallChanged => '安装状态已变化，请重新扫描后再试。';
 
   @override
+  String get harnessCheck => '检查更新';
+
+  @override
+  String get harnessCurrent => '已是最新版本';
+
+  @override
+  String get harnessManaged => 'PUA 管理';
+
+  @override
+  String get harnessExternal => '外部安装';
+
+  @override
+  String get harnessManual => '请用原安装工具更新，然后在这里重新加载运行环境。';
+
+  @override
+  String get harnessBusy => '请等待任务、审批和排队消息处理完毕，关闭该 Agent 的独立客户端后重试。';
+
+  @override
+  String get harnessReload => '重新加载运行环境';
+
+  @override
+  String get harnessReloadHint => '在 PUA 外更新或重新登录后，重新连接此 Agent';
+
+  @override
+  String get harnessConfirm => '空闲会话将自动重新连接。有任务正在处理时会暂停维护。';
+
+  @override
+  String get harnessFailed => '无法检查更新，点击重试';
+
+  @override
+  String get harnessDone => '运行环境已同步';
+
+  @override
+  String get harnessRunning => '正在维护';
+
+  @override
   String get agentSettingsUpdate => '更新';
 
   @override

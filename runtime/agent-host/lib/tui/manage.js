@@ -1,3 +1,4 @@
+import { checkUpdates, maintenance } from './harness-updates.js';
 import { editChannel } from './channel-form.js';
 import { field, form, jsonField } from './form.js';
 import { apiKeys, importMcp, mcpService, mcpForm } from './provider-tools.js';
@@ -19,10 +20,11 @@ export async function launchArgs(app, backend) {
   app.ui.notice('Launch arguments saved · next process on ' + app.host);
 }
 
-function agentRows(agents) {
+function agentRows(agents, updates) {
   const width = Math.max(...agents.map((b) => b.status?.length || 0));
   return agents.map((b) => {
-    const label = [b.label, b.activeChannel?.name].filter(Boolean).join(' · ');
+    const release = updates?.get(b.id);
+    const label = [b.label, b.activeChannel?.name, b.maintenance || (release?.available && '↑ ' + release.latest)].filter(Boolean).join(' · ');
     return option(label, b, (b.version || 'none') + ' · ' + (b.status || '').padEnd(width));
   });
 }
@@ -43,11 +45,17 @@ export async function agents(app, id) {
   for (;;) {
     const result = await ui.menu(
       'Agents · ' + app.host,
-      () => [...agentRows(app.agents), option('Add custom ACP agent', 'custom'), option('Rescan', 'refresh')],
-      (b) => (b === 'refresh' ? b : agentDetails(app, b, list)),
+      () => [...agentRows(app.agents, app.link?.updates), option('Check for updates', 'check'), option('Add custom ACP agent', 'custom'), option('Rescan', 'refresh')],
+      (b) => (b === 'refresh' || b === 'check' ? b : agentDetails(app, b, list)),
       '',
       cursor,
     );
+    if (result === 'check') {
+      const updates = await checkUpdates(app, true);
+      const failed = updates.filter(u => u.error).length;
+      ui.notice(updates.filter(u => u.available).length + ' updates available' + (failed ? ' · ' + failed + ' checks failed' : ''));
+      continue;
+    }
     if (result !== 'refresh') return result;
     await list();
   }
@@ -66,11 +74,15 @@ async function agentDetails(app, b, list) {
     return list();
   }
   const current = () => app.agents.find((a) => a.id === b.id);
+  const release = app.link?.updates?.get(b.id);
+  const origin = release?.source === 'managed' ? 'PUA managed' : 'External installation';
+  const versions = [release?.current || b.version, release?.available && release.latest].filter(Boolean).join(' → ');
   return ui.menu(
     b.label,
     () => agentActions(current()),
     (choice) => agentAction(app, current(), list, choice),
-    b.path || b.hint || b.diagnostic || '',
+    [release && [origin, versions].filter(Boolean).join(' · '), b.executablePath || b.path || b.hint || b.diagnostic]
+      .filter(Boolean).join('\n'),
   );
 }
 
@@ -81,6 +93,10 @@ function agentActions(b) {
   if (['claude', 'codex', 'acp:agy', 'acp:pi'].includes(b.id)) actions.keys = 'API keys';
   actions.args = 'Launch arguments';
   if (b.install || (b.uninstallTarget && b.installed)) actions.install = b.installed ? 'Update package' : 'Install';
+  if (b.installed && b.id !== 'dsh') {
+    if (!actions.install) actions.check = 'Check for updates';
+    actions.reload = 'Reload runtime';
+  }
   if (b.uninstallTarget) actions.uninstall = 'Uninstall · ' + b.uninstallTarget;
   if (b.externalEnabled !== undefined) actions.enable = b.externalEnabled ? 'Disable in PUA' : 'Enable in PUA';
   if (b.custom) actions.remove = 'Remove from PUA';
@@ -108,7 +124,12 @@ async function agentAction(app, b, list, choice) {
       return login(app, backend);
     case 'channel':
       return channels(app, backend);
+    case 'check':
+    case 'reload':
+      return maintenance(app, b, list, choice === 'reload');
     case 'install':
+      if (b.installed) return maintenance(app, b, list);
+      // fall through
     case 'uninstall': {
       const remove = choice === 'uninstall';
       const action = remove ? 'Uninstall' : 'Install or update';
@@ -185,6 +206,11 @@ export async function login(app, backend = app.agent) {
           );
         if (action === 'submit')
           opts.code = await ui.prompt(prompt?.message || 'Authorization code', '', { secret: true });
+        if (backend === 'codex' && action === 'login' && state.auth === 'ok') {
+          await ui.confirm('Sign in again on ' + app.host + '?',
+            'Codex will sign out first. Finish active tasks before signing in again.');
+          opts.force = true;
+        }
         return auth(action, opts);
       },
       [state.command, url, code, prompt?.message, state.message, state.error?.message || state.error]

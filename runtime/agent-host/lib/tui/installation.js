@@ -2,9 +2,8 @@ import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 import { cancel } from './ui.js';
 
 // The Host owns the install. Closing this page only detaches its observer.
-export async function installation(app, label, run, remove = false) {
+export async function installation(app, label, run, remove = false, action = remove ? 'Uninstall' : 'Install') {
   const { ui, host } = app;
-  const action = remove ? 'Uninstall' : 'Install';
   const progress = { stage: remove ? 'Uninstalling' : 'Preparing', detail: host, step: 0 };
   const closed = ui.ask({ title: action + ' · ' + label, progress: { ...progress } });
   const id = ui.active.id;
@@ -19,6 +18,8 @@ export async function installation(app, label, run, remove = false) {
         output: 'Installing',
         retrying: 'Retrying with mirror',
         complete: 'Checking installation',
+        synchronizing: 'Synchronizing daemon',
+        restoring: 'Restoring sessions',
         rescan: 'Refreshing agents',
         failed: 'Checking failure',
       }[stage] || stage;
@@ -39,9 +40,9 @@ export async function installation(app, label, run, remove = false) {
     try {
       const result = await run(report);
       if (result?.ok === false) throw Error(result.tail?.join('\n') || action + ' failed on ' + host);
-      Object.assign(progress, { stage: remove ? 'Uninstalled' : 'Installed', detail: host, percent: 100 });
+      Object.assign(progress, { stage: ({ Update: 'Updated', Reload: 'Reloaded', Install: 'Installed', Uninstall: 'Uninstalled' })[action], detail: host, percent: 100 });
     } catch (e) {
-      progress.stage = remove ? 'Uninstall failed' : 'Installation failed';
+      progress.stage = action === 'Install' ? 'Installation failed' : action + ' failed';
       progress.failed = true;
       delete progress.percent;
       progress.detail = cleanAgentDiagnostic(e.message);
@@ -54,7 +55,7 @@ export async function installation(app, label, run, remove = false) {
     await closed;
   } catch (e) {
     if (e === cancel && !progress.done)
-      ui.notice(label + ' · ' + (remove ? 'Uninstall' : 'Installation') + ' continues on ' + host);
+      ui.notice(label + ' · ' + (action === 'Install' ? 'Installation' : action) + ' continues on ' + host);
     throw e;
   }
   // Both Enter and Esc return to the initiating row, including after a rescan.

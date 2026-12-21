@@ -279,6 +279,37 @@ test('successful install and rescan return to the same action even when new acti
   await assert.rejects(run, (e) => e === cancel);
 });
 
+test('agent maintenance confirms a single Host release and reports daemon and session progress', async () => {
+  const codex = { id: 'codex', installed: true, label: 'Codex', uninstallTarget: '@openai/codex' };
+  const { app, frames, choose, current } = fixture(async (m, _, report) => {
+    if (m.op === 'backend-updates') {
+      assert.equal(m.backend, 'codex');
+      return { updates: [{ backend: 'codex', current: '1.0.0', latest: '1.2.0', available: true, canUpdate: true, source: 'managed' }] };
+    }
+    if (m.op === 'backend-update') {
+      assert.equal(m.version, '1.2.0');
+      report({ stage: 'synchronizing' });
+      report({ stage: 'restoring' });
+      return { ok: true };
+    }
+    if (m.op === 'list') return { backends: [codex] };
+    throw Error(m.op);
+  });
+  app.agents = [codex];
+  app.showRecent = () => {};
+  const run = agents(app, 'codex');
+  await choose('Update package');
+  assert.match(JSON.stringify(current()), /1\.0\.0 → 1\.2\.0/);
+  await choose('Confirm');
+  assert.ok(frames.some(f => f.progress?.stage === 'Synchronizing daemon'));
+  assert.ok(frames.some(f => f.progress?.stage === 'Restoring sessions'));
+  assert.equal(frames.at(-1).progress.stage, 'Updated');
+  app.ui.answer({ id: app.ui.active.id });
+  await tick();
+  app.ui.answer({ id: current().id, cancel: true });
+  await assert.rejects(run, (e) => e === cancel);
+});
+
 test('uninstall waits for the host and rescan, and reports rejection', async () => {
   for (const removed of [true, false]) {
     const pending = Promise.withResolvers();

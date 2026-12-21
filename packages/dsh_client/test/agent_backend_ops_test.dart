@@ -336,6 +336,30 @@ void main() {
     expect((keyed.signInMissing, keyed.apiKey?.name, keyed.apiKey?.keyTail), (false, 'Kimi', null));
   });
 
+  test('maintenance checks, single-version updates and runtime reload use the active host channel', () async {
+    final socket = _Socket();
+    final channel = AgentChannel(() async => socket);
+    addTearDown(channel.dispose);
+    socket.result = {
+      'revision': 7,
+      'updates': [
+        {'backend': 'codex', 'source': 'managed', 'current': '1.0.0', 'latest': '1.1.0', 'canUpdate': true, 'available': true},
+        {'backend': 'acp:agy', 'source': 'external', 'maintenance': 'login'},
+      ],
+    };
+    final snapshot = await channel.backendUpdates(refresh: true);
+    expect(snapshot.updates!['codex']!.canUpdate, true);
+    expect(snapshot.updates!['acp:agy']!.maintenance, 'login');
+    socket.result = {'revision': 7};
+    expect((await channel.backendUpdates(ifRevision: snapshot.revision)).updates, isNull);
+    expect(socket.sent.last['ifRevision'], 7);
+    socket.result = {'ok': true};
+    expect((await channel.updateBackend('codex', snapshot.updates!['codex']!.latest!)).ok, true);
+    expect(socket.sent.last['version'], '1.1.0');
+    expect((await channel.reloadBackend('codex')).ok, true);
+    expect(socket.sent.map((r) => r['op']), ['backend-updates', 'backend-updates', 'backend-update', 'backend-reload']);
+  });
+
   test('install broadcasts progress before the result, preserves legacy results and closes its stream', () async {
     final socket = _Socket();
     final channel = AgentChannel(() async => socket);

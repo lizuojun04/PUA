@@ -1,3 +1,4 @@
+import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
@@ -160,12 +161,14 @@ export class App {
   }
   async selectHost(alias = '') {
     const next = await this.connection(alias);
-    const { backends, live } = await this.snapshot(next);
+    const { backends, live, maintenanceRevision } = await this.snapshot(next);
+    next.maintenanceRevision = maintenanceRevision;
     Object.assign(next, { agents: backends, live });
     if (this.link) this.detach();
     this.link = next;
     this.agents = backends;
     this.live = live;
+    void checkUpdates(this).catch(() => {});
     const prefs = read(this.prefs);
     this.agent =
       backends.find((a) => a.id === prefs.defaultAgent && a.installed)?.id || backends.find((a) => a.installed)?.id;
@@ -241,7 +244,18 @@ export class App {
     const result = await this.snapshot(link);
     if (link !== this.link) return;
     this.live = link.live = result.live;
+    const changed = link.maintenanceRevision !== result.maintenanceRevision;
+    link.maintenanceRevision = result.maintenanceRevision;
     this.agents = link.agents = result.backends;
+    if (changed) {
+      void checkUpdates(this).catch(() => {});
+      if (this.key && !this.agents.find(b => b.id === this.agent)?.maintenance) {
+        const generation = this.generation;
+        void this.call('capabilities').then(caps => {
+          if (generation === this.generation) { this.caps = caps; this.header(); }
+        }).catch(() => {});
+      }
+    }
     const active = this.key && this.live.find(s => s.key === this.key);
     if (active?.title) this.log.title = active.title;
     if (this.sidebarVisible || this.key) void refreshTitles(this).catch(e => this.ui.notice(e.message));

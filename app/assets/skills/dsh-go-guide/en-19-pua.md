@@ -56,11 +56,27 @@ In tmux, press Ctrl+B then c to create another window and run `pua` there. Ctrl+
 
 From F2, open Menu → Agents & connections → Manage agents. Select an agent and choose Install or Update package. After confirmation the page shows the stage, elapsed time and installer output. Downloads with a known size show a percentage. If an installer such as npm reports no total, the bar tracks completed stages alongside a spinner. Esc hides the page while the Host continues installing or uninstalling. If installation fails, scroll through the details with the arrow keys.
 
+An ↑ marks an available update. Choose Check for updates to refresh the list, then confirm the current and target versions. PUA uses one active version per agent. It can update its own packages and supported standalone installations. If prompted to use the original installer, update on the host and then choose Reload runtime.
+
+Before an update or sign-in, finish tasks, approvals and queued messages for that agent on the selected host. Close any separate Codex client detected for that installation. Other agents remain available. Idle chats reconnect automatically and PUA synchronizes the running Codex daemon. After signing in outside PUA, choose Reload runtime to apply the new account.
+
 In the same menu, choose Model channels → + Add channel. Use `h/l` or the arrow keys to select a preset or Custom. Tab and Shift+Tab move between fields and buttons. Press Enter or `l` to edit or activate a control. While editing, `h` and `l` enter text. Press Esc to finish editing and Esc again to go back. Ctrl+F completes directory paths. Enter a name, one or more protocol URLs and an API key. Use Fetch models and select entries under Choose models, or type the model IDs. Test connection works before saving. When editing a channel, leave the API key blank to retain the saved key.
 
 If a custom DSH channel has no declared effort levels, the status bar shows `effort n/a`. Type `/effort` in that session or open Advanced settings → DSH thinking effort in the channel editor. Choose the model and enable only levels supported by your provider. Saving a single level for the current model applies it immediately. If you save several, choose one. PUA reloads the same chat if necessary and displays the level confirmed by DSH. If the chat is busy or shared, wait for it to finish, disconnect the other windows and use `/effort` to apply a saved level.
 
 Choose Save or press Ctrl+S to submit. Validation errors keep the draft in place. Use Esc to leave forms, including MCP, background job and Hive forms. In menu lists, `h` or Esc takes you back with the selection and filter intact.
+
+### Official sign-in and custom channels
+
+Run these commands on the host that runs the agent. Append a native session ID to select an existing conversation.
+
+| Command | Connection |
+|---|---|
+| `pua native codex` | Open an official Codex chat in PUA first, then connect to the same Codex daemon. Custom channels and separate credentials use private App Servers. PUA also preserves launch arguments in a private server if the daemon is unavailable, SQLite directories differ, or a flag cannot be applied per thread. |
+| `pua native opencode` | Open an official OpenCode chat in PUA first. Native attach connects to that server without copying a password. Custom channels use separate persistent data. Older conversations remain in the native data directory. |
+| `pua native agy` | Open Antigravity’s shared interactive server in the native terminal. The current AGY ACP interface cannot attach to this server. Official PUA chats share one ACP process. API keys and custom channels use private processes. |
+
+To continue the same PUA chat on desktop, terminal or phone, connect to the same host and select the same session. Open a new chat after switching sign-in methods.
 
 ## Desktop GUI
 
@@ -70,7 +86,11 @@ Choose Save or press Ctrl+S to submit. Validation errors keep the draft in place
 4. Add services under Settings → Agents → Connectors & MCP, grant access per agent and open a new chat to use new grants. For a shared task, open Hive, select a lead agent and collaborators and choose their working directories.
 5. To keep two hosts working together, open Background Hive links in the host switcher and choose an SSH alias accessible from the selected host. Reconnect if the link drops or the service restarts. You can skip this step when following the same chat from multiple devices.
 
+Open Settings → Agents and select the agent. The version section shows the installation source and lets you check for updates, confirm an update or reload the runtime on the selected host.
+
 ## Phone
+
+Open Settings → Agents and select an agent to check for updates or reload its runtime. Check the selected host first. When connected to a computer or server, the update runs there.
 
 - To connect directly to a server, add an SSH host from the host switcher at the top of the drawer. Use an address reachable from the phone, the port and username, and either a password or a private key. Verify the server fingerprint on first use. An alias like `qh01` usually only exists on your computer. If the server lacks Node, deploy from the desktop app or use the CLI archive above first.
 - To connect to a computer, open the phone pairing screen on that computer. You can also choose F2 → Menu → Agents & connections → Manage SSH hosts → Paired devices → Show pairing QR code in its TUI. Use the pairing scanner on your phone to scan the code on a computer you trust.

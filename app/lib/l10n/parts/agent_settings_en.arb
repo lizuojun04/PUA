@@ -88,6 +88,18 @@
       }
     }
   },
+  "harnessCheck": "Check for updates",
+  "harnessCurrent": "Up to date",
+  "harnessManaged": "Managed by PUA",
+  "harnessExternal": "External installation",
+  "harnessManual": "Update with the original installer, then reload the runtime here.",
+  "harnessBusy": "Finish active tasks, approvals and queued messages. Close any separate client for this agent and try again.",
+  "harnessReload": "Reload runtime",
+  "harnessReloadHint": "Reconnect after updating or signing in outside PUA",
+  "harnessConfirm": "Idle sessions will reconnect. Active tasks block maintenance.",
+  "harnessFailed": "Could not check for updates. Tap to retry.",
+  "harnessDone": "Runtime synchronized",
+  "harnessRunning": "Maintenance in progress",
   "agentSettingsUpdate": "Update",
   "agentSettingsUpdateHint": "This version is too old; update to the one PUA supports",
   "agentSettingsUpdating": "Updating…",

@@ -51,6 +51,7 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_api_keys_page.dart';
+import 'agent_update_card.dart';
 import 'agent_custom_page.dart';
 import 'agent_launch_args_sheet.dart';
 import 'agent_inventory_pages.dart';
@@ -428,22 +429,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               gap,
               _NewChatDefaults(backendId: _id, label: backend.label),
               AgentInventoryCard(backendId: _id),
-              ListPageCard(
-                children: [
-                  ListPageRow(icon: AppIcons.info, title: l10n.commonVersion, value: backend.version ?? '—'),
-                  // Only a missing or too-old agent: installing pins DSH Go's version, which
-                  // would take a newer one the host already has back down.
-                  if (!removing && _installable.contains(_id) && (installing || backend.stale))
-                    ListPageRow(
-                      icon: AppIcons.refresh,
-                      title: installing ? l10n.agentSettingsUpdating : l10n.agentSettingsUpdate,
-                      subtitle: installing && progress.isNotEmpty ? progress : l10n.agentSettingsUpdateHint,
-                      trailing: installing ? const AgentRowSpinner() : null,
-                      chevron: false,
-                      onTap: installing ? null : () => unawaited(installAgentWithNotice(context, ref, backend)),
-                    ),
-                ],
-              ),
+              AgentUpdateCard(backend: backend),
             ],
             if (backend.externalEnabled case final enabled? when connection != null) ...[
               gap,

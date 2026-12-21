@@ -26,6 +26,11 @@ const ready = name => {
   fs.writeFileSync(partial, String(process.pid));
   fs.renameSync(partial, file);
 };
+if (command === 'app-server' && flag === 'daemon') {
+  if (process.argv[4] === 'restart') ready('daemon-restarted');
+  if (process.argv[4] === 'version') console.log(JSON.stringify({status: 'running', cliVersion: '1.0.0', appServerVersion: '1.0.0', managedCodexVersion: '1.0.0'}));
+  process.exit(0);
+}
 if (command === 'login' && flag === 'status') {
   const answer = () => {
     if (fs.existsSync(signedIn)) { console.log('Logged in using ChatGPT'); process.exit(0); }
@@ -156,10 +161,10 @@ function fixture(t, { url, holdStatus = false, holdFirstStatus = false, impl, bu
     writeFileSync(join(root, 'agy.cjs'), FAKE_AGY);
     try { symlinkSync(join(root, 'agy.cjs'), join(bin, 'agy.exe')); } catch { agy = false; }
   } else writeFileSync(join(bin, 'agy'), `#!${process.execPath}\n${FAKE_AGY}`, { mode: 0o755 });
-  const saved = { PATH: process.env.PATH, FAKE_CODEX_ROOT: process.env.FAKE_CODEX_ROOT, FAKE_CODEX_URL: process.env.FAKE_CODEX_URL,
+  const saved = { CODEX_HOME: process.env.CODEX_HOME, PATH: process.env.PATH, FAKE_CODEX_ROOT: process.env.FAKE_CODEX_ROOT, FAKE_CODEX_URL: process.env.FAKE_CODEX_URL,
     FAKE_AGY_ROOT: process.env.FAKE_AGY_ROOT, FAKE_AGY_URL: process.env.FAKE_AGY_URL,
     FAKE_CLAUDE_ROOT: process.env.FAKE_CLAUDE_ROOT, FAKE_CLAUDE_URL: process.env.FAKE_CLAUDE_URL, OPENAI_API_KEY: process.env.OPENAI_API_KEY, CODEX_API_KEY: process.env.CODEX_API_KEY };
-  Object.assign(process.env, { PATH: bin, FAKE_CODEX_ROOT: root, FAKE_AGY_ROOT: root, FAKE_CLAUDE_ROOT: root });
+  Object.assign(process.env, { CODEX_HOME: root, PATH: bin, FAKE_CODEX_ROOT: root, FAKE_AGY_ROOT: root, FAKE_CLAUDE_ROOT: root });
   delete process.env.FAKE_AGY_URL;
   delete process.env.FAKE_CLAUDE_URL;
   if (url) process.env.FAKE_CODEX_URL = url;
@@ -167,7 +172,14 @@ function fixture(t, { url, holdStatus = false, holdFirstStatus = false, impl, bu
   delete process.env.CODEX_API_KEY;
   const completed = [];
   const login = impl
-    ? new impl.Hub({ dataRoot: join(root, 'host'), load: async () => { throw new Error('host login must not load an agent'); } })
+    ? new impl.Hub({
+      dataRoot: join(root, 'host'),
+      cliEnv: {
+        resolve: async () => ({ env: process.env }), cachedEnv: () => process.env,
+        cachedDelta: () => ({}), invalidate() {}, dispose() {},
+      },
+      load: impl.load ?? (async () => { throw new Error('host login must not load an agent'); }),
+    })
     : new AgentLogin({ onComplete: id => completed.push(id), bundledClaude });
   t.after(async () => {
     await login.dispose();
@@ -342,6 +354,47 @@ test('a host with no claude of its own signs in with the runtime its SDK carries
 // Both transport command entry points exercise their own Hub and login copy.
 for (const [name, Hub, commands] of [['host', HostHub, hostCommands], ['bridge', BridgeHub, bridgeCommands]]) {
   const impl = { Hub, commands };
+
+  test(`${name}: forced sign-in locks until the idle session reconnects and the running daemon restarts`,
+    { skip: process.platform === 'win32' }, async t => {
+      let stops = 0, opens = 0, daemonWorking = true;
+      const module = {
+        claudeBackend: { id: 'claude' }, ACP_PRESETS: [],
+        codexBackend: { id: 'codex', async open(target) {
+          opens++;
+          return {
+            ref: { backendId: 'codex', sessionId: 's1' }, cwd: target.cwd, status: 'idle', capabilities: {},
+            async history() { return []; }, subscribe() { return () => {}; }, async dispose() {},
+          };
+        } },
+        acquireCodexHub: () => ({
+          ready: Promise.resolve(), retain: () => () => {},
+          call: async method => method === 'thread/loaded/list' ? { data: ['other'] }
+            : { thread: { status: { type: daemonWorking ? 'active' : 'idle' } } },
+        }),
+        closeAllCodexHubs: async () => { stops++; },
+      };
+      const { root, login, auth, finish } = fixture(t, { impl: { ...impl, load: async () => module } });
+      mkdirSync(join(root, 'app-server-control'));
+      writeFileSync(join(root, 'app-server-control', 'app-server-control.sock'), '');
+      writeFileSync(join(root, 'signed-in'), '');
+      const key = await login.start({ backendId: 'codex', target: { kind: 'create', cwd: root } });
+      await assert.rejects(auth({ backend: 'codex', action: 'login', force: true }), { code: 'agent-busy' });
+      assert.ok(existsSync(join(root, 'signed-in')));
+      assert.equal(stops, 0);
+      daemonWorking = false;
+      const { loginId } = await auth({ backend: 'codex', action: 'login', force: true });
+      await assert.rejects(login.submit(key, { text: 'wait', clientMessageId: '1' }), { code: 'agent-busy' });
+      assert.equal(stops, 0);
+      finish();
+      const done = await until(() => auth({ backend: 'codex', action: 'status', loginId }),
+        state => !['starting', 'waiting'].includes(state.state));
+      assert.equal(done.state, 'completed');
+      assert.ok(existsSync(join(root, 'daemon-restarted')));
+      assert.equal(stops, 2);
+      assert.equal(opens, 2);
+      assert.equal(login.attach(key, () => {}).status, 'idle');
+    });
 
   test(`${name}: dispose waits for an independent status CLI to close`, async t => {
     const { root, login, auth } = fixture(t, { impl, holdStatus: true });

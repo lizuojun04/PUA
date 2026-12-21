@@ -13,6 +13,8 @@ const root = process.env.DSH_GO_DIRECT_ROOTFS || '/';
 const phonePrefix = process.env.DSH_GO_RUNTIME_ROOT && existsSync(join(root, 'etc/dsh-app/dsh-web.patch.yml'))
   ? join(root, 'usr/local') : null;
 
+export const installPrefix = managedPrefix ?? phonePrefix;
+
 function localPackage(prefix, name) {
   const dir = join(prefix, 'lib/node_modules', name);
   try {

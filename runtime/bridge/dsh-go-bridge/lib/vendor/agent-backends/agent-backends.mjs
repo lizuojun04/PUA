@@ -23091,6 +23091,7 @@ function createCodexHub(settings, deps = {}) {
     get state() {
       return state;
     },
+    get pid() { return transport?.pid; },
     fingerprint,
     get diagnostics() {
       return diagnostics.slice();
@@ -26043,6 +26044,7 @@ async function openCodexSession(deps) {
   const prefs = deps.prefs.read();
   const startPrefs = prefs.model === void 0 ? prefs : { ...prefs, model: actualModel(prefs.model) };
   const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);
+  if (deps.sharedSandbox && !startPrefs.mode) startOverrides.sandbox = deps.sharedSandbox;
   const held = [];
   let sink;
   const holding = {
@@ -26853,8 +26855,11 @@ async function prepareCodexRuntime(target, host, options = {}) {
     clientVersion: host.appVersion ?? "dev",
     ...options.hubDeps
   };
-  let hub = acquireCodexHub(settings, deps);
-  let release = hub.retain();
+  const shared = await host.sharedCodex?.(settings, host.launchArgs,
+    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000, restartDelaysMs: [] }),
+    config => codexAuthRoute(config, env).firstParty, host.debug);
+  let hub = shared?.hub ?? acquireCodexHub(settings, deps);
+  let release = shared?.release ?? hub.retain();
   try {
     await hub.ready;
     let locationKnown = true;
@@ -26927,7 +26932,7 @@ async function prepareCodexRuntime(target, host, options = {}) {
       auth = acquireCodexAuth({ hub, cwd, config, env, credential, externalAllowed: route.firstParty, skipStoredCredential: true, debug: host.debug });
       await auth.start();
     }
-    const rejoinNativeDaemon = host.launchArgs?.length || target.kind !== "resume" ? void 0 : async () => {
+    const rejoinNativeDaemon = host.sharedCodex || host.launchArgs?.length || target.kind !== "resume" ? void 0 : async () => {
       if (launch.provider !== void 0 || auth.source === "dsh-auth" || auth.managedFailed || settings.credentialMode === "native-fallback") return void 0;
       const daemon = acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, { ...deps, handshakeTimeoutMs: 5e3 });
       const releaseDaemon = daemon.retain();
@@ -26976,6 +26981,7 @@ async function prepareCodexRuntime(target, host, options = {}) {
       channels,
       channelModels,
       codexHome: resolve4(settings.cwd, str3(hub.info?.codexHome) || codexHomeDir(settings.env)),
+      sharedSandbox: shared?.sandbox,
       catalogSource: catalogSource(settings.env, hub.info?.codexHome),
       ...startNotices === void 0 ? {} : { startNotices },
       ...rejoinNativeDaemon === void 0 ? {} : { rejoinNativeDaemon }
@@ -28693,6 +28699,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
   const savedMethod = agy ? selectedAgyAuth(host, launch) : void 0;
   const selectedLaunch = agy ? agyAuthLaunch(launch, host, savedMethod) : launch;
   const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };
+  const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection);
   const candidates = /* @__PURE__ */ new Set();
   const publish = createAcpEventEmitter(listeners);
   const emit = (events, wake = "sync") => {
@@ -28757,7 +28764,8 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
   const stderr = (line) => host.stderr ? host.stderr(line) : host.debug(`${backendId}: ${line}`);
   let connection;
   const startConnection = (next) => {
-    const agent = new AcpConnection(next, {
+    const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
+    const agent = connect({
       notification: (method, params) => {
         if (connection === agent) notification(method, params);
       },
@@ -28818,7 +28826,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
     } else {
       const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers };
       const loaded = (state) => emit([...translator.replayEnd(), ...config.seed(state)]);
-      if (supportsAcpResume(init)) {
+      if (supportsAcpResume(init) && !(sharedAcp && init.agentCapabilities?.loadSession)) {
         if (init.agentCapabilities?.loadSession === true) {
           const replay = new AcpConnection(initialLaunch, { notification, request, stderr: (line) => stderr(agy ? agyAuthStderr(initialLaunch, line) : line), exit() {
           } });
@@ -29370,3 +29378,6 @@ export {
   useClaudeSdkModule,
   validateCodexBaseUrl
 };
+
+export { acquireCodexHub };
+export function codexHubPids() { return [...registry.values()].map(hub => hub.pid); }

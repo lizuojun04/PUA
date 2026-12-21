@@ -359,6 +359,8 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     final l10n = context.l10n;
     if (error is DshRemoteException && error.code == 'agent-backends/auth-busy') {
       _fail(l10n.agentLoginBusy);
+    } else if (error is DshRemoteException && error.code == 'agent-backends/agent-busy') {
+      _fail(l10n.harnessBusy);
     } else {
       _fail(l10n.agentLoginFailed, [if (error.message.isNotEmpty) error.message]);
     }

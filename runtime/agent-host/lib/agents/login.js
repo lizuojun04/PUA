@@ -364,6 +364,24 @@ export class AgentLogin {
     };
   }
 
+  codexFile() {
+    return commandOf('codex', this.#bundledClaude, this.#options('codex'))[0];
+  }
+
+  finished(backend) { return this.#jobs.get(backend)?.done; }
+
+  changed(backend) {
+    const job = this.#jobs.get(backend);
+    return job?.signedOut || job?.state === 'completed' || job?.state === 'done';
+  }
+
+  failSync(backend, error) {
+    const job = this.#jobs.get(backend);
+    job.state = 'failed';
+    job.error = error.code ?? 'auth-sync-failed';
+    job.tail = [cleanAgentDiagnostic(error.message)];
+  }
+
   signingIn(backend) {
     return unfinished(this.#jobs.get(backend));
   }
@@ -425,6 +443,7 @@ export class AgentLogin {
       }
       job.checking = this.#logout(job, command);
       const result = await job.checking;
+      job.signedOut = result.code === 0;
       if (this.#stop.signal.aborted) throw new AgentError('disposed', 'agent login is closed');
       if (job.cancelled) { job.state = 'cancelled'; return view(job); }
       if (result.code !== 0) {

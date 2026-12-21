@@ -509,6 +509,37 @@ class AgentCustomAgent {
   final List<String> args;
 }
 
+class AgentUpdateInfo {
+  const AgentUpdateInfo({
+    required this.backend,
+    this.current,
+    this.latest,
+    this.source,
+    this.maintenance,
+    this.error,
+    this.available = false,
+    this.canUpdate = false,
+  });
+
+  factory AgentUpdateInfo.fromJson(Object? json) {
+    final map = asMapOrEmpty(json);
+    return AgentUpdateInfo(
+      backend: asString(map['backend']) ?? '',
+      current: asString(map['current']),
+      latest: asString(map['latest']),
+      source: asString(map['source']),
+      maintenance: asString(map['maintenance']),
+      error: asString(map['error']),
+      available: map['available'] == true,
+      canUpdate: map['canUpdate'] == true,
+    );
+  }
+
+  final String backend;
+  final String? current, latest, source, maintenance, error;
+  final bool available, canUpdate;
+}
+
 class AgentInstallResult {
   const AgentInstallResult({required this.ok, this.tail = const []});
 

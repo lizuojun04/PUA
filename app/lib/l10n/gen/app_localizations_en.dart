@@ -3830,6 +3830,43 @@ class L10nEn extends L10n {
   String get agentUninstallChanged => 'The installation changed. Rescan and try again.';
 
   @override
+  String get harnessCheck => 'Check for updates';
+
+  @override
+  String get harnessCurrent => 'Up to date';
+
+  @override
+  String get harnessManaged => 'Managed by PUA';
+
+  @override
+  String get harnessExternal => 'External installation';
+
+  @override
+  String get harnessManual => 'Update with the original installer, then reload the runtime here.';
+
+  @override
+  String get harnessBusy =>
+      'Finish active tasks, approvals and queued messages. Close any separate client for this agent and try again.';
+
+  @override
+  String get harnessReload => 'Reload runtime';
+
+  @override
+  String get harnessReloadHint => 'Reconnect after updating or signing in outside PUA';
+
+  @override
+  String get harnessConfirm => 'Idle sessions will reconnect. Active tasks block maintenance.';
+
+  @override
+  String get harnessFailed => 'Could not check for updates. Tap to retry.';
+
+  @override
+  String get harnessDone => 'Runtime synchronized';
+
+  @override
+  String get harnessRunning => 'Maintenance in progress';
+
+  @override
   String get agentSettingsUpdate => 'Update';
 
   @override

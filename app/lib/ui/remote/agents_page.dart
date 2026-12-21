@@ -36,6 +36,7 @@ import 'agent_custom_page.dart';
 import 'agent_live_card.dart';
 import 'agent_scan_widgets.dart';
 import 'agent_settings_page.dart';
+import 'agent_update_card.dart';
 import 'model_channels_page.dart';
 import 'primary_agent_row.dart';
 import 'agent_sign_in_page.dart' show AgentRowSpinner, agentSignInSummary;
@@ -92,6 +93,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final mobile = ref.watch(applicationRuntimeProvider);
     final choice = mobile == null ? ref.watch(agentBackendChoiceProvider) : ref.watch(activeAgentBackendProvider);
     final installs = ref.watch(agentInstallsProvider);
+    final updates = ref.watch(agentUpdatesProvider).value;
     final hasNativeDsh = mobile == null && hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
     final showNativeDsh = hasNativeDsh && !backends.any((b) => b.id == 'dsh');
     final visibleBackends = [
@@ -123,7 +125,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       final id = builtin && showNativeDsh ? null : backend.id;
       final job = installs[backend.id];
       final progress = job?.line;
-      final installing = progress != null;
+      final release = updates?[backend.id];
+      final installing = progress != null || release?.maintenance != null;
       final (tone, state) = agentBackendStatus(l10n, backend, job: job);
       final signIn = agentSignInSummary(l10n, backend);
       final source = agentSourceLabel(l10n, backend.source);
@@ -142,7 +145,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       } else if (builtin && showNativeDsh) {
         about = l10n.agentBackendDshSubtitle;
       } else if (installing) {
-        about = progress.isEmpty ? state : progress;
+        about = progress == null
+            ? l10n.harnessRunning
+            : progress.isEmpty
+            ? state
+            : progress;
       } else if (backend.isChecking) {
         about = [state, if (path != null) truncateCliPath(path, maxChars: 34)].join(' · ');
       } else if (backend.stale) {
@@ -168,7 +175,10 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         about = state;
       } else {
         final primary = [
-          ?backend.version,
+          if (release != null && release.available && release.latest != null)
+            '${release.current ?? backend.version} → ${release.latest}'
+          else
+            ?backend.version,
           // What it runs on once that is known; else what is in its way.
           if (signIn.tone != StatusTone.idle) signIn.text else if (tone != StatusTone.ok) state,
           if (source != null && source != 'PATH') source,
@@ -195,7 +205,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         badge = AgentWslTag(backend.wslMatches);
       }
 
-      final showUpdatePill = !installing && !backend.isChecking && backend.stale && agentBackendCanInstall(backend);
+      final available = release != null && release.available && release.canUpdate;
+      final showUpdatePill =
+          !installing &&
+          !backend.isChecking &&
+          (available || (!backend.installed && backend.stale && agentBackendCanInstall(backend)));
       final showInstallPill =
           !installing &&
           !backend.isChecking &&
@@ -218,7 +232,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                 key: ValueKey('agent-update-${backend.id}'),
                 label: l10n.agentSettingsUpdate,
                 primary: false,
-                onPressed: () => unawaited(installAgentWithNotice(context, ref, backend)),
+                onPressed: () => unawaited(
+                  available
+                      ? confirmAgentMaintenance(context, ref, backend, update: release)
+                      : installAgentWithNotice(context, ref, backend),
+                ),
               )
             : showInstallPill
             ? actionPill(

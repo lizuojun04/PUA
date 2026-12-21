@@ -34,14 +34,24 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
   /// A second call while one runs returns null at once.
   Future<String?> install(AgentBackendInfo backend) => _run(backend);
 
+  Future<String?> update(AgentBackendInfo backend, String version) => _run(backend, version: version);
+
+  Future<String?> reload(AgentBackendInfo backend) => _run(backend, reload: true);
+
   Future<String?> uninstall(AgentBackendInfo backend, String target) => _run(backend, target: target);
 
   Future<String?> toggleExternal(AgentBackendInfo backend) => _run(backend, enable: !backend.externalEnabled!);
 
-  Future<String?> _run(AgentBackendInfo backend, {String? target, bool? enable}) async {
+  Future<String?> _run(
+    AgentBackendInfo backend, {
+    String? target,
+    bool? enable,
+    String? version,
+    bool reload = false,
+  }) async {
     final connection = ref.read(activeConnectionProvider).value;
     if (connection == null || state.containsKey(backend.id)) {
-      return target == null && enable == null ? null : appL10n.agentUninstallChanged;
+      return target == null && enable == null && !reload && version == null ? null : appL10n.agentUninstallChanged;
     }
     final host = _host;
     void put(String? line) {
@@ -55,8 +65,16 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
     String? failure;
     try {
       if (target == null && enable == null) {
-        failure = await installAgentBackend(connection.client, backend.id, onLine: put);
+        failure = await installAgentBackend(
+          connection.client,
+          backend.id,
+          onLine: put,
+          version: version,
+          reload: reload,
+        );
         if (failure == null &&
+            version == null &&
+            !reload &&
             ref.mounted &&
             identical(host, _host) &&
             ref.read(knownAgentsProvider).isEmpty &&
@@ -91,7 +109,8 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
       }
     } catch (error) {
       failure = switch (error) {
-        DshRemoteException(code: 'agent-backends/agent-busy') => appL10n.agentUninstallBusy,
+        DshRemoteException(code: 'agent-backends/agent-busy') =>
+          target == null && enable == null ? appL10n.harnessBusy : appL10n.agentUninstallBusy,
         DshRemoteException(code: 'agent-backends/uninstall-unavailable' || 'agent-backends/unknown-op') =>
           appL10n.agentUninstallChanged,
         DshRemoteException(code: 'agent-backends/unsupported') => appL10n.agentSettingsUpdateUnsupported(backend.label),
@@ -100,9 +119,49 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
       };
     }
     put(null);
-    if (ref.mounted && identical(host, _host)) ref.read(agentBackendsRefreshProvider.notifier).refresh();
+    if (ref.mounted && identical(host, _host)) {
+      ref.invalidate(agentUpdatesProvider);
+      ref.read(agentBackendsRefreshProvider.notifier).refresh();
+    }
     return failure;
   }
 }
 
 final agentInstallsProvider = NotifierProvider<AgentInstalls, Map<String, AgentMaintenance>>(AgentInstalls.new);
+
+// Only visible management pages follow maintenance on other clients. An
+// unchanged revision costs one integer reply and does not probe the CLIs.
+final agentUpdatesProvider = StreamProvider.autoDispose<Map<String, AgentUpdateInfo>>((ref) async* {
+  final connection = ref.watch(activeConnectionProvider).value;
+  final supported = ref.watch(agentBackendsProvider.select((snapshot) => snapshot.value?.maintenanceRevision != null));
+  if (connection == null || !supported) {
+    yield const {};
+    return;
+  }
+  final channel = connection.client.openAgentChannel();
+  final disposed = Completer<void>();
+  ref.onDispose(() {
+    disposed.complete();
+    unawaited(channel.dispose());
+  });
+  int? revision;
+  var checked = DateTime.now();
+  try {
+    while (ref.mounted) {
+      final expired = DateTime.now().difference(checked).inDays >= 1;
+      final snapshot = await channel.backendUpdates(ifRevision: expired ? null : revision);
+      if (!ref.mounted) return;
+      if (snapshot.updates case final updates?) {
+        if (revision != null) ref.read(agentBackendsRefreshProvider.notifier).refresh();
+        revision = snapshot.revision;
+        checked = DateTime.now();
+        yield updates;
+      }
+      if (!ref.mounted) return;
+      await disposed.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+    }
+  } on DshRemoteException catch (error) {
+    if (error.code != 'agent-backends/unknown-op' && error.code != 'agent-backends/unsupported') rethrow;
+    yield const {};
+  }
+}, retry: (_, _) => null);

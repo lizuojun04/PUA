@@ -6824,6 +6824,78 @@ abstract class L10n {
   /// **'安装状态已变化，请重新扫描后再试。'**
   String get agentUninstallChanged;
 
+  /// No description provided for @harnessCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新'**
+  String get harnessCheck;
+
+  /// No description provided for @harnessCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新版本'**
+  String get harnessCurrent;
+
+  /// No description provided for @harnessManaged.
+  ///
+  /// In zh, this message translates to:
+  /// **'PUA 管理'**
+  String get harnessManaged;
+
+  /// No description provided for @harnessExternal.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部安装'**
+  String get harnessExternal;
+
+  /// No description provided for @harnessManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'请用原安装工具更新，然后在这里重新加载运行环境。'**
+  String get harnessManual;
+
+  /// No description provided for @harnessBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请等待任务、审批和排队消息处理完毕，关闭该 Agent 的独立客户端后重试。'**
+  String get harnessBusy;
+
+  /// No description provided for @harnessReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新加载运行环境'**
+  String get harnessReload;
+
+  /// No description provided for @harnessReloadHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 PUA 外更新或重新登录后，重新连接此 Agent'**
+  String get harnessReloadHint;
+
+  /// No description provided for @harnessConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'空闲会话将自动重新连接。有任务正在处理时会暂停维护。'**
+  String get harnessConfirm;
+
+  /// No description provided for @harnessFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法检查更新，点击重试'**
+  String get harnessFailed;
+
+  /// No description provided for @harnessDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行环境已同步'**
+  String get harnessDone;
+
+  /// No description provided for @harnessRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在维护'**
+  String get harnessRunning;
+
   /// No description provided for @agentSettingsUpdate.
   ///
   /// In zh, this message translates to:

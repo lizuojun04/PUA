@@ -13,9 +13,9 @@ export function claudeSdkDir(dataRoot) {
   return join(dataRoot, 'claude-sdk');
 }
 
-function installedVersion(dir) {
+function installedManifest(dir) {
   try {
-    return JSON.parse(readFileSync(join(dir, 'node_modules', PACKAGE, 'package.json'), 'utf8')).version;
+    return JSON.parse(readFileSync(join(dir, 'node_modules', PACKAGE, 'package.json'), 'utf8'));
   } catch {
     return undefined;
   }
@@ -23,7 +23,7 @@ function installedVersion(dir) {
 
 /** Synchronous version of the host-installed Claude Agent SDK, or undefined when missing. */
 export function claudeSdkInstalledVersion(dataRoot) {
-  return installedVersion(claudeSdkDir(dataRoot));
+  return installedManifest(claudeSdkDir(dataRoot))?.version;
 }
 
 /** The Claude Code runtime an installed SDK carries for this platform; it signs in a host that has no `claude` of its own. */
@@ -37,13 +37,16 @@ export function bundledClaude(dataRoot) {
 /** Point the bundled backend at an installed SDK; false when none is installed. */
 export function useInstalledClaudeSdk(module, dataRoot) {
   const dir = claudeSdkDir(dataRoot);
-  const version = installedVersion(dir);
+  const manifest = installedManifest(dir);
+  const version = manifest?.version;
   if (version === undefined) return false;
-  // Resolution starts next to the importing module: a shim inside the prefix
-  // finds the prefix's node_modules.
-  const shim = join(dir, 'claude-agent-sdk.mjs');
-  if (!existsSync(shim)) writeFileSync(shim, `export * from '${PACKAGE}';\n`);
-  module.useClaudeSdkModule(pathToFileURL(shim).href, version);
+  // A query on a re-exporting shim leaves its SDK import cached. Bind the
+  // version to the implementation URL itself, including import-only exports.
+  const spec = manifest.exports?.['.'] ?? manifest.exports;
+  const entry = typeof spec === 'string' ? spec : spec?.import?.default ?? spec?.import ?? spec?.default;
+  const url = pathToFileURL(join(dir, 'node_modules', PACKAGE, entry ?? manifest.main ?? 'index.js'));
+  url.searchParams.set('version', version);
+  module.useClaudeSdkModule(url.href, version);
   return true;
 }
 
@@ -52,7 +55,7 @@ export async function installClaudeSdk(dataRoot, version, { signal, onProgress }
   mkdirSync(dir, { recursive: true });
   if (!existsSync(join(dir, 'package.json'))) writeFileSync(join(dir, 'package.json'), '{"private":true}\n');
   const result = await installPackages([{ name: PACKAGE, version }], { directory: dir, signal, onProgress });
-  const ok = result.code === 0 && !signal?.aborted && installedVersion(dir) === version;
+  const ok = result.code === 0 && !signal?.aborted && installedManifest(dir)?.version === version;
   if (signal?.aborted) result.tail.push('SDK installation was cancelled.');
   else if (result.code === 0 && !ok) result.tail.push(`Expected ${PACKAGE}@${version} was not installed.`);
   onProgress?.({ stage: ok ? 'complete' : 'failed', manager: result.manager?.name });

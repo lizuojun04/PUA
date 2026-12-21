@@ -278,6 +278,7 @@ export function createAgentCommands(hub, {
         : { backends: await hub.list(listOpts) };
       return {
         backends: snapshot.backends,
+        ...(hub.maintenanceRevision !== undefined && { maintenanceRevision: hub.maintenanceRevision }),
         live: hub.liveSessions(),
         ...(snapshot.wsl ? { wsl: snapshot.wsl } : {}),
       };
@@ -323,6 +324,19 @@ export function createAgentCommands(hub, {
       const backend = str(message.backend, 128), target = str(message.target, 256);
       if (!backend || !target) throw bad('backend and target are required');
       return hub.uninstall(backend, target);
+    },
+    'backend-updates'(message) {
+      return hub.updates(str(message.backend, 128), message.refresh === true, message.ifRevision);
+    },
+    'backend-update'(message) {
+      const backend = str(message.backend, 128), version = str(message.version, 100);
+      if (!backend || !version) throw bad('backend and version required');
+      return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }), 'update', version);
+    },
+    'backend-reload'(message) {
+      const backend = str(message.backend, 128);
+      if (!backend) throw bad('backend required');
+      return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }), 'reload');
     },
     async install(message) {
       const backend = str(message.backend, 128) ?? '';

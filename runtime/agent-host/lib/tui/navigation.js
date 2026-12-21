@@ -21,7 +21,8 @@ export function sidebar(app) {
             : b.custom
               ? b.status
               : 'Official sign-in';
-        return ['agent', b.label, via, b.id];
+        const available = app.link?.updates?.get(b.id)?.available;
+        return ['agent', b.label, b.maintenance || (available ? '↑ ' : '') + via, b.id];
       }),
     ['workspace', 'Workspace', 'Choose folder'],
     ['new', '+ New chat', app.current?.label],

@@ -332,7 +332,7 @@ class AgentLiveSession {
 }
 
 class AgentBackendsSnapshot {
-  const AgentBackendsSnapshot({required this.backends, required this.live, this.wsl});
+  const AgentBackendsSnapshot({required this.backends, required this.live, this.wsl, this.maintenanceRevision});
 
   factory AgentBackendsSnapshot.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
@@ -340,11 +340,13 @@ class AgentBackendsSnapshot {
       backends: asListOrEmpty(map['backends']).map(AgentBackendInfo.fromJson).toList(growable: false),
       live: asListOrEmpty(map['live']).map(AgentLiveSession.fromJson).toList(growable: false),
       wsl: AgentWslSnapshot.fromJson(map['wsl']),
+      maintenanceRevision: asInt(map['maintenanceRevision']),
     );
   }
 
   final List<AgentBackendInfo> backends;
   final List<AgentLiveSession> live;
+  final int? maintenanceRevision;
 
   /// Optional WSL discovery snapshot (Windows Hosts; null on older or non-Windows Hosts).
   final AgentWslSnapshot? wsl;
@@ -356,6 +358,7 @@ class AgentBackendsSnapshot {
   }) => AgentBackendsSnapshot(
     backends: backends ?? this.backends,
     live: live ?? this.live,
+    maintenanceRevision: maintenanceRevision,
     wsl: identical(wsl, _keep) ? this.wsl : wsl as AgentWslSnapshot?,
   );
 
@@ -1279,6 +1282,29 @@ class AgentChannel {
   );
 
   Future<void> removeCustomAgent(String id) => request('custom-agent-remove', {'backend': id});
+
+  Future<({int revision, Map<String, AgentUpdateInfo>? updates})> backendUpdates({
+    String? backend,
+    bool refresh = false,
+    int? ifRevision,
+  }) async {
+    final result = asMapOrEmpty(await request('backend-updates', {
+      'backend': ?backend,
+      'refresh': refresh,
+      'ifRevision': ?ifRevision,
+    }, timeout: const Duration(seconds: 40)));
+    final rows = asListOrEmpty(result['updates']).map(AgentUpdateInfo.fromJson);
+    return (
+      revision: result['revision'] as int,
+      updates: result.containsKey('updates') ? {for (final row in rows) row.backend: row} : null,
+    );
+  }
+
+  Future<AgentInstallResult> updateBackend(String backend, String version) async =>
+      AgentInstallResult.fromJson(await request('backend-update', {'backend': backend, 'version': version}, timeout: const Duration(minutes: 15)));
+
+  Future<AgentInstallResult> reloadBackend(String backend) async =>
+      AgentInstallResult.fromJson(await request('backend-reload', {'backend': backend}, timeout: const Duration(minutes: 5)));
 
   Future<AgentInstallResult> installBackend(String backend) async =>
       AgentInstallResult.fromJson(await request('install', {'backend': backend}, timeout: const Duration(minutes: 10)));
