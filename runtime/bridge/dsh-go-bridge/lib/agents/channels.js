@@ -141,6 +141,22 @@ function keyOf(raw) {
   return key && checkedKey(key);
 }
 
+// A custom DSH provider has no built-in model catalog. Only advertise
+// levels the channel owner has explicitly enabled for that model.
+export const DSH_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+function dshEffortsOf(raw, fields) {
+  if (!isObject(raw)) throw bad('dshEfforts must map model ids to effort levels');
+  const models = new Set([...fields.models, primaryModelOf(fields)].filter(Boolean).map(id => id.replace(/\[1m\]$/i, '')));
+  const pairs = [];
+  for (const [id, levels] of Object.entries(raw)) {
+    if (!models.has(id)) continue;
+    if (!Array.isArray(levels) || !levels.every(level => DSH_EFFORT_LEVELS.includes(level))) throw bad('Invalid DSH effort levels');
+    if (levels.length) pairs.push([id, [...new Set(levels)]]);
+  }
+  return pairs.length ? Object.fromEntries(pairs) : undefined;
+}
+
 function modelSlotsOf(raw) {
   if (raw === undefined) return undefined;
   if (!isObject(raw)) throw bad('modelSlots must be an object');
@@ -483,6 +499,7 @@ export class ModelChannels {
       ...(channel.dsh === undefined ? {} : { dsh: channel.dsh }),
       ...(channel.note === undefined ? {} : { note: channel.note }),
       ...(channel.modelSlots === undefined ? {} : { modelSlots: channel.modelSlots }),
+      ...(channel.dshEfforts === undefined ? {} : { dshEfforts: channel.dshEfforts }),
       ...(channel.authHeader === undefined ? {} : { authHeader: channel.authHeader }),
       ...(channel.headers === undefined ? {} : { headers: channel.headers }),
       ...(channel.extraEnv === undefined ? {} : { extraEnv: channel.extraEnv }),
@@ -811,6 +828,9 @@ export class ModelChannels {
     const { key, fields } = fieldsOf(this.#module, raw);
     const store = this.#readStore();
     const { channels } = store;
+    const before = raw.channelId === undefined ? undefined : this.#find(channels, raw.channelId);
+    const efforts = raw.dshEfforts === undefined ? before?.dshEfforts : raw.dshEfforts;
+    if (efforts !== undefined) fields.dshEfforts = dshEffortsOf(efforts, fields);
     if (channels.some(channel => channel.id !== raw.channelId && channel.name.toLowerCase() === fields.name.toLowerCase())) {
       throw bad('another channel has this name');
     }
@@ -822,7 +842,6 @@ export class ModelChannels {
       this.#writeStore(store);
       return this.#answer(channel, targetIds);
     }
-    const before = this.#find(channels, raw.channelId);
     const natives = this.#natives(store.bindings);
     const oldKey = this.#key(before);
     const allTargets = [...new Set([...targetIds, ...Object.keys(store.bindings)])];

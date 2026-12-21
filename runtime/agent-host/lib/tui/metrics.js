@@ -1,3 +1,10 @@
+export function toolName(e) {
+  // Some ACP adapters supply only the generic category in name and put
+  // the tool identifier before the arguments in the presentation title.
+  if (e.name && e.name !== 'other') return e.name;
+  return e.presentation?.title?.match(/^[\w.-]+(?=[\s(:]|$)/)?.[0] || 'Tool';
+}
+
 // Replay and live events use the same counters. Some backends send only
 // turn totals, others also send one usage event per model step.
 export class Metrics {
@@ -44,7 +51,7 @@ export class Metrics {
         this.steps++;
         break;
       case 'tool.call':
-        this.tools.set(e.callId, e.presentation?.title || e.name);
+        this.tools.set(e.callId, toolName(e));
         break;
       case 'tool.result':
         this.tools.delete(e.callId);

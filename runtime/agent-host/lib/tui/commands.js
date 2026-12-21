@@ -1,7 +1,10 @@
+import { editChannel } from './channel-form.js';
+import { applyChannelEffort } from './dsh-effort.js';
+import { form, choice, field } from './form.js';
 import { sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
-import { option, items } from './ui.js';
+import { cancel, option, items } from './ui.js';
 import { read, update, openPane, saveLayout, restore, pane } from './config.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
 import { trajectory } from './navigation.js';
@@ -19,6 +22,7 @@ export const commands = {
   agent: 'Choose an agent',
   workspace: 'Choose workspace',
   model: 'Model and effort',
+  effort: 'Thinking effort',
   channel: 'Model channels',
   permissions: 'Permission mode',
   answer: 'Answer a question or approval',
@@ -80,9 +84,17 @@ async function switcher(app, name, arg) {
     app.home();
   }
   if (name !== 'search') {
-    const { value, open, options } = await pickSession(app, name, arg);
-    if (options) return sessionOptions(app, value);
-    return openTarget(app, value, open);
+    let selected;
+    for (;;) {
+      selected = await pickSession(app, name, arg, selected);
+      const { value, open, options } = selected;
+      try {
+        if (options) return await sessionOptions(app, value);
+        return await openTarget(app, value, open);
+      } catch (e) {
+        if (e !== cancel) throw e;
+      }
+    }
   }
   await app.refresh();
   let rows = await history(app.link, app.agents, app.live);
@@ -108,19 +120,20 @@ async function switcher(app, name, arg) {
     }
     rows = matches;
   }
-  const { value, open } = await app.ui.choose(
+  return app.ui.menu(
     'Switch session',
     sessionRows(rows),
+    ({ value, open }) => openTarget(app, value, open),
     'Enter open · Ctrl+O window or split',
+    {},
     { allowOpen: true },
   );
-  return openTarget(app, value, open);
 }
 async function preference(app, key) {
   const { ui, settings } = app;
   const patch = {};
   if (key === 'settings') {
-    key = await ui.choose(
+    return ui.menu(
       'Settings',
       items({
         startup: 'Startup',
@@ -130,6 +143,7 @@ async function preference(app, key) {
         titles: 'tmux window titles',
         limits: 'Host session limits',
       }),
+      (selected) => preference(app, selected),
     );
   }
   if (key === 'startup') {
@@ -141,42 +155,49 @@ async function preference(app, key) {
     return;
   }
   if (key === 'limits') {
-    const maxLive = await ui.choose(
-      'Maximum live sessions',
-      Array.from({ length: 8 }, (_, i) => option(i + 1, i + 1)),
-    );
-    const idleMinutes = await ui.choose(
-      'Idle minutes',
-      [0, 5, 10, 30, 60].map((n) => option(n, n)),
-    );
-    return app.call('settings', { maxLive, idleMinutes });
+    const { maxLive, idleMinutes } = await app.call('settings');
+    return form(ui, {
+      title: 'Host session limits · ' + app.host,
+      values: { max: String(maxLive), idle: String(idleMinutes) },
+      fields: [
+        choice(
+          'max',
+          'Maximum live sessions',
+          Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, String(i + 1)])),
+        ),
+        choice('idle', 'Idle minutes', { 0: 'Never', 5: '5', 10: '10', 30: '30', 60: '60' }),
+      ],
+      submit: (v) => app.call('settings', { maxLive: Number(v.max), idleMinutes: Number(v.idle) }),
+    });
   }
   if (key === 'theme')
     patch.theme = await ui.choose('Colors', items({ terminal: 'Terminal', night: 'Tokyo Night', plain: 'Monochrome' }));
   if (key === 'keys') {
-    const keys = await ui.edit(
-      'Keyboard shortcuts',
-      JSON.stringify(
-        settings.keys || {
-          'ctrl+k': 'switch',
-          'ctrl+x': 'new',
-          'ctrl+o': 'open',
-          'ctrl+r': 'resume',
-          'ctrl+l': 'agent',
-          'ctrl+y': 'answer',
-          'ctrl+t': 'tools',
-        },
-        null,
-        2,
-      ),
-    );
-    const custom = JSON.parse(keys);
-    if (!custom || Array.isArray(custom) || typeof custom !== 'object')
-      throw Error('Enter key bindings as a JSON object');
-    for (const [combo, name] of Object.entries(custom))
-      if (['ctrl+n', 'ctrl+p'].includes(combo) || !/^ctrl\+[a-z]$/.test(combo) || !Object.hasOwn(commands, name))
-        throw Error('Invalid binding · ' + combo);
-    patch.keys = custom;
+    const defaults = {
+      'ctrl+k': 'switch',
+      'ctrl+x': 'new',
+      'ctrl+o': 'open',
+      'ctrl+r': 'resume',
+      'ctrl+l': 'agent',
+      'ctrl+y': 'answer',
+      'ctrl+t': 'tools',
+    };
+    const keys = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => c !== 'n' && c !== 'p').map((c) => 'ctrl+' + c);
+    patch.keys = await form(ui, {
+      title: 'Key bindings · enter command names without /',
+      values: { ...(settings.keys || defaults) },
+      fields: keys.map((combo) => field(combo, combo, defaults[combo] || 'Unassigned')),
+      submit(v) {
+        const custom = {};
+        for (const combo of keys) {
+          const name = v[combo]?.trim();
+          if (!name) continue;
+          if (!Object.hasOwn(commands, name)) throw Error('Unknown command · ' + combo + ' · ' + name);
+          custom[combo] = name;
+        }
+        return custom;
+      },
+    });
   }
   if (key === 'titles' || key === 'mouse')
     patch[key] = await ui.choose(key, [option('Enabled', true), option('Disabled', false)]);
@@ -189,13 +210,34 @@ async function tune(app, name, arg) {
   const caps = await app.call('capabilities');
   const kind = name === 'permissions' ? 'mode' : name;
   const options = kind === 'effort' ? caps.effort?.levels : caps[kind + 's']?.options;
-  const rows = (options || []).map((o) => option(o.label || o.name || o.id || o, o.id || o.model || o, o.description));
-  if (kind === 'model' && caps.effort) rows.unshift(option('Thinking effort', null, caps.effort.current));
-  const choice = arg || (await ui.choose(name, rows));
-  if (choice === null) return tune(app, 'effort');
-  await app.call(kind, { [kind]: choice });
-  app.caps = await app.call('capabilities');
-  if (kind === 'model') app.log.model = choice;
+  if (kind === 'effort' && !options?.length) {
+    if (app.agent === 'acp:dsh' && app.current?.activeChannel) {
+      const all = await app.call('channels');
+      const channel = all.channels.find((c) => c.id === app.current.activeChannel.id);
+      if (!all.dshEffortLevels) throw Error('Update PUA Host to configure DSH thinking effort');
+      if (!channel) throw Error('Channel no longer available');
+      const model = caps.models?.options.find((o) => o.id === caps.models.current)?.label || app.modelName;
+      const levels = channel.dshEfforts?.[model];
+      if (levels?.length) return applyChannelEffort(app, channel.id, levels, arg);
+      if (!arg) return editChannel(app, all, channel, model || channel.modelSlots?.default || channel.models[0]);
+    }
+    throw Error((app.current?.label || 'Agent') + ' does not expose thinking effort for this session');
+  }
+  const rows = (options || []).map((o) => option(o.label || o.name || o.id || o, o.id ?? o.model ?? o, o.description));
+  if (kind === 'effort') {
+    for (const row of rows) if (row.value === caps.effort.current) row.detail = '✓ ' + row.detail;
+  }
+  if (kind === 'model' && caps.effort?.levels?.length)
+    rows.unshift(option('Thinking effort', null, caps.effort.current));
+  if (!arg) return ui.menu(name, rows, apply);
+  return apply(arg);
+  async function apply(choice) {
+    if (choice === null) return tune(app, 'effort');
+    await app.call(kind, { [kind]: choice });
+    app.caps = await app.call('capabilities');
+    if (kind === 'model') app.log.model = app.caps.models?.current || choice;
+    if (kind === 'effort' || kind === 'model') app.log.metrics.effort = app.caps.effort?.current;
+  }
 }
 export async function command(app, name, arg) {
   const { ui, log } = app;
@@ -272,16 +314,20 @@ export async function command(app, name, arg) {
       return browse(app);
     case 'images': {
       const images = app.images.get(app.id) || [];
-      const i = await ui.choose('Attachments', [
-        option('Paste from clipboard', -1),
-        option('Image path', -2),
-        ...images.map((img, i) => option('Remove ' + img.name, i)),
-      ]);
-      if (i === -1) return app.clipboard();
-      if (i === -2) return app.image(await ui.prompt('Image path', '~/'));
-      images.splice(i, 1);
-      app.showImages();
-      return;
+      return ui.menu(
+        'Attachments',
+        [
+          option('Paste from clipboard', -1),
+          option('Image path', -2),
+          ...images.map((img, i) => option('Remove ' + img.name, i)),
+        ],
+        async (i) => {
+          if (i === -1) return app.clipboard();
+          if (i === -2) return app.image(await ui.prompt('Image path', '~/'));
+          images.splice(i, 1);
+          app.showImages();
+        },
+      );
     }
     case 'diff':
       return ui.view(
@@ -312,6 +358,7 @@ export async function command(app, name, arg) {
       return ui.view('Installer', (await exec('sh', [pkg + '/install.sh'])).stdout);
     }
     case 'model':
+    case 'effort':
     case 'permissions':
       return tune(app, name, arg);
     case 'status':
@@ -323,7 +370,8 @@ export async function command(app, name, arg) {
           'Agent · ' + (app.current?.label || '—'),
           'Workspace · ' + (app.cwd || '—'),
           'Channel · ' + (app.current?.activeChannel?.name || 'Official sign-in'),
-          'Model · ' + (log.model?.label || log.model?.id || log.model || app.caps.models?.current || 'Default'),
+          'Model · ' + (app.modelName || 'Default'),
+          'Thinking effort · ' + (app.effortName || 'n/a'),
           'Status · ' + (app.busy ? 'Working' : log.status || 'Ready'),
           ...[log.context, log.cost].filter(Boolean).map((v) => JSON.stringify(v)),
           ...(log.diagnostics.size ? ['## Diagnostics', ...log.diagnostics.values()] : []),
@@ -360,32 +408,40 @@ export async function command(app, name, arg) {
     case 'skills': {
       const { skills = [], subagents = [] } = await app.call('inventory');
       const paths = await app.call('skill-files', { cwd: app.cwd });
-      const choice = await ui.choose('Skills & subagents', [
-        ...[...skills, ...subagents].map((o) => option(o.name, o, o.scope)),
-        ...paths.map((path) => option('SKILL.md · ' + path.split('/').at(-2), path, path)),
-      ]);
-      if (typeof choice !== 'string') return ui.view(choice.name, choice.description || choice.name);
-      const original = await app.call('read', { path: choice });
-      const action = await ui.choose(choice, items({ view: 'Preview', edit: 'Edit in $EDITOR' }));
-      if (action === 'view') return ui.view(choice, original);
-      const text = await ui.edit(choice, original);
-      if (text === original) return;
-      await ui.confirm('Write changes?', choice);
-      await app.call('skill-save', { path: choice, text, original });
-      return ui.notice('Saved · ' + choice);
+      return ui.menu(
+        'Skills & subagents',
+        [
+          ...[...skills, ...subagents].map((o) => option(o.name, o, o.scope)),
+          ...paths.map((path) => option('SKILL.md · ' + path.split('/').at(-2), path, path)),
+        ],
+        async (choice) => {
+          if (typeof choice !== 'string') return ui.view(choice.name, choice.description || choice.name);
+          const original = await app.call('read', { path: choice });
+          return ui.menu(choice, items({ view: 'Preview', edit: 'Edit in $EDITOR' }), async (action) => {
+            if (action === 'view') return ui.view(choice, original);
+            const text = await ui.edit(choice, original);
+            if (text === original) return;
+            await ui.confirm('Write changes?', choice);
+            await app.call('skill-save', { path: choice, text, original });
+            return ui.notice('Saved · ' + choice);
+          });
+        },
+      );
     }
     case 'instructions': {
       const inventory = await app.call('inventory');
       const files = inventory.instructionFiles;
-      const path = await ui.choose(
+      return ui.menu(
         'Instruction files',
         files.map((f) => option(f.path, f.path, f.scope)),
+        async (path) => {
+          const { text } = await app.call('instruction-file', { path });
+          const edited = await ui.edit(path, text);
+          if (text === edited) return;
+          await ui.confirm('Write changes?', path);
+          return app.call('instruction-file-save', { path, text: edited });
+        },
       );
-      const { text } = await app.call('instruction-file', { path });
-      const edited = await ui.edit(path, text);
-      if (text === edited) return;
-      await ui.confirm('Write changes?', path);
-      return app.call('instruction-file-save', { path, text: edited });
     }
   }
 }

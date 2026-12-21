@@ -1,7 +1,10 @@
 mod details;
 mod editor;
+mod form;
+mod form_draw;
 mod panel_rows;
 mod panels;
+mod progress;
 mod reading;
 mod render;
 mod rich;
@@ -86,6 +89,8 @@ fn edit(text: &str) -> io::Result<String> {
     let _ = fs::remove_file(file);
     result
 }
+const FRAME: Duration = Duration::from_millis(50);
+
 fn main() -> Result<()> {
     // The launcher reserves descriptor 3 for a private, bidirectional socket.
     let mut socket = unsafe { UnixStream::from_raw_fd(3) };
@@ -107,6 +112,7 @@ fn main() -> Result<()> {
     let mut dirty = true;
     let mut last_draw = Instant::now();
     let mut mouse = false;
+    let mut overlay = false;
     loop {
         if let Some((id, text)) = state.edit.take() {
             if let Some(hook) = &mut copy_hook {
@@ -132,11 +138,18 @@ fn main() -> Result<()> {
         if state.quit {
             break;
         }
-        if dirty
-            || (state.head["since"].is_number()
-                && state.menu.is_none()
-                && last_draw.elapsed() >= Duration::from_millis(110))
-        {
+        // Dispatch an answer before redrawing the page it is about to replace.
+        for msg in state.out.drain(..) {
+            writeln!(socket, "{msg}")?;
+        }
+        let animating = state.resuming.is_some()
+            || state.pending.is_some()
+            || state.menu.as_ref().is_some_and(|m| {
+                m.data["loading"] == true
+                    || (m.progress.is_some() && m.data["progress"]["done"] != true)
+            })
+            || (state.head["since"].is_number() && state.menu.is_none());
+        if dirty || (animating && last_draw.elapsed() >= FRAME) {
             last_draw = Instant::now();
             if mouse != (state.head["mouse"] != false) {
                 mouse = !mouse;
@@ -147,17 +160,21 @@ fn main() -> Result<()> {
                     execute!(stdout(), DisableMouseCapture)?;
                 }
             }
-            if let Some(hook) = &mut copy_hook {
-                hook.enable(
-                    state.menu.is_none() && state.head["session"] == true && !state.reading,
-                );
+            if overlay != state.menu.is_some() {
+                overlay = state.menu.is_some();
+                // Queue the erase and the replacement together. This also
+                // drops stale wide-cell tails without polluting tmux history.
+                terminal
+                    .backend_mut()
+                    .write_all(scrollback::ERASE.as_bytes())?;
+                terminal.swap_buffers();
             }
             let frame = terminal.draw(|f| state.draw(f))?;
             state.transcript.flush(frame.buffer)?;
+            if let Some(hook) = &mut copy_hook {
+                hook.enable(!overlay && state.head["session"] == true && !state.reading);
+            }
             dirty = false;
-        }
-        for msg in state.out.drain(..) {
-            writeln!(socket, "{msg}")?;
         }
 
         // Both the PTY and host can wake the renderer. Check crossterm's
@@ -166,7 +183,13 @@ fn main() -> Result<()> {
             PollFd::new(&tty, PollFlags::IN),
             PollFd::new(&socket, PollFlags::IN),
         ];
-        let wait = if event::poll(Duration::ZERO)? { 0 } else { 100 };
+        let wait = if event::poll(Duration::ZERO)? {
+            0
+        } else if animating {
+            FRAME.saturating_sub(last_draw.elapsed()).as_millis() as i32 + 1
+        } else {
+            100
+        };
         match poll(&mut fds, wait) {
             Ok(_) | Err(rustix::io::Errno::INTR) => {}
             Err(e) => return Err(e.into()),

@@ -30,7 +30,77 @@ fn units(n: u64) -> String {
     }
 }
 
+pub fn spinner(ms: u128) -> &'static str {
+    const DOTS: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    DOTS[(ms / crate::FRAME.as_millis()) as usize % DOTS.len()]
+}
+
 impl State {
+    pub fn status_line(&self, f: &mut Frame, area: Rect, accent: Color) {
+        let h = |name: &str| string(&self.head[name]);
+        let mut right = Line::from(h("status").fg(Color::Rgb(226, 137, 169)));
+        if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
+            right.push_span(format!(" · {q} queued").yellow());
+        }
+        if let (Some(used), Some(max)) = (
+            self.head["context"]["used"].as_u64(),
+            self.head["context"]["max"].as_u64().filter(|n| *n > 0),
+        ) {
+            let left = 100u64.saturating_sub(used * 100 / max);
+            right.push_span(" · ".dark_gray());
+            right.push_span(format!("Context {left}% left").fg(Color::Rgb(229, 162, 119)));
+        }
+        let mut width = right.width() as u16;
+        if width > area.width / 2 {
+            right = Line::from(h("status").fg(accent));
+            width = right.width() as u16;
+        }
+        let left = area.width.saturating_sub(width + 2);
+        let mut label = Line::default();
+        let effort = h("effort");
+        let gold = Color::Rgb(224, 196, 145);
+        let mut model = h("model");
+        let agent = h("agent");
+        let channel = h("channel");
+        let room = left.saturating_sub(2) as usize;
+        let show_agent = model.is_empty() || room >= agent.width() + effort.width() + 12;
+        if show_agent {
+            label.push_span(agent.fg(accent).bold());
+        }
+        let gap = if label.width() > 0 { 3 } else { 0 };
+        let limit = room
+            .saturating_sub(label.width() + gap + effort.width() + usize::from(!effort.is_empty()));
+        model = clip(model, limit as u16, false);
+        for (part, color, separator) in [
+            (model, gold, " · "),
+            (effort, gold, " "),
+            (channel, Color::Rgb(143, 188, 184), " · "),
+        ] {
+            if !part.is_empty() {
+                if label.width() > 0 {
+                    label.push_span(separator.dark_gray());
+                }
+                label.push_span(part.fg(color));
+            }
+        }
+        f.render_widget(
+            label,
+            Rect {
+                x: area.x + 2,
+                width: left.saturating_sub(2),
+                ..area
+            },
+        );
+        f.render_widget(
+            right.right_aligned(),
+            Rect {
+                x: area.right() - width,
+                width,
+                ..area
+            },
+        );
+    }
+
     pub fn activity(&self, width: u16, accent: Color) -> Option<Line<'static>> {
         let start = self.head["since"].as_u64()?;
         let age = elapsed(start);
@@ -48,9 +118,8 @@ impl State {
         } else {
             status
         };
-        let spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
         Some(Line::from(vec![
-            format!("{} ", spinner[(age / 120 % 10) as usize]).fg(accent),
+            format!("{} ", spinner(age.into())).fg(accent),
             clip(label, limit, false).bold(),
             time.dark_gray(),
         ]))

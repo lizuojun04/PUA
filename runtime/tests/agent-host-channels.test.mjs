@@ -294,3 +294,62 @@ test('DSH ACP selects the shared route without putting credentials in the CLI ov
   assert.deepEqual(resolveDshArgs(args, dataRoot, null), args);
   assert.ok(!existsSync(routed.at(-1)));
 });
+
+test('DSH effort is opt-in per model, retained by older editors and cleared explicitly', async t => {
+  const f = fixture(t);
+  const save = details => f.run({ op: 'channel-save', name: 'Test', models: ['first', 'second'], endpoints: { openai: 'https://example.com/v1' }, ...details });
+  const levels = { first: ['low', 'high'] };
+  const created = await save({ key: KEY, dshEfforts: levels });
+  const channelId = created.result.channel.id;
+  const { channel } = (await save({ channelId })).result;
+  assert.deepEqual(channel.dshEfforts, levels);
+  const args = resolveDshArgs([], process.env.HOME, channel);
+  const profile = JSON.parse(readFileSync(args.at(-1), 'utf8'))[0].config.providers.pua;
+  assert.deepEqual(profile.models, [
+    { id: 'first', reasoningEfforts: { low:'low', high:'high' }, compat: { supportsReasoningEffort: true } },
+    { id: 'second' },
+  ]);
+  assert.equal((await save({ channelId, dshEfforts: { first: ['unknown'] } })).error.code, 'bad-request');
+  assert.equal((await save({ channelId, dshEfforts: {} })).result.channel.dshEfforts, undefined);
+});
+
+test('DSH reload belongs to the current window and cannot retire a shared, busy or newer process', async t => {
+  fixture(t);
+  const backendId = 'acp:dsh';
+  let current;
+  const hub = new AgentHub({
+    dataRoot: join(process.env.HOME, 'desktop'), peers: [],
+    load: async () => ({
+      ...vendor, ACP_PRESETS: [],
+      createAcpBackend: () => ({
+        id: backendId, descriptor: { label: 'DSH' },
+        async open(target) {
+          return current = {
+            ref: { backendId, sessionId: target.sessionId }, cwd: target.cwd, status: 'idle', capabilities: {},
+            subscribe: () => () => {}, history: async () => [], async dispose() { this.status = 'disposed'; },
+          };
+        },
+      }),
+    }),
+  });
+  t.after(() => hub.dispose());
+  const { channel } = await hub.saveChannel({ name: 'Test', endpoints: { openai: 'https://example.com/v1' }, models: ['sample'], key: KEY });
+  await hub.useChannel(channel.id, backendId, true);
+  const target = { kind: 'resume', sessionId: 'example', cwd: process.env.HOME };
+  const key = await hub.start({ backendId, target });
+  const original = current;
+  const first = hub.attach(key, () => {});
+  const reload = () => hub.start({ backendId, target, reload: { instanceId: first.instanceId, channelId: channel.id } });
+  const second = hub.attach(key, () => {});
+  await assert.rejects(reload, { code: 'agent-busy' });
+  second.detach();
+  original.status = 'running';
+  await assert.rejects(reload, { code: 'agent-busy' });
+  original.status = 'idle';
+  assert.equal(await reload(), key);
+  assert.equal(original.status, 'disposed');
+  assert.notEqual(current, original);
+  hub.attach(key, () => {});
+  await assert.rejects(reload, { code: 'agent-busy' });
+  assert.equal(current.status, 'idle');
+});

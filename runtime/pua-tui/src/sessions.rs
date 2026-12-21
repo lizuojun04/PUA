@@ -1,6 +1,7 @@
 use crate::state::string;
 use ratatui::prelude::*;
 use serde_json::Value;
+use std::time::Instant;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -34,12 +35,48 @@ pub fn clip(text: String, width: u16, tail: bool) -> String {
     }
 }
 
-pub fn title(item: &Value, status: &str) -> (String, Color) {
-    let (icon, color) = match status {
-        "running" => ("󰐊", Color::Green),
-        "waiting" => ("󰏤", Color::Green),
-        "active" => ("󰍡", Color::LightBlue),
-        _ => ("", Color::Reset),
+pub struct Resume {
+    target: Value,
+    started: Instant,
+}
+
+impl Resume {
+    pub fn new(target: Value) -> Self {
+        Self {
+            target,
+            started: Instant::now(),
+        }
+    }
+
+    fn matches(&self, row: &Value) -> bool {
+        let target = &self.target;
+        if row["host"].is_string() && target["host"] != row["host"] {
+            return false;
+        }
+        if target["session"].is_string() {
+            target["agent"] == row["agent"] && target["session"] == row["session"]
+        } else {
+            target["key"].is_string() && target["key"] == row["key"]
+        }
+    }
+}
+
+pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, Color) {
+    let (icon, color) = if let Some(opening) = resuming.filter(|r| r.matches(&item["value"])) {
+        // Nerd Fonts extra-progress_spinner_1 through _6 occupy one cell each.
+        let frames = [
+            "\u{ee06}", "\u{ee07}", "\u{ee08}", "\u{ee09}", "\u{ee0a}", "\u{ee0b}",
+        ];
+        let frame = (opening.started.elapsed().as_millis() / crate::FRAME.as_millis()) as usize
+            % frames.len();
+        (frames[frame], Color::Cyan)
+    } else {
+        match status {
+            "running" => ("󰐊", Color::Green),
+            "waiting" => ("󰏤", Color::Green),
+            "active" => ("󰍡", Color::LightBlue),
+            _ => ("", Color::Reset),
+        }
     };
     let pin = if item["pinned"] == true { "󰐃 " } else { "" };
     (format!("{icon} {pin}{}", string(&item["title"])), color)
@@ -50,6 +87,7 @@ pub fn draw<'a>(
     area: Rect,
     rows: impl Iterator<Item = &'a Value>,
     selected: Option<usize>,
+    resuming: Option<&Resume>,
     accent: Color,
     hits: &mut Vec<(Rect, usize)>,
 ) {
@@ -102,7 +140,7 @@ pub fn draw<'a>(
             agent.push('@');
             agent.push_str(&host);
         }
-        let (label, color) = title(s, s["status"].as_str().unwrap_or("idle"));
+        let (label, color) = title(s, s["status"].as_str().unwrap_or("idle"), resuming);
         let rect = draw_row(
             f,
             area.y + 1 + (i - offset) as u16,

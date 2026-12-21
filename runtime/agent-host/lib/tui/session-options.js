@@ -5,15 +5,18 @@ import { Transcript } from './transcript.js';
 export async function sessionOptions(app, target) {
   const row = app.recent.find((s) => s.backendId === target.agent && s.sessionId === target.session);
   if (!row) throw Error('Session no longer available');
-  const action = await app.ui.choose(row.title || 'Untitled', [
-    option('󰏫  Rename', 'rename'),
-    option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
-    option('  Fork conversation', 'fork'),
-    option('󰁯  Move to another agent', 'handoff'),
-    option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived'),
-    option('󰆴  Delete', 'delete'),
-  ]);
-  return changeSession(app, { ...target, title: row.title, pinned: row.pinned, archived: row.archived }, action);
+  return app.ui.menu(
+    row.title || 'Untitled',
+    [
+      option('󰏫  Rename', 'rename'),
+      option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
+      option('  Fork conversation', 'fork'),
+      option('󰁯  Move to another agent', 'handoff'),
+      option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived'),
+      option('󰆴  Delete', 'delete'),
+    ],
+    (action) => changeSession(app, { ...target, title: row.title, pinned: row.pinned, archived: row.archived }, action),
+  );
 }
 
 // Borrow one snapshot without redirecting the foreground watch or its draft.

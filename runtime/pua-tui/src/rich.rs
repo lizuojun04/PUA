@@ -20,6 +20,7 @@ pub struct Row {
     pub kind: String,
     pub text: String,
     pub body: Option<String>,
+    pub name: String,
     pub done: bool,
     pub failed: bool,
     #[serde(skip)]
@@ -136,19 +137,18 @@ fn code(src: &str, lang: &str) -> Lines {
         .collect()
 }
 fn code_block(src: &str, lang: &str, width: usize) -> Lines {
-    let mut body = code(src, lang);
+    let body = code(src, lang);
+    let label = if lang.is_empty() { "text" } else { lang };
+    let content = body.iter().map(Line::width).max().unwrap_or(0);
+    let natural = (content + 4).max(label.width() + 6);
+    framed_block(body, label, width.min(natural))
+}
+fn framed_block(mut body: Lines, label: &str, width: usize) -> Lines {
     if width < 7 {
         return body;
     }
-    let label = if lang.is_empty() { "text" } else { lang };
     let label = crate::sessions::clip(label.to_owned(), (width - 6) as u16, false);
-    let inner = body
-        .iter()
-        .map(Line::width)
-        .max()
-        .unwrap_or(0)
-        .max(label.width() + 2)
-        .min(width - 4);
+    let inner = width - 4;
     let rule = "─".repeat(inner - label.width() - 1);
     let mut lines = vec![Line::from(format!("╭─ {label} {rule}╮")).fg(CODE_RULE)];
     if body.is_empty() {
@@ -227,6 +227,11 @@ fn flush(out: &mut Lines, line: &mut Line<'static>) {
         out.push(std::mem::take(line));
     }
 }
+fn gap(out: &mut Lines) {
+    if out.last().is_some_and(|line| line.width() > 0) {
+        out.push(Line::default());
+    }
+}
 fn markdown(s: &str, width: usize) -> Lines {
     let mut out = vec![];
     let mut line = Line::default();
@@ -257,6 +262,7 @@ fn markdown(s: &str, width: usize) -> Lines {
             }
             Event::End(TagEnd::Heading(_)) => {
                 flush(&mut out, &mut line);
+                gap(&mut out);
                 style = Style::default();
             }
             Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough) => {
@@ -283,6 +289,9 @@ fn markdown(s: &str, width: usize) -> Lines {
             Event::Start(Tag::List(n)) => lists.push(n),
             Event::End(TagEnd::List(_)) => {
                 lists.pop();
+                if lists.is_empty() {
+                    gap(&mut out);
+                }
             }
             Event::Start(Tag::Item) => {
                 flush(&mut out, &mut line);
@@ -329,7 +338,11 @@ fn markdown(s: &str, width: usize) -> Lines {
                     out.push(Line::default());
                 }
             }
-            Event::Rule => out.push(Line::from("─".repeat(width)).dark_gray()),
+            Event::Rule => {
+                flush(&mut out, &mut line);
+                out.push(Line::from("─".repeat(width)).dark_gray());
+                gap(&mut out);
+            }
             _ => {}
         }
     }
@@ -401,6 +414,22 @@ pub fn picture(data: &str, width: usize, height: usize) -> Lines {
         .collect()
 }
 impl Row {
+    pub fn tool_line(&self) -> Line<'static> {
+        let (icon, status) = if self.failed {
+            ("× ".red(), "failed".red())
+        } else if self.done {
+            ("✓ ".green(), "done".dark_gray())
+        } else {
+            ("• ".yellow(), "running".yellow())
+        };
+        let name = if self.name.is_empty() {
+            "Tool".to_owned()
+        } else {
+            clean(&self.name)
+        };
+        Line::from(vec![icon, name.bold(), " · ".dark_gray(), status])
+    }
+
     pub fn tool_summary(tools: &[Self]) -> Line<'static> {
         let count = tools.len();
         let failed = tools.iter().filter(|r| r.failed).count();
@@ -436,16 +465,13 @@ impl Row {
         {
             let text = clean(&self.text);
             let mut raw = match self.kind.as_str() {
-                "user" => text
-                    .split('\n')
-                    .enumerate()
-                    .map(|(i, s)| {
-                        Line::from(vec![
-                            if i == 0 { "› ".cyan() } else { "  ".into() },
-                            s.to_owned().bold(),
-                        ])
-                    })
-                    .collect(),
+                "user" => {
+                    let body = text
+                        .split('\n')
+                        .map(|s| Line::from(s.to_owned().bold()))
+                        .collect();
+                    framed_block(body, "User", width)
+                }
                 "assistant" => markdown(&text, width),
                 "warning" | "error" => text
                     .lines()
@@ -493,9 +519,7 @@ impl Row {
                         .map(|line| Line::from(format!("  {line}")).dark_gray()),
                 );
             }
-            if !raw.is_empty() && matches!(self.kind.as_str(), "assistant" | "user" | "meta") {
-                raw.push(Line::default());
-            }
+            gap(&mut raw);
             self.cache = Some((
                 width,
                 expanded,
@@ -508,6 +532,40 @@ impl Row {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn user_frame_wraps_literal_text_and_preserves_indentation() {
+        let mut row = Row {
+            kind: "user".into(),
+            text: "1234567中文\n\n  **x**".into(),
+            ..Default::default()
+        };
+        let lines = row.lines(12, false);
+        assert_eq!(
+            lines.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            [
+                "╭─ User ───╮",
+                "│ 1234567  │",
+                "│ 中文     │",
+                "│          │",
+                "│   **x**  │",
+                "╰──────────╯",
+                "",
+            ]
+        );
+        assert_eq!(lines[0].style.fg, Some(CODE_RULE));
+        assert_eq!(lines[1].spans[0].style.fg, Some(CODE_RULE));
+        assert!(
+            lines[1].spans[1]
+                .style
+                .add_modifier
+                .contains(Modifier::BOLD)
+        );
+        let wide = row.lines(142, true);
+        assert_eq!(wide.len(), 6);
+        assert!(wide[..5].iter().all(|line| line.width() == 142));
+        assert!(code_block("x", "text", 142)[0].width() < 142);
+    }
+
     #[test]
     fn pairing_stays_in_one_grid_and_never_displays_its_contents() {
         let content = "example invitation";

@@ -1,4 +1,4 @@
-import { Metrics } from './metrics.js';
+import { Metrics, toolName } from './metrics.js';
 import { aboutOf } from '../agents/asks.js';
 
 export function textOf(e) {
@@ -46,7 +46,7 @@ export class Transcript {
       if (e.type === 'goal.change') this.goal = e.operation === 'clear' ? null : e.goal;
       if (e.type.startsWith('subagent.')) {
         const id = 'agent:' + (e.parentCallId || e.agentId);
-        const prev = [...this.workers.values()].find(w => w.agentId === e.agentId) || this.workers.get(id);
+        const prev = [...this.workers.values()].find((w) => w.agentId === e.agentId) || this.workers.get(id);
         if (prev) Object.assign(prev, e);
         else this.workers.set(id, { status: 'running', ...e });
       }
@@ -68,6 +68,7 @@ export class Transcript {
       switch (e.type) {
         case 'user.message':
           this.outbox.delete(e.id);
+          if (!this.firstPrompt) this.firstPrompt = textOf(e).trim().replace(/\s+/g, ' ').slice(0, 80);
           put('user', textOf(e) + (e.images?.length ? '  [' + e.images.length + ' images]' : ''));
           break;
         case 'assistant.delta':
@@ -89,7 +90,9 @@ export class Transcript {
           break;
         case 'tool.call': {
           const detail = e.presentation?.command || aboutOf(e.argsJson) || e.presentation?.title;
-          const index = put('tool', [e.name, detail].filter(Boolean).join('  '), this.tools.get(e.callId));
+          const index = put('tool', [e.name, detail].filter(Boolean).join('  '), this.tools.get(e.callId), {
+            name: toolName(e),
+          });
           this.tools.set(e.callId, index);
           break;
         }
@@ -100,7 +103,7 @@ export class Transcript {
           const prev = this.rows[i];
           const body =
             e.type === 'tool.output' ? (prev.body || '') + e.text : e.presentation?.output || textOf(e) || prev.body;
-          put('tool', prev.text, i, { body, done: e.type === 'tool.result', failed: !!e.isError });
+          put('tool', prev.text, i, { name: prev.name, body, done: e.type === 'tool.result', failed: !!e.isError });
           break;
         }
         case 'permission.request':

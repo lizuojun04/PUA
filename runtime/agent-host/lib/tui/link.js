@@ -30,6 +30,7 @@ export async function connect(alias = '', host = findHost()) {
     const frame = JSON.parse(data);
     if (frame.op === 'ready') return ready.resolve();
     if (frame.op === 'sessions') return catalog?.(frame);
+    if (frame.op === 'install-progress') return requests.get(frame.requestId)?.onProgress?.(frame);
     if (frame.op === 'error') return end(Error(frame.message));
     if (!frame.id) {
       if (watch && frame.key === watch.key) {
@@ -52,7 +53,7 @@ export async function connect(alias = '', host = findHost()) {
       p.onFrame(frame.result);
     } else p.resolve(frame.result ?? {});
   };
-  async function call(message, onFrame) {
+  async function call(message, onFrame, onProgress) {
     if (failure) throw failure;
     if (message.op === 'catalog') {
       catalog = onFrame;
@@ -76,7 +77,7 @@ export async function connect(alias = '', host = findHost()) {
     }
     const op = { watch: 'attach', attach: 'snapshot' }[message.op] || message.op;
     const pending = Promise.withResolvers();
-    requests.set(++next, { ...pending, onFrame, key: message.key });
+    requests.set(++next, { ...pending, onFrame, onProgress, key: message.key });
     ws.send(JSON.stringify({ ...message, op, id: next }));
     return pending.promise;
   }

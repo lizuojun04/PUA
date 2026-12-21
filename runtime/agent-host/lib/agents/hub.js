@@ -615,7 +615,14 @@ export class AgentHub {
       }
       const host = this.#host(backend.id, cwd, locale, undefined, { envSnapshot });
       const lang = host.locale();
-      const cached = this.#detected.get(backend.id);
+      let cached = this.#detected.get(backend.id);
+      // A cache-only sidebar poll must notice an external uninstall too.
+      const path = cached?.detection.executablePath;
+      if (cached?.detection.installed && path && isAbsolute(path) && !existsSync(path)) {
+        this.#invalidateDetection(backend.id);
+        module.invalidateScanCache?.();
+        cached = undefined;
+      }
       const selected = only === undefined || only.includes(backend.id);
       const cacheFresh = cached !== undefined && !refresh && cached.cwd === cwd && cached.locale === lang
         && Date.now() - cached.at < DETECT_TTL_MS;
@@ -1383,11 +1390,25 @@ export class AgentHub {
     }
   }
 
-  async #start({ backendId, target, locale, mode, waitForSlot = false, requesterKey }) {
+  async #start({ backendId, target, locale, mode, waitForSlot = false, requesterKey, reload }) {
     this.#checkEnabled(backendId);
     if (this.#installing.get(backendId)?.removing) throw new AgentError('agent-busy', 'Agent is being uninstalled');
     // Removing a registration only prevents future processes, not reattachment.
     const requestedKey = target.kind === 'resume' ? `${backendId}/${target.sessionId}` : undefined;
+    if (reload) {
+      // DSH reads channel patches at startup. Check ownership and retire the
+      // old instance in the same tick, inside the normal start queue.
+      const live = this.#require(requestedKey);
+      if (this.#channels?.resolveForBackend(backendId)?.channel.id !== reload.channelId)
+        throw new AgentError('bad-request', 'The active DSH channel changed. Check /channel before retrying');
+      if (live.instanceId !== reload.instanceId || live.clients.size !== 1 || live.feed.readers.size ||
+          live.session.status !== 'idle' || live.activeTurn || live.claiming || live.queue.length ||
+          live.pendingPermissions.size || this.#peers?.expects(live.key)) {
+        throw new AgentError('agent-busy', 'Retry /effort when this chat is idle and open in only one window');
+      }
+      mode = live.desiredMode;
+      await this.close(requestedKey);
+    }
     if (this.#live.has(requestedKey)) {
       if (mode) await this.#applyStartMode(requestedKey, mode, true);
       return requestedKey;

@@ -66,9 +66,9 @@ async function download(url, signal) {
 /** Fetch the manifest, check the payload's SHA-512, take `antigravity` out of a .tar.gz, rename it into place. */
 async function installAgy({ signal, onProgress }) {
   const tail = [];
-  const line = text => {
+  const line = (text, bytes) => {
     tail.push(text);
-    onProgress?.({ stage: 'output', manager: 'agy', text });
+    onProgress?.({ stage: 'output', manager: 'agy', text, ...bytes });
   };
   onProgress?.({ stage: 'starting', manager: 'agy' });
   const dir = mkdtempSync(join(tmpdir(), 'dsh-agent-install-'));
@@ -78,7 +78,7 @@ async function installAgy({ signal, onProgress }) {
     const response = await download(url, signal);
     const total = Number(response.headers.get('content-length')) || 0;
     const size = received => `${Math.round(received / MB)}${total ? `/${Math.round(total / MB)}` : ''} MB`;
-    line(`Downloading agy ${version} (${size(0)})`);
+    line(`Downloading agy ${version} (${size(0)})`, { received: 0, total });
     const payload = join(dir, 'payload');
     const hash = createHash('sha512');
     let received = 0, reported = 0;
@@ -86,7 +86,10 @@ async function installAgy({ signal, onProgress }) {
       for await (const chunk of chunks) {
         hash.update(chunk);
         received += chunk.length;
-        if (received - reported >= 8 * MB) line(`Downloaded ${size(reported = received)}`);
+        if (received - reported >= 8 * MB || received === total) {
+          reported = received;
+          line(`Downloaded ${size(received)}`, { received, total });
+        }
         yield chunk;
       }
     }, createWriteStream(payload), { signal });

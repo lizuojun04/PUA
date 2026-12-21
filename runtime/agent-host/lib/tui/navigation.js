@@ -1,5 +1,5 @@
 import { sessionTools } from './session-tools.js';
-import { cancel, option } from './ui.js';
+import { option } from './ui.js';
 import { tableRows } from './catalog.js';
 
 export function sidebar(app) {
@@ -43,7 +43,7 @@ export function sidebar(app) {
 
 const groups = {
   'Agents & connections': ['agents', 'login', 'args', 'channel', 'mcp', 'host', 'hosts'],
-  Chat: ['new', 'workspace', 'resume', 'switch', 'search', 'model', 'permissions', 'images', 'files', 'open'],
+  Chat: ['new', 'workspace', 'resume', 'switch', 'search', 'model', 'effort', 'permissions', 'images', 'files', 'open'],
   'Current session': [
     'status',
     'trajectory',
@@ -66,19 +66,16 @@ const groups = {
   'Settings & windows': ['settings', 'profile', 'layout', 'restore', 'doctor', 'update', 'help'],
 };
 
-export async function navigation(ui, commands) {
-  for (;;) {
-    const group = await ui.choose('PUA', [...Object.keys(groups).map((g) => option(g, g)), option('Exit', 'exit')]);
-    if (group === 'exit') return group;
-    try {
-      return await ui.choose(
-        group,
-        groups[group].map((key) => option(commands[key], key)),
-      );
-    } catch (e) {
-      if (e !== cancel) throw e;
-    }
-  }
+export function navigation(ui, commands, run = (name) => name) {
+  const rows = [...Object.keys(groups).map((g) => option(g, g)), option('Exit', 'exit')];
+  return ui.menu('PUA', rows, (group) => {
+    if (group === 'exit') return run(group);
+    return ui.menu(
+      group,
+      groups[group].map((key) => option(commands[key], key)),
+      run,
+    );
+  });
 }
 
 export function trajectory(log) {

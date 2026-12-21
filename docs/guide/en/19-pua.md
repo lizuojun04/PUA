@@ -31,21 +31,36 @@ The last three commands use local OpenSSH settings. Check that `ssh qh01` works 
 
 ### Start work
 
-Press F2 to choose an agent, then select Workspace and New chat. For an existing chat, press Enter on its row in Recent. You can also open Menu from F2.
+Press F2 to choose an agent, then select Workspace and New chat. To resume an existing chat, select it in Recent and press Enter. A cyan spinner beside its title indicates that the chat is loading. Wait for its status icon to return before typing. You can also open Menu from F2.
 
 | Task | Action |
 | --- | --- |
 | Navigate | Tab or Shift+Tab changes panels. Use j/k or Ctrl+N/P to move and g/G to jump to either end |
+| Browse the F2 menu | Press Enter or `l` to open, `h` to go back one level and `/` to filter. Select Save to apply MCP access changes |
 | Manage a chat | Press l on a chat to rename, pin, fork, hand off or archive it |
 | Switch chats | Ctrl+K switches chats. Ctrl+R browses history on this host |
 | Compose | Enter sends, Ctrl+J inserts a line break and Ctrl+S queues the next turn |
+| Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Tab completes it so you can add arguments |
+| Adjust thinking effort | Use `/effort` or F2 → Menu → Chat → Thinking effort. Available levels depend on the agent and model |
 | Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls. Ctrl+Y answers requests |
 | Read history | Use PgUp or PgDn. In tmux, press Ctrl+B followed by [ and return with q |
 | Grant tool access | Menu → Agents & connections → Connectors and MCP. Choose a server, check the agents and select Save |
 | Upload a local file | In a chat, choose Menu → Current session → Upload a local file. Confirm the destination to insert its path in your draft |
 | Coordinate agents or run long jobs | Menu → Jobs & collaboration → Multi-agent collaboration or Run and manage jobs |
 
+Each tool call shows its name and whether it is running, finished or failed. When the agent resumes its reply or ends the turn, the group collapses into a summary. Press Ctrl+T to view arguments and output or to collapse them again.
+
 In tmux, press Ctrl+B then c to create another window and run `pua` there. Ctrl+B then d detaches and preserves the window. Type `/exit` to leave the current TUI. PUA Host keeps active tasks running on the server. Running `pua server stop` terminates the agent processes managed by that host.
+
+### Installing agents and configuring channels
+
+From F2, open Menu → Agents & connections → Manage agents. Select an agent and choose Install or Update package. After confirmation the page shows the stage, elapsed time and installer output. Downloads with a known size show a percentage. If an installer such as npm reports no total, the bar tracks completed stages alongside a spinner. Esc hides the page while the Host continues installing or uninstalling. If installation fails, scroll through the details with the arrow keys.
+
+In the same menu, choose Model channels → + Add channel. Use `h/l` or the arrow keys to select a preset or Custom. Tab and Shift+Tab move between fields and buttons. Press Enter or `l` to edit or activate a control. While editing, `h` and `l` enter text. Press Esc to finish editing and Esc again to go back. Ctrl+F completes directory paths. Enter a name, one or more protocol URLs and an API key. Use Fetch models and select entries under Choose models, or type the model IDs. Test connection works before saving. When editing a channel, leave the API key blank to retain the saved key.
+
+If a custom DSH channel has no declared effort levels, the status bar shows `effort n/a`. Type `/effort` in that session or open Advanced settings → DSH thinking effort in the channel editor. Choose the model and enable only levels supported by your provider. Saving a single level for the current model applies it immediately. If you save several, choose one. PUA reloads the same chat if necessary and displays the level confirmed by DSH. If the chat is busy or shared, wait for it to finish, disconnect the other windows and use `/effort` to apply a saved level.
+
+Choose Save or press Ctrl+S to submit. Validation errors keep the draft in place. Use Esc to leave forms, including MCP, background job and Hive forms. In menu lists, `h` or Esc takes you back with the selection and filter intact.
 
 ## Desktop GUI
 

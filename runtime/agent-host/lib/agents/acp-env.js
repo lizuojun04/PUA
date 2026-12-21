@@ -217,7 +217,12 @@ export function dshChannelProfile(channel, gatewayEndpoint) {
     apiKeyEnv: 'PUA_DSH_API_KEY',
     api: PI_APIS[protocol],
     baseURL,
-    models: [...new Set([model, ...channel.models.map(idOf)])].map(id => ({ id })),
+    models: [...new Set([model, ...channel.models.map(idOf)])].map(id => {
+      const levels = channel.dshEfforts?.[id];
+      if (!Array.isArray(levels)) return { id };
+      return { id, reasoningEfforts: Object.fromEntries(levels.map(level => [level, level])),
+        ...(protocol === 'openai' ? { compat: { supportsReasoningEffort: true } } : {}) };
+    }),
   };
   return { provider, model };
 }

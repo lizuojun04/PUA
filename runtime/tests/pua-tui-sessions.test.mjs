@@ -59,7 +59,13 @@ test('live status, catalog pin and sleeping sessions coexist in F2', () => {
 test('fork and handoff read the targeted conversation without taking over the foreground watch', async () => {
   for (const action of ['fork', 'handoff']) {
     const { app, calls, opened, sent, target } = fixture();
-    const steps = [action, 'acp:agy', 'go'];
+    const steps = [action];
+    app.ui.ask = async ({ form }) => {
+      assert.equal(action, 'handoff');
+      assert.equal(form.values.agent, 'acp:agy');
+      assert.equal(form.values.cwd, '/chosen');
+      return { action: ':save', values: form.values };
+    };
     app.ui.choose = async (_, options) => {
       const next = steps.shift();
       assert.ok(options.some((o) => o.value === next));
@@ -83,11 +89,22 @@ test('fork and handoff read the targeted conversation without taking over the fo
 });
 
 test('cancel and rejected deletion preserve the selected row, successful deletion preserves other sessions', async () => {
-  const { app, calls, target } = fixture();
-  const select = (answers) => (app.ui.choose = async () => answers.shift());
-  select(['delete', false]);
-  await app.input({ action: 'sessionOptions', value: target });
+  const { app, calls, sent, target } = fixture();
+  const pending = app.input({ action: 'sessionOptions', value: target });
+  const current = () => sent.at(-1).menu;
+  const index = current().rows.findIndex((r) => r.label.includes('Delete'));
+  assert.notEqual(index, -1);
+  await app.input({ id: current().id, index });
+  await new Promise(setImmediate);
+  assert.equal(current().rows[0].label, 'Cancel');
+  await app.input({ id: current().id, index: 0 });
+  await new Promise(setImmediate);
+  assert.equal(current().title, 'Chosen');
+  assert.equal(current().selected, index);
+  await app.input({ id: current().id, cancel: true });
+  await pending;
   assert.equal(calls.length, 0);
+  const select = (answers) => (app.ui.choose = async () => answers.shift());
   const send = app.link.call;
   app.link.call = async () => {
     throw Error('session-active');

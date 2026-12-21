@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { workspaceFiles } from './workspace.js';
 import { BadAnswer } from './asks.js';
+import { DSH_EFFORT_LEVELS } from './channels.js';
 import { AgentError } from './hub.js';
 
 const MAX_MESSAGE = 4 * 1024 * 1024;
@@ -208,17 +209,19 @@ export function createAgentCommands(hub, {
     },
     // `channelId`, not `id`: `id` is the channel request's own.
     async channels() {
-      return hub.channels();
+      const result = await hub.channels();
+      if (result.targets.some(t => t.backend === 'acp:dsh')) result.dshEffortLevels = DSH_EFFORT_LEVELS;
+      return result;
     },
     async 'channel-save'(message) {
       const {
         name, endpoints, models, key, piProvider,
-        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds,
+        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, dshEfforts,
       } = message;
       return hub.saveChannel({
         channelId: channelIdOf(message, true),
         name, endpoints, models, key, piProvider,
-        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds,
+        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, dshEfforts,
       });
     },
     async 'channel-use'(message) {
@@ -416,7 +419,8 @@ export function createAgentCommands(hub, {
     },
     async effort(message) {
       const effort = message.effort === null ? null : str(message.effort, 256);
-      if (effort === undefined || effort === '') throw bad('effort must be a level id or null');
+      // DSH uses the empty ACP level id for the provider default.
+      if (effort === undefined || (effort === '' && !str(message.key, 1024)?.startsWith('acp:dsh/'))) throw bad('effort must be a level id or null');
       return (await hub.setEffort(str(message.key, 1024) ?? '', effort)) ?? {};
     },
     async compact(message) {

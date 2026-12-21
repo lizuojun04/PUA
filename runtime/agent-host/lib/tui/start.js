@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { App } from './app.js';
 import { pane, forget, paneFile, tmux } from './config.js';
+import { WindowTitle } from './window-title.js';
 
 export function renderer() {
   return [
@@ -32,6 +33,7 @@ export async function terminal(bin, opts, version) {
   const app = new App((data) => {
     if (ipc.writable) ipc.write(JSON.stringify(data) + '\n');
   }, version);
+  if (pane) app.windowTitle = new WindowTitle(pane);
   if (dedicated) app.ui.send({ dedicatedPane: true });
   const lines = createInterface({ input: ipc });
   lines.on('line', (line) => app.input(JSON.parse(line)).catch((e) => app.ui.notice(e.message)));
@@ -65,7 +67,10 @@ export async function terminal(bin, opts, version) {
     clearInterval(timer);
     process.off('SIGTERM', end);
     process.off('SIGHUP', end);
+    const title = app.windowTitle;
+    app.windowTitle = undefined;
     for (const link of app.links.values()) link.close();
+    await title?.set(undefined);
     if (pane) forget(paneFile(pane));
   }
 }

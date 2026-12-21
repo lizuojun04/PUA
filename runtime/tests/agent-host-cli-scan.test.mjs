@@ -386,6 +386,23 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
   ['host', HostHub, hostCommands, hostRoutes],
   ['bridge', BridgeHub, bridgeCommands, bridgeRoutes],
 ]) {
+  test(`${name}: sidebar cache drops an externally removed executable and probes only that agent`, async t => {
+    let installed = true;
+    const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
+      detectImpl: async id => id === 'acp:gemini' && installed ? { installed, executablePath: path } : { installed: false },
+    });
+    const path = join(f.root, 'gemini');
+    writeFileSync(path, 'fixture');
+    const read = async only => (await f.commands.list({ only, wsl: false })).backends.find(b => b.id === 'acp:gemini');
+    assert.equal((await read(['acp:gemini'])).installed, true);
+    assert.equal((await read([])).installed, true);
+    installed = false;
+    rmSync(path);
+    assert.equal((await read([])).unknown, true);
+    assert.equal((await read(['acp:gemini'])).status, 'not-installed');
+    assert.deepEqual(f.detectCalls.map(b => b.id), ['acp:gemini', 'acp:gemini']);
+  });
+
   test(`${name}: mode=fast locates binaries without running detect(), distinguishes checking/needs-component/not-installed, and does not poison full cache`, async t => {
     const locatedMap = {
       claude: { executablePath: '/opt/bin/claude', source: 'homebrew', offPath: true },

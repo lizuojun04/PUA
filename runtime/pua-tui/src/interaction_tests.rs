@@ -45,8 +45,11 @@ fn sidebar_is_opt_in_and_slash_navigation_does_not_move_it() {
     let start = screen(&mut s, 150, 29);
     assert!(!rows(&start).contains("Title 0"));
     assert_eq!(start[(0, 24)].symbol(), " ");
-    assert_eq!(start[(1, 24)].symbol(), "─");
-    assert_eq!(start[(149, 24)].symbol(), "─");
+    assert_eq!(start[(1, 24)].symbol(), " ");
+    assert_eq!(start[(2, 24)].symbol(), "─");
+    assert_eq!(start[(147, 24)].symbol(), "─");
+    assert_eq!(start[(148, 24)].symbol(), " ");
+    assert_eq!(start[(149, 24)].symbol(), " ");
     press(&mut s, Enter);
     assert!(s.out.is_empty());
     press(&mut s, F(2));
@@ -128,6 +131,29 @@ fn vim_navigation_preserves_draft_and_session_selection() {
 }
 
 #[test]
+fn menu_refresh_keeps_the_selected_filtered_row_and_vim_keys() {
+    let mut state = home();
+    press(&mut state, F(2));
+    let entries = json!([{"label":"Codex"},{"label":"Agent 1"},{"label":"Agent 2"}]);
+    state
+        .receive(json!({"menu":{"id":1,"rows":entries}}))
+        .unwrap();
+    press(&mut state, Char('/'));
+    press(&mut state, Char('a'));
+    press(&mut state, Down);
+    press(&mut state, Enter);
+    let selection = state.out.last().unwrap().clone();
+    assert_eq!(selection["index"], 2);
+    assert_eq!(selection["filter"], "a");
+    state.receive(json!({"menu":{"id":2,"rows":entries,"selected":selection["index"],"value":selection["filter"]}})).unwrap();
+    assert_eq!(state.menu.as_ref().unwrap().select, 1);
+    press(&mut state, Char('l'));
+    assert_eq!(state.out.last().unwrap()["index"], 2);
+    press(&mut state, Char('h'));
+    assert_eq!(state.out.last().unwrap(), &json!({"id":2,"cancel":true}));
+}
+
+#[test]
 fn popup_borders_survive_wide_text_and_menu_selection() {
     let mut state = State::default();
     state
@@ -180,14 +206,18 @@ fn sidebar_reflow_keeps_reading_anchor_and_avoids_replaying_tmux_history() {
         .unwrap();
     screen(&mut s, 150, 30);
     s.transcript.history.clear();
-    s.draft.scroll = Some(20);
+    let anchor = s.rows[..10]
+        .iter_mut()
+        .map(|r| r.lines(150 - 4, false).len())
+        .sum();
+    s.draft.scroll = Some(anchor);
     assert!(rows(&screen(&mut s, 150, 30)).contains("turn-10 "));
     press(&mut s, F(2));
     assert!(rows(&screen(&mut s, 150, 30)).contains("turn-10 "));
     assert!(!String::from_utf8_lossy(&s.transcript.history).contains("turn-25 "));
     press(&mut s, F(2));
     screen(&mut s, 150, 30);
-    assert_eq!(s.draft.scroll, Some(20));
+    assert_eq!(s.draft.scroll, Some(anchor));
 }
 
 #[test]
@@ -276,6 +306,7 @@ fn live_status_echo_and_inline_details_follow_the_host() {
     state.receive(json!({"head":head,"commands":[]})).unwrap();
     let sending = rows(&screen(&mut state, 110, 30));
     assert!(sending.contains("Check now") && sending.contains("Sending"));
+    assert_eq!(sending.matches("╭─ User ").count(), 1);
     assert!(!sending.contains("esc to interrupt"));
     assert!(state.rows.is_empty());
     head["status"] = json!("Working");
@@ -286,6 +317,7 @@ fn live_status_echo_and_inline_details_follow_the_host() {
     press(&mut state, F(3));
     let working = rows(&screen(&mut state, 150, 30));
     assert_eq!(working.matches("Check now").count(), 1);
+    assert_eq!(working.matches("╭─ User ").count(), 1);
     for label in [
         "Working (1m",
         "esc to interrupt",
@@ -299,7 +331,7 @@ fn live_status_echo_and_inline_details_follow_the_host() {
     ] {
         assert!(working.contains(label), "{label}\n{working}");
     }
-    assert!(working.contains("1 running") && !working.contains("Read file"));
+    assert!(working.contains("Tool · running") && !working.contains("Read file"));
     press(&mut state, Char('j'));
     assert_eq!(
         rows(&screen(&mut state, 150, 30))
@@ -320,24 +352,36 @@ fn live_status_echo_and_inline_details_follow_the_host() {
 }
 
 #[test]
-fn chat_has_a_one_cell_gutter_with_or_without_sidebars() {
+fn chat_has_two_blank_cells_on_each_side_with_or_without_sidebars() {
     let mut s = home();
-    s.receive(json!({"head":{"id":"chat","session":true,"status":"idle","diagnostics":2},"commands":[],"rows":[{"kind":"assistant","text":"First line"}]})).unwrap();
-    for (toggle, left) in [
-        (None, false),
-        (Some(F(2)), true),
-        (Some(F(3)), true),
-        (Some(F(2)), false),
-        (Some(F(3)), false),
+    s.receive(json!({"head":{"id":"chat","session":true,"status":"idle","diagnostics":2},"commands":[],"rows":[
+        {"kind":"user","text":"短消息"},{"kind":"assistant","text":"First line"}
+    ]})).unwrap();
+    for (toggle, left, right) in [
+        (None, false, false),
+        (Some(F(2)), true, false),
+        (Some(F(3)), true, true),
+        (Some(F(2)), false, true),
+        (Some(F(3)), false, false),
     ] {
         if let Some(key) = toggle {
             press(&mut s, key);
         }
         let screen = screen(&mut s, 144, 29);
         let offset = if left { 36 } else { 0 };
-        for (y, ch) in [(0, "P"), (1, "F"), (24, "─"), (25, "›")] {
-            assert_eq!(screen[(offset, y)].symbol(), " ");
-            assert_eq!(screen[(offset + 1, y)].symbol(), ch);
+        let end = if right { 108 } else { 144 };
+        for y in 0..29 {
+            for x in [offset, offset + 1, end - 2, end - 1] {
+                assert_eq!(screen[(x, y)].symbol(), " ");
+            }
+        }
+        assert_eq!(screen[(end - 3, 24)].symbol(), "─");
+        for (y, a, b) in [(1, "╭", "╮"), (2, "│", "│"), (3, "╰", "╯")] {
+            assert_eq!(screen[(offset + 2, y)].symbol(), a);
+            assert_eq!(screen[(end - 3, y)].symbol(), b);
+        }
+        for (y, ch) in [(0, "P"), (4, " "), (5, "F"), (24, "─"), (25, "›")] {
+            assert_eq!(screen[(offset + 2, y)].symbol(), ch);
         }
         if toggle == Some(F(3)) && left {
             assert!(rows(&screen).contains("Diagnostics"));
@@ -403,4 +447,349 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
     assert_eq!(s.draft.edit.text, "/");
     assert!(s.draft.scroll.is_none() && !s.reading);
     assert!(rows(&screen(&mut s, 160, 34)).contains("question-49"));
+}
+
+#[test]
+fn resuming_icon_tracks_the_session_in_both_lists_until_completion() {
+    let mut s = home();
+    press(&mut s, F(2));
+    let target = s.recent[1]["value"].clone();
+    s.receive(json!({"resuming":target})).unwrap();
+    let has_spinner = |row: &str| row.chars().any(|c| ('\u{ee06}'..='\u{ee0b}').contains(&c));
+    for _ in 0..2 {
+        let b = rows(&screen(&mut s, 160, 30));
+        let highlighted: Vec<_> = b.lines().filter(|l| has_spinner(l)).collect();
+        assert_eq!(highlighted.len(), 1);
+        assert!(highlighted[0].contains("Title 1"));
+        s.recent.swap(1, 2);
+    }
+    let rows_for_host = json!([
+        {"title":"Other", "value":{"host":"local","agent":"codex","session":"1"}},
+        {"title":"Selected", "value":{"host":"remote","agent":"codex","session":"1"}},
+        {"title":"Different", "value":{"host":"remote","agent":"other","session":"1"}}
+    ]);
+    s.receive(
+        json!({"menu":{"id":4,"title":"Switch session","rows":rows_for_host,"sessions":true},
+        "resuming":{"host":"remote","agent":"codex","session":"1"}}),
+    )
+    .unwrap();
+    let b = rows(&screen(&mut s, 160, 30));
+    let highlighted: Vec<_> = b.lines().filter(|l| has_spinner(l)).collect();
+    assert_eq!(highlighted.len(), 1);
+    assert!(highlighted[0].contains("Selected"));
+    s.receive(json!({"resuming":null,"dismiss":4})).unwrap();
+    assert!(!has_spinner(&rows(&screen(&mut s, 160, 30))));
+}
+
+#[test]
+fn every_transcript_block_has_one_blank_line_before_the_next() {
+    let mut s = home();
+    s.receive(json!({"head":{"session":true,"id":"chat"},"commands":[],"rows":[
+        {"kind":"assistant","text":"Before"},
+        {"kind":"tool","text":"First","body":"output","done":true},
+        {"kind":"tool","text":"Second","failed":true,"done":true},
+        {"kind":"assistant","text":"After\n\n# Section\n\n- One\n- Two\n\nParagraph\n\n---\n\nConclusion"},
+        {"kind":"warning","text":"Warning"},
+        {"kind":"error","text":"Error"},
+        {"kind":"meta","text":"Done"}
+    ]})).unwrap();
+    for expanded in [false, true] {
+        s.expanded = expanded;
+        let text = rows(&screen(&mut s, 100, 38));
+        let lines: Vec<_> = text.lines().map(str::trim).collect();
+        let mut blocks = vec!["Before"];
+        if expanded {
+            blocks.extend(["output", "Second"]);
+        } else {
+            blocks.push("2 tool calls · 1 failed");
+        }
+        blocks.extend([
+            "After",
+            "Section",
+            "Two",
+            "Paragraph",
+            "──",
+            "Conclusion",
+            "Warning",
+            "Error",
+        ]);
+        for label in blocks {
+            let i = lines.iter().position(|l| l.contains(label)).unwrap();
+            assert!(
+                lines[i + 1].is_empty() && !lines[i + 2].is_empty(),
+                "{label}: {lines:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn settings_are_one_page_with_keyboard_navigation_and_private_fields() {
+    let mut s = home();
+    let frame = json!({"menu":{"id":11,"title":"Add a channel","form":{
+        "fields":[{"kind":"section","label":"Basic info"},{"name":"name","label":"Name"},
+            {"name":"auth","kind":"choice","label":"Protocol","choices":[{"label":"A","value":"a"},{"label":"B","value":"b"}]},
+            {"name":"key","label":"API key","secret":true},{"name":"fetch","kind":"button","label":"Fetch models"}],
+        "values":{"name":"","auth":"a"}
+    }}});
+    s.receive(frame).unwrap();
+    press(&mut s, Enter);
+    s.event(Event::Paste("模型".into()));
+    press(&mut s, Tab);
+    press(&mut s, Right);
+    press(&mut s, Tab);
+    s.event(Event::Paste("unprintable".into()));
+    let page = rows(&screen(&mut s, 90, 15));
+    assert!(page.contains("模 型") && page.contains("[B]") && page.contains("Fetch models"));
+    assert!(!page.contains("unprintable"));
+    press(&mut s, Tab);
+    press(&mut s, BackTab);
+    assert!(!rows(&screen(&mut s, 20, 6)).contains("unprintable"));
+    key(&mut s, 's');
+    let answer = s.out.pop().unwrap();
+    assert_eq!(answer["focus"], "key");
+    assert_eq!(
+        answer["values"],
+        json!({"name":"模型","auth":"b","key":"unprintable"})
+    );
+    assert_eq!(answer["action"], ":save");
+    press(&mut s, Enter);
+    assert!(s.out.is_empty());
+}
+
+#[test]
+fn installation_tracks_only_its_own_updates_and_survives_repeated_enter() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":9,"title":"Install · DSH","progress":{"stage":"Starting","manager":"npm"}}})).unwrap();
+    let page = rows(&screen(&mut s, 92, 12));
+    assert!(
+        page.contains("Starting · npm")
+            && !page.contains("◉")
+            && page.contains("steps complete")
+            && !page.contains('%')
+    );
+    press(&mut s, Enter);
+    assert!(s.out.is_empty());
+    s.receive(json!({"update":9,"progress":{"stage":"Downloading","percent":32}}))
+        .unwrap();
+    s.receive(json!({"update":8,"progress":{"stage":"Done","percent":100}}))
+        .unwrap();
+    assert!(rows(&screen(&mut s, 80, 14)).contains("32%"));
+    s.receive(json!({"update":9,"progress":{"stage":"Failed","failed":true,"done":true,"detail":"line one\nline two\nreason"}})).unwrap();
+    assert!(rows(&screen(&mut s, 20, 6)).contains("reason"));
+    press(&mut s, Enter);
+    assert_eq!(s.out.pop().unwrap(), json!({"id":9}));
+}
+
+#[test]
+fn menus_opened_by_commands_keep_tab_and_vim_navigation() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":3,"rows":[{"label":"Official login"},{"label":"Add channel"}]}}))
+        .unwrap();
+    press(&mut s, BackTab);
+    assert_eq!(s.menu.as_ref().unwrap().select, 1);
+    press(&mut s, Tab);
+    press(&mut s, Char('j'));
+    press(&mut s, Char('l'));
+    assert_eq!(s.out.pop().unwrap()["index"], 1);
+    press(&mut s, Char('h'));
+    assert_eq!(s.out.pop().unwrap(), json!({"id":3,"cancel":true}));
+}
+
+#[test]
+fn long_forms_scroll_to_the_field_and_keep_focus_on_validation_error() {
+    let mut s = home();
+    let fields:Vec<_>=(0..40).map(|i|json!({"name":format!("pick{i}"),"label":format!("model-{i}"),"kind":"toggle","refresh":true})).collect();
+    s.receive(json!({"menu":{"id":4,"title":"Models","form":{"fields":fields,"values":{}}}}))
+        .unwrap();
+    for _ in 0..26 {
+        press(&mut s, Tab);
+    }
+    assert!(rows(&screen(&mut s, 80, 14)).contains("model-26"));
+    press(&mut s, Enter);
+    let reply = s.out.pop().unwrap();
+    assert_eq!(reply["values"]["pick26"], true);
+    assert!(reply["first"].as_u64().unwrap() > 0);
+    s.receive(json!({"menu":{"id":5,"title":"Models","form":{"fields":fields,"values":reply["values"],"focus":reply["focus"],"first":reply["first"],"error":"Fix the URL"}}})).unwrap();
+    let page = rows(&screen(&mut s, 80, 14));
+    assert!(page.contains("› [✓] model-26") && page.contains("Fix the URL"));
+}
+
+#[test]
+fn enter_runs_the_highlight_even_without_prior_navigation() {
+    for (input, movement, expected) in [
+        ("/ex", None, "/exit"),
+        ("/ex", Some(Down), "/export"),
+        ("/effort high", None, "/effort high"),
+        ("/zzzz", None, "/zzzz"),
+    ] {
+        let mut s = home();
+        s.commands = vec![
+            ("exit".into(), "Leave".into()),
+            ("effort".into(), "Thinking".into()),
+            ("export".into(), "Export".into()),
+        ];
+        for c in input.chars() {
+            press(&mut s, Char(c));
+        }
+        if let Some(k) = movement {
+            press(&mut s, k);
+        }
+        let page = rows(&screen(&mut s, 85, 24));
+        if input == "/ex" || input == "/e" {
+            assert!(page.contains(&format!("› {expected}")));
+        }
+        press(&mut s, Enter);
+        assert_eq!(s.out.pop().unwrap()["text"], expected);
+    }
+}
+
+#[test]
+fn live_tools_show_only_names_then_fold_and_do_not_pollute_history() {
+    let mut s = home();
+    let head = json!({"session":true, "id":"a","status":"Working","agent":"DSH","model":"sample","effort":"high","context":{"used":12,"max":100}});
+    s.transcript.tmux = true;
+    s.receive(json!({"head":head,"commands":[],"rows":[
+        {"kind":"tool","name":"bash","text":"bash  unlisted argument","body":"unlisted result","done":true},
+        {"kind":"tool","name":"web_fetch","text":"web_fetch  unlisted url"},
+        {"kind":"tool","name":"write","text":"write  unlisted path","done":true,"failed":true}
+    ]})).unwrap();
+    let buf = screen(&mut s, 100, 24);
+    let page = rows(&buf);
+    for expected in [
+        "✓ bash · done",
+        "• web_fetch · running",
+        "× write · failed",
+        "sample high",
+        "Context 88% left",
+    ] {
+        assert!(page.contains(expected), "{page}");
+    }
+    assert!(!page.contains("unlisted"));
+    assert_ne!(buf[(4, 22)].fg, buf[(12, 22)].fg);
+    assert_ne!(buf[(12, 22)].fg, buf[(93, 22)].fg);
+    screen(&mut s, 40, 6);
+    assert!(s.transcript.history.is_empty());
+    s.receive(json!({"edits":[[1,{"kind":"tool","name":"web_fetch","done":true,"text":"web_fetch unlisted url"}]]})).unwrap();
+    assert!(rows(&screen(&mut s, 100, 24)).contains("web_fetch · done"));
+    s.receive(json!({"edits":[[3,{"kind":"assistant","text":"Answer"}]]}))
+        .unwrap();
+    let folded = rows(&screen(&mut s, 100, 24));
+    assert!(folded.contains("3 tool calls · 1 failed"));
+    assert!(!folded.contains("web_fetch"));
+    s.receive(json!({"toggle":true})).unwrap();
+    assert!(rows(&screen(&mut s, 100, 24)).contains("unlisted argument"));
+}
+
+#[test]
+fn progress_fill_matches_bytes_and_does_not_bounce() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":1,"title":"Install","progress":{"stage":"Starting","step":1}}}))
+        .unwrap();
+    assert_eq!(rows(&screen(&mut s, 66, 15)).matches('━').count(), 20);
+    for percent in [0, 25, 50, 75, 100] {
+        s.receive(json!({"update":1,"progress":{"stage":"Downloading","percent":percent}}))
+            .unwrap();
+        let page = rows(&screen(&mut s, 66, 15));
+        assert_eq!(page.matches('━').count(), percent * 60 / 100);
+        assert!(!page.contains("◉"));
+    }
+}
+
+#[test]
+fn section_headers_are_below_rules_and_values_share_a_column() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":2,"title":"Channel","form":{"fields":[
+        {"kind":"section","label":"Basic info"},
+        {"kind":"choice","name":"preset","label":"Preset","choices":[{"value":"a","label":"Custom"}]},
+        {"name":"name","label":"Name","placeholder":"Display name"},
+        {"kind":"section","label":"Endpoints"},
+        {"name":"url","label":"OpenAI","placeholder":"URL"}
+    ],"values":{"preset":"a"}}}})).unwrap();
+    let page = rows(&screen(&mut s, 100, 22));
+    let lines = page.lines().collect::<Vec<_>>();
+    for heading in ["Basic info", "Endpoints"] {
+        let i = lines.iter().position(|l| l.contains(heading)).unwrap();
+        assert!(!lines[i].contains('─') && lines[i - 1].contains("────"));
+    }
+    let col = |needle: &str| {
+        lines
+            .iter()
+            .find(|l| l.contains(needle))
+            .unwrap()
+            .chars()
+            .collect::<Vec<_>>()
+            .windows(needle.chars().count())
+            .position(|w| w.iter().copied().eq(needle.chars()))
+            .unwrap()
+    };
+    assert_eq!(col("[Custom]"), col("Display name"));
+    assert_eq!(col("URL"), col("Display name"));
+    s.receive(json!({"pending":true})).unwrap();
+    assert!(rows(&screen(&mut s, 100, 22)).contains("Working ·"));
+    s.receive(json!({"pending":false})).unwrap();
+    assert!(!rows(&screen(&mut s, 100, 22)).contains("Working ·"));
+}
+
+#[test]
+fn channel_controls_and_spacers_share_a_divider_and_h_cycles_left() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":12,"title":"Channel","form":{"fields":[
+        {"kind":"section","label":"Basic info"},
+        {"name":"preset","label":"Preset","kind":"choice","choices":[{"label":"A","value":"a"},{"label":"B","value":"b"}]},
+        {"name":"name","label":"Name","placeholder":"Display name"},
+        {"kind":"toggle","label":"Use Google default for an empty Gemini URL","name":"google"},
+        {"kind":"toggle","label":"Choose models · 36","name":"models"},
+        {"kind":"button","label":"Test connection","name":"test"}
+    ],"values":{"preset":"a"}}}})).unwrap();
+    press(&mut s, Char('l'));
+    assert!(rows(&screen(&mut s, 80, 23)).contains("[B]"));
+    press(&mut s, Char('h'));
+    assert!(s.out.is_empty());
+    for width in [80, 194] {
+        let page = rows(&screen(&mut s, width, 23));
+        let lines: Vec<_> = page.lines().collect();
+        let pos = |text: &str| lines.iter().position(|l| l.contains(text)).unwrap();
+        let first = pos("Preset");
+        assert_eq!(first, pos("Basic info") + 2);
+        let col = lines[first].chars().position(|ch| ch == '[').unwrap() - 2;
+        assert!(lines[first].contains("[A]"));
+        for line in &lines[first..=pos("[ Test connection ]")] {
+            assert_eq!(line.chars().nth(col), Some('│'), "{line}");
+        }
+        for title in [
+            "[ ] Use Google default for an empty Gemini URL",
+            "[ ] Choose models · 36",
+            "[ Test connection ]",
+        ] {
+            assert!(
+                lines[pos(title)]
+                    .chars()
+                    .take(col)
+                    .collect::<String>()
+                    .contains(title)
+            );
+        }
+    }
+    press(&mut s, Tab);
+    press(&mut s, Enter);
+    press(&mut s, Char('h'));
+    press(&mut s, Char('l'));
+    press(&mut s, Esc);
+    assert!(rows(&screen(&mut s, 100, 25)).contains("│ hl"));
+    press(&mut s, Esc);
+    assert_eq!(s.out.pop().unwrap(), json!({"id":12,"cancel":true}));
+}
+
+#[test]
+fn tmux_emoji_width_is_stable_without_rewriting_the_original_message() {
+    let mut s = home();
+    s.transcript.tmux = true;
+    let text = "⚠️ 中文 /dir/example/";
+    s.receive(json!({"head":{"id":"test","session":true},"commands":[],"rows":[{"kind":"assistant","text":text}]})).unwrap();
+    let page = screen(&mut s, 80, 24);
+    assert_eq!(s.rows[0].text, text);
+    assert_eq!(page[(2, 1)].symbol(), "⚠ ");
+    assert_eq!(page[(5, 1)].symbol(), "中");
+    assert!(!rows(&page).contains('\u{fe0f}'));
 }

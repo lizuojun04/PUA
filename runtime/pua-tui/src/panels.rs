@@ -69,7 +69,6 @@ impl Panels {
             let width = (w / 4).clamp(30, 46);
             chat.width -= width;
             self.right.area = Rect::new(chat.right(), 0, width, chat.height);
-            chat.width -= 1;
         }
         chat
     }
@@ -342,7 +341,7 @@ impl State {
         } else {
             item["status"].as_str().unwrap_or("idle")
         };
-        let (title, color) = crate::sessions::title(item, status);
+        let (title, color) = crate::sessions::title(item, status, self.resuming.as_ref());
         let path = string(&item["path"]);
         let folder = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
         let agent = string(&item["agent"]);

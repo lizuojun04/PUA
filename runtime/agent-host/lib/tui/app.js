@@ -3,12 +3,12 @@ import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
 import { connect } from './link.js';
 import { UI, cancel, option } from './ui.js';
-import { read, save, update, pane, paneFile, tmux, exec } from './config.js';
+import { read, save, update, pane, paneFile, exec } from './config.js';
 import { Transcript } from './transcript.js';
 import { mergeSessions, pickWorkspace, respond } from './sessions.js';
 import { sidebar, navigation } from './navigation.js';
 import { sessionOptions } from './session-options.js';
-import { refreshCatalog } from './catalog.js';
+import { refreshCatalog, refreshTitles } from './catalog.js';
 import { commands, command, openTarget } from './commands.js';
 
 export class App {
@@ -39,6 +39,15 @@ export class App {
   get busy() {
     return !!this.log.activeTurn || ['running', 'requires-action'].includes(this.log.status);
   }
+  get modelName() {
+    const model = this.log.model || this.defaults?.model || this.caps?.models?.current;
+    const id = typeof model === 'object' ? model?.id : model;
+    return model?.label || this.caps?.models?.options?.find(o => o.id === id)?.label || id;
+  }
+  get effortName() {
+    const level = this.log.metrics.effort ?? this.caps?.effort?.current ?? this.defaults?.effort;
+    return level || (this.key ? (this.caps?.effort ? 'default' : 'effort n/a') : undefined);
+  }
   get current() {
     return this.agents.find((b) => b.id === this.agent);
   }
@@ -50,7 +59,7 @@ export class App {
     }
     return link;
   }
-  call(op, data = {}) {
+  call(op, data = {}, onProgress) {
     // The channel editor uses 'key' for an API secret. Only session-scoped
     // methods accept the active session key.
     const scoped =
@@ -76,7 +85,7 @@ export class App {
         'instruction-file-save',
       ].includes(op) ||
       (op === 'auth' && !data.backend);
-    return this.link.call({ op, ...(scoped ? { key: this.key } : {}), ...data });
+    return this.link.call({ op, ...(scoped ? { key: this.key } : {}), ...data }, undefined, onProgress);
   }
   path(cwd) {
     return this.call('path', { cwd });
@@ -182,6 +191,10 @@ export class App {
   }
   showRecent() {
     this.recent = mergeSessions(this.live, this.link.catalog || [], true);
+    if (this.key && this.log.firstPrompt) {
+      const i = this.recent.findIndex(s => s.key === this.key);
+      if (i >= 0 && !this.recent[i].title) this.recent[i] = { ...this.recent[i], title: this.log.firstPrompt };
+    }
     const recent = sidebar(this);
     const signature = JSON.stringify(recent);
     if (signature === this.lastSidebar) return;
@@ -229,6 +242,9 @@ export class App {
     if (link !== this.link) return;
     this.live = link.live = result.live;
     this.agents = link.agents = result.backends;
+    const active = this.key && this.live.find(s => s.key === this.key);
+    if (active?.title) this.log.title = active.title;
+    if (this.sidebarVisible || this.key) void refreshTitles(this).catch(e => this.ui.notice(e.message));
     this.showRecent();
     this.header();
   }
@@ -250,7 +266,6 @@ export class App {
               : 'Home';
     if (['Sending', 'Working', 'Waiting'].includes(status)) this.since ??= Date.now();
     else this.since = undefined;
-    const model = log.model || this.defaults?.model || this.caps?.models?.current;
     const head = {
       id: this.id,
       version: this.version,
@@ -260,16 +275,16 @@ export class App {
       cwd: this.cwd,
       session: !!this.key,
       key: this.key,
-      model: typeof model === 'object' ? model?.label || model?.id : model,
+      model: this.modelName,
       channel: current?.activeChannel?.name,
       login: current?.apiKey ? 'API key' : current?.custom ? current.status : 'Official sign-in',
-      effort: log.metrics.effort || this.caps?.effort?.current,
+      effort: this.effortName,
       stats: log.metrics.summary(),
       diagnostics: log.diagnostics.size,
       since: this.since && (log.metrics.start ?? this.since),
       canStop: !!log.activeTurn,
       sending: [...log.outbox.values()],
-      title: log.title,
+      title: log.title || this.recent.find(s => this.key && s.key === this.key)?.title || log.firstPrompt,
       status,
       pending: log.pending.size,
       queued: log.queued.length,
@@ -282,6 +297,11 @@ export class App {
       running: this.live.filter((s) => s.status === 'running').length,
       waiting: this.live.filter((s) => s.status === 'requires-action').length,
     };
+    if (this.windowTitle) {
+      const tag = log.pending.size ? '◆' : this.busy ? '●' : log.failed ? '×' : log.finished ? '✓' : '';
+      const title = tag + ' ' + head.agent + (this.cwd ? '·' + basename(this.cwd) : '');
+      this.windowTitle.set(settings.titles === false ? undefined : title);
+    }
     const signature = JSON.stringify(head);
     if (signature === this.lastHeader) {
       if (edits?.length) ui.send({ edits });
@@ -307,17 +327,22 @@ export class App {
         this.savedPane = JSON.stringify(saved);
         save(paneFile(pane), saved);
       }
-      if (settings.titles !== false) {
-        const tag = log.pending.size ? '◆' : this.busy ? '●' : log.failed ? '×' : log.finished ? '✓' : '';
-        const title = tag + ' ' + head.agent + (this.cwd ? '·' + basename(this.cwd) : '');
-        if (title !== this.lastTitle) {
-          this.lastTitle = title;
-          void tmux('rename-window', '-t', pane, title.replace(/[\p{Cc}#]/gu, '')).catch(() => {});
-        }
-      }
     }
   }
   async open(target, outbox) {
+    const { key, session, agent, host } = target;
+    if (session || key) this.ui.send({ resuming: { key, session, agent, host } });
+    try {
+      await this.attach(target, outbox);
+    } finally {
+      if (session || key) this.ui.send({ resuming: null });
+    }
+    if (this.log.pending.size && !this.ui.active) {
+      this.offered = this.log.pending.values().next().value;
+      await respond(this);
+    }
+  }
+  async attach(target, outbox) {
     if (target.host !== undefined && target.host !== this.link.alias) {
       await this.selectHost(target.host);
       this.home();
@@ -360,11 +385,12 @@ export class App {
       .call({ op: 'watch', key }, (frame) => {
         if (gen !== this.generation) return;
         if (frame.op === 'closed') {
+          if (initial) return fail(Error('Session ended before attach'));
           this.log.outbox.clear();
           this.log.status = 'Closed';
           this.log.activeTurn = null;
           this.header();
-          this.ui.notice('Session closed · /resume to reopen');
+          if (!this.reloading) this.ui.notice('Session closed · /resume to reopen');
           return;
         }
         if (initial) {
@@ -395,7 +421,12 @@ export class App {
           this.showImages();
         }
         // Replace local echoes and paint the canonical rows in the same frame.
-        this.header(this.log.apply(frame));
+        const before = this.log.firstPrompt;
+        const edits = this.log.apply(frame);
+        // Replayed settings can predate the attached process's live configuration.
+        if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
+        if (!before && this.log.firstPrompt) this.showRecent();
+        this.header(edits);
         if (this.answering && !this.log.pending.has(this.answering)) this.ui.dismiss();
         if (!initial && this.log.pending.size && !this.working && !this.ui.active) this.offerAnswer();
         if (initial) {
@@ -435,12 +466,12 @@ export class App {
         .catch(() => {});
     }
     for (const field of ['model', 'effort']) if (defaults[field]) await this.call(field, { [field]: defaults[field] });
-    if (defaults.model || defaults.effort) this.caps = await this.call('capabilities');
-    this.defaults = {};
-    if (this.log.pending.size && !this.ui.active) {
-      this.offered = this.log.pending.values().next().value;
-      await respond(this);
+    if (defaults.model || defaults.effort) {
+      this.caps = await this.call('capabilities');
+      this.log.metrics.effort = this.caps.effort?.current;
+      this.header();
     }
+    this.defaults = {};
   }
   async send(text, queue) {
     const draft = this.id;
@@ -493,12 +524,14 @@ export class App {
   async run(work, ticket) {
     if (this.working) return;
     this.working = true;
+    this.ui.wait();
     try {
       await work();
     } catch (e) {
       if (ticket) this.ui.send({ rejected: ticket });
       if (e !== cancel) this.ui.notice(e.stderr?.trim() || e.message);
     } finally {
+      this.ui.finish();
       this.working = false;
       if (this.link) this.header();
       if (this.nextSession) {
@@ -509,7 +542,10 @@ export class App {
     }
   }
   async input(event) {
-    if (event.id) return this.ui.answer(event);
+    if (event.id) {
+      if (this.working && this.ui.active?.id === event.id) this.ui.wait();
+      return this.ui.answer(event);
+    }
     if (event.action === 'stop') return this.stop().catch((e) => this.ui.notice(e.message));
     if (event.action === 'refreshRecent') {
       this.sidebarVisible = event.visible;
@@ -521,7 +557,7 @@ export class App {
       try {
         const dir = await this.call('dir', { cwd: prefix });
         const files = dir.files.filter((f) => f.dir && f.name.startsWith(event.text.split('/').pop()));
-        if (files.length) this.ui.send({ complete: prefix + files[0].name + '/', id: event.menu });
+        if (files.length) this.ui.send({ complete: prefix + files[0].name + '/', id: event.menu, field: event.field });
       } catch (e) {
         this.ui.notice(e.stderr?.trim() || e.message);
       }
@@ -546,8 +582,8 @@ export class App {
           this.archived = event.name === 'archives';
           return this.showRecent();
         }
-        const name = event.name === 'menu' ? await navigation(this.ui, commands) : event.name;
-        return command(this, name, event.arg || '');
+        if (event.name === 'menu') return navigation(this.ui, commands, (name) => command(this, name, ''));
+        return command(this, event.name, event.arg || '');
       }
       const { text, queue } = event;
       const match = text.match(/^\/(\S+)\s*([\s\S]*)$/);

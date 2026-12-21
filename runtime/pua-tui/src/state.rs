@@ -17,6 +17,8 @@ pub struct Draft {
 }
 #[derive(Default)]
 pub struct Menu {
+    pub form: Option<crate::form::Form>,
+    pub progress: Option<std::time::Instant>,
     pub data: Value,
     pub edit: Edit,
     pub view: Option<Row>,
@@ -81,6 +83,8 @@ pub struct State {
     pub rows: Vec<Row>,
     pub sending: Vec<Row>,
     pub recent: Vec<Value>,
+    pub resuming: Option<crate::sessions::Resume>,
+    pub pending: Option<std::time::Instant>,
     pub commands: Vec<(String, String)>,
     pub draft: Draft,
     pub drafts: HashMap<String, Draft>,
@@ -103,6 +107,14 @@ pub struct State {
 }
 impl State {
     pub fn receive(&mut self, mut v: Value) -> Result<(), serde_json::Error> {
+        if let Some(value) = v["pending"].as_bool() {
+            self.pending = value.then(std::time::Instant::now);
+        }
+        if let Some(target) = v.get_mut("resuming") {
+            self.resuming = target
+                .is_object()
+                .then(|| crate::sessions::Resume::new(target.take()));
+        }
         if v["dedicatedPane"] == true {
             self.transcript.dedicated = self.transcript.tmux;
         }
@@ -195,26 +207,47 @@ impl State {
                     None
                 };
                 let mut menu = Menu {
-                    vim: self.panels.focus.is_some() && data["input"] != true,
+                    form: if data["form"].is_object() {
+                        Some(crate::form::Form::new(data["form"].take())?)
+                    } else {
+                        None
+                    },
+                    progress: data["progress"].is_object().then(std::time::Instant::now),
+                    vim: data["input"] != true
+                        && (data["sessions"] != true || self.panels.focus.is_some()),
                     data,
                     view,
                     edit,
                     ..Default::default()
                 };
                 menu.filter();
+                if let Some(index) = menu.data["selected"].as_u64()
+                    && let Some(position) = menu.matches.iter().position(|&i| i == index as usize)
+                {
+                    menu.select = position;
+                }
                 self.menu = Some(menu);
             }
         }
         if let Some(m) = &mut self.menu {
             if v["update"] == m.data["id"] {
-                if v["view"].is_object() {
+                if v["progress"].is_object() {
+                    if v["progress"]["failed"] == true {
+                        m.scroll = usize::MAX;
+                    }
+                    m.data["progress"] = v["progress"].take();
+                } else if v["view"].is_object() {
                     m.view = Some(serde_json::from_value(v["view"].take())?);
                 } else {
                     m.update_sessions(&mut v);
                 }
             }
             if v["id"] == m.data["id"] && v["complete"].is_string() {
-                m.edit = Edit::new(string(&v["complete"]));
+                if let Some(form) = &mut m.form {
+                    form.complete(&v["field"], string(&v["complete"]));
+                } else {
+                    m.edit = Edit::new(string(&v["complete"]));
+                }
             }
             if v["dismiss"] == m.data["id"] {
                 self.menu = None;
@@ -233,21 +266,21 @@ impl State {
             .iter()
             .filter(|(name, _)| fuzzy(q, name))
             .collect::<Vec<_>>();
-        options.sort_by_key(|(n, _)| {
-            if n == q {
-                0
-            } else if n.starts_with(q) {
-                1
-            } else {
-                2
-            }
-        });
+        if !q.is_empty() {
+            options.sort_by_key(|(n, _)| {
+                if n.starts_with(q) {
+                    n.len()
+                } else {
+                    usize::MAX
+                }
+            });
+        }
         options
     }
     fn navigate(&mut self, dy: isize, wheel: bool) {
         let step = if wheel { dy.signum() } else { dy };
         if let Some(m) = &mut self.menu {
-            if m.view.is_some() {
+            if m.view.is_some() || m.progress.is_some() {
                 m.scroll = m.scroll.saturating_add_signed(dy).min(self.max_scroll);
             } else if m.data["input"] != true {
                 m.select = m
@@ -292,14 +325,46 @@ impl State {
         } else if let Some(&index) = m.matches.get(m.select) {
             if m.data["sessions"] == true {
                 self.out
-                    .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open}));
+                    .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open,"filter":m.edit.text}));
                 return;
             }
-            self.out.push(json!({"id":id,"index":index,"open":open}));
+            self.out
+                .push(json!({"id":id,"index":index,"open":open,"filter":m.edit.text}));
         }
     }
     pub fn event(&mut self, e: Event) {
         if self.reading_event(&e) {
+            return;
+        }
+        if let Some(m) = &mut self.menu
+            && let Some(form) = &mut m.form
+        {
+            return form.event(&e, &m.data["id"], &mut self.out);
+        }
+        if let Some(m) = &mut self.menu
+            && m.progress.is_some()
+        {
+            let delta = match e {
+                Event::Key(k) if k.kind != KeyEventKind::Release => match k.code {
+                    Esc | Char('h') => {
+                        self.out.push(json!({"id":m.data["id"], "cancel":true}));
+                        return;
+                    }
+                    Enter if m.data["progress"]["done"] == true => {
+                        self.out.push(json!({"id":m.data["id"]}));
+                        return;
+                    }
+                    Up | Char('k' | 'p') => -1,
+                    Down | Char('j' | 'n') => 1,
+                    PageUp => -5,
+                    PageDown => 5,
+                    _ => return,
+                },
+                Event::Mouse(mouse) if mouse.kind == Mouse::ScrollUp => -3,
+                Event::Mouse(mouse) if mouse.kind == Mouse::ScrollDown => 3,
+                _ => return,
+            };
+            self.navigate(delta, false);
             return;
         }
         match e {
@@ -359,7 +424,7 @@ impl State {
                 Char('h') => Esc,
                 Char('l') if m.data["sessionOptions"] == true => {
                     if let Some(&index) = m.matches.get(m.select) {
-                        self.out.push(json!({"id":m.data["id"],"value":m.data["rows"][index]["value"],"options":true}));
+                        self.out.push(json!({"id":m.data["id"],"value":m.data["rows"][index]["value"],"options":true,"filter":m.edit.text}));
                     }
                     return;
                 }
@@ -410,6 +475,11 @@ impl State {
                 }
                 Enter => self.choose(false),
                 Char('o') if ctrl => self.choose(true),
+                Tab | BackTab if m.data["input"] != true && !m.matches.is_empty() => {
+                    let count = m.matches.len();
+                    let back = k.code == BackTab || k.modifiers.contains(M::SHIFT);
+                    m.select = (m.select + if back { count - 1 } else { 1 }) % count;
+                }
                 Tab if m.data["complete"] == true => self
                     .out
                     .push(json!({"action":"complete","menu":id,"text":m.edit.text})),
@@ -483,12 +553,7 @@ impl State {
             Enter if k.modifiers.intersects(M::ALT | M::SHIFT) => self.draft.edit.insert("\n"),
             Enter | Tab => {
                 let selected = self.selected.unwrap_or(0);
-                if let Some((name, _)) = choices.get(selected)
-                    && (self.selected.is_some()
-                        || k.code == Tab
-                        || self.draft.edit.text == "/"
-                        || name == &self.draft.edit.text[1..])
-                {
+                if let Some((name, _)) = choices.get(selected) {
                     let text = format!("/{name}");
                     self.draft.edit = Edit::new(text);
                     self.selected = None;

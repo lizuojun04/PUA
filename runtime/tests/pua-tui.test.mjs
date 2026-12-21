@@ -196,7 +196,7 @@ test('failed commands remain foldable tools, independent of session errors', () 
     ],
   });
   assert.deepEqual(log.rows, [
-    { kind: 'tool', text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
+    { kind: 'tool', name: 'sh', text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
     { kind: 'error', text: 'Connection lost' },
   ]);
   assert.match(trajectory(log), /× sh  run\ncheck.lua[\s\S]*stderr/);
@@ -370,6 +370,29 @@ test(
     await expect('%0', 'Agents & connections');
     await send('%0', 'l');
     await expect('%0', 'Manage agents');
+    await send('%0', 'j', 'j', 'j', 'j', 'Enter');
+    await expect('%0', 'Servers and agent access');
+    await send('%0', 'h');
+    await expect('%0', '› Connectors and MCP');
+    await send('%0', 'k', 'l');
+    await expect('%0', '+ Add channel');
+    await send('%0', 'j', 'l');
+    await expect('%0', 'Add a channel');
+    await expect('%0', 'OpenAI Responses');
+    await send('%0', 'l');
+    await expect('%0', 'api.deepseek.com');
+    await send('%0', 'h');
+    await expect('%0', '‹ Custom ›');
+    await send('%0', 'Right');
+    await expect('%0', 'api.deepseek.com');
+    await send('%0', 'Tab', 'Tab', 'Enter', 'demo-note', 'Tab');
+    await expect('%0', 'demo-note');
+    await send('%0', 'BTab');
+    await expect('%0', '› Note');
+    await send('%0', 'Escape');
+    await expect('%0', '› + Add channel');
+    await send('%0', 'h');
+    await expect('%0', '› Model channels');
     await send('%0', 'h');
     await expect('%0', 'Jobs & collaboration');
     await send('%0', 'h');
@@ -422,6 +445,9 @@ test(
     await expect('%0', 'Example Project');
     await send('%0', 'C-o');
     await expect('%0', 'New tmux window');
+    await send('%0', 'Escape');
+    await expect('%0', 'Resume session');
+    await expect('%0', 'first-chat');
     await send('%0', 'Escape');
     await expect('%0', 'echo 第一轮');
     await send('%0', '/fork forked', 'Enter');
@@ -483,6 +509,9 @@ test(
     await send('%1', 'F2');
     await expect('%1', 'F2 Agents');
     await tm('resize-window', '-t', '%1', '-x', '196', '-y', '50');
+    // tmux resizes the grid before the renderer receives SIGWINCH. The old
+    // footer can still be visible, so wait for the new composer width.
+    await expect('%1', '─'.repeat(196 - 49 - 4));
     await expect('%1', 'Test Echo · Example Project');
     const transcript = await tm('capture-pane', '-p', '-t', '%1', '-S', '-');
     const last = transcript.slice(transcript.indexOf('scrollback-row-0'));
@@ -519,6 +548,35 @@ test(
     for (let i = 0; i < 50 && (await tm('list-panes', '-a', '-F', '#{pane_id}')).split('\n').includes('%1'); i++)
       await delay(50);
     assert.ok(!(await tm('list-panes', '-a', '-F', '#{pane_id}')).split('\n').includes('%1'));
+    // rename-window turns automatic-rename off. Restore both the name and
+    // whether the original shell inherited that setting from the server.
+    const window = async () =>
+      (await tm('display-message', '-p', '-t', shell, '#{window_name}|#{automatic-rename}')).trim();
+    const checkTitle = async (pattern) => {
+      for (let i = 0; i < 60; i++) {
+        if (pattern.test(await window())) return;
+        await delay(50);
+      }
+      assert.match(await window(), pattern);
+    };
+    const launch = async () => {
+      await send(shell, 'node "$PUA_ENTRY" --agent ' + agent.id, 'Enter');
+      await checkTitle(/Test Echo.*\|0$/);
+    };
+    await launch();
+    await send(shell, '/exit', 'Enter');
+    await checkTitle(/^sh\|1$/);
+    assert.equal(await tm('show-options', '-wqv', '-t', shell, 'automatic-rename'), '');
+    await tm('rename-window', '-t', shell, 'Lab #1:终端');
+    await launch();
+    await send(shell, 'C-c');
+    await checkTitle(/^Lab #1:终端\|0$/);
+    await launch();
+    await tm('rename-window', '-t', shell, 'My new name');
+    await send(shell, 'C-d');
+    for (let i = 0; i < 60 && (await tm('show-options', '-wqv', '-t', shell, '@pua-original')); i++) await delay(50);
+    assert.equal(await tm('show-options', '-wqv', '-t', shell, '@pua-original'), '');
+    assert.equal(await window(), 'My new name|0');
     await tm('kill-server');
     const { live } = await rpc({ op: 'list' });
     assert.ok(live.some((s) => s.backendId === agent.id && s.cwd === workspace));
@@ -657,4 +715,224 @@ test('F2 Hive assigns a task and answers a member on another host without using 
     { op: 'room-answer', room: 'room', task: 't3', text: 'project' },
     { op: 'room-stop', room: 'room' },
   ]);
+});
+
+test('F2 switches MCP pages without closing the overlay and goes back one level without saving', async () => {
+  const frames = [];
+  const app = new App((frame) => frames.push(frame));
+  app.header = () => {};
+  app.agents = [{ id: 'codex', label: 'Codex', installed: true }];
+  const loading = Promise.withResolvers();
+  const servers = [{ name: 'peers', source: 'builtin', available: true, agents: [], shared: false }];
+  const calls = [];
+  app.call = async (op, data) => {
+    calls.push({ op, ...data });
+    if (op === 'mcp-access' && calls.length === 1) await loading.promise;
+    return { servers };
+  };
+  const run = app.input({ action: 'quick', name: 'menu' });
+  const current = () => frames.at(-1).menu;
+  async function select(label) {
+    const { id, rows } = current();
+    const index = rows.findIndex((row) => row.label.trim() === label);
+    assert.notEqual(index, -1, label);
+    await app.input({ id, index });
+    await delay(0);
+  }
+  await select('Agents & connections');
+  await select('Connectors and MCP');
+  await select('Servers and agent access');
+  assert.equal(current()?.title, 'Connectors and MCP');
+  loading.resolve();
+  await delay(0);
+  await select('peers');
+  await select('Shared process');
+  assert.equal(current().rows[1].label, '✓ Shared process');
+  assert.equal(current().selected, 1);
+  await select('✓ Shared process');
+  assert.equal(current().selected, 1);
+  assert.equal(current().rows[1].label.trim(), 'Shared process');
+  for (const [title, selected] of [
+    ['Servers and agent access', 0],
+    ['Connectors and MCP', 0],
+    ['Agents & connections', 4],
+    ['PUA', 0],
+  ]) {
+    await app.input({ id: current().id, cancel: true });
+    await delay(0);
+    assert.equal(current()?.title, title);
+    assert.equal(current().selected, selected);
+  }
+  assert.ok(frames.every((f) => f.menu));
+  const id = current().id;
+  await app.input({ id, cancel: true });
+  await run;
+  assert.deepEqual(frames.at(-1), { dismiss: id });
+  assert.deepEqual(
+    calls.map((m) => m.op),
+    ['mcp-access', 'mcp-access'],
+  );
+});
+
+test('F2 keeps an independent selection for each level from Jobs to a Hive task member', async () => {
+  const frames = [];
+  const app = new App((frame) => frames.push(frame));
+  app.link = { alias: 'test' };
+  app.header = () => {};
+  app.call = async (op) => {
+    assert.equal(op, 'room-list');
+    return {
+      rooms: [
+        {
+          id: 'lab',
+          title: 'Lab',
+          members: ['a'],
+          seats: [{ id: 'worker', agent: 'codex' }],
+          tasks: [
+            { id: 't1', title: 'Review', state: 'ready' },
+            { id: 't2', title: 'Build', state: 'ready' },
+          ],
+        },
+      ],
+    };
+  };
+  const run = app.input({ action: 'quick', name: 'menu' });
+  const path = [];
+  const current = () => frames.at(-1).menu;
+  for (const label of [
+    'Jobs & collaboration',
+    'Multi-agent collaboration',
+    'Lab',
+    'Task board',
+    'Build',
+    'Assign to member',
+  ]) {
+    const { id, title, rows } = current();
+    const index = rows.findIndex((row) => row.label === label);
+    assert.ok(index > 0, title + ' missing ' + label);
+    path.push({ title, index });
+    await app.input({ id, index });
+    await delay(0);
+  }
+  assert.equal(current().title, 'Assign task');
+  for (const { title, index } of path.reverse()) {
+    await app.input({ id: current().id, cancel: true });
+    await delay(0);
+    assert.equal(current()?.title, title);
+    assert.equal(current().selected, index);
+  }
+  assert.ok(frames.every((f) => f.menu));
+  await app.input({ id: current().id, cancel: true });
+  await run;
+});
+
+test('resume marks the selected session before lookup and clears it after attach or failure', async () => {
+  for (const result of ['success', 'closed', 'failure']) {
+    const frames = [];
+    const app = new App((frame) => frames.push(frame));
+    const lookup = Promise.withResolvers();
+    const watched = Promise.withResolvers();
+    app.agents = [{ id: 'codex', label: 'Codex', installed: true }];
+    app.agent = 'codex';
+    app.link = {
+      alias: 'test',
+      call: async (m, receive) => {
+        if (m.op === 'list') return lookup.promise;
+        if (m.op === 'open') return { key: 'codex/b' };
+        assert.equal(m.op, 'watch');
+        watched.resolve(receive);
+        return new Promise(() => {});
+      },
+    };
+    const value = { agent: 'codex', session: 'b' };
+    const pending = app.input({ action: 'recent', value });
+    assert.equal(frames[0].resuming.session, 'b');
+    if (result === 'failure') lookup.reject(Error('resume failed'));
+    else {
+      lookup.resolve({ live: [] });
+      const receive = await watched.promise;
+      assert.equal(frames.filter((f) => 'resuming' in f).length, 1);
+      receive(
+        result === 'closed'
+          ? { op: 'closed' }
+          : { key: 'codex/b', backendId: 'codex', sessionId: 'b', status: 'idle', title: 'Second' },
+      );
+    }
+    await pending;
+    assert.equal(frames.findLast((f) => 'resuming' in f).resuming, null);
+    if (result === 'success') assert.equal(app.key, 'codex/b');
+    else assert.ok(frames.some((f) => f.notice?.includes(result === 'failure' ? 'resume failed' : 'before attach')));
+  }
+});
+
+test('generic ACP tool titles contribute only identifiers to the activity and live rows', () => {
+  const log = new Transcript();
+  log.apply({
+    events: [
+      {
+        type: 'tool.call',
+        name: 'other',
+        callId: 'a',
+        presentation: { title: 'bash (command)' },
+        argsJson: '{"command":"sample"}',
+      },
+    ],
+  });
+  assert.equal(log.metrics.summary().tool, 'bash');
+  log.apply({ events: [{ type: 'tool.output', callId: 'a', text: 'line' }] });
+  assert.equal(log.rows[0].name, 'bash');
+  log.apply({ events: [{ type: 'tool.result', callId: 'a' }] });
+  assert.equal(log.rows[0].name, 'bash');
+  assert.equal(log.rows[0].done, true);
+});
+
+test('F2 gets an immediate prompt then the backend title on the same screen', async () => {
+  const frames = [];
+  const app = new App((f) => frames.push(f));
+  app.agent = 'acp:dsh';
+  app.key = 'acp:dsh/t';
+  app.session = 't';
+  app.sidebarVisible = true;
+  const row = { key: app.key, backendId: app.agent, sessionId: 't', status: 'running' };
+  let calls = 0;
+  app.link = {
+    alias: 'local',
+    catalog: [],
+    scannedAt: Date.now(),
+    call: async (m) => {
+      if (m.op === 'list')
+        return { live: [{ ...row }], backends: [{ id: app.agent, label: 'DSH', installed: true, resumable: true }] };
+      assert.deepEqual(m, { op: 'sessions', backend: app.agent });
+      calls++;
+      return { sessions: [{ id: 't', title: row.status === 'running' ? 'First message' : 'Saved title' }] };
+    },
+  };
+  app.live = [row];
+  app.log.apply({ events: [{ type: 'user.message', text: 'First\nmessage' }] });
+  app.showRecent();
+  const lastTitle = () => frames.findLast((f) => f.recent).recent.at(-1).title;
+  assert.equal(lastTitle(), 'First message');
+  await app.refresh();
+  await app.refresh();
+  assert.equal(calls, 1);
+  row.status = 'idle';
+  await app.refresh();
+  assert.equal(lastTitle(), 'Saved title');
+  assert.equal(calls, 2);
+});
+
+test('slow actions get a spinner and never leave it on a waiting menu', async () => {
+  const frames = [];
+  const app = new App((f) => frames.push(f));
+  await app.run(async () => {
+    await delay(240);
+    assert.equal(frames.at(-1).pending, true);
+    const answer = app.ui.ask({ title: 'Confirm', rows: [] });
+    assert.equal(frames.at(-2).pending, false);
+    await app.input({ id: app.ui.active.id });
+    await answer;
+    await delay(240);
+    assert.equal(frames.at(-1).pending, true);
+  });
+  assert.equal(frames.at(-2).pending, false);
 });

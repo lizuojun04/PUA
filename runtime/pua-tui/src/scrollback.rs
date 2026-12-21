@@ -1,10 +1,25 @@
 use crate::rich::Row;
 use ratatui::prelude::*;
 use std::io::{self, Write};
+use unicode_width::UnicodeWidthStr;
 
 // tmux moves the entire screen into history on ED 2, including on Ratatui
 // autoresize. ED 1 from the bottom right erases the same cells in place.
 pub const ERASE: &str = "\x1b[9999;9999H\x1b[1J\x1b[H";
+
+// Older tmux grids count e.g. ⚠ + VS16 as one cell, while the outer
+// terminal may draw it as two. Keep the reserved width in both grids.
+pub fn align_emoji(buffer: &mut Buffer) {
+    for cell in &mut buffer.content {
+        let glyph = cell.symbol();
+        if let Some(base) = glyph.strip_suffix('\u{fe0f}')
+            && base.width() == 1
+            && glyph.width() == 2
+        {
+            cell.set_symbol(&format!("{base} "));
+        }
+    }
+}
 
 pub struct ScreenOutput<W>(pub W, pub bool);
 
@@ -24,15 +39,19 @@ impl<W: Write> Write for ScreenOutput<W> {
 
 enum Entry {
     Text(usize, usize),
+    Call(usize),
     Tools { first: usize, count: usize },
+    ToolGap(usize),
 }
 
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
     expanded: bool,
+    working: bool,
     lines: Vec<Entry>,
     published: usize,
+    live_start: Option<usize>,
     pane: Rect,
     pub dedicated: bool,
     clear_history: bool,
@@ -58,7 +77,9 @@ impl Transcript {
     fn anchor(&self, index: usize) -> Option<(usize, usize, usize)> {
         let (row, offset) = match *self.lines.get(index)? {
             Entry::Text(row, offset) => (row, offset),
-            Entry::Tools { first, .. } => return Some((first, 0, 1)),
+            Entry::Call(i) => return Some((i, 0, 1)),
+            Entry::Tools { first, .. } => return Some((first, 0, 2)),
+            Entry::ToolGap(last) => return Some((last, 1, 2)),
         };
         let rest = self.lines[index..]
             .iter()
@@ -72,9 +93,11 @@ impl Transcript {
         rows: &mut [Row],
         width: usize,
         expanded: bool,
+        working: bool,
         reading: &mut Option<usize>,
     ) -> usize {
-        if self.width != width || self.expanded != expanded {
+        if self.width != width || self.expanded != expanded || self.working != working {
+            self.working = working;
             let reflow = self.width != 0;
             if self.expanded != expanded && self.dedicated {
                 self.published = 0;
@@ -91,19 +114,38 @@ impl Transcript {
             } else {
                 None
             };
+            let on_gap =
+                reading.is_some_and(|i| matches!(self.lines.get(i), Some(Entry::ToolGap(_))));
             self.width = width;
             self.expanded = expanded;
             self.lines.clear();
-            for (i, row) in rows.iter_mut().enumerate() {
+            self.live_start = None;
+            let mut entries = rows.iter_mut().enumerate().peekable();
+            while let Some((i, row)) = entries.next() {
                 if !expanded && row.kind == "tool" {
-                    if let Some(Entry::Tools { count, .. }) = self.lines.last_mut() {
-                        *count += 1;
+                    let mut count = 1;
+                    let mut running = !row.done;
+                    while let Some((_, tool)) = entries.next_if(|(_, row)| row.kind == "tool") {
+                        running |= !tool.done;
+                        count += 1;
+                    }
+                    // Consecutive calls can arrive one at a time. Keep the tail
+                    // open between results until the agent resumes its reply.
+                    let live = working && (running || entries.peek().is_none());
+                    if let Some((row, ..)) = top
+                        && (i..i + count).contains(&row)
+                    {
+                        *reading = Some(
+                            self.lines.len() + if live { row - i } else { 0 } + usize::from(on_gap),
+                        );
+                    }
+                    if live {
+                        self.live_start.get_or_insert(self.lines.len());
+                        self.lines.extend((i..i + count).map(Entry::Call));
                     } else {
-                        self.lines.push(Entry::Tools { first: i, count: 1 });
+                        self.lines.push(Entry::Tools { first: i, count });
                     }
-                    if top.is_some_and(|(row, ..)| row == i) {
-                        *reading = Some(self.lines.len() - 1);
-                    }
+                    self.lines.push(Entry::ToolGap(i + count - 1));
                     continue;
                 }
                 let height = row.lines(width, expanded).len();
@@ -126,7 +168,9 @@ impl Transcript {
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
             Entry::Text(i, j) => rows[i].lines(self.width, self.expanded)[j].clone(),
+            Entry::Call(i) => rows[i].tool_line(),
             Entry::Tools { first, count } => Row::tool_summary(&rows[first..first + count]),
+            Entry::ToolGap(_) => Line::default(),
         }
     }
 
@@ -155,6 +199,9 @@ impl Transcript {
         }
         // Only publish lines that leave the normal follow viewport. Scrolling
         // back, opening a popup or typing a multi-line draft must not replay them.
+        // Live tool lines are replaced in-place by one summary. They cannot
+        // be retracted once they enter native scrollback.
+        let end = self.live_start.map_or(end, |start| end.min(start));
         if self.published >= end {
             return;
         }
@@ -164,6 +211,7 @@ impl Transcript {
         for index in self.published..end {
             row.reset();
             self.line(rows, index).render(rect, &mut row);
+            align_emoji(&mut row);
             crate::render::apply_theme(&mut row, theme);
             self.history.extend_from_slice(b"\x1b[1;1H\x1b[2K");
             CrosstermBackend::new(&mut self.history)

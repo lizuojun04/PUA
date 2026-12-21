@@ -253,12 +253,12 @@ async function agyServer(t, { sha512, archive = (response, bytes) => response.en
 }
 
 const installAgy = `
-  const stages=[], lines=[];
-  const result=await hub.install('acp:agy',event=>{stages.push(event.stage);if(event.text)lines.push(event.text);});
+  const stages=[], lines=[], bytes=[];
+  const result=await hub.install('acp:agy',event=>{stages.push(event.stage);if(event.text)lines.push(event.text);if(event.total)bytes.push([event.received,event.total]);});
   const installed=fs.existsSync(agyDir)?fs.readdirSync(agyDir):[];
   const file=installed.includes('agy')?{body:fs.readFileSync(join(agyDir,'agy'),'utf8'),mode:fs.statSync(join(agyDir,'agy')).mode&0o777}:undefined;
   const row=(await hub.list()).find(row=>row.id==='acp:agy');
-  console.log(JSON.stringify({result,stages,lines,installed,file,row,temp:fs.readdirSync(join(root,'tmp'))}));
+  console.log(JSON.stringify({result,stages,lines,bytes,installed,file,row,temp:fs.readdirSync(join(root,'tmp'))}));
 `;
 
 for (const bridge of [false, true]) {
@@ -269,6 +269,8 @@ for (const bridge of [false, true]) {
     assert.deepEqual(r.result, { ok: true });
     assert.equal(r.stages.at(-1), 'complete');
     assert.match(r.lines[0], /^Downloading agy 9\.9\.9 /);
+    const size = agyFixtureArchive().length;
+    assert.deepEqual(r.bytes, [[0, size], [size, size]]);
     assert.deepEqual(r.installed, ['agy']);
     assert.equal(r.file.body, AGY_BODY);
     if (!WINDOWS) assert.equal(r.file.mode, 0o755);

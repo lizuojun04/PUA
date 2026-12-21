@@ -195,6 +195,17 @@ export function serve(connection, hub, extra = {}) {
       attached.delete(key);
       return {};
     },
+    async 'dsh-reload'(message) {
+      const current = attached.get(str(message.key, 1024));
+      if (current?.backendId !== 'acp:dsh' || current.instanceId !== message.instanceId) throw cancelled();
+      const channelId = str(message.channelId, 128);
+      if (!channelId) throw new AgentError('bad-request', 'channelId is required');
+      const key = await hub.start({
+        backendId: current.backendId, reload: { instanceId: current.instanceId, channelId },
+        target: { kind: 'resume', sessionId: current.sessionId, cwd: current.cwd },
+      });
+      return hub.view(key);
+    },
     async close(message) {
       const key = str(message.key, 1024) ?? '';
       attaching.delete(key);

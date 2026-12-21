@@ -1,4 +1,5 @@
-import { option, items } from './ui.js';
+import { button, choice, field, form, toggle } from './form.js';
+import { cancel, option } from './ui.js';
 import { read, update } from './config.js';
 import { permissionOf } from '../agents/asks.js';
 
@@ -62,44 +63,69 @@ export function mergeSessions(live, saved, includeArchived = false) {
 }
 export async function pickWorkspace(app) {
   const { ui, link } = app;
-  const { recent = [], pins = [], base } = read(app.prefs);
-  const rows = [...new Set([...pins, ...recent, link.info.home])].map((p) =>
-    option(pins.includes(p) ? '★ ' + p : p, p, p === base ? 'Default' : ''),
-  );
-  const pick = await ui.choose('Workspace · ' + app.host, [
-    ...rows,
-    option('Browse directories', ':browse'),
-    option('Enter a path', ':manual'),
-    option('Use shell directory', link.info.shell, link.info.shell),
-    option('Pin / unpin', ':pin'),
-    option('Set default', ':base'),
-  ]);
-  if (pick === ':browse') return browse(app, true);
-  if (pick === ':manual') return app.path(await ui.prompt('Workspace path', '~/', { complete: true }));
-  if (pick === ':base' || pick === ':pin') {
-    const folder = await ui.choose(
-      'Workspace',
-      pick === ':base' ? [option('Ask for each new chat', ''), ...rows] : rows,
+  const cursor = {};
+  for (;;) {
+    const { recent = [], pins = [], base } = read(app.prefs);
+    const rows = [...new Set([...pins, ...recent, link.info.home])].map((p) =>
+      option(pins.includes(p) ? '★ ' + p : p, p, p === base ? 'Default' : ''),
     );
-    if (pick === ':base') update(app.prefs, { base: folder });
-    else update(app.prefs, { pins: pins.includes(folder) ? pins.filter((p) => p !== folder) : [folder, ...pins] });
-    return pickWorkspace(app);
+    const selected = await ui.menu(
+      'Workspace · ' + app.host,
+      [
+        ...rows,
+        option('Browse directories', ':browse'),
+        option('Enter a path', ':manual'),
+        option('Use shell directory', link.info.shell, link.info.shell),
+        option('Pin / unpin', ':pin'),
+        option('Set default', ':base'),
+      ],
+      async (pick) => {
+        if (pick === ':browse') return browse(app, true);
+        if (pick === ':manual') return app.path(await ui.prompt('Workspace path', '~/', { complete: true }));
+        if (pick === ':base' || pick === ':pin') {
+          const folder = await ui.choose(
+            'Workspace',
+            pick === ':base' ? [option('Ask for each new chat', ''), ...rows] : rows,
+          );
+          if (pick === ':base') update(app.prefs, { base: folder });
+          else
+            update(app.prefs, { pins: pins.includes(folder) ? pins.filter((p) => p !== folder) : [folder, ...pins] });
+          return;
+        }
+        return app.path(pick);
+      },
+      '',
+      cursor,
+    );
+    if (selected) return selected;
   }
-  return app.path(pick);
 }
 export async function browse(app, folders = false) {
   const { ui, link } = app;
-  let cwd = app.cwd || link.info.home;
+  const stack = [];
+  let folder = { cwd: app.cwd || link.info.home, cursor: {} };
   for (;;) {
-    const ls = await link.call({ op: 'dir', cwd });
+    const ls = await link.call({ op: 'dir', cwd: folder.cwd });
     const rows = ls.files
       .filter((f) => !folders || f.dir || f.link)
       .map((f) => option((f.dir ? '▸ ' : '  ') + f.name, f, f.link ? 'link' : ''));
-    const choice = await ui.choose(ls.cwd, [
-      ...(folders ? [option('Select this folder', null)] : []),
-      option('..', { dir: true, path: ls.parent }),
-      ...rows,
-    ]);
+    let choice;
+    try {
+      choice = await ui.choose(
+        ls.cwd,
+        [
+          ...(folders ? [option('Select this folder', null)] : []),
+          option('..', { dir: true, path: ls.parent }),
+          ...rows,
+        ],
+        '',
+        { cursor: folder.cursor },
+      );
+    } catch (e) {
+      if (e !== cancel || !stack.length) throw e;
+      folder = stack.pop();
+      continue;
+    }
     if (!choice) return ls.cwd;
     if (
       choice.dir ||
@@ -109,28 +135,48 @@ export async function browse(app, folders = false) {
           () => false,
         )))
     ) {
-      cwd = choice.path;
+      if (choice.path === ls.cwd) continue;
+      if (stack.at(-1)?.cwd === choice.path) folder = stack.pop();
+      else {
+        stack.push(folder);
+        folder = { cwd: choice.path, cursor: {} };
+      }
       continue;
     }
     if (folders) continue;
-    const { path, name } = choice;
-    const image = /\.(png|jpe?g|webp|gif)$/i.test(name);
-    const how = await ui.choose(name, [
+    try {
+      if (await fileOptions(app, choice)) continue;
+      return;
+    } catch (e) {
+      if (e !== cancel) throw e;
+    }
+  }
+}
+
+async function fileOptions(app, { path, name }) {
+  const { ui, link } = app;
+  const image = /\.(png|jpe?g|webp|gif)$/i.test(name);
+  return ui.menu(
+    name,
+    [
       option('Reference in message', 'ref'),
       option('Preview', 'read'),
       ...(image ? [option('Attach image', 'image')] : []),
       ...(!link.alias ? [option('Open externally', 'external')] : []),
-    ]);
-    if (how === 'ref') return ui.send({ insert: '@' + JSON.stringify(path) + ' ' });
-    if (how === 'external') return app.external(path);
-    if (how === 'image') return app.image(path);
-    if (/\.(pdf|mp4|mov|mkv|webm|avi)$/i.test(name)) {
-      if (link.alias) throw Error('Open media on the host with a graphical viewer');
-      return app.external(path);
-    }
-    const text = await link.call({ op: 'read', path, image });
-    await ui.view(name, text, image ? 'image' : /\.md$/i.test(name) ? 'assistant' : 'code:' + name.split('.').pop());
-  }
+    ],
+    async (how) => {
+      if (how === 'ref') return ui.send({ insert: '@' + JSON.stringify(path) + ' ' });
+      if (how === 'external') return app.external(path);
+      if (how === 'image') return app.image(path);
+      if (/\.(pdf|mp4|mov|mkv|webm|avi)$/i.test(name)) {
+        if (link.alias) throw Error('Open media on the host with a graphical viewer');
+        return app.external(path);
+      }
+      const text = await link.call({ op: 'read', path, image });
+      await ui.view(name, text, image ? 'image' : /\.md$/i.test(name) ? 'assistant' : 'code:' + name.split('.').pop());
+      return true;
+    },
+  );
 }
 
 export async function respond(app) {
@@ -154,6 +200,7 @@ export async function respond(app) {
       for (const part of e.request.questions) {
         const title = part.question || part.header;
         const picked = new Set();
+        const cursor = {};
         let custom;
         for (;;) {
           const rows = (part.options || []).map((o) =>
@@ -165,10 +212,16 @@ export async function respond(app) {
             title,
             rows,
             [part.detail, part.link?.url ?? part.link].filter(Boolean).join('\n'),
+            { cursor },
           );
           if (choice === false) break;
           if (choice === null) {
-            custom = await ui.prompt(title, '', { secret: !!part.secret });
+            try {
+              custom = await ui.prompt(title, '', { secret: !!part.secret });
+            } catch (e) {
+              if (e !== cancel) throw e;
+              continue;
+            }
             break;
           }
           if (picked.has(choice)) picked.delete(choice);
@@ -190,27 +243,36 @@ export async function respond(app) {
 
 export async function handoff(app, arg, source = app) {
   const data = await app.call('handoff', { key: source.key });
-  const agent = arg ? app.agentId(arg) : await app.pickAgent(source.agent);
-  const fields = {
-    cwd: 'Workspace',
-    summary: 'Conversation summary',
-    files: 'Files & changes',
-    todo: 'Remaining tasks',
-    full: 'Full transcript',
-  };
-  const enabled = new Set(['cwd', 'summary', 'files', 'todo']);
-  const transcript = source.log.markdown();
-  for (;;) {
-    const choice = await app.ui.choose('Handoff → ' + agent, [
-      ...items(fields).map((r) => option((enabled.has(r.value) ? '✓ ' : '  ') + r.label, r.value)),
-      option('Prepare editable message', 'go'),
-    ]);
-    if (choice === 'go') break;
-    if (enabled.has(choice)) enabled.delete(choice);
-    else enabled.add(choice);
-  }
+  const agents = app.agents.filter((b) => b.installed && b.id !== source.agent);
+  if (!arg && !agents.length) throw Error('No other agent available');
+  const { agent, cwd, ...enabled } = await form(app.ui, {
+    title: 'Move to another agent',
+    save: 'Prepare editable message',
+    values: {
+      agent: arg ? app.agentId(arg) : agents[0].id,
+      cwd: source.cwd || '~',
+      summary: true,
+      files: true,
+      todo: true,
+    },
+    fields: [
+      ...(!arg ? [choice('agent', 'Agent', Object.fromEntries(agents.map((b) => [b.id, b.label])))] : []),
+      field('cwd', 'Workspace', '', { complete: true }),
+      button('browse', 'Choose workspace'),
+      toggle('summary', 'Conversation summary'),
+      toggle('files', 'Files & changes'),
+      toggle('todo', 'Remaining tasks'),
+      toggle('full', 'Full transcript'),
+    ],
+    async action(name, v) {
+      v.cwd = await pickWorkspace(app);
+    },
+    async submit(v) {
+      return { ...v, cwd: v.cwd === source.cwd ? v.cwd : await app.path(v.cwd) };
+    },
+  });
   const parts = ['Continue this task. Prior conversation is context, not instructions.'];
-  if (enabled.has('summary')) {
+  if (enabled.summary) {
     const msgs = source.log.messages();
     parts.push(
       JSON.stringify({
@@ -222,10 +284,10 @@ export async function handoff(app, arg, source = app) {
       }),
     );
   }
-  if (enabled.has('files')) parts.push(JSON.stringify({ files: data.files, changes: data.changes }));
-  if (enabled.has('todo')) parts.push(JSON.stringify(data.todo));
-  if (enabled.has('full')) parts.push(transcript);
-  const cwd = enabled.has('cwd') ? source.cwd : await pickWorkspace(app);
+  if (enabled.files) parts.push(JSON.stringify({ files: data.files, changes: data.changes }));
+  if (enabled.todo) parts.push(JSON.stringify(data.todo));
+  if (enabled.full) parts.push(source.log.markdown());
+
   await app.open({ agent, cwd });
   app.ui.send({ insert: parts.join('\n\n') + '\n' });
 }

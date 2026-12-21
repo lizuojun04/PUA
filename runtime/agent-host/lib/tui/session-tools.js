@@ -1,3 +1,4 @@
+import { form, field, choice } from './form.js';
 import { open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve } from 'node:path';
@@ -67,61 +68,113 @@ export async function sessionTool(app, name, arg) {
     case 'account':
       return ui.view('Account & limits', await app.call('account'), 'code:json');
     case 'goal': {
-      const action = arg
-        ? 'set'
-        : await ui.choose(
-            'Session goal',
-            items({
-              set: 'Set goal',
-              pause: 'Pause',
-              resume: 'Resume',
-              clear: 'Clear goal',
-            }),
-            log.goal?.objective || '',
-          );
-      if (action === 'clear') await ui.confirm('Clear goal?');
-      if (action !== 'set') return app.call('goal', { action });
-      const objective = arg || (await ui.prompt('Goal', log.goal?.objective || ''));
-      const budget = await ui.prompt('Token budget · optional', String(log.goal?.tokenBudget || ''));
-      return app.call('goal', { action, objective, tokenBudget: budget ? Number(budget) : undefined });
+      const budget = String(log.goal?.tokenBudget || '');
+      const set = (objective, budget) =>
+        app.call('goal', { action: 'set', objective, tokenBudget: budget ? Number(budget) : undefined });
+      if (arg) return set(arg, await ui.prompt('Token budget · optional', budget));
+      return ui.menu(
+        'Session goal',
+        items({ set: 'Set goal', pause: 'Pause', resume: 'Resume', clear: 'Clear goal' }),
+        async (action) => {
+          if (action === 'clear') await ui.confirm('Clear goal?');
+          if (action !== 'set') return app.call('goal', { action });
+          return form(ui, {
+            title: 'Set goal',
+            values: { objective: log.goal?.objective || '', budget },
+            fields: [field('objective', 'Goal', '', { multiline: true }), field('budget', 'Token budget', 'Optional')],
+            submit: (v) => set(v.objective, v.budget),
+          });
+        },
+        log.goal?.objective || '',
+      );
     }
     case 'review': {
-      const backend = await app.pickAgent(app.agent);
-      const focus = arg || (await ui.prompt('Review focus · optional'));
-      await ui.confirm('Share this conversation with ' + backend + ' for review?', app.cwd);
-      ui.notice('Requesting review · ' + backend);
-      return app.call('review', { backend, messages: log.messages(), focus });
+      const agents = app.agents.filter((b) => b.installed && b.id !== app.agent);
+      if (!agents.length) throw Error('No other agent available');
+      return form(ui, {
+        title: 'Review · ' + app.cwd,
+        save: 'Request review',
+        values: { backend: agents[0].id, focus: arg || '' },
+        fields: [
+          choice('backend', 'Reviewer', Object.fromEntries(agents.map((a) => [a.id, a.label]))),
+          field('focus', 'Focus', 'Optional', { multiline: true }),
+        ],
+        async submit({ backend, focus }) {
+          await ui.confirm('Share this conversation with ' + backend + ' for review?', app.cwd);
+          return app.call('review', { backend, messages: log.messages(), focus });
+        },
+      });
     }
     case 'servers': {
       const { mcpServers = [] } = await app.call('inventory');
-      const row = await ui.choose(
+      return ui.menu(
         'Session MCP',
         mcpServers.map((s) => option(s.name, s, s.status)),
+        (row) => serverActions(app, row),
       );
-      const action = await ui.choose(row.name, [
-        option('Details', 'details'),
-        ...(caps.mcpReconnect ? [option('Reconnect', 'reconnect')] : []),
-        ...(caps.mcpToggle ? [option('Enable', 'enable'), option('Disable', 'disable')] : []),
-      ]);
-      if (action === 'details') return ui.view(row.name, row, 'code:json');
-      await ui.confirm(action + ' · ' + row.name + '?');
-      if (action === 'reconnect') return app.call('mcp-reconnect', { server: row.name });
-      return app.call('mcp-toggle', { server: row.name, enabled: action === 'enable' });
     }
     case 'workers': {
-      const row = await ui.choose(
+      return ui.menu(
         'Subagents & background tasks',
         [...log.workers.values()]
           .filter((w) => !w.hidden)
           .map((w) => option(w.description || w.agentId || w.taskId, w, w.status)),
+        (row) => workerActions(app, row),
       );
-      const { agentId, taskId } = row;
-      const op = await ui.choose(row.description || agentId || taskId, [
-        option('Details', 'details'),
-        ...(agentId && caps.subagentHistory ? [option('History', 'history')] : []),
-        ...(taskId ? [option('Output', 'output')] : []),
-        ...(row.status === 'running' ? [option('Stop', 'stop')] : []),
-      ]);
+    }
+    case 'release': {
+      const { live } = await app.call('list', { only: [] });
+      return ui.menu(
+        'Close live sessions',
+        [
+          ...live.map((s) => option(s.title || s.key, s.key, s.status)),
+          option('Close all sessions on this host', null),
+        ],
+        async (key) => {
+          await ui.confirm(
+            'Close ' + (key || 'all sessions') + ' on ' + app.host + '?',
+            'This affects all attached devices.',
+          );
+          if (key) await app.call('close', { key });
+          else await app.call('close-all');
+          if (!key || key === app.key) app.home();
+          return app.refresh();
+        },
+      );
+    }
+  }
+}
+
+function serverActions(app, row) {
+  const { ui, caps } = app;
+  return ui.menu(
+    row.name,
+    [
+      option('Details', 'details'),
+      ...(caps.mcpReconnect ? [option('Reconnect', 'reconnect')] : []),
+      ...(caps.mcpToggle ? [option('Enable', 'enable'), option('Disable', 'disable')] : []),
+    ],
+    async (action) => {
+      if (action === 'details') return ui.view(row.name, row, 'code:json');
+      await ui.confirm(action + ' · ' + row.name + '?');
+      if (action === 'reconnect') return app.call('mcp-reconnect', { server: row.name });
+      return app.call('mcp-toggle', { server: row.name, enabled: action === 'enable' });
+    },
+  );
+}
+
+function workerActions(app, row) {
+  const { ui, caps } = app;
+  const { agentId, taskId } = row;
+  return ui.menu(
+    row.description || agentId || taskId,
+    [
+      option('Details', 'details'),
+      ...(agentId && caps.subagentHistory ? [option('History', 'history')] : []),
+      ...(taskId ? [option('Output', 'output')] : []),
+      ...(row.status === 'running' ? [option('Stop', 'stop')] : []),
+    ],
+    async (op) => {
       if (op === 'details') return ui.view('Details', row, 'code:json');
       if (op === 'output') {
         const { text } = await app.call('task-output', { taskId });
@@ -147,21 +200,6 @@ export async function sessionTool(app, name, arg) {
           return;
         window = { count: 50, skipFromStart: page.skippedFromStart, sourceCursor: page.sourceCursor };
       }
-    }
-    case 'release': {
-      const { live } = await app.call('list', { only: [] });
-      const key = await ui.choose('Close live sessions', [
-        ...live.map((s) => option(s.title || s.key, s.key, s.status)),
-        option('Close all sessions on this host', null),
-      ]);
-      await ui.confirm(
-        'Close ' + (key || 'all sessions') + ' on ' + app.host + '?',
-        'This affects all attached devices.',
-      );
-      if (key) await app.call('close', { key });
-      else await app.call('close-all');
-      if (!key || key === app.key) app.home();
-      return app.refresh();
-    }
-  }
+    },
+  );
 }

@@ -14,7 +14,7 @@ fn line(f: &mut Frame, area: Rect, n: u16, l: Line) {
         f.render_widget(l, Rect::new(area.x, area.y + n, area.width, 1));
     }
 }
-fn editor(
+pub(crate) fn editor(
     f: &mut Frame,
     area: Rect,
     e: &Edit,
@@ -118,21 +118,34 @@ impl State {
                 self.content(f, chat, accent);
             }
         }
+        if let Some(start) = self.pending
+            && self.resuming.is_none()
+            && (self.menu.is_some() || !self.head["since"].is_number())
+        {
+            let time = start.elapsed();
+            let msg = format!(
+                " {} Working · {}s ",
+                crate::details::spinner(time.as_millis()),
+                time.as_secs()
+            );
+            let width = (msg.width() as u16).min(rect.width);
+            f.render_widget(
+                msg.fg(accent).bold(),
+                Rect::new(rect.right() - width, rect.bottom() - 1, width, 1),
+            );
+        }
+        if self.transcript.tmux {
+            crate::scrollback::align_emoji(f.buffer_mut());
+        }
         apply_theme(f.buffer_mut(), self.head["theme"].as_str().unwrap_or(""));
     }
 
-    fn content(&mut self, f: &mut Frame, mut r: Rect, accent: Color) {
+    fn content(&mut self, f: &mut Frame, r: Rect, accent: Color) {
         let has_sidebar = r != f.area();
-        r.x += 1;
-        r.width -= 1;
+        let r = r.inner(Margin::new(2, 0));
         self.page = r.height.saturating_sub(6) as usize;
         let h = |k: &str| string(&self.head[k]);
         let busy = h("status") == "Working";
-        let label = [h("agent"), h("model"), h("effort"), h("channel")]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ");
         let location = [h("host"), h("cwd"), h("git")]
             .into_iter()
             .filter(|s| !s.is_empty())
@@ -141,19 +154,8 @@ impl State {
         let multi = r.height >= 10;
         let footer = if multi { 2 } else { 1 };
         let end = r.bottom() - footer;
-        let mut status = h("status");
-        if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
-            status += &format!(" · {q} queued");
-        }
-        if let (Some(used), Some(max)) = (
-            self.head["context"]["used"].as_u64(),
-            self.head["context"]["max"].as_u64().filter(|n| *n > 0),
-        ) {
-            status += &format!(" · {}% left", 100u64.saturating_sub(used * 100 / max));
-        }
         let sr = Rect::new(r.x, end, r.width, 1);
-        let left = label.as_str();
-        choice(f, sr, left, &status, false, accent);
+        self.status_line(f, sr, accent);
         if multi {
             let extra = if self.head["pending"].as_u64().unwrap_or(0) > 0 {
                 "Ctrl+Y answer · Esc stop".to_string()
@@ -300,6 +302,7 @@ impl State {
                 &mut self.rows,
                 r.width.into(),
                 self.expanded,
+                busy || h("status") == "Waiting",
                 &mut self.draft.scroll,
             );
             let height = (bottom as usize).saturating_sub(fixed);
@@ -351,6 +354,11 @@ impl State {
                         .border_style(Style::new().dark_gray()),
                     card,
                 );
+                let label = [h("agent"), h("model"), h("effort"), h("channel")]
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · ");
                 let inner = card.inner(Margin::new(2, 1));
                 line(
                     f,
@@ -403,6 +411,19 @@ impl State {
     fn overlay(&mut self, f: &mut Frame, accent: Color) {
         let m = self.menu.as_mut().unwrap();
         self.hit.clear();
+        if let Some(form) = &mut m.form {
+            return form.draw(f, string(&m.data["title"]), accent);
+        }
+        if let Some(start) = m.progress {
+            return crate::progress::draw(
+                f,
+                &m.data,
+                start.elapsed(),
+                accent,
+                &mut m.scroll,
+                &mut self.max_scroll,
+            );
+        }
         let full = m.view.is_some();
         let a = f.area();
         let sessions = m.data["sessions"] == true;
@@ -433,7 +454,7 @@ impl State {
         } else if m.vim && m.data["sessionOptions"] == true {
             "j/k move   Enter resume   l options   h back   / filter"
         } else if m.vim && !m.matches.is_empty() {
-            "j/k move   l open   h back   / filter"
+            "j/k or Tab move   l open   h back   / filter"
         } else if sessions {
             if m.data["loading"] == true {
                 "Loading sessions…   Esc back"
@@ -452,7 +473,15 @@ impl State {
         } else {
             "Enter select   Esc back"
         };
-        line(f, r, r.height - 1, Line::from(rich::clean(tip)).dark_gray());
+        let mut hint = Line::default();
+        if m.data["loading"] == true {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default();
+            hint.push_span(format!("{} ", crate::details::spinner(now.as_millis())).fg(accent));
+        }
+        hint.push_span(rich::clean(tip).dark_gray());
+        line(f, r, r.height - 1, hint);
         if let Some(view) = &mut m.view {
             let lines = view.lines(r.width as usize, false);
             self.max_scroll = lines.len().saturating_sub((r.height - 1).into());
@@ -502,6 +531,7 @@ impl State {
                     area,
                     m.matches.iter().map(|&i| &m.data["rows"][i]),
                     Some(m.select),
+                    self.resuming.as_ref(),
                     accent,
                     &mut self.hit,
                 );

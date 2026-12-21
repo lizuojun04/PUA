@@ -5,6 +5,38 @@ function fresh(link) {
   return link.catalog && Date.now() - link.scannedAt < 60000;
 }
 
+// Some ACP sessions publish their automatic title only in the backend's
+// history. Re-read that agent on a live transition, without probing all CLIs.
+export async function refreshTitles(app) {
+  const { link, agent } = app;
+  if (!app.current?.resumable || link.scanning || link.readingTitles) return;
+  const live = app.live.filter((s) => s.backendId === agent && !s.title);
+  const signature = JSON.stringify(live.map((s) => [s.key, s.status, s.status === 'idle' ? s.lastActive : undefined]));
+  if (!live.length) {
+    link.titleSignature = undefined;
+    return;
+  }
+  if (signature === link.titleSignature && Date.now() - link.titlesAt < 60000) return;
+  link.readingTitles = true;
+  link.titleSignature = signature;
+  link.titlesAt = Date.now();
+  const before = link.catalog;
+  try {
+    const { sessions } = await link.call({ op: 'sessions', backend: agent });
+    if (before !== link.catalog || link.scanning) return;
+    link.catalog = (before || [])
+      .filter((s) => s.backendId !== agent)
+      .concat(savedSessions({ sessions, backendId: agent }));
+    if (app.link === link) {
+      app.showRecent();
+      app.header();
+    }
+    app.ui.active?.onCatalog?.();
+  } finally {
+    link.readingTitles = false;
+  }
+}
+
 export async function refreshCatalog(app, link, backends) {
   if (fresh(link)) return;
   if (link.scanning) return link.scanning;
@@ -50,7 +82,7 @@ export function tableRows(rows, agents, host) {
   }));
 }
 
-export async function pickSession(app, name, arg) {
+export async function pickSession(app, name, arg, previous) {
   const { ui, link } = app;
   const multi = name === 'switch';
   const agent = !multi && arg ? app.agentId(arg) : undefined;
@@ -65,12 +97,20 @@ export async function pickSession(app, name, arg) {
       const sessions = mergeSessions(live, link.catalog || []).filter((s) => !agent || s.backendId === agent);
       return tableRows(sessions, agents, multi ? link.alias : undefined);
     });
+  const initial = rows();
+  const prev = previous?.value;
   const choice = ui.ask({
     title: multi ? 'Switch session' : 'Resume session',
     sessions: true,
     sessionOptions: !multi,
     loading: true,
-    rows: rows(),
+    rows: initial,
+    value: previous?.filter,
+    selected:
+      prev &&
+      initial.findIndex(
+        ({ value }) => value.host === prev.host && value.agent === prev.agent && value.session === prev.session,
+      ),
   });
   const { id } = ui.active;
   let pending = hosts.length;
