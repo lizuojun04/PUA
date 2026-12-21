@@ -2,7 +2,7 @@
 // Copies the bridge's pure manifest / effect modules into lib/bridge/ so
 // `check` and the test host report exactly what the bridge reports. The
 // files are copied byte for byte; test/sync.test.js fails when they
-// drift from runtime/bridge/dsh-go-bridge/lib/native/.
+// drift from runtime/bridge/pua-bridge/lib/native/.
 //
 //   node scripts/sync-bridge.mjs           copy
 //   node scripts/sync-bridge.mjs --check   exit 1 when out of date
@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-export const BRIDGE_DIR = join(here, '..', '..', '..', 'runtime', 'bridge', 'dsh-go-bridge', 'lib', 'native')
+export const BRIDGE_DIR = join(here, '..', '..', '..', 'runtime', 'bridge', 'pua-bridge', 'lib', 'native')
 export const VENDOR_DIR = join(here, '..', 'lib', 'bridge')
 export const VENDORED = ['limits.js', 'util.js', 'effects.js', 'manifest.js', 'capabilities.js']
 

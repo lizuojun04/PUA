@@ -242,7 +242,7 @@ test('listOutputs depth, hidden files, symlink exclusion and seconds to millisec
   await f.file('project/ordinary.txt', 'not a deliverable');
   const r = await f.call('dsh/files', 'listOutputs', { depth: 1 });
   assert.deepEqual(r.value, [{ path, bytes: 4, modified: Math.floor((await fsp.stat(path)).mtimeMs / 1000) * 1000 }]);
-  const legacy = await f.file('DSH-Go/old.txt');
+  const legacy = await f.file('PUA/old.txt');
   const all = await f.call('dsh/files', 'listOutputs', { depth: 3 });
   assert.equal(all.value.length, 3);
   assert.equal(all.value[2].path, legacy);

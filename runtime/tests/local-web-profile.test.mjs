@@ -21,7 +21,7 @@ rt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rt)
 entries = rt.overlay_entries({}, with_bridge=True)
 print(json.dumps({p: e.read().decode() for p, e in entries.items()
-                 if e.kind == 'file' and (p.startswith('opt/dsh-go/') or p in
+                 if e.kind == 'file' and (p.startswith('opt/pua/') or p in
                     ('usr/local/bin/dsh', 'etc/resolv.conf', 'etc/hosts', 'etc/dsh-app/dsh-web.patch.yml'))}))
 `, runtime], { encoding: 'utf8' }));
 
@@ -75,8 +75,8 @@ console.log('profile ready');
       schema: 2, rootfs: root, bin: dir, node: process.execPath,
       hostShell: '/bin/sh', mounts: [{ host: prefix, guest: prefix }],
     }));
-    await writeFile(join(root, 'opt/dsh-go/direct/native-addons.json'), JSON.stringify({ schema: 1, files: {} }));
-    command = [process.execPath, [`--import=${root}/opt/dsh-go/direct/preload.mjs`, probe, 'web']];
+    await writeFile(join(root, 'opt/pua/direct/native-addons.json'), JSON.stringify({ schema: 1, files: {} }));
+    command = [process.execPath, [`--import=${root}/opt/pua/direct/preload.mjs`, probe, 'web']];
   }
   return {
     root,
@@ -106,7 +106,7 @@ test('the generated local overlay enables bridge app execution hosts', async t =
     overlayPaths: [overlay], telemetryDisabledEnv: undefined };
   const profile = { dir, layers: [], patches: [] };
   const rows = composeEntries([readProfilePatches('dsh', context, profile)]);
-  assert.equal(rows.find(row => row.id === 'dsh-go-bridge').config.appExecHosts, true);
+  assert.equal(rows.find(row => row.id === 'pua-bridge').config.appExecHosts, true);
 });
 
 test('safe startup keeps the official reset, then adds the bundle in the isolated rescue profile', async t => {

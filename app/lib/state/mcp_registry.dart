@@ -313,7 +313,7 @@ class McpVariant {
           '$package@$version',
         ] else ...[
           '-I',
-          '/opt/dsh-go/dsh-go-bridge/lib/mobile/pypi_mcp.py',
+          '/opt/pua/pua-bridge/lib/mobile/pypi_mcp.py',
           package,
           version,
         ],

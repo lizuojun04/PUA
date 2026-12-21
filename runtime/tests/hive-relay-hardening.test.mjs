@@ -125,6 +125,6 @@ test('epoch reset with non-zero floor aligns reader done to floor and still wait
 
 test('agent-host and bridge hive node.js remain byte-identical', () => {
   const agentHost = readFileSync(new URL('../agent-host/lib/hive/node.js', import.meta.url));
-  const bridge = readFileSync(new URL('../bridge/dsh-go-bridge/lib/hive/node.js', import.meta.url));
+  const bridge = readFileSync(new URL('../bridge/pua-bridge/lib/hive/node.js', import.meta.url));
   assert.equal(Buffer.compare(agentHost, bridge), 0);
 });

@@ -48,10 +48,10 @@ export function prepare(argv, cwd = process.cwd()) {
   }
   const source = jsonFile(resolve(cwd, input))
   const object = source.value !== null && typeof source.value === 'object' && !Array.isArray(source.value)
-  const wrapped = object && Object.hasOwn(source.value, 'dsh-go/view') && source.value.type === undefined
+  const wrapped = object && Object.hasOwn(source.value, 'pua/view') && source.value.type === undefined
   const budget = opts.budget ?? (wrapped ? 'toolCard' : 'panel')
   if (!['toolCard', 'panel', 'strip'].includes(budget)) throw new Error('--budget must be toolCard, panel or strip')
-  const view = wrapped ? source.value['dsh-go/view'] : source.value
+  const view = wrapped ? source.value['pua/view'] : source.value
   const data = opts.data ? jsonFile(resolve(cwd, opts.data)).value : null
   const report = checkViewText(source.raw, { budget, lang: opts.lang, target: input })
   // Tool cards have no data model. Panel/strip bindings use the supplied snapshot.

@@ -4,7 +4,7 @@
 // - Delayed system/init (session.ready) mode preservation and per-session persistence
 // - Hive per-seat modes (room-open modes, room-seat-mode CRDT + cross-host sync)
 // - Phone DSH driver (dsh-peer.js) mode tracking, bypass, and held-approval settlement
-// - Exact file parity between runtime/agent-host and runtime/bridge/dsh-go-bridge
+// - Exact file parity between runtime/agent-host and runtime/bridge/pua-bridge
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,9 +19,9 @@ import { Peers } from '../agent-host/lib/agents/peers.js';
 import { Rooms } from '../agent-host/lib/agents/rooms.js';
 import { Node } from '../agent-host/lib/hive/node.js';
 import { RoomLog } from '../agent-host/lib/hive/room.js';
-import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
-import { mountDshPeer } from '../bridge/dsh-go-bridge/lib/agents/dsh-peer.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } from '../bridge/pua-bridge/lib/agents/commands.js';
+import { mountDshPeer } from '../bridge/pua-bridge/lib/agents/dsh-peer.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const ok = reply => { assert.equal(reply.ok, true, JSON.stringify(reply.error)); return reply.result; };
@@ -654,9 +654,9 @@ test('AgentHub guards synthetic bypass on permissions capability and cleans auto
   assert.ok(seen.some(e => e.type === 'permission.settled' && e.requestId === 'p-async'));
 });
 
-test('runtime/agent-host and runtime/bridge/dsh-go-bridge stay in byte-level parity for shared agents and hive files', () => {
+test('runtime/agent-host and runtime/bridge/pua-bridge stay in byte-level parity for shared agents and hive files', () => {
   const hostRoot = new URL('../agent-host/lib/', import.meta.url);
-  const bridgeRoot = new URL('../bridge/dsh-go-bridge/lib/', import.meta.url);
+  const bridgeRoot = new URL('../bridge/pua-bridge/lib/', import.meta.url);
   const hostOnly = new Set(['dsh-ask-mcp.js']);
   const bridgeOnly = new Set(['dsh-peer.js', 'link.js', 'remote.js']);
   const allowedDiff = new Set(['dsh-ask.js', 'routes.js']);

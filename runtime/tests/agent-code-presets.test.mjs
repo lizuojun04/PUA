@@ -3,9 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { installationOf } from '../bridge/dsh-go-bridge/lib/agents/agent-install.js';
-import { resolveAcpChannelEnv, syncAcpChannelFiles } from '../bridge/dsh-go-bridge/lib/agents/acp-env.js';
-import { targetIdsOf } from '../bridge/dsh-go-bridge/lib/agents/channels.js';
+import { installationOf } from '../bridge/pua-bridge/lib/agents/agent-install.js';
+import { resolveAcpChannelEnv, syncAcpChannelFiles } from '../bridge/pua-bridge/lib/agents/acp-env.js';
+import { targetIdsOf } from '../bridge/pua-bridge/lib/agents/channels.js';
 
 test('Kimi and ZCode are optional pinned packages with independent channel targets', () => {
   const ids = ['acp:kimi', 'acp:zcode'];

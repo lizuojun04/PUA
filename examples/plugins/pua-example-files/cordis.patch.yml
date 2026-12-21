@@ -1,0 +1,4 @@
+# dsh plugin --profile web add /path/to/pua-example-files
+- insert:
+    - id: pua-example-files
+      name: pua-example-files

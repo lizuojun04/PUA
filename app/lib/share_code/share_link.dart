@@ -1,7 +1,7 @@
 // Share links (docs/design/sharing.md).
 //
-//   dshgo://share/<kind>?p=<code>                app link, code inline
-//   dshgo://share/profile?gist=<id>&c=<sum>      a profile too large to inline
+//   pua://share/<kind>?p=<code>                app link, code inline
+//   pua://share/profile?gist=<id>&c=<sum>      a profile too large to inline
 //   <shareLandingUrl>#p=<code>                    the same on the landing page
 //   <shareLandingUrl>#gist=<id>&c=<sum>
 //
@@ -9,7 +9,7 @@
 // server. `<code>` is `<data>.<sum>` (share_codec.dart).
 
 import '../links/link_router.dart' show appLinkScheme;
-import '../share_hosted/hosted_config.dart' show legacyShareHostOrigin, shareHostOrigin;
+import '../share_hosted/hosted_config.dart' show shareHostOrigin;
 import 'share_models.dart';
 
 /// The static landing page (site/share/), served by the share host next to
@@ -17,11 +17,7 @@ import 'share_models.dart';
 /// also need the manifest and an assetlinks.json on that domain.
 const shareLandingUrl = '$shareHostOrigin/share/';
 
-/// Previous landing addresses that the app still reads.
-const legacyShareLandingUrls = ['$legacyShareHostOrigin/share/', 'https://ccch1mneyyy.github.io/dsh-go/share/'];
-
-/// The current landing page first, then the old ones.
-const _landingUrls = [shareLandingUrl, ...legacyShareLandingUrls];
+final shareLandingRoute = '${Uri.parse(shareHostOrigin).host}/share';
 
 /// Host of the app links.
 const shareLinkHost = 'share';
@@ -53,7 +49,7 @@ class ShareLink {
 
   bool get isGist => gistId != null;
 
-  /// `dshgo://share/…`.
+  /// `pua://share/…`.
   Uri get appLink => isGist
       ? Uri(
           scheme: appLinkScheme,
@@ -101,8 +97,10 @@ class ShareLink {
 
   /// The first share link in [text] (a pasted message, a shared text).
   static ShareLink? find(String text) {
-    final landing = _landingUrls.map((u) => RegExp.escape(u.replaceFirst(RegExp(r'^https?://'), ''))).join('|');
-    final pattern = RegExp('(?:$appLinkScheme://$shareLinkHost/[^\\s"\'<>]+|https?://(?:$landing)#[^\\s"\'<>]+)');
+    final landing = RegExp.escape(shareLandingRoute);
+    final pattern = RegExp(
+      '(?:$appLinkScheme://$shareLinkHost/[^\\s"\'<>]+|https?://$landing(?:/(?:index\\.html)?)?#[^\\s"\'<>]+)',
+    );
     for (final match in pattern.allMatches(text)) {
       final uri = Uri.tryParse(match.group(0)!);
       final link = uri == null ? null : parse(uri);
@@ -112,22 +110,8 @@ class ShareLink {
   }
 }
 
-/// Host + path of each landing page, as LinkRouter keys https links.
-Iterable<String> get shareLandingRoutes => _landingUrls.map((url) {
-  final uri = Uri.parse(url);
-  final path = uri.path.endsWith('/') ? uri.path.substring(0, uri.path.length - 1) : uri.path;
-  return '${uri.host}$path';
-});
-
-/// Whether [uri] points at the landing page, current or old (with or without
-/// the trailing slash, or `index.html`).
+/// Accept the landing page with or without its trailing slash or index.html.
 bool isLandingUri(Uri uri) {
   final path = uri.path.replaceFirst(RegExp(r'/(index\.html)?$'), '');
-  for (final url in _landingUrls) {
-    final base = Uri.parse(url);
-    if (uri.host.toLowerCase() != base.host) continue;
-    final want = base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path;
-    if (path == want) return true;
-  }
-  return false;
+  return '${uri.host}$path' == shareLandingRoute;
 }

@@ -37,8 +37,8 @@ it('keeps If-None-Match ahead of If-Modified-Since on a native cache hit', async
   try {
     const bytes = Uint8Array.from({ length: 32 }, (_, i) => i);
     const bucket = await runtime.getR2Bucket('BUCKET', 'cache-validators');
-    await bucket.put('beta/0.9.8/dsh-go-0.9.8-arm64.apk', bytes);
-    const url = 'https://cache-validators.invalid/download/0.9.8/dsh-go-0.9.8-arm64.apk';
+    await bucket.put('beta/0.9.8/pua-0.9.8-arm64.apk', bytes);
+    const url = 'https://cache-validators.invalid/download/0.9.8/pua-0.9.8-arm64.apk';
     const full = await runtime.dispatchFetch(url);
     expect(new Uint8Array(await full.arrayBuffer())).toEqual(bytes);
     expect(full.status).toBe(200);

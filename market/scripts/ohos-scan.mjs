@@ -1,7 +1,7 @@
 // Static screening only. No package module or lifecycle script is executed.
 import { createHash } from 'node:crypto';
 
-export const OHOS_SCANNER = 'dsh-go-ohos-static/1';
+export const OHOS_SCANNER = 'pua-ohos-static/1';
 const labels = { usable: '可用', partial: '部分可用', unavailable: '不可用' };
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;

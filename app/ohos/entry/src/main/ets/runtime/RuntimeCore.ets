@@ -52,7 +52,7 @@ export function validateManifest(manifest: RuntimeManifest): RuntimeManifest {
     'runtime/ohos/process/index.mjs', 'runtime/ohos/process/sandbox.mjs',
     'runtime/ohos/lifecycle/index.mjs', 'runtime/ohos/phone/index.mjs',
     'runtime/ohos/capabilities/index.mjs',
-    'runtime/bridge/dsh-go-bridge/lib/index.js', 'runtime/ohos/process/child-process.mjs']) {
+    'runtime/bridge/pua-bridge/lib/index.js', 'runtime/ohos/process/child-process.mjs']) {
     if (!paths.has(entry)) throw new RuntimeChannelError('ohos_manifest_invalid', '运行时缺少固定启动入口。');
   }
   return manifest;

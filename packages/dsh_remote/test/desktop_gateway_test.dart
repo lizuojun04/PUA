@@ -57,10 +57,10 @@ void main() {
       final s = toBase64Url(randomBytes(16));
       for (final text in [
         'https://pair?v=1&k=$key&s=$s',
-        'dshgo://open/settings',
-        'dshgo://pair?v=2&k=$key&s=$s',
-        'dshgo://pair?v=1&k=short&s=$s',
-        'dshgo://pair?v=1&k=$key',
+        'pua://open/settings',
+        'pua://pair?v=2&k=$key&s=$s',
+        'pua://pair?v=1&k=short&s=$s',
+        'pua://pair?v=1&k=$key',
         'not a link',
       ]) {
         expect(GatewayPairLink.tryParse(text), isNull, reason: text);
@@ -69,14 +69,14 @@ void main() {
 
     test('drops addresses that are not ip:port', () {
       final s = toBase64Url(randomBytes(16));
-      final link = GatewayPairLink.tryParse('dshgo://pair?v=1&k=$key&s=$s&a=1.2.3.4:5,junk,1.2.3.4:99999')!;
+      final link = GatewayPairLink.tryParse('pua://pair?v=1&k=$key&s=$s&a=1.2.3.4:5,junk,1.2.3.4:99999')!;
       expect(link.addresses, ['1.2.3.4:5']);
     });
 
     test('the key hash is sixteen hex digits of the key', () {
       final hash = gatewayKeyHash(key);
       expect(hash, matches(RegExp(r'^[0-9a-f]{16}$')));
-      expect(utf8.decode(gatewayFindRequest(key)), '{"dshgo":1,"find":"$hash"}');
+      expect(utf8.decode(gatewayFindRequest(key)), '{"pua":1,"find":"$hash"}');
     });
   });
 
@@ -357,12 +357,12 @@ void main() {
           final hash = gatewayKeyHash(keys.publicKeyBase64Url);
           // One that is not it, then the one that is.
           responder.send(
-            utf8.encode('{"dshgo":1,"here":"0000000000000000","port":1}'),
+            utf8.encode('{"pua":1,"here":"0000000000000000","port":1}'),
             datagram.address,
             datagram.port,
           );
           if (question['find'] == hash) {
-            responder.send(utf8.encode('{"dshgo":1,"here":"$hash","port":47116}'), datagram.address, datagram.port);
+            responder.send(utf8.encode('{"pua":1,"here":"$hash","port":47116}'), datagram.address, datagram.port);
           }
         }
       });

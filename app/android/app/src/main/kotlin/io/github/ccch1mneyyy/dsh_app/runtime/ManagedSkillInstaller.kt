@@ -93,7 +93,7 @@ internal class ManagedSkillRequest private constructor(
         const val MAX_FILES = 64
         const val MAX_FILE_BYTES = 512 * 1024
         const val MAX_BYTES = 1024 * 1024
-        private val names = setOf("dsh-go-ui", "dsh-go-plugin", "dsh-go-guide", "dsh-go-support", "pet-theme", "dsh-go-visual")
+        private val names = setOf("pua-ui", "pua-plugin", "pua-guide", "pua-support", "pet-theme", "pua-visual")
         private val path = Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$")
 
         /** Cheap bounded checks on the main thread; UTF-8 encoding happens on the runtime worker. */
@@ -134,7 +134,7 @@ internal data class ManagedSkillOutcome(val result: String? = null, val reason: 
  * it is not rollback. SKILL.md is committed last so a first partial install stays hidden.
  */
 internal object ManagedSkillInstaller {
-    private const val MARKER = "# dsh-go:managed"
+    private const val MARKER = "# pua:managed"
     private const val MAX_LINKS = 40
     private val frontMatter = Regex("^---\\r?\\n([\\s\\S]*?)\\r?\\n---")
 
@@ -173,7 +173,7 @@ internal object ManagedSkillInstaller {
                 val file = File(dir, path)
                 if (!file.parentFile!!.canonicalFile.toPath().startsWith(dirPath) ||
                     (!file.canonicalFile.toPath().startsWith(dirPath) && !l2sFile(root, file)) ||
-                    !File(dir, "$path.dsh-go-tmp").canonicalFile.toPath().startsWith(dirPath)) {
+                    !File(dir, "$path.pua-tmp").canonicalFile.toPath().startsWith(dirPath)) {
                     return ManagedSkillOutcome("userOwned")
                 }
             }
@@ -194,7 +194,7 @@ internal object ManagedSkillInstaller {
                 if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
                     throw java.io.IOException("cannot create skill directory")
                 }
-                val tmp = File(parent, "${file.name}.dsh-go-tmp")
+                val tmp = File(parent, "${file.name}.pua-tmp")
                 try {
                     checkCurrent()
                     FileOutputStream(tmp).use { stream -> stream.write(data); stream.fd.sync() }

@@ -1,7 +1,7 @@
 en:
-  install: "Install with dsh-go"
-  download: "Get dsh-go"
-  badge: "dsh-go share code"
+  install: "Install with pua"
+  download: "Get pua"
+  badge: "pua share code"
   kind_plugin: "Plugin"
   kind_profile: "Profile"
   untitled_profile: "Untitled profile"
@@ -11,8 +11,8 @@ en:
   count_skills: "%{count} skills"
   count_presets: "%{count} presets"
   theme_metadata:
-    description: "Turns dsh-go share links in posts into one-tap install cards."
+    description: "Turns pua share links in posts into one-tap install cards."
     settings:
-      download_url: "Link for the “Get dsh-go” button (https). Leave empty to hide it."
+      download_url: "Link for the “Get pua” button (https). Leave empty to hide it."
       landing_urls: "Share landing page URL(s); keep in sync with shareLandingUrl in the app."
-      decorate_plain_text: "Also detect dshgo://share/… written as plain text."
+      decorate_plain_text: "Also detect pua://share/… written as plain text."

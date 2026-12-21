@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
-import { askDsh, createDshAsk } from '../bridge/dsh-go-bridge/lib/agents/dsh-ask.js';
+import { askDsh, createDshAsk } from '../bridge/pua-bridge/lib/agents/dsh-ask.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { dshMcpServers as mcpServers } from '../agent-host/lib/agents/dsh-ask.js';
 

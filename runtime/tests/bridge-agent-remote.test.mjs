@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { createAgentRoutes, AGENTS_ROOT } from '../bridge/dsh-go-bridge/lib/agents/routes.js';
+import { createAgentRoutes, AGENTS_ROOT } from '../bridge/pua-bridge/lib/agents/routes.js';
 import { gate, hubSink, ownerContext, tick } from './agent-remote-fixture.mjs';
 
-const load = () => import('../bridge/dsh-go-bridge/lib/agents/remote.js');
+const load = () => import('../bridge/pua-bridge/lib/agents/remote.js');
 const opened = async remote => (await remote.call({ op: 'open', backend: 'codex', target: { kind: 'create', cwd: '/work' } })).result;
 async function fixture() {
   const { createAgentRemote } = await load();

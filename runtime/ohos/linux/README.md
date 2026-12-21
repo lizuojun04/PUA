@@ -9,10 +9,10 @@ HarmonyOS 可选 App 内 Linux 客体运行时：基于嵌入 `libdsh_linux.so` 
 | `downloadLinuxBase` | 校验固定 HTTPS 归档（拒绝重定向与带凭据 URL，核长度与 SHA-256），使用 OH `node:http(s)` dispatcher 写入内容寻址缓存 `base.bin` |
 | `owner.mjs` | `loadLinuxInstallationManifest` / `createLinuxInstallationOwner`：管理首次四盘安装（`bootstrap`/`archive`/`target.ext4`/`tools.block`）、`flock` 根锁、v2 `instance.json` 持久身份、`resume.cfg` 恢复与用户确认的 `discardLinuxInstallation` |
 | `backend` | `createLinuxRuntimeBackend`：通过可信 `libdsh_linux.so` 与客体控制器通信，串行提交作业；显式 `close` 时客体须先对 `/` 执行 `syncfs` 并返回 `closed`（含 `rootfsSync: true`） |
-| `LinuxControl` | HTTP 精确路由 `/dsh-go/v1/linux`（仅 `GET`/`POST`、禁 query，复用现有鉴权） |
+| `LinuxControl` | HTTP 精确路由 `/pua/v1/linux`（仅 `GET`/`POST`、禁 query，复用现有鉴权） |
 | `process/linux-backend.mjs` | `CommandRouter` 路由适配：将虚拟 shell 中 `gh`、`python`/`python3`、`pip`/`pip3`、`linux <cmd>` 及插件进程转发到客体唯一作业通道 |
 
-## 控制合同（`/dsh-go/v1/linux`，v1）
+## 控制合同（`/pua/v1/linux`，v1）
 
 - **可信路径**：由唯一 `preload.mjs` 在插件加载前捕获 `DSH_GO_OHOS_LINUX_DIRECTORY`（`filesDir + '/linux-tools'`）、`DSH_GO_OHOS_NATIVE_LIBRARY_DIR` 与 `lockExclusive`，忽略后续 `env`/body 覆写。`GET` 纯只读，不探测磁盘、不联网、不加载原生库。
 - **身份校验**：所有 `POST`（UTF-8 ≤ 64 KiB）须携带 `v: 1`、`instanceId`、`attemptId`（须与当前 `GET` 一致，否则 `409 ERR_OHOS_LINUX_STALE`）。

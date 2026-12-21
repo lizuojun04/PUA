@@ -13,7 +13,7 @@ import 'errors.dart';
 import 'models.dart';
 import 'session_api.dart';
 
-const _path = '/dsh-go/v1/companion/auxiliary';
+const _path = '/pua/v1/companion/auxiliary';
 const _maxInputBytes = 65536;
 
 /// Maximum UTF-8 bytes of the complete encoded Agent request body.

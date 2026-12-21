@@ -6,7 +6,7 @@
 //     confirmed answer on this connection counts ([PluginScopeStatus]); stale,
 //     refreshing, failed, or optimistic lists admit nothing. A bundle owns its
 //     uniquely declared rows when enabled, error-free, and optional or installed.
-//   * Host entry list (`GET /dsh-go/v1/plugin-config`): `package` must match the
+//   * Host entry list (`GET /pua/v1/plugin-config`): `package` must match the
 //     row's module; when present, `owner` must be `optional` or `installed`,
 //     `kind` must be `plugin`, and `bundle` must match the owning bundle.
 //     Older bridges omitting ownership metadata fall back to bundle-list scoping;

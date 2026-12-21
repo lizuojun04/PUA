@@ -10,7 +10,7 @@ Claude、Codex、DSH 和其他 Agent 地位相同，在同一台主机上、在�
 | 群 | 几个 Agent 怎样一起做一件事 | `lib/hive/room.js`、`lib/agents/rooms.js`，App 侧 `hive/room.dart` |
 | 界面 | 让人看懂、能插手 | `app/lib/ui/hive/`、`app/lib/ui/chat/widgets/peer_message.dart` |
 
-`lib/` 在 `runtime/agent-host` 和 `runtime/bridge/dsh-go-bridge` 各有一份，内容必须相同；桥多一个 `dsh-peer.js`，让 DSH 会话也成为其中一员。电脑上没有桥，DSH 用自己的 ACP 模式（`dsh --profile acp`）加入，在列表里是 `acp:dsh`；已经有桥的主机不再列它。
+`lib/` 在 `runtime/agent-host` 和 `runtime/bridge/pua-bridge` 各有一份，内容必须相同；桥多一个 `dsh-peer.js`，让 DSH 会话也成为其中一员。电脑上没有桥，DSH 用自己的 ACP 模式（`dsh --profile acp`）加入，在列表里是 `acp:dsh`；已经有桥的主机不再列它。
 
 ## 流
 
@@ -76,7 +76,7 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 
 - 一次提问暂借剩余次数的一半（在途借出与实际已消耗分开记账，不推高群暂停阈值），答完、撤回或对端失联时归还，所以绕几台设备也不会越问越多。
 - 会话随主机的这次运行结束。主机以新的节点回来，或 30 分钟够不着，没答的提问就作废并告诉等它的一方，其名下未完任务放回群里。
-- 每台设备有自己的文件。没指定文件夹时，用那台设备上同名的、最近用过的，没有则在 `~/dsh-go-work` 下建专属子目录（不落进主目录）。
+- 每台设备有自己的文件。没指定文件夹时，用那台设备上同名的、最近用过的，没有则在 `~/pua-work` 下建专属子目录（不落进主目录）。
 
 ## 群
 

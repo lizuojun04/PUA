@@ -112,7 +112,7 @@
 			<string>io.github.ccch1mneyyy.dshgo</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>dshgo</string>
+				<string>pua</string>
 			</array>
 		</dict>
 	</array>

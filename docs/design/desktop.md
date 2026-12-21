@@ -1,4 +1,4 @@
-# DSH Go 桌面版
+# PUA 桌面版
 
 装上就是一台主机：找到或装好这台电脑上的 DSH、Claude、Codex、agy 等 Agent，手机扫一下码就连上，几台设备上的 Agent 可以进同一个群（[蜂巢](agent-hive.md)）。和手机 App 是同一份 Flutter 代码，支持 Windows 与 Linux。
 
@@ -10,7 +10,7 @@
 
 两个包共用 `tooling/desktop/linux/AppRun`。首次启动将随包的 Node.js 、npm 和连接器运行库解到 `$XDG_DATA_HOME/pua/`（默认 `~/.local/share/pua/`）下的版本目录，约需 280 MB。启动器通过 `PUA_NODE_BIN` 告知 Dart 可执行文件的位置。主机程序与数据分别存放在 `~/.pua/host` 和 `~/.pua/agents`，不依赖 AppImage 临时挂载点。
 
-Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /dsh-go/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。系统已有的 CLI 可通过 `external-enabled` 停用或重新启用，主机在 `disabled-agents/` 保存选择，停用期间跳过扫描并拒绝创建会话。
+Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /pua/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。系统已有的 CLI 可通过 `external-enabled` 停用或重新启用，主机在 `disabled-agents/` 保存选择，停用期间跳过扫描并拒绝创建会话。
 
 发布包以 Ubuntu 22.04 为构建基线。在该系统准备项目的 Flutter SDK、JDK 和下列工具，再从仓库根目录打包。
 
@@ -52,7 +52,7 @@ bash tooling/build-linux.sh
 
 ### 连接
 
-一条可靠的字节流（先是局域网 TCP，以后的 P2P 和中转也是它），里面是 `u16` 大端长度加一条 Noise 消息。握手用 `Noise_IK_25519_ChaChaPoly_SHA256`，prologue 是 `dsh-go-gateway/1`：发起方事先知道主机的公钥，双方的长期密钥就是身份，没有账号。
+一条可靠的字节流（先是局域网 TCP，以后的 P2P 和中转也是它），里面是 `u16` 大端长度加一条 Noise 消息。握手用 `Noise_IK_25519_ChaChaPoly_SHA256`，prologue 是 `pua-gateway/1`：发起方事先知道主机的公钥，双方的长期密钥就是身份，没有账号。
 
 握手的两条消息各带一段 JSON：
 
@@ -82,7 +82,7 @@ bash tooling/build-linux.sh
 
 主机生成口令，5 分钟有效、只能用一次，二维码和可复制的链接是同一个东西：
 
-`dshgo://pair?v=1&k=<公钥 base64url>&s=<口令 base64url>&n=<名字>&a=<ip:port>,<ip:port>`
+`pua://pair?v=1&k=<公钥 base64url>&s=<口令 base64url>&n=<名字>&a=<ip:port>,<ip:port>`
 
 扫码的一方依次试这些地址，把口令放进握手。成功后双方互相记住公钥，以后只认公钥。任何一方都能移除对方，移除后马上断开。
 
@@ -96,8 +96,8 @@ bash tooling/build-linux.sh
 
 方案（按程序加一条规则，不按端口：端口会变，程序规则也不把别的东西放进来）：
 
-1. **别让系统来问。** 安装包（以后做）安装时加规则；没有安装包时，第一次打开配对页、监听之前，界面用一句话说明：“要让同一个 Wi-Fi 里的手机找到这台电脑，Windows 需要允许 DSH Go 的主机接入局域网，要你确认一次。”同意才提权执行 `netsh advfirewall firewall add rule name="DSH Go 主机" dir=in action=allow program="<安装目录>\data\node\node.exe" profile=private enable=yes`（程序规则同时覆盖 TCP 和 47115 的 UDP 发现）。只放“专用网络”，公用网络（咖啡馆）不放，手机在那里连不上，页面直说原因。
-2. **探测不需要提权，已实现。** 主机在 Windows 上开始监听后读一次防火墙：`GET /dsh-go/v1/gateway` 多一个 `firewall`：`allowed`（有放行规则）、`blocked`（有阻止规则，它压过放行）、`missing`（没有规则）、`null`（不是 Windows、只在回环上监听或查不到）。界面据此：`missing` 显示第 1 点的那句话和按钮；`blocked` 说“Windows 里有一条阻止规则”，同一个提权步骤先删旧规则再加；`allowed` 什么都不说。
+1. **别让系统来问。** 安装包（以后做）安装时加规则；没有安装包时，第一次打开配对页、监听之前，界面用一句话说明：“要让同一个 Wi-Fi 里的手机找到这台电脑，Windows 需要允许 PUA 的主机接入局域网，要你确认一次。”同意才提权执行 `netsh advfirewall firewall add rule name="PUA 主机" dir=in action=allow program="<安装目录>\data\node\node.exe" profile=private enable=yes`（程序规则同时覆盖 TCP 和 47115 的 UDP 发现）。只放“专用网络”，公用网络（咖啡馆）不放，手机在那里连不上，页面直说原因。
+2. **探测不需要提权，已实现。** 主机在 Windows 上开始监听后读一次防火墙：`GET /pua/v1/gateway` 多一个 `firewall`：`allowed`（有放行规则）、`blocked`（有阻止规则，它压过放行）、`missing`（没有规则）、`null`（不是 Windows、只在回环上监听或查不到）。界面据此：`missing` 显示第 1 点的那句话和按钮；`blocked` 说“Windows 里有一条阻止规则”，同一个提权步骤先删旧规则再加；`allowed` 什么都不说。
 3. **拒绝了也能用。** 不同意提权，电脑照常用，只是手机连不上，配对页保留那句话，不反复弹。
 4. **更新和卸载。** 规则按 `node.exe` 的路径，安装目录变了要重加；卸载删规则。
 5. **没选的做法**：全局打开某个端口（范围更大）；让用户自己去防火墙设置里点（会点错）；总是监听回环加中转（局域网直连是这个产品的第一条路）。
@@ -110,11 +110,11 @@ bash tooling/build-linux.sh
 
 ### 电脑之间
 
-两台电脑配对后直接连一条 `hive` 流（每行一个 JSON 的蜂巢帧，放行规则和经手机时相同：`hive`、`t/…`、`to/…`），手机不在也能一起干活。手机连着两台电脑时可以替它们牵线：向一台要配对链接，交给另一台的 `POST /dsh-go/v1/gateway {"action":"join","link"}`。
+两台电脑配对后直接连一条 `hive` 流（每行一个 JSON 的蜂巢帧，放行规则和经手机时相同：`hive`、`t/…`、`to/…`），手机不在也能一起干活。手机连着两台电脑时可以替它们牵线：向一台要配对链接，交给另一台的 `POST /pua/v1/gateway {"action":"join","link"}`。
 
 ### 接口
 
-`/dsh-go/v1/gateway`，只给持有主机令牌的一方：
+`/pua/v1/gateway`，只给持有主机令牌的一方：
 
 - `GET` → `{v:1, id, name, listening, port, addresses, firewall, pairing: {link, expires}|null, devices: [{id, name, platform, kind: "app"|"computer", online, path: "lan"|"p2p"|"relay"|null, lastSeen}]}`
 - `GET ?watch=1` → 同样内容的 SSE，变了就发

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-for (const root of ['bridge/dsh-go-bridge','agent-host']) {
+for (const root of ['bridge/pua-bridge','agent-host']) {
   const { AgentHub } = await import('../'+root+'/lib/agents/hub.js');
   const { createAgentCommands } = await import('../'+root+'/lib/agents/commands.js');
   const setup = async (t, options = {}) => {

@@ -1,10 +1,10 @@
-// dsh-go 分享链接的解析与解码（不依赖 Discourse，可单独测试）。
+// pua 分享链接的解析与解码（不依赖 Discourse，可单独测试）。
 //
 // 格式与 App 一致（app/lib/share_code/share_link.dart、share_codec.dart，
 // 规范见 docs/design/sharing.md）：
 //
-//   dshgo://share/<kind>?p=<code>              kind = plugin | profile
-//   dshgo://share/profile?gist=<id>&c=<sum>    放不进链接的大配置
+//   pua://share/<kind>?p=<code>              kind = plugin | profile
+//   pua://share/profile?gist=<id>&c=<sum>    放不进链接的大配置
 //   <落地页>#p=<code>                          网页形式，kind 在 code 里
 //   <落地页>#gist=<id>&c=<sum>
 //
@@ -16,12 +16,12 @@ const KINDS = ["plugin", "profile"];
 const CODE_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8}$/;
 const GIST_RE = /^[0-9a-f]{20,40}$/;
 const SUM_RE = /^[A-Za-z0-9_-]{8}$/;
-const APP_RE = /^dshgo:\/\/share\/([^?#]*)(?:\?([^#]*))?/i;
+const APP_RE = /^pua:\/\/share\/([^?#]*)(?:\?([^#]*))?/i;
 const MAX_CODE_CHARS = 1024 * 1024;
 const MAX_BODY_BYTES = 1024 * 1024;
 
-// 在纯文本里找 dshgo://share/… 的正则（全局匹配用）。
-export const APP_LINK_TEXT_RE = /dshgo:\/\/share\/[A-Za-z0-9_.\-\/?=&%]+/gi;
+// 在纯文本里找 pua://share/… 的正则（全局匹配用）。
+export const APP_LINK_TEXT_RE = /pua:\/\/share\/[A-Za-z0-9_.\-\/?=&%]+/gi;
 
 function landingKey(url) {
   try {
@@ -82,12 +82,12 @@ export function parseShareLink(href, landingUrls = []) {
 /** 在 App 里打开的链接（与 ShareLink.appLink 相同）。kind 未知时返回 null。 */
 export function appLinkFor(link) {
   if (link.gistId) {
-    return `dshgo://share/profile?gist=${link.gistId}&c=${link.gistSum}`;
+    return `pua://share/profile?gist=${link.gistId}&c=${link.gistSum}`;
   }
   if (!link.kind || !KINDS.includes(link.kind)) {
     return null;
   }
-  return `dshgo://share/${link.kind}?p=${link.code}`;
+  return `pua://share/${link.kind}?p=${link.code}`;
 }
 
 function base64UrlToBytes(text) {

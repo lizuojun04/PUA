@@ -10,7 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createAgentCommands, runAgentCommand } from '../agent-host/lib/agents/commands.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { Peers } from '../agent-host/lib/agents/peers.js';
-import { mountDshPeer } from '../bridge/dsh-go-bridge/lib/agents/dsh-peer.js';
+import { mountDshPeer } from '../bridge/pua-bridge/lib/agents/dsh-peer.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 

@@ -6,7 +6,7 @@
 
 - **关于页零常驻显存，按需进入 360° 盒庭。** 关于页静止时只渲染本地缓存的静态 WebP 预览图或轻量纯 Flutter 微缩收藏卡片（零常驻 WebView / WebGL 开销）；点开 `WhaleIslandStageSheet` 时才拉起 `127.0.0.1` 随机端口 + 单次令牌的本地回环服务托管纯离线单文件 `app/assets/whale_island/index.html`，退出立即调用 `window.__WHALE_API__.dispose()` 并关闭端口。
 - **9 维约束程序化 DNA：千人千面且严格零穿模。** `WhaleIslandDNA v1`（`schemaVersion: 1`）由 `6 themes × 4 layouts × 3 windows × 8 whalePalettes × 5 whaleAccessories × 6 accentPalettes × 4 plants × 4 heroProps × 3 moods = 829,440` 种完整组合构成（其中不含初始时段 `defaultMood` 的 8 维空间与物件形态组合为 `276,480` 种）。4 套家具布局均采用预校验插槽坐标，杜绝随机堆砌导致的穿模或悬空。
-- **Cloudflare SQLite Durable Object 权威顺序发号与全局查重。** 增量扩展现有 `services/share-worker`（`https://go.chimneys.ai`），新增 `WhaleIslandRegistry`（`v3` SQLite DO 迁移）。服务端仅对经 GitHub `GET /user/starred/ccch1mneyyy/dsh-go` 返回 `204` 实锤的账号按顺序颁发全局递增 `serialNo`（`1, 2, 3, ...`）并在 `attempt = 0..63` 碰撞规避后锁定唯一 `dnaHash`；同一 `github_id` 重复认领绝对幂等（仅刷新改名后的 `github_login`，永不变号、不变房）。
+- **Cloudflare SQLite Durable Object 权威顺序发号与全局查重。** 增量扩展现有 `services/share-worker`（`https://go.chimneys.ai`），新增 `WhaleIslandRegistry`（`v3` SQLite DO 迁移）。服务端仅对经 GitHub `GET /user/starred/lizuojun04/PUA` 返回 `204` 实锤的账号按顺序颁发全局递增 `serialNo`（`1, 2, 3, ...`）并在 `attempt = 0..63` 碰撞规避后锁定唯一 `dnaHash`；同一 `github_id` 重复认领绝对幂等（仅刷新改名后的 `github_login`，永不变号、不变房）。
 - **先预览种草、零写权限一键点 Star 转化。** 严守零 write scope 隐私底线（复用工坊零权限 GitHub OAuth App，绝不申请 `public_repo` 等仓库写权限）。未点星用户同样可在关于页预览卡片并进入 360° 盒庭自由旋转（底座铭牌为低调磨砂钛灰素体 `NO. ????? · 点亮 Star 领取专属编号`）；点击「一键前往点 Star」跳转 GitHub 后，切回前台自动复验 `204` 并领号（未登录则一步拉起零权限 Device Flow），现场触发墙面星章与底座铭牌的鎏金点亮动效。
 - **纯离线资产与 Android / 鸿蒙全端一致。** Three.js 与精选 CC0 1.0 KayKit 家具模型在构建期离线打入单个 HTML（目标体积约 `1.2–1.8 MB`，零外网 CDN 请求）；Android 与鸿蒙共用同一套 Flutter UI、`WhaleIslandServer` 与 `webview_flutter` 协议，无平台专属 hack。
 - **完全兼容既有彩蛋与勋章体系。** 向后兼容扩展 `StargazerRecord`，保留「设置 › 关于」10 连击作者行触发的深海藏品匣彩蛋与 `EasterEggBadgeId.wireId`（见 [companion-social.md](companion-social.md)）。
@@ -158,12 +158,12 @@ CREATE TABLE IF NOT EXISTS islands (
    - **安全铁律**：严禁在 `console.log` / `console.error`、错误响应体或 SQLite 中记录、回显、持久化用户的 GitHub Token。
 2. **GitHub 上游实时核验**（支持在测试中注入 fetcher 替代网络请求）：
    - `GET https://api.github.com/user` → 获取不可变数字 `id`（`githubId`）与当前 `login`（`handle`）；
-   - `GET https://api.github.com/user/starred/ccch1mneyyy/dsh-go` → 核验真实点星状态：
+   - `GET https://api.github.com/user/starred/lizuojun04/PUA` → 核验真实点星状态：
 
 | GitHub 上游返回 | Worker HTTP 状态码 | 响应 JSON | 含义 |
 |---|---|---|---|
 | 缺少/非法 `Bearer` 头，或 GitHub 返回 `401` | `401` | `{ "error": "unauthorized" }` | Token 无效或已失效，客户端标记重登 |
-| `/user/starred/...` 返回 `404` | `403` | `{ "error": "not_starred" }` | 账号尚未给 `ccch1mneyyy/dsh-go` 点 Star |
+| `/user/starred/...` 返回 `404` | `403` | `{ "error": "not_starred" }` | 账号尚未给 `lizuojun04/PUA` 点 Star |
 | 其他非 `204` 状态码、网络异常或响应畸形 | `502` | `{ "error": "github_upstream_error" }` | GitHub 上游暂不可用，稍后重试 |
 | DO 绑定缺失或 64 次碰撞探测耗尽 | `503` | `{ "error": "registry_unavailable" \| "dna_exhausted" }` | 服务未配置注册表或尝试耗尽（不跳号） |
 | `/user/starred/...` 返回 `204` | `200` | 见 §2.2 完整 JSON | 核验通过，返回权威顺号与 DNA |
@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS islands (
   - 木质翻页台历动态渲染真实 `daysTogether`（≥ 1 天）与当前日期；
   - 拍立得麻绳回忆墙写入用户 `@handle` 与 `NO. xxxxx` 顺号；
   - 茶几红火漆欢迎信可点击拆开，信纸正文动态融入 `@handle`、全球唯一第 `N` 号鲸屿、同行天数、小屋主题名与小鲸鱼毛色/配饰名；
-  - 防眩光双屏 DSH-Go 终端（副屏 `Deepy 对话屏`）与点击小鲸鱼的暖心陪伴语随本地时段（深夜 / 清晨 / 午后 / 傍晚）动态切换；
+  - 防眩光双屏 PUA 终端（副屏 `Deepy 对话屏`）与点击小鲸鱼的暖心陪伴语随本地时段（深夜 / 清晨 / 午后 / 傍晚）动态切换；
   - 带专直射灯的 3D 多面体 GitHub Star 鎏金星章暗盒、热气心形拿铁与曲奇、萤火虫生态瓶与垂坠绿萝。
 - **撸鲸连击互动**：单击触发 Q 弹轻跳、腮红加深、飘粉金爱心与暖心台词；连续轻撸 3 次触发开心星尘爱心雨、睡眠泡泡化作星光散开与特别台词，并经 `WhaleIslandBridge` 向宿主发送 `{ type: 'event', name: 'whale_pet', combo }`。
 
@@ -255,7 +255,7 @@ CREATE TABLE IF NOT EXISTS islands (
 ### 5.3 未点 Star → 一键转化 → 自动核验发号闭环
 
 1. **零写权限原则**：继续复用创意工坊零 scope 的 GitHub Device Flow（`WORKSHOP_GITHUB_CLIENT_ID`），绝不请求 `public_repo` 等仓库写权限。
-2. **主入口引导**：关于页 `StargazerPlaqueCard` 与 360° 鲸屿弹窗内对未点星用户展示克制主按钮「★ 一键前往点 Star，领取我的专属鲸屿」，通过 `starLinkOpenerProvider` 直接打开 `https://github.com/ccch1mneyyy/dsh-go`。
+2. **主入口引导**：关于页 `StargazerPlaqueCard` 与 360° 鲸屿弹窗内对未点星用户展示克制主按钮「★ 一键前往点 Star，领取我的专属鲸屿」，通过 `starLinkOpenerProvider` 直接打开 `https://github.com/lizuojun04/PUA`。
 3. **返回前台自动闭环**：
    - **已登录工坊 GitHub 账号**：监听 `AppLifecycleState.resumed` 自动静默复验 `204` 并调用 `WhaleIslandClient.claim()` 领取全球唯一顺号与 DNA；若此时停留在 360° 盒庭，立即 `applyConfig(...)` + `playStarUnlockFx()` 现场点亮星章与铭牌。
    - **未登录 GitHub 账号**：引导一步完成零权限 Device Flow（一键复制短码并直达 GitHub 验证页），授权成功后自动串行执行 `204` 核验与 `claim()` 发号。
@@ -275,7 +275,7 @@ CREATE TABLE IF NOT EXISTS islands (
 
 `app/lib/ui/whale_island/whale_island_poster.dart`：3:4 纸面卡片，固定 360×480 画板，3 倍导出 1080×1440 PNG。
 
-- **版式**：双线框 + 四角星；页眉「第 N 号鲸屿 —— 鲸尾 —— 房间英文名」（英文界面互换中英）；衬线房间名作标题；地平线上画拍摄时段（落日半轮、清晨整日、深夜弯月）；透明底小屋立在纸上；右下邮票里是仓库二维码（`https://github.com/ccch1mneyyy/dsh-go`，M 级，模块约 1.5pt，导出后约 4.5px）；左下一句房间短句；底部「@handle | 日期 | 同行 N 天」。
+- **版式**：双线框 + 四角星；页眉「第 N 号鲸屿 —— 鲸尾 —— 房间英文名」（英文界面互换中英）；衬线房间名作标题；地平线上画拍摄时段（落日半轮、清晨整日、深夜弯月）；透明底小屋立在纸上；右下邮票里是仓库二维码（`https://github.com/lizuojun04/PUA`，M 级，模块约 1.5pt，导出后约 4.5px）；左下一句房间短句；底部「@handle | 日期 | 同行 N 天」。
 - **配色**：六种纸色对应六个房间主题，默认用自己房间的，弹窗里可换。暗色纸上邮票仍是浅色纸，二维码始终深色印在浅底上。
 - **字体**：标题、短句、落款用 Noto Serif SC 子集，英文名与英文短句用 Cormorant Garamond 斜体子集（共约 145 KB，`app/tool/make_whale_island_fonts.py` 生成，改卡片文案后重跑）；子集外的字由系统衬线字体补上。
 - **兜底图**：实时透明截图拿不到时用 `app/assets/whale_island/cutouts/<theme>.webp`（每主题一张，720×590）。

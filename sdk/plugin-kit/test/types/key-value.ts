@@ -1,4 +1,4 @@
-import { bind, keyValue, type View } from '@dsh-go/plugin-kit'
+import { bind, keyValue, type View } from '@pua/plugin-kit'
 
 // @ts-expect-error A dictionary belongs in props.items, not the leading items overload.
 keyValue({ count: 0 })

@@ -1,5 +1,5 @@
 // Source template for gen-types.mjs. Edit this file, never types/index.d.ts.
-// @dsh-go/plugin-kit — public types. The protocol and view shapes are
+// @pua/plugin-kit — public types. The protocol and view shapes are
 // generated from schema/*.schema.json into ./schema.d.ts; this file adds the
 // friendly names, the builders, the `ctx.dshGo` service and the helpers.
 
@@ -190,7 +190,7 @@ export function walkView(view: unknown): Generator<ViewNode>
 
 // ── tool cards (lib/card.js) ──────────────────────────────────────────────
 
-export const VIEW_KEY: 'dsh-go/view'
+export const VIEW_KEY: 'pua/view'
 export const CARD_MAX_BYTES: 8192
 export function toLosslessJson(value: unknown): JsonValue | undefined
 export function jsonBytes(value: unknown): number

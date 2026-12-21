@@ -260,7 +260,7 @@ test('risk findings are warnings with actual filenames; max severity wins', () =
   assert.deepEqual(out.evidence.filesystem, ['lib/index.js']);
 });
 test('native adaptation uses existing v1 schema including newer surfaces and actual implementation', () => {
-  const files = new Map([['src/tool.js', Buffer.from("const meta={'dsh-go/media':value}; // dsh-settings")]]);
+  const files = new Map([['src/tool.js', Buffer.from("const meta={'pua/media':value}; // dsh-settings")]]);
   assert.equal(scan(files, {}).dshGo.adapted, false);
   assert.equal(scan(new Map(), { dshGo: { v: 1, contributes: {} } }).dshGo.adapted, false);
   assert.equal(scan(files, { dshGo: { v: 99, contributes: {} } }).dshGo.adapted, false);

@@ -10,7 +10,7 @@ const prefix = process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX;
 if (!prefix) throw Error('Set DSH_TEST_PREFIX or DSH_PREFIX to the prepared 0.3 prefix');
 const { stream } = await import(pathToFileURL(resolve(prefix,
   'node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js')));
-const receipt = Symbol.for('dsh-go.initialAnthropicRejection');
+const receipt = Symbol.for('pua.initialAnthropicRejection');
 const model = { id: 'fixture-model', name: 'Fixture model', api: 'anthropic-messages',
   provider: 'rejection-fixture', baseUrl: 'https://synthetic.invalid', reasoning: false,
   input: ['text'], contextWindow: 64000, maxTokens: 512,

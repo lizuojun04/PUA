@@ -21,7 +21,7 @@ while [[ $# -gt 0 ]]; do
 done
 NODE="$(command -v node)"
 TESTS="$REPO/runtime/tests"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/dsh-go-wire.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/pua-wire.XXXXXX")"
 PORT=38261; PROXY=38262
 PIDS=()
 cleanup() {
@@ -34,8 +34,8 @@ trap 'exit 130' INT TERM
 
 cat > "$TMP/bridge.patch.yml" <<YML
 - insert:
-    - id: dsh-go-bridge
-      name: $REPO/runtime/bridge/dsh-go-bridge/lib/index.js
+    - id: pua-bridge
+      name: $REPO/runtime/bridge/pua-bridge/lib/index.js
       config:
         native:
           heartbeatSeconds: 1

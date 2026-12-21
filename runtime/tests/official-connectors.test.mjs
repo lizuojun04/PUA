@@ -5,20 +5,20 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { connectMcp } from '../bridge/dsh-go-bridge/lib/agents/mcp-access.js';
-import { PeerServer } from '../bridge/dsh-go-bridge/lib/agents/peer-server.js';
+import { connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
+import { PeerServer } from '../bridge/pua-bridge/lib/agents/peer-server.js';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { officialConnectors } from '../bridge/dsh-go-bridge/lib/mobile/official.js';
-import { mobileCatalog } from '../bridge/dsh-go-bridge/lib/mobile/catalog.js';
-import { mobileConnectors } from '../bridge/dsh-go-bridge/lib/mobile/connectors.js';
+import { officialConnectors } from '../bridge/pua-bridge/lib/mobile/official.js';
+import { mobileCatalog } from '../bridge/pua-bridge/lib/mobile/catalog.js';
+import { mobileConnectors } from '../bridge/pua-bridge/lib/mobile/connectors.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const signal = () => new AbortController().signal;
 
 function fixture(registry) {
   const accounts = new Map(), cli = new Map(), mcp = new Map(), executed = [];
-  registry[Symbol.for('dsh-go.official.cli')] = cli;
-  registry[Symbol.for('dsh-go.official.mcp')] = mcp;
+  registry[Symbol.for('pua.official.cli')] = cli;
+  registry[Symbol.for('pua.official.mcp')] = mcp;
   const ctx = { get: k => k === 'connectorAccounts' ? { accounts } : undefined, on() {}, effect() {} };
   const state = { phase: 'connected', id: 'fixture-user', accounts, mcp, cli, ctx, executed };
   const statuses = {
@@ -196,7 +196,7 @@ test('the app loads, disables, resumes and removes an account without a DSH host
 export const name = 'test-notion';
 export const inject = ['connectorAccounts'];
 export function apply(ctx) {
-  const links = ctx.get('mobileLinks')[Symbol.for('dsh-go.official.mcp')];
+  const links = ctx.get('mobileLinks')[Symbol.for('pua.official.mcp')];
   const wire = { run: fn => fn(new AbortController().signal), client: {
     listTools: async () => ({ tools: [{ name: 'search' }] }),
     callTool: async () => ({ content: [{ type: 'text', text: 'ok' }] }),

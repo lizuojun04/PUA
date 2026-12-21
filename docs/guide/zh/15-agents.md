@@ -28,7 +28,7 @@
 团队让同一段主对话里的多个智能体分工，共用一个任务板记录各自负责的内容与进度。
 
 <!-- nav: chatChats,catalogAllFeatures,catalogAgentTeam -->
-`对话列表 › 全部功能 › 智能体团队` · [打开](dshgo://open/agent-team)
+`对话列表 › 全部功能 › 智能体团队` · [打开](pua://open/agent-team)
 
 页面分**成员**、**任务**、**消息**三栏：
 
@@ -45,7 +45,7 @@
 ## 子代理设置
 
 <!-- nav: commonSettings,engineSettingsTitle,engineSubagentTitle -->
-`设置 › 引擎参数 › 子代理` · [打开](dshgo://open/subagent-settings)
+`设置 › 引擎参数 › 子代理` · [打开](pua://open/subagent-settings)
 
 - **运行限制**：委派最多几层、同时最多跑几个子代理。
 - **模型选择**：打开后可指定子代理允许使用的模型，**至少保留一个模型**；还没模型时先**接入模型**。

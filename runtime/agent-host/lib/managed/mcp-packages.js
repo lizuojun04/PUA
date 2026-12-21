@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { managerCommand, runManager } from '../agents/package-install.js';
 
-const py = '/opt/dsh-go/dsh-go-bridge/lib/mobile/pypi_mcp.py';
+const py = '/opt/pua/pua-bridge/lib/mobile/pypi_mcp.py';
 const npmArgs = ['exec', '--yes', '--ignore-scripts', '--'];
 const npmName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const pyName = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;

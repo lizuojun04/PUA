@@ -19,7 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const OUTS = ['runtime/agent-host', 'runtime/bridge/dsh-go-bridge'].map(dir => join(ROOT, dir, 'lib/vendor/agent-backends'));
+const OUTS = ['runtime/agent-host', 'runtime/bridge/pua-bridge'].map(dir => join(ROOT, dir, 'lib/vendor/agent-backends'));
 const BUNDLE = 'agent-backends.mjs';
 
 const args = process.argv.slice(2);

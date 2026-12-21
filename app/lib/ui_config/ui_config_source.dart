@@ -32,7 +32,7 @@ final class UiConfigText extends UiConfigRead {
 }
 
 /// There is no ui.json. On a remote host whose DSH home was only guessed,
-/// [skillMissing] says the dsh-go-ui skill is not installed there either.
+/// [skillMissing] says the pua-ui skill is not installed there either.
 final class UiConfigAbsent extends UiConfigRead {
   const UiConfigAbsent({this.skillMissing = false});
 
@@ -86,7 +86,7 @@ abstract interface class UiConfigStatusSink {
 
 // ── On-device engine ────────────────────────────────────────────────────────
 
-/// `<rootfs>/root/.dsh/dsh-go/ui.json`, followed with a directory watch
+/// `<rootfs>/root/.dsh/pua/ui.json`, followed with a directory watch
 /// (inotify) and re-read on every [kicks] event (app resumes, runtime state
 /// changes); bursts settle for [debounce] first.
 class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
@@ -105,7 +105,7 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
   final Stream<void> kicks;
   final Duration debounce;
 
-  /// Whether the app may create `dsh-go/` or write `ui.status.json` now:
+  /// Whether the app may create `pua/` or write `ui.status.json` now:
   /// not while an install swaps the rootfs and moves /root around
   /// (RuntimeInstaller.activateRootfs), where a new file could make the
   /// move fail.
@@ -168,7 +168,7 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
     }
   }
 
-  /// Finds the directory and (re)starts the watch; creates `dsh-go/` once
+  /// Finds the directory and (re)starts the watch; creates `pua/` once
   /// DSH home exists.
   Future<void> _arm() async {
     Directory? root;
@@ -184,7 +184,7 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
       return;
     }
     final home = Directory('${root.path}$guestDshHome');
-    final dir = Directory('${home.path}/dsh-go');
+    final dir = Directory('${home.path}/pua');
     if (_watch != null && _dir?.path == dir.path) return;
     await _disarm();
     if (_out == null) return;
@@ -290,7 +290,7 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
     }
   }
 
-  /// `dsh-go/ui.status.json`: what the app applied, for the agent. Written
+  /// `pua/ui.status.json`: what the app applied, for the agent. Written
   /// only when it changes; removed when there is no ui.json.
   @override
   Future<void> writeStatus(UiConfigLoad? load) =>
@@ -337,7 +337,7 @@ abstract interface class UiRemoteHost {
   /// A conversation to scope `workspaceFiles/*` to (the most recent one).
   Future<String?> recentSessionId();
 
-  /// `skills/list`'s path of the `dsh-go-ui` skill (its SKILL.md).
+  /// `skills/list`'s path of the `pua-ui` skill (its SKILL.md).
   Future<String?> skillFile(String sessionId);
 
   /// The host user's `$HOME` (from the connection handshake).
@@ -352,7 +352,7 @@ abstract interface class UiRemoteHost {
   Stream<void> get changes;
 }
 
-/// DSH home from the skill's SKILL.md path: `<home>/skills/dsh-go-ui/SKILL.md`
+/// DSH home from the skill's SKILL.md path: `<home>/skills/pua-ui/SKILL.md`
 /// (or the folder itself). Null when the path does not have that shape.
 String? dshHomeFromSkillPath(String path) {
   final parts = path.split('/');
@@ -360,12 +360,12 @@ String? dshHomeFromSkillPath(String path) {
     parts.removeLast();
   }
   if (parts.isNotEmpty && parts.last == 'SKILL.md') parts.removeLast();
-  if (parts.length < 3 || parts.last != 'dsh-go-ui' || parts[parts.length - 2] != 'skills') return null;
+  if (parts.length < 3 || parts.last != 'pua-ui' || parts[parts.length - 2] != 'skills') return null;
   final home = parts.sublist(0, parts.length - 2).join('/');
   return home.isEmpty ? null : home;
 }
 
-/// A remote host's `$DSH_HOME/dsh-go/ui.json` over `workspaceFiles/*`.
+/// A remote host's `$DSH_HOME/pua/ui.json` over `workspaceFiles/*`.
 class RemoteUiConfigSource implements UiConfigSource {
   RemoteUiConfigSource({
     required this.host,
@@ -479,7 +479,7 @@ class RemoteUiConfigSource implements UiConfigSource {
         return;
       }
       _session = session;
-      _path = '$home/dsh-go/ui.json';
+      _path = '$home/pua/ui.json';
       _skillMissing = guessed;
       await _read();
     } finally {
@@ -673,7 +673,7 @@ class DshUiRemoteHost implements UiRemoteHost {
   @override
   Future<String?> skillFile(String sessionId) async {
     for (final skill in await client.listSkills(sessionId)) {
-      if (skill.name == 'dsh-go-ui') return skill.path;
+      if (skill.name == 'pua-ui') return skill.path;
     }
     return null;
   }

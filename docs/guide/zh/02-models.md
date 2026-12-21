@@ -29,7 +29,7 @@
 ## 渠道页
 
 <!-- nav: commonSettings,hubSettingsProviders -->
-`设置 › 模型` · [打开](dshgo://open/models)
+`设置 › 模型` · [打开](pua://open/models)
 
 渠道分三组：
 
@@ -74,7 +74,7 @@
 
 ## DeepSeek 账号与 API Key
 
-在**官方**里点 DeepSeek，或点设置页顶部的账号卡，进入账号页（[打开](dshgo://open/account)）：
+在**官方**里点 DeepSeek，或点设置页顶部的账号卡，进入账号页（[打开](pua://open/account)）：
 
 - **用 DeepSeek 账号登录**：在浏览器中登录。需要本机运行环境。
 - **DeepSeek API Key**：没有 Key 时直接填写；已有 Key 时可以**更换 Key** 或**清除**。本机引擎运行时清除，引擎里的 Key 会一起删除；引擎没在运行时清除，引擎里的 Key 会留下，需要到网页版的模型设置中移除。

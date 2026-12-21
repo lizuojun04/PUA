@@ -1,3 +1,4 @@
+import { effortLabel, permissionOption } from './labels.js';
 import { editChannel } from './channel-form.js';
 import { applyChannelEffort } from './dsh-effort.js';
 import { form, choice, field } from './form.js';
@@ -223,9 +224,19 @@ async function tune(app, name, arg) {
     }
     throw Error((app.current?.label || 'Agent') + ' does not expose thinking effort for this session');
   }
-  const rows = (options || []).map((o) => option(o.label || o.name || o.id || o, o.id ?? o.model ?? o, o.description));
+  const rows = (options || []).map((o) => {
+    const id = o.id ?? o.model ?? o;
+    if (kind === 'mode') {
+      const [label, detail] = permissionOption(id, o.label, o.description);
+      return option(label, id, detail);
+    }
+    return option(o.label || o.name || id, id, o.description);
+  });
   if (kind === 'effort') {
-    for (const row of rows) if (row.value === caps.effort.current) row.detail = '✓ ' + row.detail;
+    for (const row of rows) {
+      row.label = effortLabel(row.value, row.label);
+      row.detail = row.value === caps.effort.current ? '✓' : '';
+    }
   }
   if (kind === 'model' && caps.effort?.levels?.length)
     rows.unshift(option('Thinking effort', null, caps.effort.current));

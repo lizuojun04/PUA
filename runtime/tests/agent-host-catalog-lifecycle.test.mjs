@@ -7,11 +7,11 @@ import { test } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 
 const implementations = [
   ['host', HostHub, await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs')],
-  ['bridge', BridgeHub, await import('../bridge/dsh-go-bridge/lib/vendor/agent-backends/agent-backends.mjs')],
+  ['bridge', BridgeHub, await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs')],
 ];
 const pending = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 const atomic = (path, value) => { writeFileSync(`${path}.tmp`, JSON.stringify(value)); renameSync(`${path}.tmp`, path); };

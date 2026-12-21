@@ -1,13 +1,13 @@
 # Hosts, install, fallbacks
 
-dsh-go connects to three kinds of host: the on-device engine, SSH hosts and relay hosts. Tool cards travel in the conversation log and show everywhere; the other slots go through the dsh-go bridge (`dsh-go-bridge`) and need it on the host.
+pua connects to three kinds of host: the on-device engine, SSH hosts and relay hosts. Tool cards travel in the conversation log and show everywhere; the other slots go through the pua bridge (`pua-bridge`) and need it on the host.
 
 | | Tool cards | Capsules · menu · strip · panels | Web plugins (web islands) |
 |---|---|---|---|
 | On-device engine (Android) | ✅ | ✅ the bridge ships with the app's runtime | ✅ |
 | On-device engine (HarmonyOS) | ✅ | ✅ bridge ships bundled; **on-device install/update/remove of third-party plugins is unsupported** (toggle bundled plugins or connect to a desktop host) | ✅ |
 | SSH host | ✅ | Requires a compatible bridge on the host and bridge HTTP routes reachable through the SSH tunnel; live streams also need the WebSocket route | ✅ |
-| Relay host | ✅ (with the log) | ❌ the relay does not pass `/dsh-go/*` | ❌ |
+| Relay host | ✅ (with the log) | ❌ the relay does not pass `/pua/*` | ❌ |
 
 0.3.0-rc.2 requires Node `^24.22.3 || >=26.13.1`. Existing remote hosts keep their own engine versions; choose a manifest range that supports the intended hosts. See [Compatibility and versions](versions.md) for migration differences.
 
@@ -33,13 +33,13 @@ dsh plugin --profile web add /absolute/path/to/my-plugin
 
 ### Getting the folder into the on-device environment
 
-The on-device engine runs in the app's own Linux environment (`/root` is home). Use `/root/.dsh/dsh-go/plugins/<name>/`: it is kept when the engine is reset; if the plugin profile was not kept, `add` it again after the reset.
+The on-device engine runs in the app's own Linux environment (`/root` is home). Use `/root/.dsh/pua/plugins/<name>/`: it is kept when the engine is reset; if the plugin profile was not kept, `add` it again after the reset.
 
 | Way | How |
 |---|---|
-| Let the agent write it | Say what you want ("a button above the composer that translates the clipboard into English"). The app's bundled `dsh-go-plugin` skill has it write, check and install the plugin |
-| From the terminal | `git clone` or `curl` into `/root/.dsh/dsh-go/plugins/` |
-| Phone storage | Copy the folder into the phone's Download; after turning on "Access phone files" in Settings it is `/sdcard/Download/` in the environment; `cp -r` it into `/root/.dsh/dsh-go/plugins/`. During development: `adb push folder /sdcard/Download/` |
+| Let the agent write it | Say what you want ("a button above the composer that translates the clipboard into English"). The app's bundled `pua-plugin` skill has it write, check and install the plugin |
+| From the terminal | `git clone` or `curl` into `/root/.dsh/pua/plugins/` |
+| Phone storage | Copy the folder into the phone's Download; after turning on "Access phone files" in Settings it is `/sdcard/Download/` in the environment; `cp -r` it into `/root/.dsh/pua/plugins/`. During development: `adb push folder /sdcard/Download/` |
 
 ## Fallbacks
 

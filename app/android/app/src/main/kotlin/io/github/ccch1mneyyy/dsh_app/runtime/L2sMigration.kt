@@ -269,8 +269,8 @@ class L2sMigration(
     }
 
     companion object {
-        const val TEMP_PREFIX = ".dsh-go-l2s-"
-        val TEMP = Regex("""\.dsh-go-l2s-[0-9a-f]{16}\.tmp""")
+        const val TEMP_PREFIX = ".pua-l2s-"
+        val TEMP = Regex("""\.pua-l2s-[0-9a-f]{16}\.tmp""")
         private val PLAIN_BACKING = Regex("""(\.l2s\.(?!\.l2s\.).+[0-9]{4})\.[0-9]{4}""")
         /** Kept free beyond the copies, for the engine itself. */
         const val MARGIN = 128L shl 20

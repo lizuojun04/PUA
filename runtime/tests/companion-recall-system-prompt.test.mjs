@@ -7,14 +7,14 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import * as fullContext from '../bridge/dsh-go-bridge/lib/companion/full-context.js';
+import * as fullContext from '../bridge/pua-bridge/lib/companion/full-context.js';
 
 const prefix = process.env.DSH_SYSTEM_PROMPT_PREFIX;
 const integration = (name, run) => test(name, {
   skip: !prefix && 'Set DSH_SYSTEM_PROMPT_PREFIX to the verified 0.3.0-rc.2 runtime prefix',
   concurrency: false, timeout: 15000,
 }, run);
-const section = { name: 'dsh-go:confirmed-memory', order: 100,
+const section = { name: 'pua:confirmed-memory', order: 100,
   text: 'CONFIRMED_LITERAL_{{not_a_variable}}', interpolate: false };
 
 async function fixture(t) {

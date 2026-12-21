@@ -1,6 +1,6 @@
 # 桥 HTTP 契约：错误与能力协商
 
-桥继续使用 `/dsh-go/v1`。认证通过后，`GET /dsh-go/v1/capabilities` 返回协议主版本、桥实现版本和已实现的路由家族；`HEAD` 返回相同响应元数据而不带正文。客户端按 `v` 比较可解析的协议；`bridge` 只供诊断，不能按它推断权限或资源是否存在。
+桥继续使用 `/pua/v1`。认证通过后，`GET /pua/v1/capabilities` 返回协议主版本、桥实现版本和已实现的路由家族；`HEAD` 返回相同响应元数据而不带正文。客户端按 `v` 比较可解析的协议；`bridge` 只供诊断，不能按它推断权限或资源是否存在。
 
 ## 响应
 
@@ -48,7 +48,7 @@
 
 ### 能力发现
 
-- 直连 HTTP：`GET /dsh-go/v1/capabilities` 的 `capabilities` 数组里有字符串 `host-terminal` 才可用；它随运行状态增减，不是固定声明。
+- 直连 HTTP：`GET /pua/v1/capabilities` 的 `capabilities` 数组里有字符串 `host-terminal` 才可用；它随运行状态增减，不是固定声明。
 - Relay：调 unary `hostTerminal/capabilities`，得到 `{"hostTerminal":true}` 或 `{"hostTerminal":false}`。旧 Host 没放行这个端点时会得到 `METHOD_NOT_ALLOWED` / `gateway/invocation-unavailable`，按不支持处理。
 - Relay 需要放行的十个端点：`hostTerminal/capabilities`、`environment`、`list`、`create`、`write`、`resize`、`rename`、`close` 是 unary；`hostTerminal/retain`、`hostTerminal/follow` 是 stream。
 
@@ -194,9 +194,9 @@ ACP 重新检测期间可能暂时没有 catalog。此时 cached 请求仍回同
 
 本机 profile 启用上游 `@deepseek-ai/dsh-client-ui-exec-host` 套件，并将桥配置 `appExecHosts` 设为 `true`，才会把 App 保存的 SSH 电脑登记进上游 `execHosts`。桥默认不开启此通道；远程 DSH 仍沿用上游 SSH config provider。App 使用 `localConnectionProvider` 的 HTTP carrier，目标必须是 loopback；不会随当前选中的远程 DSH 连接发送手机主机列表。Android 与 OHOS 由 `app/lib/app.dart` 自动订阅 `app/lib/state/exec_host_bridge_state.dart` 的通道，iOS 不自动启用。通道随前台生命周期工作：进入 hidden/paused/detached 时关闭 WS 并收尾 App 持有的 SSH 作业，回前台重新握手、同步主机清单，不重放旧命令。OHOS 既有远程连接后台服务不为该通道保活；关闭 SSH 通道不证明远端进程已经退出。
 
-`GET /dsh-go/v1/exec-hosts` 返回 `{v:1,enabled,available,connected,hosts}`。`enabled` 是本机通道配置，`available` 表示本机通道开启且上游注册表服务存在，`connected` 表示 App 通道在线；三者都不表示某台电脑已经连通。每台主机只包含 `id,name,host,port,user,hostKeyType,hostKeyFingerprint,handle`，以及已有的 `phase,error`。执行主机句柄为 `app-ssh-<saved-id>`。原有 `execHostOption/*` 接口负责选择电脑、浏览目录和写入会话工作目录，不增加另一套业务 RPC。
+`GET /pua/v1/exec-hosts` 返回 `{v:1,enabled,available,connected,hosts}`。`enabled` 是本机通道配置，`available` 表示本机通道开启且上游注册表服务存在，`connected` 表示 App 通道在线；三者都不表示某台电脑已经连通。每台主机只包含 `id,name,host,port,user,hostKeyType,hostKeyFingerprint,handle`，以及已有的 `phase,error`。执行主机句柄为 `app-ssh-<saved-id>`。原有 `execHostOption/*` 接口负责选择电脑、浏览目录和写入会话工作目录，不增加另一套业务 RPC。
 
-WS `/dsh-go/v1/exec-hosts/channel` 同时要求 Host owner 与 loopback TCP 来源，沿用当前 carrier 认证，不接受 query token。owner 被撤销、桥卸载或通道换代时关闭旧连接。服务器首先发送 `{v:1,type:"ready"}`；App 随后以 `{v:1,type:"hosts",hosts:[...]}` 发送上述七个保存字段，不发送密码、私钥、口令或 attach token。缺少已确认指纹的主机可出现在列表里，但连接前必须回到 App 确认；握手指纹改变时拒绝连接，不自动接受新指纹。
+WS `/pua/v1/exec-hosts/channel` 同时要求 Host owner 与 loopback TCP 来源，沿用当前 carrier 认证，不接受 query token。owner 被撤销、桥卸载或通道换代时关闭旧连接。服务器首先发送 `{v:1,type:"ready"}`；App 随后以 `{v:1,type:"hosts",hosts:[...]}` 发送上述七个保存字段，不发送密码、私钥、口令或 attach token。缺少已确认指纹的主机可出现在列表里，但连接前必须回到 App 确认；握手指纹改变时拒绝连接，不自动接受新指纹。
 
 | 消息 | 方向 | 字段与语义 |
 |---|---|---|
@@ -218,7 +218,7 @@ stdin 的 ACK 允许早于整帧发完；发送方逐帧等待 ACK，使 SSH 上
 
 ## 外部 Agent 图片
 
-外部后端通道 `/dsh-go/v1/agent-backends/channel` 沿用 owner 鉴权和 `{id,ok,result|error}` 请求回执。图片通过既有 `submit` 传入；纯文字请求的格式和语义不变。
+外部后端通道 `/pua/v1/agent-backends/channel` 沿用 owner 鉴权和 `{id,ok,result|error}` 请求回执。图片通过既有 `submit` 传入；纯文字请求的格式和语义不变。
 
 ```json
 {
@@ -241,7 +241,7 @@ stdin 的 ACK 允许早于整帧发完；发送方逐帧等待 ACK，使 SSH 上
 
 负回执未带 `dropped:true` 时，主机不能确认输入从未执行，按 `submission-unknown` 错误返回，并把 `input.delivery` 和可查询回执记成 `unknown`，与调用抛错的处理一致。同一 live 实例内重投相同 `clientMessageId` 和内容会得到已有结果，不会再次调用后端；关闭后重建实例不延续这份去重记录。主机不按错误文案猜测是否执行，也不自动重发。
 
-事件里的图片（输入的回显、助手消息、工具结果）一律是 `{id,width,height,mediaType?,name?}` 描述，不含路径或图片数据；字节用 `GET/HEAD /dsh-go/v1/agent-backends/image?key=&id=` 读取（会话已结束或 ID 不在该会话最近记录的 200 张图里为 404 `not-live` / `not-found`，超过 25 MiB 为 413 `too-large`）。后端回显输入时没带图片（ACP）的，桥用该次 `clientMessageId` 对应的已暂存图片补上描述；接纳回执本身不会生成用户消息。
+事件里的图片（输入的回显、助手消息、工具结果）一律是 `{id,width,height,mediaType?,name?}` 描述，不含路径或图片数据；字节用 `GET/HEAD /pua/v1/agent-backends/image?key=&id=` 读取（会话已结束或 ID 不在该会话最近记录的 200 张图里为 404 `not-live` / `not-found`，超过 25 MiB 为 413 `too-large`）。后端回显输入时没带图片（ACP）的，桥用该次 `clientMessageId` 对应的已暂存图片补上描述；接纳回执本身不会生成用户消息。
 
 图片输入格式错误为 `bad-image`，类型或能力不支持为 `unsupported`，数量或尺寸超限为 `image-limit`，字节超限为 `image-too-large`。这些拒绝都在占用 `clientMessageId` 和调用后端之前发生；暂存失败或会话在暂存期间关闭则以 `accepted:false` 回执结束，同样不调用后端。
 
@@ -253,7 +253,7 @@ stdin 的 ACK 允许早于整帧发完；发送方逐帧等待 ACK，使 SSH 上
 
 已安装 ACP 的行带 `resumable:true`，表示其 catalog 可以接受会话列表请求；这不保证 agent 支持 `session/list`，不支持时返回空列表。首次列会话时才探测此能力；普通 detect 只查命令及可选版本，不启动 ACP 会话。并发检测暂时清理 catalog 不改变未点名行上次已安装的结果。
 
-HTTP `GET/HEAD /dsh-go/v1/agent-backends` 使用单个 `only` 查询值编码 JSON 数组，例如 `only=["codex"]`、`only=[]`（实际 URL 应编码查询值），与 channel/Remote 的数组语义相同。`only` 必须是非空后端 ID 字符串组成的数组（数组本身可空），ID 沿用 128 字符上限；类型不符或 HTTP JSON 解析失败报 `bad-request`（HTTP 400），不启动任何检测。省略该参数与空数组不同。
+HTTP `GET/HEAD /pua/v1/agent-backends` 使用单个 `only` 查询值编码 JSON 数组，例如 `only=["codex"]`、`only=[]`（实际 URL 应编码查询值），与 channel/Remote 的数组语义相同。`only` 必须是非空后端 ID 字符串组成的数组（数组本身可空），ID 沿用 128 字符上限；类型不符或 HTTP JSON 解析失败报 `bad-request`（HTTP 400），不启动任何检测。省略该参数与空数组不同。
 
 ## 外部 Agent 安装
 
@@ -297,9 +297,9 @@ Claude Code 和 Codex 可以不登录账号，改用 API Key（官方，或兼�
 | `api-key-use` | `backend,keyId:id\|null` | 同上；`null` 解除主机 Key 覆盖，使用 CLI 自身环境和登录 |
 | `api-key-remove` | `backend,keyId` | 同上 |
 
-参数叫 `keyId` 不叫 `id`：`id` 是 channel 请求自己的。Claude/Codex 的 Key 是 dsh-TUI 的中转渠道：该后端数据目录下 `channels.json` 的一行（`id` 由 `name` 派生，同名覆盖），Key 本身写进 DSH 凭据库 `~/.dsh/.credentials.yaml`（0600，引用名 `CHANNEL_DSH_GO_<后端>_<ID>_TOKEN`，不与 dsh-TUI 自己的渠道共用）。后端每次起进程都读当前渠道，所以只影响之后新开的会话，已开会话保持原样；没有当前渠道时 CLI 用自己的账号登录。切换时清掉记住的模型：Claude Code 的模型写进渠道 env（`ANTHROPIC_MODEL` 与各档位、`CLAUDE_CODE_SUBAGENT_MODEL`），Codex 的写进记住的模型并列进模型表。
+参数叫 `keyId` 不叫 `id`：`id` 是 channel 请求自己的。Claude/Codex 的 Key 是 dsh-TUI 的中转渠道：该后端数据目录下 `channels.json` 的一行（`id` 由 `name` 派生，同名覆盖），Key 本身写进 DSH 凭据库 `~/.dsh/.credentials.yaml`（0600，引用名 `CHANNEL_PUA_<HASH8>_<后端>_<ID>_TOKEN`，不与 dsh-TUI 自己的渠道共用）。后端每次起进程都读当前渠道，所以只影响之后新开的会话，已开会话保持原样；没有当前渠道时 CLI 用自己的账号登录。切换时清掉记住的模型：Claude Code 的模型写进渠道 env（`ANTHROPIC_MODEL` 与各档位、`CLAUDE_CODE_SUBAGENT_MODEL`），Codex 的写进记住的模型并列进模型表。
 
-`acp:agy` 在旧 `api-keys` op 下只用 `name/key`，忽略 `baseUrl/model`。它的 `backends/acp-agy/api-keys.json`（新文件 0600）仅存 `active` 与 `{id,name,tokenRef}`，不使用中转渠道或模型配置；Key 同样存 DSH 凭据库，引用前缀为 `CHANNEL_DSH_GO_ACP_AGY_`。新 ACP 会话和目录查询进程在启动时通过动态 `spec.env` Proxy 读取所选 Key，注入 `GEMINI_API_KEY`（模型渠道自定义地址或网关模式下同时注入 `GOOGLE_GEMINI_BASE_URL`）；已有进程保持启动环境。无 active 时保留父进程的 `GEMINI_API_KEY`，所以解除覆盖不等于强制账号登录；已选凭据不可用时拒绝启动；解除覆盖或删掉当前 Key 时同步清理 `backends/acp-agy/agy-auth.json` 中 `methodId === 'gemini-api-key'` 的残态，避免回退官方 OAuth 触发 `agy-key-missing`。
+`acp:agy` 在旧 `api-keys` op 下只用 `name/key`，忽略 `baseUrl/model`。它的 `backends/acp-agy/api-keys.json`（新文件 0600）仅存 `active` 与 `{id,name,tokenRef}`，不使用中转渠道或模型配置；Key 同样存 DSH 凭据库，引用前缀为 `CHANNEL_PUA_<HASH8>_ACP_AGY_`。新 ACP 会话和目录查询进程在启动时通过动态 `spec.env` Proxy 读取所选 Key，注入 `GEMINI_API_KEY`（模型渠道自定义地址或网关模式下同时注入 `GOOGLE_GEMINI_BASE_URL`）；已有进程保持启动环境。无 active 时保留父进程的 `GEMINI_API_KEY`，所以解除覆盖不等于强制账号登录；已选凭据不可用时拒绝启动；解除覆盖或删掉当前 Key 时同步清理 `backends/acp-agy/agy-auth.json` 中 `methodId === 'gemini-api-key'` 的残态，避免回退官方 OAuth 触发 `agy-key-missing`。
 
 Key 只上行一次：回执、后端列表和日志都只有末四位 `keyTail`。后端列表的 `claude` / `codex` / `acp:agy` 行在有当前 Key 时带 `apiKey:{id,name}`，所有后端行同时带 `activeChannel:{id,name,transport,protocol,host}|null` 与独立探测的本地 `oauth:'ok'|'missing'|'unknown'`，列表不读凭据库。Claude/Codex 直连地址按适配器规则校验（https，仅 localhost 可 http；不带账号、查询、片段或像 Key 的路径段），不合格报 `api-key-url-invalid`；Key 须为可打印 ASCII，否则 `api-key-invalid`；写不进去报 `api-key-store-failed`；没有该 Key 报 `unknown-api-key`；其他后端报 `unsupported`。
 
@@ -332,7 +332,7 @@ pi（`acp:pi`）的 `pi auth login` 一定要交互终端，所以桥不跑 CLI�
 ```
 
 - `auth`：有任一提供方就绪为 `ready`（桥自己加的兼容端点也算），都没有为 `missing`，SDK 载入不了为 `unknown`。
-- `providers` 只列有账号登录或可交互填 Key 的提供方；`signIn` 是账号登录的名字（SDK 的 `loginLabel`，没有就用它的 `name`），`apiKey` 是填 Key 的名字；`source` 是 pi 报的来源：`stored`（auth.json）、环境变量名、`models_json_key` 等。桥自己的 `dsh-go-*` 端点不在这里，在 `api-keys` 里。
+- `providers` 只列有账号登录或可交互填 Key 的提供方；`signIn` 是账号登录的名字（SDK 的 `loginLabel`，没有就用它的 `name`），`apiKey` 是填 Key 的名字；`source` 是 pi 报的来源：`stored`（auth.json）、环境变量名、`models_json_key` 等。桥自己的 `pua-*` 端点不在这里，在 `api-keys` 里。
 - 登录中再带 `loginId, provider, state:'waiting'`，以及当前适用的：`url`（要打开的页面，只给 https）、`code`（设备码）、`message`（提供方最新的说明/进度，纯文本）、`prompt`（`{type:'text'|'secret'|'select'|'code', message, placeholder?, options?:[{id,label,description?}]}`，SDK 的 `manual_code` 记作 `code`）。结束态 `done`、`failed`（带清理过的 `error`）、`cancelled`；超时（15 分钟）算 `failed`。`login` 和 `submit` 都等到下一步（新的 `prompt`、要打开的页面或设备码）或结束才回，不需要轮询；设备码页面上完成授权后用 `status` + `loginId` 查结果。
 - SDK 给的浏览器 / 无头二选一（如 Anthropic、OpenAI Codex）原样作为 `select` 交给 App，桥不替用户选；浏览器方式的回调服务在主机本地，手机到不了时，用户把浏览器地址栏里的最终网址（或页面给的码）粘回来，作为 `code` 类 `prompt` 的回答。回调先到时这个 `prompt` 会消失、登录直接结束。
 - 用户填的 Key 和粘贴的码不进视图、日志或 `error`；设备码只在视图里给用户看。`error` 里出现它们时换成 `[redacted]`。
@@ -363,7 +363,7 @@ pi（`acp:pi`）的 `pi auth login` 一定要交互终端，所以桥不跑 CLI�
 | `api-key-remove` | `keyId` | 同上 |
 | `api-key-use` | | `unsupported`（pi 每个会话自己选模型，没有「当前 Key」） |
 
-端点写进 pi 自己的 `<agent 目录>/models.json`，提供方 id 是 `dsh-go-<由 name 派生的 id>`（同名覆盖），只列、只删这个前缀的；文件里其他内容按 pi 的读法解析（允许 BOM、`//` 注释、结尾逗号）后原样保留含义（注释不保留），临时文件改名写入、0600；文件不是合法 JSON 报 `api-key-store-failed`，不覆盖。删到最后什么都不剩时把文件删掉。`api` 可选值（pi 的 models-configuration.md 为兼容端点列的协议）：`openai-completions`（OpenAI Chat Completions，`/chat/completions`，多数中转、Ollama、vLLM 用这个）、`openai-responses`（OpenAI Responses API）、`anthropic-messages`（Anthropic Messages API）、`google-generative-ai`（Gemini API）。Key 里的 `$` 和 `!` 会被 pi 当成环境变量和命令引用，写入时转义成 `$$`、`$!`。地址、Key 的校验和错误码与 Claude/Codex 相同。
+端点写进 pi 自己的 `<agent 目录>/models.json`，提供方 id 是 `pua-<由 name 派生的 id>`（同名覆盖），只列、只删这个前缀的；文件里其他内容按 pi 的读法解析（允许 BOM、`//` 注释、结尾逗号）后原样保留含义（注释不保留），临时文件改名写入、0600；文件不是合法 JSON 报 `api-key-store-failed`，不覆盖。删到最后什么都不剩时把文件删掉。`api` 可选值（pi 的 models-configuration.md 为兼容端点列的协议）：`openai-completions`（OpenAI Chat Completions，`/chat/completions`，多数中转、Ollama、vLLM 用这个）、`openai-responses`（OpenAI Responses API）、`anthropic-messages`（Anthropic Messages API）、`google-generative-ai`（Gemini API）。Key 里的 `$` 和 `!` 会被 pi 当成环境变量和命令引用，写入时转义成 `$$`、`$!`。地址、Key 的校验和错误码与 Claude/Codex 相同。
 
 ```json
 {"op":"api-key-save","backend":"acp:pi","name":"My Relay","baseUrl":"https://relay.example.com/v1","key":"sk-…","model":"deepseek-chat, deepseek-reasoner","api":"anthropic-messages"}
@@ -373,7 +373,7 @@ pi（`acp:pi`）的 `pi auth login` 一定要交互终端，所以桥不跑 CLI�
 models.json 里写成：
 
 ```json
-{"providers":{"dsh-go-my-relay":{"name":"My Relay","baseUrl":"https://relay.example.com/v1","api":"anthropic-messages","apiKey":"sk-…","models":[{"id":"deepseek-chat"},{"id":"deepseek-reasoner"}]}}}
+{"providers":{"pua-my-relay":{"name":"My Relay","baseUrl":"https://relay.example.com/v1","api":"anthropic-messages","apiKey":"sk-…","models":[{"id":"deepseek-chat"},{"id":"deepseek-reasoner"}]}}}
 ```
 
 后端列表里 `acp:pi` 行带 `loginInSession:false`：pi-acp 会话内的登录只有「在终端里启动 pi」，App 做不到，`/login` 改开主机登录页。`acp:pi` 不进 `apiKey:{id,name}`（没有当前 Key）。
@@ -382,7 +382,7 @@ models.json 里写成：
 
 Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安装、卸载和标准 ACP 会话。Kimi Code 使用 `@moonshot-ai/kimi-code` 的 `kimi acp`。ZCode 使用社区包 `zcode-app-cli` 和 `zcode-acp-server`，以 `zcode-acp server` 启动，初始模式为 `guarded`。两者的直连渠道需要 OpenAI Chat Completions 地址和模型名，网关模式使用本地端点。Kimi 通过进程环境接收配置，ZCode 使用专属 `channel-homes/zcode/.zcode/v2/provider_config.json`，解除绑定时只移除渠道文件，保留会话。
 
-一个 API Key 只填一次，交给能用它的各个 Agent（覆盖 `claude`、`codex`、`acp:agy`、`acp:pi`、`acp:gemini`、`acp:opencode`、`acp:qwen` 以及全部自定义 `acp:custom-*`）。主机上有一份渠道登记（`<数据根>/model-channels.json`，0600，临时文件改名写入）：每个渠道有 `id`、`name`、按协议分的地址 `endpoints`、模型 id 列表 `models`，可选 `note`、`modelSlots`（`default`/`opus`/`sonnet`/`haiku`/`fast`/`subagent`）、`authHeader`（`auto|bearer|x-api-key|x-goog-api-key`）、`headers`、`extraEnv`、`transport`（`gateway|direct`，缺省 `direct`）、`fallbackIds`、`piProvider` 与 `dsh`（App 同步给 DSH 引擎的路由标记），以及非原生存储 ACP 后端的 `bindings`。渠道 Key 存 DSH 凭据库，按 `dataRoot` 哈希前缀隔离（`CHANNEL_DSH_GO_CH_<HASH8>_<ID>_TOKEN`，读取时向后兼容旧 `CHANNEL_DSH_GO_CHANNEL_<ID>_TOKEN`），避免 Bridge 与独立 `agent-host` 互踩；回执只有末四位 `keyTail`。
+一个 API Key 只填一次，交给能用它的各个 Agent（覆盖 `claude`、`codex`、`acp:agy`、`acp:pi`、`acp:gemini`、`acp:opencode`、`acp:qwen` 以及全部自定义 `acp:custom-*`）。主机上有一份渠道登记（`<数据根>/model-channels.json`，0600，临时文件改名写入）：每个渠道有 `id`、`name`、按协议分的地址 `endpoints`、模型 id 列表 `models`，可选 `note`、`modelSlots`（`default`/`opus`/`sonnet`/`haiku`/`fast`/`subagent`）、`authHeader`（`auto|bearer|x-api-key|x-goog-api-key`）、`headers`、`extraEnv`、`transport`（`gateway|direct`，缺省 `direct`）、`fallbackIds`、`piProvider` 与 `dsh`（App 同步给 DSH 引擎的路由标记），以及非原生存储 ACP 后端的 `bindings`。渠道 Key 存 DSH 凭据库，按 `dataRoot` 哈希前缀隔离（`CHANNEL_PUA_CH_<HASH8>_<ID>_TOKEN`），避免 Bridge 与独立 `agent-host` 互踩；回执只有末四位 `keyTail`。
 
 协议：`anthropic`（Anthropic Messages）、`openai`（OpenAI Chat Completions）、`responses`（OpenAI Responses）、`gemini`（Gemini API）。空地址 `''` 在直连模式下允许用于 `gemini`（Google 官方），在 `transport:'gateway'` 下允许用于全部四种协议（分别默认对应各官方基址），且网关模式额外放行私有局域网 HTTP（`10.*`/`192.168.*`/`172.16-31.*`/`[::1]`/`*.local`），公网 HTTP 仍报 `api-key-url-invalid`。
 
@@ -409,7 +409,7 @@ Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安
 `channel-use` 生效与热切语义：
 - `claude` / `codex` / `acp:agy`：切换渠道时清理同一后端下其他托管渠道的残留行与孤儿 tokenRef。Claude 将 6 槽 `modelSlots` 分别映射至 `ANTHROPIC_MODEL`、`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL`、`CLAUDE_CODE_SUBAGENT_MODEL`，直连模式同时将 `headers` 写入 `ANTHROPIC_CUSTOM_HEADERS`；网关模式下原生存储只写入回环地址与回环令牌，且每次开新会话前自动同步主机重启后的新回环端口与令牌。
 - `acp:pi`（`mode:'many'`）：网关模式下只往 `models.json` 写入回环地址（独立路由 `acp:pi:<channelId>`）与回环令牌，绝不把真 Key 落盘，也不碰 `auth.json`。
-- `acp:gemini` / `acp:opencode` / `acp:qwen` / `acp:custom-*`：通过动态 `spec.env` Proxy（与 `acp:qwen` 动态 `spec.args` `--auth-type openai`）及 `<数据根>/channel-homes/<slug>/`（0700）隔离配置注入，不改写用户本机 OAuth 凭据；`acp:gemini` 同时 unset 冲突父变量 `GOOGLE_API_KEY` / `GOOGLE_GENAI_USE_VERTEXAI`；`acp:opencode` 使用自定义 provider ID `dsh-go-<id>` 与 `{env:DSH_GO_OPENCODE_API_KEY}` 引用避免明文落盘与内置 OAuth 劫持；`acp:custom-*` 以不可枚举 `env` getter 保持 `Object.keys(spec)` 契约不变。
+- `acp:gemini` / `acp:opencode` / `acp:qwen` / `acp:custom-*`：通过动态 `spec.env` Proxy（与 `acp:qwen` 动态 `spec.args` `--auth-type openai`）及 `<数据根>/channel-homes/<slug>/`（0700）隔离配置注入，不改写用户本机 OAuth 凭据；`acp:gemini` 同时 unset 冲突父变量 `GOOGLE_API_KEY` / `GOOGLE_GENAI_USE_VERTEXAI`；`acp:opencode` 使用自定义 provider ID `pua-<id>` 与 `{env:DSH_GO_OPENCODE_API_KEY}` 引用避免明文落盘与内置 OAuth 劫持；`acp:custom-*` 以不可枚举 `env` getter 保持 `Object.keys(spec)` 契约不变。
 - 热切与重启：当 `backend` 已有 live 会话时，若这些会话均经由网关启动且切后仍走网关（非 `acp:pi`），直接刷新网关路由并回报 `hotSwitched:true, restartRequired:false, closedLive:0`；否则当 `restartLive:true` 时关闭该后端全部 live 会话并回报 `closedLive:n`，未设 `restartLive` 时回报 `restartRequired:true`。
 
 改 Key、地址、模型或传输模式会重新应用至所有在用 Agent（不再适合的撤掉）并通知网关清冷却；删除渠道先从所有 Agent 撤掉并清理其他渠道对它的 `fallbackIds` 引用。`api-keys` 系列旧 op 照常工作，列出渠道时自动收编未登记的旧行（忽略指向 `127.0.0.1/gw/` 的网关行）。
@@ -427,7 +427,7 @@ Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安
 
 ## 外部 Agent 文件附件
 
-App 给一个 live 会话发文件：`{op:'put-file', key, name, data}`，`data` 是 base64。文件写进该会话 cwd 下的 `.dsh-go/uploads/`（首次会在 `.dsh-go/` 放一个内容为 `*` 的 `.gitignore`），回 `{path}`；App 在消息末尾按行附上 `Attached file: <path>`，agent 按路径读。
+App 给一个 live 会话发文件：`{op:'put-file', key, name, data}`，`data` 是 base64。文件写进该会话 cwd 下的 `.pua/uploads/`（首次会在 `.pua/` 放一个内容为 `*` 的 `.gitignore`），回 `{path}`；App 在消息末尾按行附上 `Attached file: <path>`，agent 按路径读。
 
 - `name` 只取最后一段路径、去掉控制字符，所以写入位置只会在这个目录里；不是文件名的报 `bad-request`。同名文件在扩展名前加 `-2`、`-3`…。
 - channel 一帧最多 4 MiB，大文件分块：除最后一块外都带 `more:true`，首块的回执是 `{upload}`，后续块带上这个 `upload`；最后一块（不带 `more`）才把文件改名到位并回 `{path}`。`upload` 不存在报 `not-found`。
@@ -435,13 +435,13 @@ App 给一个 live 会话发文件：`{op:'put-file', key, name, data}`，`data`
 
 ## 外部 Agent 调用 DSH
 
-DSH 桥在 sessionController 可用时将回环端点的 `{url,token}` 以私有文件、临时写入后 rename 的方式发布到 `$DSH_HOME/dsh-go/ask.json`（默认 `~/.dsh/dsh-go/ask.json`）。agent-host 只在开新 agent 进程时读取；不可用则不借出工具。桥自己的 hub 不读此文件，开会话时直接借出同一端点。请求使用 Bearer 与 `{prompt,sessionId?,key,cwd}`；key 是公开 hub key 在当前 host 生命周期内的稳定 MCP 标识；首次打开成功后绑定，关闭再恢复时复用，端点不再根据 agent 生命周期返回410。
+DSH 桥在 sessionController 可用时将回环端点的 `{url,token}` 以私有文件、临时写入后 rename 的方式发布到 `$DSH_HOME/pua/ask.json`（默认 `~/.dsh/pua/ask.json`）。agent-host 只在开新 agent 进程时读取；不可用则不借出工具。桥自己的 hub 不读此文件，开会话时直接借出同一端点。请求使用 Bearer 与 `{prompt,sessionId?,key,cwd}`；key 是公开 hub key 在当前 host 生命周期内的稳定 MCP 标识；首次打开成功后绑定，关闭再恢复时复用，端点不再根据 agent 生命周期返回410。
 
 `ask_dsh` 单次默认等 150 秒，到点正常返回 `{sessionId,reason:'still-running',text:''}`，MCP 不标 `isError`，提示用该 `session_id` 和空 prompt 再次等待，DSH 继续执行。DSH 桥按该稳定 key 保留未完成问题的 `{sessionId,cursor,requestId}`；空 prompt 命中同一会话时沿原 cursor 续等，并用本次 wait 的游标作为 `throughSeq` 检查 `turn/end`，收到 `idle` / `failed` 后清记录，因此两次调用间已完成的回答仍可读取。真正的 MCP 取消或 HTTP 断开沿现有流程撤回该 requestId 的排队项，找不到则取消会话；自己的等待上限不进入此取消流程。
 
 ## 外部 Agent 会话状态与批量关闭
 
-`GET /dsh-go/v1/agent-backends` 与 `list` 的每个 live 项新增：
+`GET /pua/v1/agent-backends` 与 `list` 的每个 live 项新增：
 
 - `lastActive`：毫秒时间戳，沿用主机记录的最近事件、输入、attach 或 detach 活动时间。
 - `clients`：当前挂着的观察者数量；断线或 detach 后减少。
@@ -492,13 +492,13 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 
 ## 外部 Agent 会话费用
 
-`GET /dsh-go/v1/agent-backends` 的 `live` 列表、channel 的 `list.live`、`open` / `attach` 快照和 `events` 信封都携带 `cost`：没有收到费用报告时为 `null`，否则为公开 `CostReport` 的完整 `{amount,currency,source}`。`amount` 保留原值（含 0 和有限负值），`currency` 保留后端单位，不默认 USD；`source` 为 `backend` 或 `estimate`。客户端应整份替换报告，不把累计金额再次相加；旧主机省略该字段也表示未知。
+`GET /pua/v1/agent-backends` 的 `live` 列表、channel 的 `list.live`、`open` / `attach` 快照和 `events` 信封都携带 `cost`：没有收到费用报告时为 `null`，否则为公开 `CostReport` 的完整 `{amount,currency,source}`。`amount` 保留原值（含 0 和有限负值），`currency` 保留后端单位，不默认 USD；`source` 为 `backend` 或 `estimate`。客户端应整份替换报告，不把累计金额再次相加；旧主机省略该字段也表示未知。
 
 主机只从当前 live instance 实际接纳的 history 和实时 `turn.end.cost` 取得报告，保留最近一次不同 turn 的报告；缺少 cost 的结束事件不清空已有值。相同 turn 的结束事件按公开 turn 身份只接纳一次，历史与订阅重叠不能让旧报告回退最新值，不按 turn 数字、时间戳或金额大小猜先后。费用状态独立于保留日志上限，attach、detach 和原地对话 reset 不重新记账；关闭后重建的实例从自己的实际 history 开始。此字段不承诺后端没有报告的历史、账单或跨主机重启持久化，也不从 token、context 占用或价格表估算。原始事件保持不变，token 用量仍是各事件的原始字段，未提供会话 token 合计。
 
 ## 看屏台词
 
-`POST /dsh-go/v1/companion/screen-lines` 仅接受 Host owner，目标必须是完整伙伴预设的会话。请求为 `{sessionId,id,text,saidAtUtc,source:{provider,model}}`；`id` 沿用手机实际展示时的 `screen:<sessionId>:<uuid>`，时间为原说话时刻的 UTC 毫秒，模型来源取自生成那句台词的实际请求。
+`POST /pua/v1/companion/screen-lines` 仅接受 Host owner，目标必须是完整伙伴预设的会话。请求为 `{sessionId,id,text,saidAtUtc,source:{provider,model}}`；`id` 沿用手机实际展示时的 `screen:<sessionId>:<uuid>`，时间为原说话时刻的 UTC 毫秒，模型来源取自生成那句台词的实际请求。
 
 引擎按台词 id 去重，在当前轮结束、下一轮读取历史前追加普通 assistant 记录。会话格式需要完整 turn/step 信封；因此每条台词会占一个记录中的轮和步骤，但不会启动模型请求或构造用户消息。原说话时间保存在 `data.saidAtUtc`，日志自身的 `event.time` 仍是实际提交时间。压缩与历史窗口使用原有消息规则。
 
@@ -514,13 +514,13 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 
 桥业务错误使用 `{error:{code,message}}`。已有 `v` 保留；plugin-config 的安全字段路径是 `error.path`。原稳定错误码、HTTP 状态以及 session、companion 的命名空间不改。桥总兜底的未知路由是 404 `route-not-found`；路由内资源缺失继续用原来的 `not-found`、`entry-unavailable` 等码。
 
-客户端先读嵌套 `error`，再兼容旧平铺 `{code,message}`。文本或 HTML 仍映射到 `dsh-go/http-<status>`，不直接把 HTML 当作显示消息。
+客户端先读嵌套 `error`，再兼容旧平铺 `{code,message}`。文本或 HTML 仍映射到 `pua/http-<status>`，不直接把 HTML 当作显示消息。
 
 通用认证拒绝保留原传输形状。桥自身 HTTP 和 stream upgrade 只接受 Host owner；新宿主沿用 WebServer 传入的已认证 Peer，伙伴嵌套路由复用同一身份并继续检查撤销和连接关闭，不重复进入另一个插件的认证服务。使用公开 `connection.admit()` 且已移除旧 `requestRejection()` 的宿主由 WebServer 执行路由认证，inventory 的 `routeGuardMode` 为 `native`；旧宿主继续使用补丁或桥的路由守卫。`routeGuard` 仍由无凭据探针测量。上游 webserver 可在桥之前拒绝，`zzzz-plugin-config-readability.diff` 仍可回答旧平铺的 `host-unavailable` 503；桥自身的 unavailable 响应为嵌套形式。不能把“业务错误统一”解读为反向代理或上游守卫的每个响应都必定具有 `error`。
 
 ## 客户端入口与 404
 
-`DshGoApi.readDshGoBridgeCapabilities()` 返回 `DshGoBridgeCapabilities?`。只有无机器码或 `route-not-found` 的 404 返回 null（旧桥/未协商）。非 404、其他机器码、错误 JSON/字段、未知协议主版本都抛出，不缓存成“不支持”。未知整数主版本产生 `dsh-go/unsupported-version`；缺少或不合法的 `v` 是协议错误。未知能力名允许保留，调用方只识别自己使用的名字。
+`DshGoApi.readDshGoBridgeCapabilities()` 返回 `DshGoBridgeCapabilities?`。只有无机器码或 `route-not-found` 的 404 返回 null（旧桥/未协商）。非 404、其他机器码、错误 JSON/字段、未知协议主版本都抛出，不缓存成“不支持”。未知整数主版本产生 `pua/unsupported-version`；缺少或不合法的 `v` 是协议错误。未知能力名允许保留，调用方只识别自己使用的名字。
 
 `readDshGoContributions` 的成功 200 校验显式 `v:1`；`previous` 应来自同一桥、同一组 caps 的先前成功读取，304 直接返回该对象，不重复检查已经解析过的主版本。成功不先发能力查询，桥实现版本较高或较低也不改变 v1 的解析。
 
@@ -535,7 +535,7 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 | 404，无码；协商端点也无路由 | 返回 null，保持旧桥降级，含义仍是未协商 |
 | 协商中 401/403/5xx、其他结构化404、网络异常、未知主版本 | 实际错误向上传播 |
 
-`ClientInventoryApi.readBridgeInventory()` 对 404 使用同样的顺序，检查的能力名为 `inventory`：先读嵌套错误，再兼容平铺错误；资源码抛为 `client-inventory/<code>`，保留消息、path 和 status；`route-not-found` 直接返回 null；只有无码404才调用上述协商入口。协商明确有 inventory 时抛 `client-inventory/http-404`，无此能力或旧桥未协商时才返回 null。协商自身的错误保持 `dsh-go/...` 或协议/传输异常，不改写成 inventory 不支持。
+`ClientInventoryApi.readBridgeInventory()` 对 404 使用同样的顺序，检查的能力名为 `inventory`：先读嵌套错误，再兼容平铺错误；资源码抛为 `client-inventory/<code>`，保留消息、path 和 status；`route-not-found` 直接返回 null；只有无码404才调用上述协商入口。协商明确有 inventory 时抛 `client-inventory/http-404`，无此能力或旧桥未协商时才返回 null。协商自身的错误保持 `pua/...` 或协议/传输异常，不改写成 inventory 不支持。
 
 inventory 成功仍只发一个请求，成功模型保持原有读取方式；其非404 HTTP错误仍是 `client-inventory/http-<status>`。`readClientInventory()` 是尽力聚合接口，boot 与 bridge 这两个可选部分失败时仍降低 tier；它没有把失败保存成“桥不支持”。需要区分资源错误的调用方使用 `readBridgeInventory()`。
 
@@ -551,8 +551,8 @@ inventory 成功仍只发一个请求，成功模型保持原有读取方式；�
 | 新客户端 + 未实现协商端点的 v1 桥 | contributions 的 v1 成功照常；协商端点旧404返回 null；旧平铺错误仍可读取 |
 | 新 App + 新桥 | v决定可解析性，列表决定实现是否宣告；资源404不再泛化成旧桥 |
 | 新 App + 无桥 Host | 业务端点与协商端点均旧式404时仍可降级；认证/服务器错误不会误报无桥 |
-| 新 App + 未支持的主版本 | 抛 `dsh-go/unsupported-version`，不套用v1默认值 |
-| 非 HTTP carrier | 原生 API 沿用 `dsh-go/unsupported`，inventory 沿用 `client-inventory/unsupported`；不创建旁路连接 |
+| 新 App + 未支持的主版本 | 抛 `pua/unsupported-version`，不套用v1默认值 |
+| 非 HTTP carrier | 原生 API 沿用 `pua/unsupported`，inventory 沿用 `client-inventory/unsupported`；不创建旁路连接 |
 
 contributions 的 HTTP 成功体必须显式携带 `v`；缺少或不合法的值是协议错误。`DshGoContributions.fromJson` 是宽松模型读取器，缺省值不改变 HTTP 合同。plugin-config 客户端先读嵌套 `error`，再兼容平铺字段；服务端无需重复输出平铺别名。
 
@@ -590,7 +590,7 @@ Hub 调用 bundled dsh-TUI 导出的 `inventory(session)`，只接受当前 live
 
 ## 外部 Agent 交接包
 
-owner 在 `/dsh-go/v1/agent-backends/channel` 发送 `{id,op:"handoff",key}`，成功仍使用 `{id,ok:true,result}`。这是只读操作：从该 live session **当前保留**的事件日志提取结构化事实，不读取主机文件、私人记忆或其他会话，不调用模型，不自动新建目标会话，不自动 submit。调用方应展示包、让用户确认后，自行将确认内容作为目标后端新会话的首条输入。sessionId 不跨后端恢复。
+owner 在 `/pua/v1/agent-backends/channel` 发送 `{id,op:"handoff",key}`，成功仍使用 `{id,ok:true,result}`。这是只读操作：从该 live session **当前保留**的事件日志提取结构化事实，不读取主机文件、私人记忆或其他会话，不调用模型，不自动新建目标会话，不自动 submit。调用方应展示包、让用户确认后，自行将确认内容作为目标后端新会话的首条输入。sessionId 不跨后端恢复。
 
 结果固定为 `v:1`、`scope:"retained-session-log"`，`source` 含 `key,backendId,sessionId,eventCount`，以及下表中的数组字段；缺失信息保持空数组。日志可能已经压缩或裁剪，scope 不承诺完整历史。每条事实的 `source` 含保留日志从 0 开始的 `eventIndex`、事件 `type`、存在时的 `seq`；数组内条目再带 `itemIndex`。该索引仅定位本次保留快照，不是永久历史编号。
 
@@ -630,7 +630,7 @@ id 由主机分配为 `acp:custom-<uuid>`，重启后不变，不能用此接口
 
 ## Android 本机服务
 
-普通启动时，Android 在原运行时的回环端口运行 AgentHub 和 MCP 管理服务。救援模式和没有 `lib/mobile/host.js` 的旧镜像沿用原启动方式。原生启动握手只向应用返回带 `ag1_` 前缀的本机凭据。应用通过 owner 通道访问 `/dsh-go/v1/agent-backends` 和 WebSocket，不把本机凭据作为 DSH Web 登录凭据。AgentHub 统一持有 DSH、Codex、Claude 和 ACP 适配器。本机 DSH 会话使用 `dsh/<sessionId>`，创建、恢复、发送、停止、工作区和关闭均走 AgentChannel。后端描述可用 `settingsPage: "providers"` 声明渠道设置入口。DSH 适配器按需启动 SDK 子进程，其可选设置服务使用独立端口和凭据。
+普通启动时，Android 在原运行时的回环端口运行 AgentHub 和 MCP 管理服务。救援模式和没有 `lib/mobile/host.js` 的旧镜像沿用原启动方式。原生启动握手只向应用返回带 `ag1_` 前缀的本机凭据。应用通过 owner 通道访问 `/pua/v1/agent-backends` 和 WebSocket，不把本机凭据作为 DSH Web 登录凭据。AgentHub 统一持有 DSH、Codex、Claude 和 ACP 适配器。本机 DSH 会话使用 `dsh/<sessionId>`，创建、恢复、发送、停止、工作区和关闭均走 AgentChannel。后端描述可用 `settingsPage: "providers"` 声明渠道设置入口。DSH 适配器按需启动 SDK 子进程，其可选设置服务使用独立端口和凭据。
 
 `POST /runtime` 使用 owner Bearer 认证，拒绝网页 Origin。请求体为 JSON，`action` 可取以下值。
 
@@ -642,7 +642,7 @@ id 由主机分配为 `acp:custom-<uuid>`，重启后不变，不能用此接口
 | `mcp` | 通过 `name`、`settings` 添加独立服务器。删除时传入原 `revision` 并省略设置。名称冲突或旧版本写入会失败。 |
 | `handoff` | 将 `text` 写为本机私有、只读的会话副本，返回文件路径。用户确认发送前只填入草稿。 |
 
-读取 `mcp-access` 时通过适配器同步 DSH 的可共享服务器定义，保存在 `dsh-go/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。AgentHub 向各适配器提供带会话凭据的 MCP 代理命令。DSH 在会话内挂载客户端，关闭会话时销毁。手机操控沿用 Android 原生确认流程。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
+读取 `mcp-access` 时通过适配器同步 DSH 的可共享服务器定义，保存在 `pua/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。AgentHub 向各适配器提供带会话凭据的 MCP 代理命令。DSH 在会话内挂载客户端，关闭会话时销毁。手机操控沿用 Android 原生确认流程。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
 
 `dsh_go_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。会话可通过 `mcp_tools` 和 `mcp_call` 使用已挂载或本会话刚安装的服务，每次请求复核授权和定义版本。新增授权在新会话中生效，手机操控与跨 Agent 委托仍由专用工具处理。
 

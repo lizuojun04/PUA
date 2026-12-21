@@ -6,8 +6,8 @@
     "zh": "批量需求"
   },
   "summary": {
-    "en": "Batch requirements processing plugin for DSH-Go",
-    "zh": "DSH-Go 批量需求处理插件"
+    "en": "Batch requirements processing plugin for PUA",
+    "zh": "PUA 批量需求处理插件"
   },
   "category": "productivity",
   "tags": [
@@ -18,7 +18,7 @@
     "批量需求",
     "需求处理",
     "批处理",
-    "DSH-Go"
+    "PUA"
   ],
   "screenshots": [],
   "homepage": "https://github.com/Zixuiu/dshgo-batch-requirements"

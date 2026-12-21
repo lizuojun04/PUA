@@ -5,7 +5,7 @@ Pick a status pet to keep you company in chats: when a turn finishes, fails or w
 ## Choose a pet
 
 <!-- nav: commonSettings,botsPets -->
-`Settings › Pets` · [Open](dshgo://open/pets)
+`Settings › Pets` · [Open](pua://open/pets)
 
 Tap **Pets** in the Appearance group of Settings, or hold the pet in a chat and choose **Pet settings**. Pick a pet first to reveal the rest:
 

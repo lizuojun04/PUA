@@ -12,10 +12,10 @@
 - **App 发送顺序与去重**：
   - 同一 visit 代次 / 主机 / client / 绑定 Session 内串行追加到前一条发送 Future 之后；每句先落手机本地记录，异常被消化且不重试，切换主机/角色/绑定后未发送的旧句直接丢弃。
   - 首次完整绑定前，仅快照紧邻首条真实用户输入前最多 30 分钟内、至多 8 句连续未绑定 `screen::UUID`；必须先由真实请求的 `beforeDeliver` 完成 `preparePhone`，再逐句追加台词，最后放行用户消息（先追加会导致 `memory-context-stale` 409）。
-  - 「重新开始」与新建 Session 在发布前尝试 `POST /dsh-go/v1/companion/phone-memory/bind`（`sessionId/archiveId/controlRevision/historyAfterSeq`），并在绑定中保存手机来源截止序号，避免旧房未绑定 `screen::` 串入新房；重开先创建并保存新绑定，再归档旧 Session。
+  - 「重新开始」与新建 Session 在发布前尝试 `POST /pua/v1/companion/phone-memory/bind`（`sessionId/archiveId/controlRevision/historyAfterSeq`），并在绑定中保存手机来源截止序号，避免旧房未绑定 `screen::` 串入新房；重开先创建并保存新绑定，再归档旧 Session。
 - **引擎写入边界与返回态**：
   - `dshGoAppendScreenLine(line)` 返回 `{ok: true, status}`：`appended`（idle 经 `runMaintenance` 同步落盘）、`queued`（运行中入进程内 Map，非落盘回执）、`duplicate`（按 `screen:` id 去重）、`dropped`（preset/所有权/生命周期/写入条件失效或失败，不重试）。
-  - `dshGoDrainScreenLines()` 必须同步完成日志追加并启动 `sessions.flush()`（driver 边界钩子不 await flush，避免排空与下次 inbox claim 之间插队）；仅在 `turnBoundaryOf(session).openTurnStartSeq === null` 且 `inbox.claimed` 为空、preset 仍为 `dsh-go-companion-full` 时可写。
+  - `dshGoDrainScreenLines()` 必须同步完成日志追加并启动 `sessions.flush()`（driver 边界钩子不 await flush，避免排空与下次 inbox claim 之间插队）；仅在 `turnBoundaryOf(session).openTurnStartSeq === null` 且 `inbox.claimed` 为空、preset 仍为 `pua-companion-full` 时可写。
   - 每句按 `saidAtUtc` 升序写成完整 JSONL 信封：`turn/start` → `step/start(1)` →（空 surface 时补 `createSystemMessage('')`）→ `assistant/message(surfaceOp: 'append')` → `step/end` → `turn/end`。
 - **验证**：`DSH_PREFIX=<prefix> node --test runtime/tests/companion-screen-lines.test.mjs runtime/tests/companion-prompt-context.test.mjs`、`packages/dsh_remote/test/remote_client_test.dart`、`app/test/companion/companion_agent_visit_test.dart`。
 

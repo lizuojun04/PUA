@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay, setImmediate as immediate } from 'node:timers/promises';
-import { NativeCore } from '../bridge/dsh-go-bridge/lib/native/core.js';
-import { effectiveLimits } from '../bridge/dsh-go-bridge/lib/native/limits.js';
-import { createNativeRoutes } from '../bridge/dsh-go-bridge/lib/native/routes.js';
+import { NativeCore } from '../bridge/pua-bridge/lib/native/core.js';
+import { effectiveLimits } from '../bridge/pua-bridge/lib/native/limits.js';
+import { createNativeRoutes } from '../bridge/pua-bridge/lib/native/routes.js';
 
 const prefix = process.env.DSH_PREFIX;
 const PKG = 'panel-manifest-fixture';
@@ -95,7 +95,7 @@ export function apply(ctx) {
   server = createServer((req, res) => { const url = new URL(req.url, 'http://local'); void routes.handle(req, res, url.pathname, url); });
   server.on('upgrade', (req, socket, head) => routes.upgrade(req, socket, head));
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
-  ws = new WebSocket(`ws://127.0.0.1:${server.address().port}/dsh-go/v1/stream`);
+  ws = new WebSocket(`ws://127.0.0.1:${server.address().port}/pua/v1/stream`);
   const messages = [], waiters = [];
   ws.addEventListener('message', event => {
     const message = JSON.parse(event.data); messages.push(message);

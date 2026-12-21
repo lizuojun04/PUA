@@ -40,7 +40,7 @@ void main() {
 
   test('share codes still open as files and links, but are no second share target', () {
     final links = _component('activity', '.links.LinkTrampolineActivity');
-    expect(links, contains('<data android:scheme="dshgo" />'));
+    expect(links, contains('<data android:scheme="pua" />'));
     expect(links, contains('application/vnd.dshgo+json'));
     expect(links, contains('android.intent.action.VIEW'));
     // Two entries named DSH in the share sheet otherwise.

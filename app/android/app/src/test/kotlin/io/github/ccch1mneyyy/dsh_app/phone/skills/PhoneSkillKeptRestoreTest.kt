@@ -42,7 +42,7 @@ class PhoneSkillKeptRestoreTest {
     private fun File.textOrNull() = takeIf { it.isFile }?.readText()
 
     private fun retireWithPendingSkill(otherKept: Boolean = false): Pair<PhoneSkillSaved, PhoneSkillPending> {
-        File(rootfs, "root/.dsh/dsh-go").also { assertTrue(it.mkdirs()) }.resolve("ui.json").writeText("{}")
+        File(rootfs, "root/.dsh/pua").also { assertTrue(it.mkdirs()) }.resolve("ui.json").writeText("{}")
         if (otherKept) File(rootfs, "root/.agents/skills/shared/SKILL.md").apply {
             parentFile.mkdirs(); writeText("Shared procedure")
         }
@@ -139,7 +139,7 @@ class PhoneSkillKeptRestoreTest {
         val (old, draft) = retireWithPendingSkill()
         // The persisted prefix after restore's first rename, before the kept skills move.
         // This models ordinary directory operations, not an Android kill or a full install.
-        restorePrefix(listOf("root/.dsh/dsh-go"))
+        restorePrefix(listOf("root/.dsh/pua"))
         assertTrue(File(keep, "root/.dsh/skills").isDirectory)
         assertFalse(File(rootfs, "root/.dsh/skills").exists())
         assertFalse(File(base, "rootfs.version").exists())
@@ -177,7 +177,7 @@ class PhoneSkillKeptRestoreTest {
 
     @Test fun restoredSkillsStayCurrentWhileOtherKeptItemsAwaitRestore() {
         val (old, draft) = retireWithPendingSkill(otherKept = true)
-        restorePrefix(listOf("root/.dsh/dsh-go", "root/.dsh/skills"))
+        restorePrefix(listOf("root/.dsh/pua", "root/.dsh/skills"))
         val remaining = "root/.agents/skills/shared/SKILL.md"
         assertEquals("Shared procedure", File(keep, remaining).readText())
         assertFalse(File(keep, "root/.dsh/skills").exists())
@@ -191,7 +191,7 @@ class PhoneSkillKeptRestoreTest {
         assertRecoveredSkillCanBeSaved(old, accepted, privateBefore)
     }
 
-    private val engineDirectories = setOf("opt/dsh", "opt/node", "opt/dsh-go", "etc/dsh-app",
+    private val engineDirectories = setOf("opt/dsh", "opt/node", "opt/pua", "etc/dsh-app",
         "usr/local/lib/node_modules/pnpm")
     private fun engineEntry(tree: File, path: String) =
         File(tree, path + if (path in engineDirectories) "/version" else "")

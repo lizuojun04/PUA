@@ -201,7 +201,7 @@ void main() {
           'value': {
             'answers': [
               {
-                'id': 'dsh-go-schedule-authorization-synthetic',
+                'id': 'pua-schedule-authorization-synthetic',
                 'selected': ['授权 / Authorize'],
               },
             ],
@@ -252,7 +252,7 @@ void main() {
         'value': {
           'answers': [
             {
-              'id': 'dsh-go-schedule-authorization-edit-question',
+              'id': 'pua-schedule-authorization-edit-question',
               'selected': ['授权 / Authorize'],
             },
           ],

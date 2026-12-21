@@ -1,12 +1,12 @@
-/// A plugin entry's complete configuration through the dsh-go bridge
+/// A plugin entry's complete configuration through the pua bridge
 /// (docs/design/plugin-config.md):
 ///
-/// * `GET  /dsh-go/v1/plugin-config`: the profile's entries, each with
+/// * `GET  /pua/v1/plugin-config`: the profile's entries, each with
 ///   whether its complete Config can be edited (and why not);
-/// * `GET  /dsh-go/v1/plugin-config/<entryId>`: one entry's schemastery
+/// * `GET  /pua/v1/plugin-config/<entryId>`: one entry's schemastery
 ///   schema (`{uid, refs}`, live nodes keep `meta.volatile`), its redacted
 ///   layers, secret facts and an opaque revision;
-/// * `POST /dsh-go/v1/plugin-config/<entryId>`: `{revision, ops}` with the
+/// * `POST /pua/v1/plugin-config/<entryId>`: `{revision, ops}` with the
 ///   `set` / `unset` path edits of `settings/mutate`, ordinary fields
 ///   included; answered once the Host reconciled, with the new entry.
 ///
@@ -28,12 +28,12 @@ import 'json.dart';
 import 'plugins_api.dart';
 import 'session_api.dart';
 
-const dshGoPluginConfigPath = '/dsh-go/v1/plugin-config';
+const dshGoPluginConfigPath = '/pua/v1/plugin-config';
 
 /// One entry's route: the profile id, percent-encoded as one segment.
 String dshGoPluginConfigEntryPath(String entryId) => '$dshGoPluginConfigPath/${Uri.encodeComponent(entryId)}';
 
-/// One entry of `GET /dsh-go/v1/plugin-config`.
+/// One entry of `GET /pua/v1/plugin-config`.
 ///
 /// Newer bridges also report ownership and writability ([owner], [bundle],
 /// [kind], [source], [writable]) and label entries with the declaring bundle's
@@ -145,7 +145,7 @@ class PluginConfigSecretFact {
   final bool writable;
 }
 
-/// `GET /dsh-go/v1/plugin-config/<entryId>` (and a successful write's answer).
+/// `GET /pua/v1/plugin-config/<entryId>` (and a successful write's answer).
 class PluginConfigEntryDetail {
   const PluginConfigEntryDetail({
     required this.entryId,
@@ -204,7 +204,7 @@ class PluginConfigEntryDetail {
 extension PluginConfigBridgeApi on DshClient {
   DshConnection get _bridge => (carrier as DshHttpCarrier).connection;
 
-  /// `GET /dsh-go/v1/plugin-config`. Null when the Host has no such routes
+  /// `GET /pua/v1/plugin-config`. Null when the Host has no such routes
   /// (404: no bridge, or an older one) or this carrier cannot reach the
   /// bridge (the relay). Throws [DshRemoteException] `plugin-config/<code>`.
   Future<List<PluginConfigEntrySummary>?> listPluginConfig({Duration timeout = const Duration(seconds: 10)}) async {
@@ -218,7 +218,7 @@ extension PluginConfigBridgeApi on DshClient {
     return [for (final e in list) ?PluginConfigEntrySummary.fromJson(e)];
   }
 
-  /// `GET /dsh-go/v1/plugin-config/<entryId>`.
+  /// `GET /pua/v1/plugin-config/<entryId>`.
   Future<PluginConfigEntryDetail> readPluginConfig(
     String entryId, {
     Duration timeout = const Duration(seconds: 10),
@@ -228,7 +228,7 @@ extension PluginConfigBridgeApi on DshClient {
     return _detail(path, response);
   }
 
-  /// `POST /dsh-go/v1/plugin-config/<entryId>` with [revision] as read.
+  /// `POST /pua/v1/plugin-config/<entryId>` with [revision] as read.
   /// Answers once the Host has reconciled; a timeout leaves the outcome
   /// unknown (read the entry again before writing again).
   Future<PluginConfigEntryDetail> writePluginConfig(

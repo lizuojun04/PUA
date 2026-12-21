@@ -37,7 +37,7 @@ abstract final class AppInfo {
   static const officialWebsiteHost = '$officialRepoHost/releases';
   static const officialWebsiteUrl = '$officialRepoUrl/releases';
 
-  /// The original DSH Go author and their personal profiles, not project pages.
+  /// The original PUA author and their personal profiles, not project pages.
   static const author = 'ccch1mneyyy';
   static const authorWebsiteHost = 'chimneys.ai';
   static const authorWebsiteUrl = 'https://chimneys.ai';

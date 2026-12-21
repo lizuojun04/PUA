@@ -4,9 +4,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {writeFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {createPluginConfig} from '../bridge/dsh-go-bridge/lib/plugin-config.js';
+import {createPluginConfig} from '../bridge/pua-bridge/lib/plugin-config.js';
 import {withSources} from './plugin-config-source-fixture.mjs';
-const base='/dsh-go/v1/plugin-config',MANAGER='@deepseek-ai/dsh-mcp-manager',SERVER=MANAGER+'/server';
+const base='/pua/v1/plugin-config',MANAGER='@deepseek-ai/dsh-mcp-manager',SERVER=MANAGER+'/server';
 // Like the manager's own row schema: oauth and reconnect pass through unchecked.
 const schema=Object.assign(value=>value,{toJSON:()=>({uid:1,refs:{1:{type:'object',dict:{serverName:2,url:2,oauth:3}},2:{type:'string'},3:{type:'any'}}})});
 const plain=Object.assign(value=>value,{toJSON:()=>({uid:1,refs:{1:{type:'object',dict:{title:2}},2:{type:'string'}}})});

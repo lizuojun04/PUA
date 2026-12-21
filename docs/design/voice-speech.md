@@ -8,14 +8,14 @@
 |---|---|
 | 朗读与通话控制器 / 音频管线 | `app/lib/speech/`（`deepseek_speech.dart`, `read_aloud.dart`, `speech_audio.dart`）、`app/lib/ui/speech/voice_call_page.dart` |
 | 语音输入与端上流式 ASR | `app/lib/voice/`、`app/lib/state/{voice,streaming_asr,streaming_pcm}_state.dart`、`app/lib/ui/chat/voice/` |
-| 客户端与 Bridge 代理 | `packages/dsh_client/lib/src/speech_api.dart`、`runtime/bridge/dsh-go-bridge/lib/speech.js` |
+| 客户端与 Bridge 代理 | `packages/dsh_client/lib/src/speech_api.dart`、`runtime/bridge/pua-bridge/lib/speech.js` |
 | Android 原生音声与采集 | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/{speech,voice}/` |
 
 ## 1. DeepSeek 语音接口与凭据优先级
 
 - **能力特性**：TTS 边合成边返回 `24 kHz / 16-bit / mono` 裸 PCM（另支持 WebSocket 流式合成），不支持调语速与断点续传；ASR 整段返回 `{text, duration_ms}`，无中间结果。
 - **凭据选择顺序**（`deepseek_speech.dart`，Bridge 能力探测按连接缓存 2 分钟）：
-  1. **DeepSeek 账号登录**（token 仅驻引擎，经 Bridge `POST /dsh-go/v1/speech`，能力名 `speech`，上游拒绝时回退并报 `speech/sign-in-required`）；
+  1. **DeepSeek 账号登录**（token 仅驻引擎，经 Bridge `POST /pua/v1/speech`，能力名 `speech`，上游拒绝时回退并报 `speech/sign-in-required`）；
   2. **App 设置中的 DeepSeek API Key**（直连 `api.deepseek.com`）；
   3. **主机配置的 Key**（经 Bridge 解析 `DEEPSEEK_API_KEY`）；
   4. 均无则提示登录或填 Key。

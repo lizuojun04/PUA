@@ -63,7 +63,7 @@ class PairingFlowState {
   final RelayHost? host;
   final RelayPairingError? error;
 
-  /// The scanned code is a computer's `dshgo://pair` link, not a DSH Remote code.
+  /// The scanned code is a computer's `pua://pair` link, not a DSH Remote code.
   final GatewayPairLink? link;
 
   /// Paired: the computer, when it was one.

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
 import test from 'node:test';
 import { createFixture, requestSystemText, sseResponse, textResponse } from './fixtures/companion-recall-engine.mjs';
 
@@ -38,8 +38,8 @@ async function mountHostTools(f) {
   // Use the shipped rows/config. This fixture exercises these three tools, not every plugin in the profile.
   const yaml = createRequire(join(f.engine.prefix, 'package.json'))('js-yaml');
   const schema = yaml.DEFAULT_SCHEMA.extend([new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar' })]);
-  const source = await readFile(new URL('../bridge/dsh-go-bridge/cordis.patch.yml', import.meta.url), 'utf8');
-  const preset = yaml.load(source, { schema })[0].insert.find(row => row.config?.id === 'dsh-go-companion-full');
+  const source = await readFile(new URL('../bridge/pua-bridge/cordis.patch.yml', import.meta.url), 'utf8');
+  const preset = yaml.load(source, { schema })[0].insert.find(row => row.config?.id === 'pua-companion-full');
   const rows = ['tool-fs', 'tool-bash', 'tool-web'].map(id => {
     const row = preset.config.plugins.find(plugin => plugin.id === id);
     assert(row, 'Missing companion preset plugin: ' + id);
@@ -118,7 +118,7 @@ async function offerPhone(f, agent, requestId, definitions, httpFetch, signal) {
   const server = createServer((req, res) => routes.handle(req, res, req.url));
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const post = (part, extra) => httpFetch(
-    'http://127.0.0.1:' + server.address().port + '/dsh-go/v1/companion/session-tools/' + part,
+    'http://127.0.0.1:' + server.address().port + '/pua/v1/companion/session-tools/' + part,
     { method: 'POST', headers: { authorization: 'fixture-owner', 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId: agent.id, requestId, ...extra }), signal });
   async function close() {

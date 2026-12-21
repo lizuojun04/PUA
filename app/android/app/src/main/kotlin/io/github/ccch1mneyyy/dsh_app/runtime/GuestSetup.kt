@@ -41,10 +41,10 @@ object GuestSetup {
         |
         |## 界面与技能
         |
-        |- 这个 App 的对话界面是 Flutter 原生界面，不是 Harness Web Client。改 App 自己的样子用 dsh-go-ui（ui.json）；给 App 加胶囊、菜单项、状态条、原生面板、工具卡这类功能用 dsh-go-plugin；只有用户明确要做 Cordis 插件、或要改 Harness 网页版 / 桌面端时，才用官方 cordis-plugin-development 等技能。
+        |- 这个 App 的对话界面是 Flutter 原生界面，不是 Harness Web Client。改 App 自己的样子用 pua-ui（ui.json）；给 App 加胶囊、菜单项、状态条、原生面板、工具卡这类功能用 pua-plugin；只有用户明确要做 Cordis 插件、或要改 Harness 网页版 / 桌面端时，才用官方 cordis-plugin-development 等技能。
         |- 没点名界面载体时，手机上的默认目标是 PUA 原生界面；先确定载体再选技能，不要按加载顺序决定。
-        |- PUA 原生插件不是 Cordis bundle：目录在 `${'$'}DSH_HOME/dsh-go/plugins/`，安装用 `dsh plugin --profile web add`；官方技能里的「工作区建包 + plugin_manager install_bundle」只用于 Cordis 插件，两套不要混用。
-        |- 用户报障、排查问题、写 bug 反馈时加载 `dsh-go-support` 技能：它教你怎么读本机诊断、按症状定位、生成脱敏的 issue 草稿。
+        |- PUA 原生插件不是 Cordis bundle：目录在 `${'$'}DSH_HOME/pua/plugins/`，安装用 `dsh plugin --profile web add`；官方技能里的「工作区建包 + plugin_manager install_bundle」只用于 Cordis 插件，两套不要混用。
+        |- 用户报障、排查问题、写 bug 反馈时加载 `pua-support` 技能：它教你怎么读本机诊断、按症状定位、生成脱敏的 issue 草稿。
         |""").trimMargin()
 
     private val AGENTS_MD_EN = """
@@ -59,16 +59,16 @@ object GuestSetup {
         |
         |## Interface and skills
         |
-        |- This App's chat interface is a native Flutter interface, not Harness Web Client. Use dsh-go-ui (ui.json) to change the App's appearance; use dsh-go-plugin to add features such as capsules, menu items, status bars, native panels, and tool cards. Use official skills such as cordis-plugin-development only when the user explicitly asks to create a Cordis plugin or change the Harness web or desktop interface.
+        |- This App's chat interface is a native Flutter interface, not Harness Web Client. Use pua-ui (ui.json) to change the App's appearance; use pua-plugin to add features such as capsules, menu items, status bars, native panels, and tool cards. Use official skills such as cordis-plugin-development only when the user explicitly asks to create a Cordis plugin or change the Harness web or desktop interface.
         |- If the user does not specify an interface, the default target on the phone is the PUA native interface. Identify the interface first, then choose a skill; do not choose based on loading order.
-        |- PUA native plugins are not Cordis bundles: their directory is `${'$'}DSH_HOME/dsh-go/plugins/`, and they are installed with `dsh plugin --profile web add`. The official skills' "create a package in the workspace + plugin_manager install_bundle" workflow is only for Cordis plugins; do not mix the two.
-        |- When the user reports an issue, when troubleshooting, or when writing a bug report, load the `dsh-go-support` skill: it explains how to read local diagnostics, investigate by symptom, and generate a redacted issue draft.
+        |- PUA native plugins are not Cordis bundles: their directory is `${'$'}DSH_HOME/pua/plugins/`, and they are installed with `dsh plugin --profile web add`. The official skills' "create a package in the workspace + plugin_manager install_bundle" workflow is only for Cordis plugins; do not mix the two.
+        |- When the user reports an issue, when troubleshooting, or when writing a bug report, load the `pua-support` skill: it explains how to read local diagnostics, investigate by symptom, and generate a redacted issue draft.
         |""".trimMargin()
 
     /**
      * Appended while 「可视化回复」 is on (default): only what every reply needs to write a
      * ```dsh-ui card. The rest (live cards, every chart kind, ```dsh-app) is the
-     * dsh-go-visual skill (app/assets/skills/dsh-go-visual/), which the last line points
+     * pua-visual skill (app/assets/skills/pua-visual/), which the last line points
      * to. EngineChannel.swift and RuntimeController.ets carry the same Chinese text
      * (app/test/chat/dsh_ui/dsh_ui_skill_examples_test.dart compares them).
      */
@@ -90,7 +90,7 @@ object GuestSetup {
         |{"type":"stack","title":"近 4 个月支出","children":[{"type":"metric","label":"月均","value":"¥4,180"},{"type":"chart","kind":"bar","categories":["5月","6月","7月","8月"],"series":[{"values":[3800,4100,4520,4300]}],"unit":"元"}]}
         |```
         |- 含 options 或 confirm 的卡片放在回复最后，然后结束这一轮；用户的选择会以 "[dsh-ui reply]" 开头的消息发回来。只问一个简单问题时用 ask_user_question。不要用卡片收集密码、密钥或验证码。
-        |- 要写交互卡（"v":2，滑块、输入、公式）、题目或表单、函数图 plot、计时器 / 倒计时 / 清单、bar/hbar/line/area/donut 以外的图表，或 ```dsh-app 单文件 HTML 小应用（游戏、动画模拟这类 dsh-ui 做不到的）时，先加载 `dsh-go-visual` 技能，照它写。
+        |- 要写交互卡（"v":2，滑块、输入、公式）、题目或表单、函数图 plot、计时器 / 倒计时 / 清单、bar/hbar/line/area/donut 以外的图表，或 ```dsh-app 单文件 HTML 小应用（游戏、动画模拟这类 dsh-ui 做不到的）时，先加载 `pua-visual` 技能，照它写。
         |""").trimMargin()
 
     private val DSH_UI_SECTION_EN = """
@@ -108,7 +108,7 @@ object GuestSetup {
         |{"type":"stack","title":"Spending over the last 4 months","children":[{"type":"metric","label":"Monthly average","value":"¥4,180"},{"type":"chart","kind":"bar","categories":["May","June","July","August"],"series":[{"values":[3800,4100,4520,4300]}],"unit":"yuan"}]}
         |```
         |- Put a card with options or confirm at the end of the reply, then end this turn; the user's choice comes back as a message starting with "[dsh-ui reply]". Use ask_user_question for a single simple question. Never use a card to collect passwords, secret keys or verification codes.
-        |- Before writing a live card ("v":2: sliders, inputs, formulas), a quiz or form, a plot, a timer / countdown / checklist, a chart kind other than bar/hbar/line/area/donut, or a ```dsh-app single-file HTML mini app (games, animated simulations and other things dsh-ui cannot do), load the `dsh-go-visual` skill and follow it.
+        |- Before writing a live card ("v":2: sliders, inputs, formulas), a quiz or form, a plot, a timer / countdown / checklist, a chart kind other than bar/hbar/line/area/donut, or a ```dsh-app single-file HTML mini app (games, animated simulations and other things dsh-ui cannot do), load the `pua-visual` skill and follow it.
         |""".trimMargin()
 
     // l10n:keep agent prompt
@@ -121,7 +121,7 @@ object GuestSetup {
         |- 新版本提供 `mcp__phone__diagnostics` 时，报障后先自行刷新并按 summary/evidence/appErrors/voice/engine/failure 段读取，无需先读屏、开启手机操控或授予高权限。核对采集时间、refreshed 和错误码；不支持时读已有快照。工具不采系统输入法证据，不替用户外发报告。
         |- 需要更多细节时，再让用户在 设置 → 诊断 里导出诊断包（zip）；它仍受日志数量和大小限制。数据不足就直说，不要凭猜测下结论。
         |- 报告会尝试脱敏，但不能保证没有遗漏。外发前人工检查凭据、路径和设备信息，不把完整报告或秘密原样贴到聊天或 issue 里。
-        |- 完整的排查流程（症状清单、issue 模板、隐私红线）在 `dsh-go-support` 技能里；用户报障时加载它再动手。
+        |- 完整的排查流程（症状清单、issue 模板、隐私红线）在 `pua-support` 技能里；用户报障时加载它再动手。
         |""".trimMargin()
 
     private val DIAGNOSTICS_SECTION_EN = """
@@ -133,7 +133,7 @@ object GuestSetup {
         |- When a newer version provides `mcp__phone__diagnostics`, refresh the diagnostics yourself after a problem is reported, then read the summary/evidence/appErrors/voice/engine/failure sections, without first reading the screen, enabling phone control, or obtaining elevated permissions. Check the collection time, refreshed, and error codes; if the tool is not supported, read the existing snapshots. The tool does not collect system input-method evidence or send reports externally on the user's behalf.
         |- If more detail is needed, ask the user to export a diagnostic bundle (zip) from Settings → Diagnostics; it is still subject to limits on log count and size. Say explicitly when the data is insufficient; do not draw conclusions from guesses.
         |- Reports attempt to redact sensitive data, but omissions are still possible. Before sharing externally, have a person check credentials, paths, and device information; do not paste complete reports or secrets verbatim into chat or issues.
-        |- The complete troubleshooting workflow (symptom checklist, issue template, and privacy boundaries) is in the `dsh-go-support` skill; load it before starting when the user reports a problem.
+        |- The complete troubleshooting workflow (symptom checklist, issue template, and privacy boundaries) is in the `pua-support` skill; load it before starting when the user reports a problem.
         |""".trimMargin()
 
     // l10n:keep guest path

@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test as nodeTest } from 'node:test';
-import { loadTerminalEngine } from '../bridge/dsh-go-bridge/lib/terminals/engine.js';
+import { loadTerminalEngine } from '../bridge/pua-bridge/lib/terminals/engine.js';
 
 const prefix = process.env.DSH_PREFIX;
 const engine = prefix && await loadTerminalEngine(join(prefix, 'node_modules/@deepseek-ai/dsh/package.json'));
 const test = (name, run) => nodeTest(name, { skip: !prefix && 'requires the installed 0.3 runtime at DSH_PREFIX' }, run);
 
-const load = () => import('../bridge/dsh-go-bridge/lib/terminals/remote.js');
+const load = () => import('../bridge/pua-bridge/lib/terminals/remote.js');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const gate = () => Promise.withResolvers();
 const context = (kind = 'owner') => {

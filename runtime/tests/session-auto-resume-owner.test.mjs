@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 const prefixArg = process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX;
 const options = { skip: !prefixArg && 'requires a prepared DSH_TEST_PREFIX or DSH_PREFIX', timeout: 20000 };
-const markerType = 'plugin:dsh-go/session-owner';
+const markerType = 'plugin:pua/session-owner';
 let runtime;
 before(async () => { if (prefixArg) runtime = await openRuntime(); });
 after(async () => { await runtime?.close(); });

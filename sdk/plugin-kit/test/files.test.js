@@ -61,7 +61,7 @@ test('wire validator checks selected-file routes and rejects callback side effec
   const dir = mkdtempSync(join(tmpdir(), 'dsh-files-wire-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const capture = join(dir, 'capture.jsonl')
-  const row = { kind: 'http', method: 'POST', path: `/dsh-go/v1/files/${'a'.repeat(32)}/complete?stream=c1`, status: 200,
+  const row = { kind: 'http', method: 'POST', path: `/pua/v1/files/${'a'.repeat(32)}/complete?stream=c1`, status: 200,
     req: { status: 'cancelled' }, res: { v: 1, effects: [{ type: 'toast', text: 'Cancelled' }], issues: [] } }
   const validator = fileURLToPath(new URL('../scripts/validate-wire.mjs', import.meta.url))
   writeFileSync(capture, JSON.stringify(row) + '\n')

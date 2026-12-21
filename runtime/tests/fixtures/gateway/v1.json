@@ -1,12 +1,12 @@
 {
-  "fixtureFormat": "dsh-go.gateway-vectors",
+  "fixtureFormat": "pua.gateway-vectors",
   "fixtureFormatVersion": 1,
   "suite": "Noise_IK_25519_ChaChaPoly_SHA256",
   "encoding": "base64url-no-padding",
   "note": "Synthetic keys. The handshake payloads are the exact UTF-8 bytes of the JSON given. A message on the pipe is u16 big endian length + Noise message (framed, hex).",
   "prologue": {
-    "text": "dsh-go-gateway/1",
-    "bytes": "ZHNoLWdvLWdhdGV3YXkvMQ"
+    "text": "pua-gateway/1",
+    "bytes": "cHVhLWdhdGV3YXkvMQ"
   },
   "staticKeys": {
     "initiator": {
@@ -32,19 +32,19 @@
       "name": "paired",
       "hello": "{\"v\":1,\"name\":\"Phone\",\"platform\":\"android\",\"pair\":\"cGFpci1zZWNyZXQtMTIzNA\"}",
       "reply": "{\"v\":1,\"name\":\"Desk\",\"id\":\"c48949995e535be0\",\"platform\":\"win32\",\"version\":\"0.1.0\",\"token\":\"host-token\"}",
-      "message1": "n9etbc_0KY3T-W1bGyr5EKBTWxSI1_j6uzSamCiAthWZTf_IqJZ7EojgTeoviDGhq_wRf6EeiuwtD8dufjHS9Pu5J38eiA9Ubb9l6pFdPbje1lZcqvdfUQVe4jbIcm3b_TX6lKYg8hAwJoBef8MqMF1BpMMbVVbeHBc46bDh9z4JaQQlw0u92n7zf4gjugAapsTVfhHE4JF0xNYVH359U_TLgzIxkEGb2vbT",
-      "message2": "az7mdGNYPL49wI_p0HZcJmb_UhDdUnydhwXkSSfIDVXG3yVVl4QSMmMY_7RoVkURefvFXpaijVJGtheGCiGnGwcVhO7-f3Rbti-5iMBmSiDYDp1kVRGBtWcpDh2G2ntFchLFT2puONWeDMg2jbtDEQj0I45H9AcrB6RTDfxDbIdTeUlRqKZcnC23U9ogh2y1QFuixldzhg",
-      "framed1": "00ab9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615994dffc8a8967b1288e04dea2f8831a1abfc117fa11e8aec2d0fc76e7e31d2f4fbb9277f1e880f546dbf65ea915d3db8ded6565caaf75f51055ee236c8726ddbfd35fa94a620f2103026805e7fc32a305d41a4c31b5556de1c1738e9b0e1f73e09690425c34bbdda7ef37f8823ba001aa6c4d57e11c4e09174c4d6151f7e7d53f4cb83323190419bdaf6d3",
-      "framed2": "00976b3ee67463583cbe3dc08fe9d0765c2666ff5210dd527c9d8705e44927c80d55c6df2555978412326318ffb46856451179fbc55e96a28d5246b617860a21a71b071584eefe7f745bb62fb988c0664a20d80e9d64551181b567290e1d86da7b457212c54f6a6e38d59e0cc8368dbb431108f4238e47f4072b07a4530dfc436c8753794951a8a65c9c2db753da20876cb5405ba2c6577386"
+      "message1": "n9etbc_0KY3T-W1bGyr5EKBTWxSI1_j6uzSamCiAthWZTf_IqJZ7EojgTeoviDGhq_wRf6EeiuwtD8dufjHS9FiNYnEjTUE5cV3l2oeqDkfe1lZcqvdfUQVe4jbIcm3b_TX6lKYg8hAwJoBef8MqMF1BpMMbVVbeHBc46bDh9z4JaQQlw0u92n7zf4gjugAapsTVfhHE4JF0xNZVLMd9gMObg4TT4EXXZDDP",
+      "message2": "az7mdGNYPL49wI_p0HZcJmb_UhDdUnydhwXkSSfIDVXG3yVVl4QSMmMY_7RoVkURefvFXpaijVJGtheGCiGnGwcVhO7-f3Rbti-5iMBmSiDYDp1kVRGBtWcpDh2G2ntFchLFT2puONWeDMg2jbtDEQj0I45H9AcrB6RTDfxDbIdTeUlRqKZcTQOEmNMMIJ0DfX-AqvHAtw",
+      "framed1": "00ab9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615994dffc8a8967b1288e04dea2f8831a1abfc117fa11e8aec2d0fc76e7e31d2f4588d6271234d4139715de5da87aa0e47ded6565caaf75f51055ee236c8726ddbfd35fa94a620f2103026805e7fc32a305d41a4c31b5556de1c1738e9b0e1f73e09690425c34bbdda7ef37f8823ba001aa6c4d57e11c4e09174c4d6552cc77d80c39b8384d3e045d76430cf",
+      "framed2": "00976b3ee67463583cbe3dc08fe9d0765c2666ff5210dd527c9d8705e44927c80d55c6df2555978412326318ffb46856451179fbc55e96a28d5246b617860a21a71b071584eefe7f745bb62fb988c0664a20d80e9d64551181b567290e1d86da7b457212c54f6a6e38d59e0cc8368dbb431108f4238e47f4072b07a4530dfc436c8753794951a8a65c4d038498d30c209d037d7f80aaf1c0b7"
     },
     {
       "name": "unknown device, host answers with an error and closes",
       "hello": "{\"v\":1,\"name\":\"Phone\",\"platform\":\"android\"}",
       "reply": "{\"v\":1,\"error\":\"unknown\"}",
-      "message1": "n9etbc_0KY3T-W1bGyr5EKBTWxSI1_j6uzSamCiAthWZTf_IqJZ7EojgTeoviDGhq_wRf6EeiuwtD8dufjHS9Pu5J38eiA9Ubb9l6pFdPbje1lZcqvdfUQVe4jbIcm3b_TX6lKYg8hAwJoBef8MqMF1BpMMbVVbeHBdpMZSTU-k6HnU12OPqKnCuKA",
-      "message2": "az7mdGNYPL49wI_p0HZcJmb_UhDdUnydhwXkSSfIDVXG3yVVl4QSMmgL4L44Tl13aebFEtX3ihQZWn6qbTbkbbXfeFINohHZGg",
-      "framed1": "008b9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615994dffc8a8967b1288e04dea2f8831a1abfc117fa11e8aec2d0fc76e7e31d2f4fbb9277f1e880f546dbf65ea915d3db8ded6565caaf75f51055ee236c8726ddbfd35fa94a620f2103026805e7fc32a305d41a4c31b5556de1c176931949353e93a1e7535d8e3ea2a70ae28",
-      "framed2": "00496b3ee67463583cbe3dc08fe9d0765c2666ff5210dd527c9d8705e44927c80d55c6df255597841232680be0be384e5d7769e6c512d5f78a14195a7eaa6d36e46db5df78520da211d91a"
+      "message1": "n9etbc_0KY3T-W1bGyr5EKBTWxSI1_j6uzSamCiAthWZTf_IqJZ7EojgTeoviDGhq_wRf6EeiuwtD8dufjHS9FiNYnEjTUE5cV3l2oeqDkfe1lZcqvdfUQVe4jbIcm3b_TX6lKYg8hAwJoBef8MqMF1BpMMbVVbeHBdp8JWStZ-ygQdUAsijfqwZHw",
+      "message2": "az7mdGNYPL49wI_p0HZcJmb_UhDdUnydhwXkSSfIDVXG3yVVl4QSMmgL4L44Tl13aebFEtX3ihQZe_XtiRPZHxSnS556Ln_SQQ",
+      "framed1": "008b9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615994dffc8a8967b1288e04dea2f8831a1abfc117fa11e8aec2d0fc76e7e31d2f4588d6271234d4139715de5da87aa0e47ded6565caaf75f51055ee236c8726ddbfd35fa94a620f2103026805e7fc32a305d41a4c31b5556de1c1769f09592b59fb281075402c8a37eac191f",
+      "framed2": "00496b3ee67463583cbe3dc08fe9d0765c2666ff5210dd527c9d8705e44927c80d55c6df255597841232680be0be384e5d7769e6c512d5f78a14197bf5ed8913d91f14a74b9e7a2e7fd241"
     }
   ],
   "transportNote": "continues the first handshake; plaintext is u8 type, u32 big endian stream, content (types: 0 open, 1 data, 2 end, 3 reset, 4 credit, 5 ping, 6 pong)",
@@ -59,9 +59,9 @@
     {
       "sender": "initiator",
       "name": "data",
-      "plaintext": "AQAAAAFHRVQgL2RzaC1nby92MS9nYXRld2F5IEhUVFAvMS4xDQoNCg",
-      "ciphertext": "m-yxx710iL74NesDT_fxgX9xAxHRwx7hwMds1IQCBeqB1He-PG3ZVVE6GTiY9gV3PPX4lY9zCHM",
-      "framed": "00389becb1c7bd7488bef835eb034ff7f1817f710311d1c31ee1c0c76cd4840205ea81d477be3c6dd955513a193898f605773cf5f8958f730873"
+      "plaintext": "AQAAAAFHRVQgL3B1YS92MS9nYXRld2F5IEhUVFAvMS4xDQoNCg",
+      "ciphertext": "m-yxx710iL74Nf8FRvXg339gU0rT1Qv9l-5BoJx5YJSf6FOCO4I7c8MnQrdXgNAzpJ5pD4c",
+      "framed": "00359becb1c7bd7488bef835ff0546f5e0df7f60534ad3d50bfd97ee41a09c7960949fe853823b823b73c32742b75780d033a49e690f87"
     },
     {
       "sender": "responder",
@@ -107,7 +107,7 @@
     }
   ],
   "link": {
-    "text": "dshgo://pair?v=1&k=OS0XSjizsb6vrx_oJIcIQcX6UxvG6v22QCwSRmRIjBw&s=cGFpci1zZWNyZXQtMTIzNA&n=Desk&a=192.168.1.20:47200,10.0.0.5:47200",
+    "text": "pua://pair?v=1&k=OS0XSjizsb6vrx_oJIcIQcX6UxvG6v22QCwSRmRIjBw&s=cGFpci1zZWNyZXQtMTIzNA&n=Desk&a=192.168.1.20:47200,10.0.0.5:47200",
     "parsed": {
       "v": 1,
       "k": "OS0XSjizsb6vrx_oJIcIQcX6UxvG6v22QCwSRmRIjBw",
@@ -120,7 +120,7 @@
     }
   },
   "discovery": {
-    "find": "{\"dshgo\":1,\"find\":\"c48949995e535be0\"}",
-    "here": "{\"dshgo\":1,\"here\":\"c48949995e535be0\",\"port\":47200}"
+    "find": "{\"pua\":1,\"find\":\"c48949995e535be0\"}",
+    "here": "{\"pua\":1,\"here\":\"c48949995e535be0\",\"port\":47200}"
   }
 }

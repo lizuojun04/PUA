@@ -57,7 +57,7 @@ function value(reply) {
   return reply.result;
 }
 
-for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '../bridge/dsh-go-bridge/lib/agents/']]) {
+for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '../bridge/pua-bridge/lib/agents/']]) {
   const [{ AgentHub }, { createAgentCommands, runAgentCommand }, { watchAgent }] = await Promise.all([
     import(new URL(`${path}hub.js`, import.meta.url)), import(new URL(`${path}commands.js`, import.meta.url)),
     import(new URL(`${path}watch.js`, import.meta.url)),

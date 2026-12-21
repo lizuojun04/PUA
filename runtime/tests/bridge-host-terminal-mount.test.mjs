@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { loadTerminalEngine } from '../bridge/dsh-go-bridge/lib/terminals/engine.js';
-import { mountHostTerminals } from '../bridge/dsh-go-bridge/lib/terminals/mount.js';
+import { loadTerminalEngine } from '../bridge/pua-bridge/lib/terminals/engine.js';
+import { mountHostTerminals } from '../bridge/pua-bridge/lib/terminals/mount.js';
 
 const prefix = process.env.DSH_PREFIX;
 const installAnchor = prefix && join(prefix, 'node_modules/@deepseek-ai/dsh/package.json');

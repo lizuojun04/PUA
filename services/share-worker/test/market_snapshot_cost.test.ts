@@ -52,7 +52,7 @@ it('100 warm routes keep KV freshness checks without reparsing an identical cata
   const get = vi.spyOn(c.kv, 'get');
   const parse = vi.spyOn(JSON, 'parse');
   for (let i = 0; i < 100; i++) {
-    const response = await read(c, i % 2 ? 'dsh-go.json' : 'index.json');
+    const response = await read(c, i % 2 ? 'pua.json' : 'index.json');
     expect(response.status).toBe(200);
     expect(response.headers.get('x-market-stale')).toBe('false');
     expect(response.headers.get('cache-control')).toBe('public, max-age=600');
@@ -77,7 +77,7 @@ it.each([-1, 0])('keeps memory when a different valid KV catalog has at offset %
   await prime(c, original);
   await c.kv.put(c.key, JSON.stringify({ at: now + delta, ...other }));
   const parse = vi.spyOn(JSON, 'parse');
-  const response = await read(c, 'dsh-go.json');
+  const response = await read(c, 'pua.json');
   expect(await response.text()).toBe(original.sidecar);
   expect(parse.mock.calls.filter(([text]) => text === other.index || text === other.sidecar)).toHaveLength(0);
 });
@@ -88,7 +88,7 @@ it('adopts a valid newer KV catalog immediately and continues to validate later 
   await prime(c, original);
   await c.kv.put(c.key, JSON.stringify({ at: now + 1, ...newer }));
   const parse = vi.spyOn(JSON, 'parse');
-  for (let i = 0; i < 2; i++) expect(await (await read(c, 'dsh-go.json')).text()).toBe(newer.sidecar);
+  for (let i = 0; i < 2; i++) expect(await (await read(c, 'pua.json')).text()).toBe(newer.sidecar);
   expect(parse.mock.calls.filter(([text]) => text === newer.index)).toHaveLength(2);
   expect(parse.mock.calls.filter(([text]) => text === newer.sidecar)).toHaveLength(2);
   expect(fetch).toHaveBeenCalledTimes(2);
@@ -106,10 +106,10 @@ it('does not skip full validation for a newer malformed or oversized snapshot', 
   ];
   for (const value of invalid) {
     await c.kv.put(c.key, JSON.stringify(value));
-    expect(await (await read(c, 'dsh-go.json')).text()).toBe(original.sidecar);
+    expect(await (await read(c, 'pua.json')).text()).toBe(original.sidecar);
   }
   await c.kv.put(c.key, '{"at":1e999,"index":"{}","sidecar":"{}"}');
-  expect(await (await read(c, 'dsh-go.json')).text()).toBe(original.sidecar);
+  expect(await (await read(c, 'pua.json')).text()).toBe(original.sidecar);
 });
 
 it('validates every KV-only hit when the isolate has no remembered catalog', async () => {

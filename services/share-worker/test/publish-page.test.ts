@@ -18,7 +18,7 @@ if (!die) throw new Error('publish failure handler not found');
 
 it.each([true, false])('verifies the rendered public page with China configured=%s', async china => {
   const dir = mkdtempSync(join(tmpdir(), 'dshgo-publish-page-'));
-  const origin = 'https://download.example', version = '0.9.8', name = `dsh-go-${version}-arm64.apk`;
+  const origin = 'https://download.example', version = '0.9.8', name = `pua-${version}-arm64.apk`;
   const sha = 'cd'.repeat(32), global = `https://dl.example/download/${version}/${name}`;
   const manifest = { version: `${version}+10301000`, routes: ['global', 'dl', 'cn', 'github'],
     assets: { arm64: { name, size: 6000, sha256: sha } }, notesByLocale: { zh: '说明', en: 'Notes' } };
@@ -70,7 +70,7 @@ check() { printf '%s\n' "$*" >>"$TMP/checks"; }
       execFile('bash', ['-c', command], { timeout: 5000, killSignal: 'SIGKILL', env: {
         PATH: process.env.PATH, TMP: dir, MODE: 'public', ORIGIN: origin, VERSION: version, ARM64: name, APK_SHA: sha,
         CN_URL: `https://cn.example/${version}/${name}`, GLOBAL_URL: global,
-        GH_URL: `https://github.com/ccch1mneyyy/dsh-go/releases/download/v${version}/${name}`,
+        GH_URL: `https://github.com/lizuojun04/PUA/releases/download/v${version}/${name}`,
       } }, (error, stdout, stderr) => done({ code: error ? (typeof error.code === 'number' ? error.code : null) : 0,
         signal: error?.signal ?? null, stdout, stderr }));
     });

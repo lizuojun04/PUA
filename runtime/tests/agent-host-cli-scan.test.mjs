@@ -20,11 +20,11 @@ import {
 } from '../agent-host/lib/agents/cli-env.js';
 import { CliPaths, normalizeOverridePath } from '../agent-host/lib/agents/cli-paths.js';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 import { createAgentCommands as hostCommands } from '../agent-host/lib/agents/commands.js';
-import { createAgentCommands as bridgeCommands } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { createAgentCommands as bridgeCommands } from '../bridge/pua-bridge/lib/agents/commands.js';
 import { createAgentRoutes as hostRoutes } from '../agent-host/lib/agents/routes.js';
-import { createAgentRoutes as bridgeRoutes } from '../bridge/dsh-go-bridge/lib/agents/routes.js';
+import { createAgentRoutes as bridgeRoutes } from '../bridge/pua-bridge/lib/agents/routes.js';
 import { findDsh } from '../agent-host/lib/dsh.js';
 import { managerCommand } from '../agent-host/lib/agents/package-install.js';
 
@@ -413,7 +413,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
       readPackageVersion: path => (path.includes('codex') ? '0.177.4' : undefined),
     });
 
-    const url = new URL('http://fixture/dsh-go/v1/agent-backends?mode=fast&wsl=0');
+    const url = new URL('http://fixture/pua/v1/agent-backends?mode=fast&wsl=0');
     await f.route.handle({ method: 'GET' }, {}, url.pathname, url);
     assert.equal(f.getReply().status, 200);
     assert.equal(f.detectCalls.length, 0, 'fast mode must not spawn backend.detect()');
@@ -445,10 +445,10 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(warmFast.backends.find(b => b.id === 'codex').status, 'ready');
 
     // Invalid mode or wsl query param returns 400 bad-request.
-    await f.route.handle({ method: 'GET' }, {}, '/dsh-go/v1/agent-backends', new URL('http://fixture/dsh-go/v1/agent-backends?mode=bogus'));
+    await f.route.handle({ method: 'GET' }, {}, '/pua/v1/agent-backends', new URL('http://fixture/pua/v1/agent-backends?mode=bogus'));
     assert.equal(f.getReply().status, 400);
     assert.equal(f.getReply().body.error.code, 'bad-request');
-    await f.route.handle({ method: 'GET' }, {}, '/dsh-go/v1/agent-backends', new URL('http://fixture/dsh-go/v1/agent-backends?wsl=maybe'));
+    await f.route.handle({ method: 'GET' }, {}, '/pua/v1/agent-backends', new URL('http://fixture/pua/v1/agent-backends?wsl=maybe'));
     assert.equal(f.getReply().status, 400);
     assert.equal(f.getReply().body.error.code, 'bad-request');
   });
@@ -612,7 +612,7 @@ test('findDsh and managerCommand locate binaries inside quoted PATH directories 
 
 test('agent-host and bridge lib/agents modules remain in sync', () => {
   const hostDir = new URL('../agent-host/lib/agents/', import.meta.url);
-  const bridgeDir = new URL('../bridge/dsh-go-bridge/lib/agents/', import.meta.url);
+  const bridgeDir = new URL('../bridge/pua-bridge/lib/agents/', import.meta.url);
   const identical = [
     'cli-env.js',
     'cli-paths.js',

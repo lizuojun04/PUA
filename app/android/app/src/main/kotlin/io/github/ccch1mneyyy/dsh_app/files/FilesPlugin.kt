@@ -300,7 +300,7 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             }
         }
         // The old folder too: earlier chats' files, and a user's own AGENTS.md that still names it.
-        for (folder in listOf(SUBDIR, "DSH-Go", "DSH")) walk(File(hostRoot, "${Environment.DIRECTORY_DOWNLOADS}/$folder"), 1)
+        for (folder in listOf(SUBDIR, "PUA", "DSH")) walk(File(hostRoot, "${Environment.DIRECTORY_DOWNLOADS}/$folder"), 1)
         return out.sortedByDescending { it["modified"] as Long }.take(MAX_OUTPUTS)
     }
 

@@ -304,7 +304,7 @@ void main() {
 
     test('navigation: the app stays put, the web opens outside, the rest is blocked', () {
       final origin = dshAppOrigin(snake);
-      expect(origin.host, endsWith('.app.dsh-go.invalid'));
+      expect(origin.host, endsWith('.app.pua.invalid'));
       expect(dshAppOrigin(snake), origin);
       expect(dshAppOrigin('$snake '), isNot(origin));
       String at(String path) => origin.replace(path: path).toString();

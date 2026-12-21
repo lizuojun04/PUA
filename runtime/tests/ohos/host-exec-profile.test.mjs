@@ -191,7 +191,7 @@ test('HostCore enables app execution hosts in both OH profiles and leaves the iO
   const captures = [];
   for (const ios of [false, true]) for (const safe of [false, true]) {
     const f = await fixture(t, `rows-${ios ? 'ios' : 'ohos'}-${safe ? 'safe' : 'normal'}`, { ios, safe });
-    captures.push({ ios, row: f.rows.flatMap(row => row.insert ?? []).find(row => row.id === 'dsh-go-bridge') });
+    captures.push({ ios, row: f.rows.flatMap(row => row.insert ?? []).find(row => row.id === 'pua-bridge') });
     assert.equal(f.rows.some(row => row.id === 'hmr' && row.disabled === true), safe);
   }
   for (const { ios, row } of captures) {

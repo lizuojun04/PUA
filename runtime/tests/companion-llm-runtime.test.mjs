@@ -72,7 +72,7 @@ async function admitted(f) {
   const permits = [], checked = [];
   const agent = { id: randomUUID(), session: { dshGoRecallHistory: true } };
   agent.session.id = agent.id;
-  const section = { name: 'dsh-go:confirmed-memory', text: 'confirmed literal {{memory}}', interpolate: false };
+  const section = { name: 'pua:confirmed-memory', text: 'confirmed literal {{memory}}', interpolate: false };
   const coordinator = {
     guardSession() { if (retired) throw new f.engine.LlmError('retired', 'COMPANION_RECALL_RETIRED'); },
     async prepare() { return { stamp: {}, section }; },

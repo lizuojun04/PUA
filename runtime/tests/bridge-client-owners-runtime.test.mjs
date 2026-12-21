@@ -9,7 +9,7 @@ import vm from 'node:vm';
 
 const prefix = process.env.DSH_PREFIX;
 const clientPath = process.env.DSH_BRIDGE_CLIENT_FILE
-  || fileURLToPath(new URL('../bridge/dsh-go-bridge/lib/client.js', import.meta.url));
+  || fileURLToPath(new URL('../bridge/pua-bridge/lib/client.js', import.meta.url));
 
 test('real slot owners remain distinct when the bridge loads after identically named plugins', {
   skip: !prefix && 'DSH_PREFIX must name the complete 0.3 runtime', timeout: 15000,

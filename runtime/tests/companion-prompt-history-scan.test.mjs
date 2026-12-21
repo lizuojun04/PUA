@@ -7,8 +7,8 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { createCompanionPromptContext, FULL_PRESET } from '../bridge/dsh-go-bridge/lib/companion/prompt-context.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
+import { createCompanionPromptContext, FULL_PRESET } from '../bridge/pua-bridge/lib/companion/prompt-context.js';
 
 assert.ok(process.env.DSH_PREFIX, 'Set DSH_PREFIX to the official 0.3 runtime');
 const base = join(resolve(process.env.DSH_PREFIX), 'node_modules/@deepseek-ai');
@@ -17,7 +17,7 @@ const [types, store, data, llm] = await Promise.all(['dsh-session', 'dsh-session
 for (const name of ['dsh-session', 'dsh-session-store', 'dsh-session-data', 'dsh-llm']) {
   assert.equal(JSON.parse(await readFile(join(base, name, 'package.json'), 'utf8')).version, '0.3.0-rc.2');
 }
-const hour = 3600000, originAt = Date.UTC(2026, 10, 8), path = '/dsh-go/v1/companion/prompt-context';
+const hour = 3600000, originAt = Date.UTC(2026, 10, 8), path = '/pua/v1/companion/prompt-context';
 const integration = (name, run) => test(name, { concurrency: false, timeout: 10000 }, run);
 let serial = 0;
 
@@ -47,7 +47,7 @@ async function fixture(t, tail = 0, { owner = true, invalidLatest = false } = {}
     return event;
   };
   const plugin = count => {
-    for (let i = 0; i < count; i++) store.appendPluginRecord(agent.session, 'plugin:dsh-go/prompt-scan-test', { i });
+    for (let i = 0; i < count; i++) store.appendPluginRecord(agent.session, 'plugin:pua/prompt-scan-test', { i });
   };
   if (owner) append('initial-owner', originAt, undefined, false);
   if (invalidLatest) append('negative-owner', -1, undefined, false);

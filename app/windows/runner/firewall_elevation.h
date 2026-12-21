@@ -9,8 +9,8 @@
 
 namespace firewall {
 
-// Windows Firewall rule name specified in docs/design/desktop.md ("DSH Go 主机").
-inline constexpr wchar_t kRuleName[] = L"DSH Go \u4E3B\u673A";
+// Windows Firewall rule name specified in docs/design/desktop.md ("PUA 主机").
+inline constexpr wchar_t kRuleName[] = L"PUA \u4E3B\u673A";
 inline constexpr wchar_t kHelperFlag[] = L"--dsh-allow-firewall";
 
 // Exit codes returned by the elevated helper process (`dsh_go.exe --dsh-allow-firewall <node.exe>`).
@@ -58,7 +58,7 @@ std::wstring BuildHelperParameters(const std::wstring& normalized_program);
 
 // Builds the three idempotent netsh command lines run by the elevated helper:
 //   1. delete all inbound rules for |normalized_program| (removes Windows auto-block rules)
-//   2. delete any stale inbound rule named "DSH Go 主机" (removes old install-dir rules)
+//   2. delete any stale inbound rule named "PUA 主机" (removes old install-dir rules)
 //   3. add inbound allow rule on profile=private for |normalized_program|
 std::vector<std::wstring> BuildNetshCommandLines(
     const std::wstring& netsh_exe,

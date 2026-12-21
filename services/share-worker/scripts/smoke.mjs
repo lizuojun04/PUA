@@ -26,10 +26,10 @@ const accessKey = 'dsh-sm9ke234';
 const channelToken = 'dshc_' + Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 const apk = Uint8Array.from({ length: 300_000 }, (_, i) => (i * 31 + 7) & 0xff);
 const apkSha = createHash('sha256').update(apk).digest('hex');
-const APK_PATH = '/beta/9.9.9/dsh-go-9.9.9-arm64.apk';
+const APK_PATH = '/beta/9.9.9/pua-9.9.9-arm64.apk';
 const release = {
   schema: 1, version: '9.9.9+1', tag: 'v9.9.9', notes: '- smoke', notesByLocale: { zh: '- 冒烟', en: '- smoke' },
-  assets: { arm64: { name: 'dsh-go-9.9.9-arm64.apk', size: apk.length, sha256: apkSha, url: `http://127.0.0.1:${port}${APK_PATH}` } },
+  assets: { arm64: { name: 'pua-9.9.9-arm64.apk', size: apk.length, sha256: apkSha, url: `http://127.0.0.1:${port}${APK_PATH}` } },
 };
 writeFileSync(join(state, 'app.apk'), apk);
 writeFileSync(join(state, 'update.json'), JSON.stringify(release));
@@ -41,7 +41,7 @@ function seed(args) {
     process.exit(1);
   }
 }
-for (const [key, file] of [['beta/9.9.9/dsh-go-9.9.9-arm64.apk', 'app.apk'], ['beta/update.json', 'update.json'], ['releases/update.json', 'update.json']]) {
+for (const [key, file] of [['beta/9.9.9/pua-9.9.9-arm64.apk', 'app.apk'], ['beta/update.json', 'update.json'], ['releases/update.json', 'update.json']]) {
   seed(['r2', 'object', 'put', `dshgo-share/${key}`, '--file', join(state, file)]);
 }
 const keyId = createHmac('sha256', betaSecret).update(`key\n${accessKey}`).digest('hex');
@@ -122,7 +122,7 @@ try {
   for (let i = 0; i < 6; i++) guesses.push((await unlock(`dsh-zzzzzzz${'abcdef'[i]}`, '192.0.2.9')).status);
   const afterBlock = (await unlock(' DSH-SM9KE234 ', '192.0.2.9')).status;
   if (guesses.join(' ') !== '403 403 403 403 403 429' || afterBlock !== 429) throw new Error(`wrong-key limit: ${guesses.join(' ')} then ${afterBlock}`);
-  for (const p of ['/download', '/update.json', '/download/9.9.9/dsh-go-9.9.9-arm64.apk']) {
+  for (const p of ['/download', '/update.json', '/download/9.9.9/pua-9.9.9-arm64.apk']) {
     if ((await fetch(base + p, { redirect: 'manual' })).status !== 404) throw new Error(`${p} is back`);
   }
   console.log(`ok - beta: page, wrong key 403, 5 wrong then 429, unlock, signed APK ${got.length} bytes (sha256 ok), resume 206, channel 401/200, old mirror 404`);

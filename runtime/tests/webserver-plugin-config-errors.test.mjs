@@ -17,7 +17,7 @@ const load = name => import(pathToFileURL(require.resolve('@deepseek-ai/' + name
 const [{ Context }, { WebServer }, Connection] = await Promise.all([
   load('cordis'), load('dsh-host-webserver'), load('dsh-client-connection'),
 ]);
-const BASE = '/dsh-go/v1/plugin-config';
+const BASE = '/pua/v1/plugin-config';
 const unavailable = { v: 1, code: 'host-unavailable', message: '主机配置服务暂不可用，请稍后重试。' };
 
 async function fixture(t) {
@@ -63,7 +63,7 @@ function assertUnavailable(response) {
   assert.equal(response.status, 503);
   assert.equal(response.headers['content-type'], 'application/json; charset=utf-8');
   assert.equal(response.headers['cache-control'], 'no-store');
-  assert.equal(response.headers['x-dsh-go-guard'], 'reject');
+  assert.equal(response.headers['x-pua-guard'], 'reject');
   assert.deepEqual(JSON.parse(response.body), unavailable);
 }
 
@@ -82,7 +82,7 @@ test('plugin-config HEAD keeps unavailable headers with no body or handler', { t
     assert.equal(response.status, 503);
     assert.equal(response.headers['content-type'], 'application/json; charset=utf-8');
     assert.equal(response.headers['cache-control'], 'no-store');
-    assert.equal(response.headers['x-dsh-go-guard'], 'reject');
+    assert.equal(response.headers['x-pua-guard'], 'reject');
     assert.equal(response.body, '');
   }
   assert.equal(f.calls.length, 0);
@@ -96,7 +96,7 @@ test('near-prefix and unrelated admission refusals retain native plain 503', { t
     assert.equal(response.body, 'authentication unavailable');
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.equal(response.headers['content-type'], undefined);
-    assert.equal(response.headers['x-dsh-go-guard'], undefined);
+    assert.equal(response.headers['x-pua-guard'], undefined);
   }
 });
 
@@ -107,7 +107,7 @@ test('anonymous and admitted handlers own their 503 body unchanged', { timeout: 
   } });
   const anonymous = await f.http(BASE + '/public');
   assert.equal(anonymous.status, 503); assert.equal(anonymous.body, 'anonymous handler unavailable');
-  assert.equal(anonymous.headers['content-type'], 'text/plain'); assert.equal(anonymous.headers['x-dsh-go-guard'], undefined);
+  assert.equal(anonymous.headers['content-type'], 'text/plain'); assert.equal(anonymous.headers['x-pua-guard'], undefined);
   await f.ctx.plugin(Connection).await();
   const peer = f.ctx.connection.createPeer({ principal: { kind: 'owner' } });
   f.ctx.connection.authentication.register({ authenticate() { return peer; } });
@@ -118,7 +118,7 @@ test('anonymous and admitted handlers own their 503 body unchanged', { timeout: 
   const admitted = await f.http(BASE + '/handler503');
   assert.equal(admitted.status, 503);
   assert.deepEqual(JSON.parse(admitted.body), { error: { code: 'backend-specific' } });
-  assert.equal(admitted.headers['x-dsh-go-guard'], undefined);
+  assert.equal(admitted.headers['x-pua-guard'], undefined);
 });
 
 test('no provider, untrusted source and deny stay native 401 or 403', { timeout: 10000 }, async t => {
@@ -133,7 +133,7 @@ test('no provider, untrusted source and deny stay native 401 or 403', { timeout:
     const response = await f.http(path, { headers });
     assert.equal(response.status, expected); assert.equal(response.body, text);
     assert.equal(response.headers['content-type'], undefined);
-    assert.equal(response.headers['x-dsh-go-guard'], undefined);
+    assert.equal(response.headers['x-pua-guard'], undefined);
   }
   assert.equal(f.calls.length, 0);
 });
@@ -164,6 +164,6 @@ test('native upgrade refusal is unchanged and cannot enter its handler', { timeo
   assert.match(response, /^HTTP\/1\.1 503 Service Unavailable\r\n/);
   assert.match(response, /Content-Type: text\/plain; charset=utf-8\r\n/);
   assert.ok(response.endsWith('service unavailable'));
-  assert.ok(!response.toLowerCase().includes('x-dsh-go-guard'));
+  assert.ok(!response.toLowerCase().includes('x-pua-guard'));
   assert.equal(f.calls.length, 0);
 });

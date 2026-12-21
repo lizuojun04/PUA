@@ -1,4 +1,4 @@
-import * as kit from '@dsh-go/plugin-kit'
+import * as kit from '@pua/plugin-kit'
 
 const source = kit.tabs({ v: 2, items: [{ label: 'Edit', children: [kit.form({ submit: 'save', children: [kit.textField({ label: 'Name', bind: 'data.name' })] })] }] })
 kit.adaptView(source, { components: kit.COMPONENTS })

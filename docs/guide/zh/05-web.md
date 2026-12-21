@@ -5,7 +5,7 @@
 ## 切换界面
 
 <!-- nav: commonSettings,hubSettingsInterface -->
-`设置 › 界面` · [打开](dshgo://open/interface)
+`设置 › 界面` · [打开](pua://open/interface)
 
 在**首页**里选**原生**或**网页**，立即切换。
 

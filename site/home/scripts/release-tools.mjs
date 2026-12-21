@@ -80,7 +80,7 @@ export async function validateConfig(config, distRoot = resolve(projectRoot, 'di
   }
 
   requiredText(author.id, 'author.id');
-  if (['DSH-GO 作者', 'DSH Go 作者'].includes(text(author.id))) error('author.id', '仍为默认占位 ID，请填写软件作者自己的 ID。');
+  if (['PUA 作者', 'PUA 作者'].includes(text(author.id))) error('author.id', '仍为默认占位 ID，请填写软件作者自己的 ID。');
   await image(author.avatar, 'author.avatar'); // Empty/default brand avatar is allowed.
   if (!text(author.message)) warn('author.message', '作者自述为空；如不打算留空，可保留原介绍。');
   requiredText(repository.label, 'repository.label');
@@ -125,11 +125,11 @@ export async function validateConfig(config, distRoot = resolve(projectRoot, 'di
 
 const escapeHtml = value => text(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export function metadataBlock(metadata) {
-  const lines = ['  <!-- DSH-GO metadata:start -->', `  <title>${escapeHtml(metadata.title)}</title>`];
+  const lines = ['  <!-- PUA metadata:start -->', `  <title>${escapeHtml(metadata.title)}</title>`];
   const meta = (kind, name, value) => lines.push(`  <meta ${kind}="${name}" content="${escapeHtml(value)}">`);
   meta('name', 'description', metadata.description);
   meta('property', 'og:type', 'website');
-  meta('property', 'og:site_name', 'DSH Go');
+  meta('property', 'og:site_name', 'PUA');
   meta('property', 'og:locale', 'zh_CN');
   meta('property', 'og:title', metadata.title);
   meta('property', 'og:description', metadata.description);
@@ -151,10 +151,10 @@ export function metadataBlock(metadata) {
     meta('name', 'twitter:image', absoluteImage);
     meta('name', 'twitter:image:alt', metadata.shareImageAlt);
   }
-  lines.push('  <!-- DSH-GO metadata:end -->');
+  lines.push('  <!-- PUA metadata:end -->');
   return lines.join('\n');
 }
-const metadataRegion = /^  <!-- DSH-GO metadata:start -->[\s\S]*?  <!-- DSH-GO metadata:end -->/m;
+const metadataRegion = /^  <!-- PUA metadata:start -->[\s\S]*?  <!-- PUA metadata:end -->/m;
 export function applyMetadata(html, metadata) {
   if (!metadataRegion.test(html)) throw new Error('index.html 缺少元信息标记，请恢复 metadata:start / metadata:end 区块。');
   const newline = html.includes('\r\n') ? '\r\n' : '\n';

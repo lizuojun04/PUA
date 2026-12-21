@@ -213,7 +213,7 @@ class DshProcess(
         }
 
         // Keep rescue and older rootfs images bootable with their own entry point.
-        val mobile = "/opt/dsh-go/dsh-go-bridge/lib/mobile/host.js"
+        val mobile = "/opt/pua/pua-bridge/lib/mobile/host.js"
         if (!safe && File(rootfs, mobile.removePrefix("/")).isFile) {
             builder.command(builder.command().map { arg ->
                 when {

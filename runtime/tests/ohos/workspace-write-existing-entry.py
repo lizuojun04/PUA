@@ -43,8 +43,8 @@ PAYLOAD = [
     'node_modules/@deepseek-ai/dsh-base/cordis.patch.yml',
     'node_modules/@deepseek-ai/dsh-web-app/cordis.patch.yml',
     'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
-    'node_modules/@dsh-go/ohos-native/package.json', 'node_modules/@dsh-go/ohos-native/index.cjs',
-    'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/dsh-go-deletion.mjs',
+    'node_modules/@pua/ohos-native/package.json', 'node_modules/@pua/ohos-native/index.cjs',
+    'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/pua-deletion.mjs',
 ] + ['node_modules/@deepseek-ai/' + name + '/lib/index.js' for name in [
     'cordis', 'dsh-session', 'dsh-session-data', 'dsh-session-store', 'dsh-system-prompt', 'dsh-session-projection', 'dsh-sandbox-policy',
     'dsh-sandbox', 'dsh-fs-sandbox', 'dsh-fs-local', 'dsh-fs', 'dsh-llm', 'dsh-home-paths',
@@ -97,7 +97,7 @@ def prepare_inputs():
     provider_names = set(final_pins)
     source_overrides = {
         'runtime/ohos/process/files/workspace-edit.mjs': 'runtime/ohos/process/files/workspace-edit.mjs',
-        'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/dsh-go-deletion.mjs': 'runtime/session-deletion/core.mjs',
+        'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/pua-deletion.mjs': 'runtime/session-deletion/core.mjs',
     }
     # Input safety guard only: never run the old unconnected logical write as a baseline.
     for name in provider_names:
@@ -128,7 +128,7 @@ def prepare_inputs():
                 raise ValueError('Component companion differs from its exact source: ' + name)
             overrides.append({'path': name, 'basis': 'exact source bytes/mode', 'actual': actual,
                 'historicalManifest': recorded, 'sourceIdentity': origin,
-                'scope': 'prepared source-derived deletion companion, not the composed OH variant' if name.endswith('dsh-go-deletion.mjs') else 'exact private writer source'})
+                'scope': 'prepared source-derived deletion companion, not the composed OH variant' if name.endswith('pua-deletion.mjs') else 'exact private writer source'})
         else:
             if (actual['sha256'], actual['bytes']) != (recorded['sha256'], recorded['size']):
                 raise ValueError('Payload differs from actual composer manifest: ' + name)

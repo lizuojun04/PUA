@@ -29,10 +29,10 @@ class _Host {
       await request.drain<void>();
       Object? body;
       var status = 200;
-      if (path == '/dsh-go/v1/agent-host') {
+      if (path == '/pua/v1/agent-host') {
         status = host.hostAnswers;
         body = {'v': 1, 'version': '2.1.0', 'build': 'abc', 'applicationTools': host.managed};
-      } else if (path == '/dsh-go/v1/dsh') {
+      } else if (path == '/pua/v1/dsh') {
         if (request.method == 'POST') host.dsh = host.started;
         body = host.dsh;
       } else {
@@ -119,7 +119,7 @@ void main() {
       final client = await l.open();
       expect(l.toolsAddress?.uri, managed ? host.uri : null);
       expect(await client.agentHost!.call(), same(l.agents));
-      expect(host.seen, ['GET /dsh-go/v1/agent-host']);
+      expect(host.seen, ['GET /pua/v1/agent-host']);
     });
   }
 

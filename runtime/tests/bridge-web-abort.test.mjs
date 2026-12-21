@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { injectPromiseWithResolvers } from '../bridge/dsh-go-bridge/lib/web-promise.js';
+import { injectPromiseWithResolvers } from '../bridge/pua-bridge/lib/web-promise.js';
 
 function page({ missing = true, reason = true } = {}) {
   class PageSignal extends AbortSignal {}

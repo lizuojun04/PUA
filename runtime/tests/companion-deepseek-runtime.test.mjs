@@ -9,9 +9,9 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { createCompanionUsage } from '../bridge/dsh-go-bridge/lib/companion/usage.js';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { FULL_PRESET } from '../bridge/dsh-go-bridge/lib/companion/prompt-context.js';
+import { createCompanionUsage } from '../bridge/pua-bridge/lib/companion/usage.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
+import { FULL_PRESET } from '../bridge/pua-bridge/lib/companion/prompt-context.js';
 
 const prefix = process.env.DSH_COMPANION_DEEPSEEK_PREFIX;
 // Runtime pins identify the current complete core package followed by companion.
@@ -411,7 +411,7 @@ async function bridge(t, f) {
   t.after(async () => { route.dispose(); server.closeAllConnections(); await new Promise(done => server.close(done)); });
   const origin = `http://127.0.0.1:${server.address().port}`;
   return async (path, body) => {
-    const response = await f.network(origin + '/dsh-go/v1/companion' + path, {
+    const response = await f.network(origin + '/pua/v1/companion' + path, {
       method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, ...body ? { body: JSON.stringify(body) } : {},
     });
     assert.equal(response.status, 200);

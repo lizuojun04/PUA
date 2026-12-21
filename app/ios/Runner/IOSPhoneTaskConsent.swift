@@ -136,7 +136,7 @@ final class IOSPhoneTaskConsent {
   }
 
   /// A focus check in the target must precede this additional staging sheet.
-  /// Returning to DSH Go alone does not authorize a clipboard replacement.
+  /// Returning to PUA alone does not authorize a clipboard replacement.
   func prepareClipboard(_ request: IOSPhoneRequest, current: @escaping () -> Bool) async -> Bool {
     guard (try? IOSPhoneOperation(request))?.usesClipboard == true else { return false }
     let operation = generation

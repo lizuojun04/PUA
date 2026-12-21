@@ -6,6 +6,8 @@ The examples use a Linux server named `qh01`. Substitute your SSH alias and proj
 
 ## Terminal UI
 
+The TUI uses English. Desktop and mobile support both English and Chinese.
+
 ### Start or reconnect
 
 Once PUA is installed, log in and run `pua`. If the shell cannot find it, use `~/.pua/bin/pua`. You can choose a workspace from any launch directory. To use the current directory, run `pua --agent codex --cwd .`.

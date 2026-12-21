@@ -46,6 +46,13 @@ cp -a app/build/linux/x64/release/bundle/. "$dir/usr/"
 test -x "$dir/usr/pua"
 # Flutter reuses the debug asset directory. Release runs the AOT library.
 rm -f "$dir/usr/data/flutter_assets/kernel_blob.bin"
+# Only ship declared skills, even if Flutter's incremental cache contains old files.
+skills="$dir/usr/data/flutter_assets/assets/skills"
+mv "$skills" "$temp/flutter-skills"
+mkdir "$skills"
+while read -r skill; do
+  cp -r "app/$skill" "$skills/"
+done < <(awk '$1 == "-" && $2 ~ /^assets\/skills\// {print $2}' app/pubspec.yaml)
 hostAssets=$dir/usr/data/flutter_assets/packages/dsh_agent_host
 test -f "$hostAssets/lib/agents/harness-registry.js"
 # Incremental Flutter builds retain deleted JS files. Package the exact same

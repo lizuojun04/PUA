@@ -12,7 +12,7 @@ export const tick = () => new Promise(resolve => setImmediate(resolve));
 
 /** A host whose agents do what `play(turn)` says. */
 export async function stage(t, agents, play, dataRoot, id = 'host') {
-  dataRoot ??= await mkdtemp(join(tmpdir(), 'dsh-go-rooms-'));
+  dataRoot ??= await mkdtemp(join(tmpdir(), 'pua-rooms-'));
   const sessions = new Map(), forgotten = new Set(), node = new Node(id, { journal: { push() {}, flat: () => [] } }); let peers, opened = 0, running = 0;
   const run = async (key, id, text) => {
     const session = sessions.get(key);

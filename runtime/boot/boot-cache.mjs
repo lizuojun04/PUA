@@ -16,7 +16,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { posix } from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 
-export const ROOTS = ['/opt/dsh/', '/opt/node/', '/opt/dsh-go/'];
+export const ROOTS = ['/opt/dsh/', '/opt/node/', '/opt/pua/'];
 
 /** Answer for "not cacheable here": the caller uses node:fs. */
 export const PASS = Symbol('pass');

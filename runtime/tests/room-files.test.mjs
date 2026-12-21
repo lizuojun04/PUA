@@ -11,7 +11,7 @@ import { createAgentCommands } from '../agent-host/lib/agents/commands.js';
 import { Peers } from '../agent-host/lib/agents/peers.js';
 import { FILE_LIMITS, fileName } from '../agent-host/lib/agents/room-files.js';
 import { Node } from '../agent-host/lib/hive/node.js';
-import { mountDshPeer } from '../bridge/dsh-go-bridge/lib/agents/dsh-peer.js';
+import { mountDshPeer } from '../bridge/pua-bridge/lib/agents/dsh-peer.js';
 import { idOf, stage, tick } from './fixtures/room-stage.mjs';
 
 // A valid 2 x 3 PNG, as agent-host-images.test.mjs has it.

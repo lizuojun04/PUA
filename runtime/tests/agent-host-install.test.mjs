@@ -11,7 +11,7 @@ import { test } from 'node:test';
 
 const run = promisify(execFile);
 const hubUrl = new URL('../agent-host/lib/agents/hub.js', import.meta.url).href;
-const bridgeHubUrl = new URL('../bridge/dsh-go-bridge/lib/agents/hub.js', import.meta.url).href;
+const bridgeHubUrl = new URL('../bridge/pua-bridge/lib/agents/hub.js', import.meta.url).href;
 const diagnosticLogUrl = new URL('../agent-host/lib/diagnostic-log.js', import.meta.url).href;
 const WINDOWS = process.platform === 'win32';
 // The system tar the installer runs; GNU tar also needs gzip on the fixture PATH.

@@ -152,7 +152,7 @@ server.listen(0, '127.0.0.1', () => {
 
   const url = new URL(host.url);
   const token = url.searchParams.get('token');
-  const response = await fetch(`${url.origin}/dsh-go/v1/dsh`, {
+  const response = await fetch(`${url.origin}/pua/v1/dsh`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}` },
     body: JSON.stringify({ action: 'start' }),

@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentLogin } from '../agent-host/lib/agents/login.js';
-import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { createAgentCommands, runAgentCommand } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { createAgentCommands, runAgentCommand } from '../bridge/pua-bridge/lib/agents/commands.js';
 
-const vendor = await import('../bridge/dsh-go-bridge/lib/vendor/agent-backends/agent-backends.mjs');
+const vendor = await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs');
 
 // Credentials live in <agent dir>/auth.json as { provider: type }. `calls` records
 // what the SDK was asked; `<pid>.pid` appears once a login has started.
@@ -56,7 +56,7 @@ const PROVIDERS = [
     } } } },
   { id: 'keyonly', name: 'Key Only', auth: { apiKey: key('Key Only API key') } },
   { id: 'ambient', name: 'Ambient', auth: { apiKey: { name: 'cloud credentials' } } },
-  { id: 'dsh-go-relay', name: 'Relay', auth: { apiKey: key('API key') } },
+  { id: 'pua-relay', name: 'Relay', auth: { apiKey: key('API key') } },
 ];
 export const SettingsManager = { create: () => ({ getGlobalSettings: () => ({}), getHttpIdleTimeoutMs: () => 0, getOrCreateDeviceId: () => 'device' }) };
 export const ModelRuntime = { async create() { return {
@@ -64,7 +64,7 @@ export const ModelRuntime = { async create() { return {
   getProviderAuthStatus(id) {
     if (stored()[id]) return { configured: true, source: 'stored' };
     if (id === 'keyonly' && process.env.KEYONLY_API_KEY) return { configured: true, source: 'environment', label: 'KEYONLY_API_KEY' };
-    return { configured: id === 'dsh-go-relay' && existsSync(file('relay')), source: 'models_json_key' };
+    return { configured: id === 'pua-relay' && existsSync(file('relay')), source: 'models_json_key' };
   },
   isUsingOAuth: id => stored()[id] === 'oauth',
   async login(id, type, interaction, options) {
@@ -239,7 +239,7 @@ test('pi endpoints live in models.json under hub-owned ids, beside what the user
   const data = JSON.parse(readFileSync(file, 'utf8'));
   assert.deepEqual(data.providers.ollama, { baseUrl: 'http://localhost:11434/v1', api: 'openai-completions', models: [{ id: 'q' }] });
   // `$` and `!` would make pi read an environment variable or run a command.
-  assert.deepEqual(data.providers['dsh-go-my-relay'], { name: 'My Relay', baseUrl: 'https://relay.example.com/v1', api: 'anthropic-messages',
+  assert.deepEqual(data.providers['pua-my-relay'], { name: 'My Relay', baseUrl: 'https://relay.example.com/v1', api: 'anthropic-messages',
     apiKey: 'dsh-test-$$HOME$!-wxyz', models: [{ id: 'm1' }, { id: 'm2' }] });
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
 

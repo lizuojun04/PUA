@@ -1,4 +1,4 @@
-// Wire contract shared with dsh-go-market's schema/pets-index.schema.json.
+// Wire contract shared with pua-market's schema/pets-index.schema.json.
 // This is metadata validation, not a model/probe or an image-content review.
 import type { MarketAsset } from './pet-market-io';
 

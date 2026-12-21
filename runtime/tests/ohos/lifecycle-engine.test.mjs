@@ -396,7 +396,7 @@ test('result HTTP projects verified private outcomes without changing recovery s
       f.coordinator.readEvents = (...args) => { reads.push(args); return readEvents(...args); };
       host = await createHostAuthFixture({ directory: root, prefix: process.env.DSH_LIFECYCLE_TEST_PREFIX,
         registerRoutes(ctx) { registerLifecycleRoutes(ctx, f.coordinator, { status: () => ({}) }); } });
-      const url = host.origin + '/dsh-go/v1/lifecycle/result?sessionId=' + encodeURIComponent(seeded.id)
+      const url = host.origin + '/pua/v1/lifecycle/result?sessionId=' + encodeURIComponent(seeded.id)
         + '&callSeq=' + beforeStatus.calls[0].callSeq;
       assert.equal((await request(url)).status, 401);
       assert.equal(reads.length, 0, 'authentication rejects before the result service');

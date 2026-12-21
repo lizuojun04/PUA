@@ -6,8 +6,8 @@
     "en": "DSHA Migration"
   },
   "summary": {
-    "zh": "把 DSHA 一键备份的会话迁移到 dsh-Go。",
-    "en": "Migrate DSHA one-click backup sessions into dsh-Go."
+    "zh": "把 DSHA 一键备份的会话迁移到 PUA。",
+    "en": "Migrate DSHA one-click backup sessions into PUA."
   },
   "category": "tools",
   "tags": [

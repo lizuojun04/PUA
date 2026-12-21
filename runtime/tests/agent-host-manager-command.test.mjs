@@ -10,7 +10,7 @@ import { test } from 'node:test';
 const run = promisify(execFile);
 const installers = [
   ['host', new URL('../agent-host/lib/agents/package-install.js', import.meta.url).href],
-  ['bridge', new URL('../bridge/dsh-go-bridge/lib/agents/package-install.js', import.meta.url).href],
+  ['bridge', new URL('../bridge/pua-bridge/lib/agents/package-install.js', import.meta.url).href],
 ];
 const posix = { skip: process.platform === 'win32' && 'POSIX executable-directory fixture; Windows is not simulated' };
 

@@ -34,7 +34,7 @@ test('receipt runner rejects a different real filesystem installed by its origin
   await mkdir(join(fixtureHome, 'documents'));
 
   // Resolve the unchanged bridge's package imports against the verified prefix.
-  const source = fileURLToPath(new URL('../../bridge/dsh-go-bridge/', import.meta.url));
+  const source = fileURLToPath(new URL('../../bridge/pua-bridge/', import.meta.url));
   const staged = join(fixtureHome, 'fixture-bridge');
   await mkdir(staged);
   await cp(join(source, 'lib'), join(staged, 'lib'), { recursive: true });

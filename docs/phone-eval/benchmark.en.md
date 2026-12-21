@@ -2,7 +2,7 @@
 
 [中文](benchmark.md) · [Evaluation workflow](README.en.md)
 
-This document describes the current single-request benchmark. The four resources from before the launch-wait change remain available at [fixed commit b4870a01](https://github.com/ccch1mneyyy/dsh-Go/tree/b4870a01768e46016852cb8c54b162a70755e24e/app/android/app/src/test/resources/phone); current resources with the same names do not represent that historical run.
+This document describes the current single-request benchmark. The four resources from before the launch-wait change remain available at [fixed commit b4870a01](https://github.com/lizuojun04/PUA/tree/b4870a01768e46016852cb8c54b162a70755e24e/app/android/app/src/test/resources/phone); current resources with the same names do not represent that historical run.
 
 These JVM benchmarks feed deterministic device screens, accessibility events and scripted model requests through production `PhoneCore`. The 25 scenarios cover search, forms, toggles, paging, ads, slow navigation, continuous events, duplicate labels, keyboards, denied confirmations, handoffs, collection, background routing and text fallback boundaries. The default uses the baseline wait policy; neither establishes real-device speed or success rates.
 

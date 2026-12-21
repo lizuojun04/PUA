@@ -418,10 +418,10 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
   assert.deepEqual(f.piAuth(), { anthropic: { type: 'oauth', access: 'oauth-secret-token' } }, 'auth.json OAuth untouched');
   const models = f.piModels();
   assert.ok(models.ollama, 'existing user provider preserved');
-  assert.ok(models['dsh-go-pi-gateway'], 'hub provider added');
-  assert.equal(models['dsh-go-pi-gateway'].apiKey, 'gwloopbacktoken0123456789abcdef', 'only loopback token on disk');
-  assert.notEqual(models['dsh-go-pi-gateway'].apiKey, KEY_A);
-  assert.match(models['dsh-go-pi-gateway'].baseUrl, /^http:\/\/127\.0\.0\.1:43210\/gw\/c-[0-9a-f]{8}\/v1$/);
+  assert.ok(models['pua-pi-gateway'], 'hub provider added');
+  assert.equal(models['pua-pi-gateway'].apiKey, 'gwloopbacktoken0123456789abcdef', 'only loopback token on disk');
+  assert.notEqual(models['pua-pi-gateway'].apiKey, KEY_A);
+  assert.match(models['pua-pi-gateway'].baseUrl, /^http:\/\/127\.0\.0\.1:43210\/gw\/c-[0-9a-f]{8}\/v1$/);
   // Gateway route resolves real upstream key by per-channel Pi slug.
   const piSlug = channelHomeSlug('acp:pi:pi-gateway');
   const resolved = f.gw.resolveRoute(piSlug);
@@ -452,9 +452,9 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
   assert.equal(f.token(backupRef), undefined, 'backup credential ref must be erased after restore');
   assert.equal(existsSync(legacyBackupFile), false);
 
-  // 3. Legacy oauth-backup.json migration: restoring reads and deletes the legacy plaintext file.
+  // A plaintext file in the data directory must not become an authentication source.
   mkdirSync(piDataDir, { recursive: true });
-  writeFileSync(legacyBackupFile, JSON.stringify({ deepseek: { type: 'oauth', access: 'legacy-ds-oauth' } }));
+  writeFileSync(legacyBackupFile, JSON.stringify({ deepseek: { type: 'oauth' } }));
   await f.run({
     op: 'channel-save',
     name: 'Pi DeepSeek Direct',
@@ -464,8 +464,8 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
   });
   assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'acp:pi', on: true })).ok, true);
   await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'acp:pi', on: false });
-  assert.deepEqual(f.piAuth().deepseek, { type: 'oauth', access: 'legacy-ds-oauth' });
-  assert.equal(existsSync(legacyBackupFile), false, 'legacy oauth-backup.json must be removed once restored');
+  assert.equal(f.piAuth().deepseek, undefined);
+  assert.equal(existsSync(legacyBackupFile), true);
 });
 
 test('acp:gemini, acp:opencode, acp:qwen, and acp:custom-* inject isolated env/config/args without touching user OAuth', { timeout: 25_000 }, async t => {
@@ -799,7 +799,7 @@ test('P1-2 regression: acp:pi with both direct and gateway channels still starts
   });
   assert.equal((await f.run({ op: 'channel-use', channelId: 'aaa-direct', backend: 'acp:pi', on: true })).ok, true);
   assert.equal((await f.run({ op: 'channel-use', channelId: 'zzz-gateway', backend: 'acp:pi', on: true })).ok, true);
-  assert.match(f.piModels()['dsh-go-zzz-gateway'].baseUrl, /:43210\/gw\//);
+  assert.match(f.piModels()['pua-zzz-gateway'].baseUrl, /:43210\/gw\//);
 
   // Restart with new gateway port & token -> hub2.start('acp:pi') must start gateway and refresh zzz-gateway while keeping aaa-direct.
   const gw2 = createMockGatewayModule({ port: 56222, token: 'newpitoken00112233445566778899aa' });
@@ -808,9 +808,9 @@ test('P1-2 regression: acp:pi with both direct and gateway channels still starts
   assert.equal(hub2.gatewayStatus().running, true);
   assert.equal(hub2.gatewayStatus().port, 56222);
   const models = f.piModels();
-  assert.equal(models['dsh-go-aaa-direct'].baseUrl, 'https://direct.example.com/v1');
-  assert.match(models['dsh-go-zzz-gateway'].baseUrl, /:56222\/gw\//);
-  assert.equal(models['dsh-go-zzz-gateway'].apiKey, 'newpitoken00112233445566778899aa');
+  assert.equal(models['pua-aaa-direct'].baseUrl, 'https://direct.example.com/v1');
+  assert.match(models['pua-zzz-gateway'].baseUrl, /:56222\/gw\//);
+  assert.equal(models['pua-zzz-gateway'].apiKey, 'newpitoken00112233445566778899aa');
 });
 
 test('P2-6 & P2-7 regressions: missing-key channel refuses activation cleanly, and Gemini root URL auto-appends /v1beta in channel-models', async t => {

@@ -13,7 +13,7 @@ tooling/ohos/build-hap.sh --release --distribution device
 tooling/ohos/build-hap.sh --release --distribution store
 ```
 
-- 不传 `--distribution` 时产出未签名 HAP（使用 `store` 权限集）。显式指定模式时，仅在 `sign-app` 与 `verify-app` 均成功后输出 `app/build/hap/dsh-go-<distribution>-signed.hap`。
+- 不传 `--distribution` 时产出未签名 HAP（使用 `store` 权限集）。显式指定模式时，仅在 `sign-app` 与 `verify-app` 均成功后输出 `app/build/hap/pua-<distribution>-signed.hap`。
 - Linux 端由 `check-arkts.sh --full` 打包，支持同样的 `--distribution` 参数：
 
 ```sh

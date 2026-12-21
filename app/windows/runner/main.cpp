@@ -41,7 +41,7 @@ HANDLE AcquireSingleInstance() {
 }
 
 void BringFirstWindowForward() {
-  HWND window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"DSH Go");
+  HWND window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"PUA");
   if (window == nullptr) return;
   // Hidden to the tray, minimised or behind: show, restore, then ask for the foreground.
   ::ShowWindow(window, ::IsIconic(window) ? SW_RESTORE : SW_SHOW);
@@ -89,7 +89,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"DSH Go", origin, size)) {
+  if (!window.Create(L"PUA", origin, size)) {
     ::CoUninitialize();
     ::CloseHandle(instance_mutex);
     return EXIT_FAILURE;

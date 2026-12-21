@@ -34,7 +34,7 @@ test('ACP DSH enriches history but hides only confirmed blank seeds', async t =>
 
 test('PyPI xiaohongshu stdio launch fixes old entries without mutating the record or doubling flags', async () => {
   const settings = { transport: 'stdio', command: 'python3',
-    args: ['-I', '/opt/dsh-go/dsh-go-bridge/lib/mobile/pypi_mcp.py', 'xiaohongshu-mcp-server', '0.1.1'] };
+    args: ['-I', '/opt/pua/pua-bridge/lib/mobile/pypi_mcp.py', 'xiaohongshu-mcp-server', '0.1.1'] };
   const launch = args => launchSettings('', { ...settings, args });
   assert.deepEqual((await launch(settings.args)).args.slice(4), ['--transport', 'stdio']);
   assert.equal(settings.args.length, 4);

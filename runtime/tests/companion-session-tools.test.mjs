@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
 import test from 'node:test';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
 
-const base = '/dsh-go/v1/companion/session-tools/';
+const base = '/pua/v1/companion/session-tools/';
 const definition = name => ({
   name, description: name + ' on the phone', input_schema: { type: 'object', properties: { text: { type: 'string' } } },
 });
@@ -28,7 +28,7 @@ async function fixture(t) {
     connection: { admit: req => ({ peer: { principal: { kind: req.headers.authorization } } }) },
     sessionController: { resolveAgent: async id => ({ agent: id === session.id ? agent : undefined }) },
     agents: new Map([[session.id, agent]]),
-    agentPresets: { presetForSession: obj => obj === session ? 'dsh-go-companion-full' : 'other' },
+    agentPresets: { presetForSession: obj => obj === session ? 'pua-companion-full' : 'other' },
   };
   const ctx = { get: key => services[key], on(name, handle) { handlers.set(name, handle); return () => handlers.delete(name); } };
   const routes = createCompanionRoutes({ ctx, send: (res, status, data) => {

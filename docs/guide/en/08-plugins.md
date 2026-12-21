@@ -7,7 +7,7 @@ Plugins install on the current host. The top of the page says **Install to: This
 ## Plugins page
 
 <!-- nav: commonSettings,hubPlugins -->
-`Settings › Plugins` · [Open](dshgo://open/plugins)
+`Settings › Plugins` · [Open](pua://open/plugins)
 
 Two tabs: **Installed** and **Plugin market**. Installed shows your plugins and **DSH official** components; some official components need **Get** to install first. Pull down or tap refresh at the top right.
 
@@ -50,7 +50,7 @@ Over DSH Remote, plugins can only be turned on or off. To install or uninstall, 
 ## Connectors & MCP
 
 <!-- nav: commonSettings,hubPlugins -->
-`Settings › Plugins` · [Open](dshgo://open/plugins)
+`Settings › Plugins` · [Open](pua://open/plugins)
 
 Open **Connectors & MCP** from the **Installed** tab to view accounts signed in to official connectors (such as Feishu, DingTalk, or Notion) alongside MCP servers running on the current host (connected tool count, connecting, needs authorization, missing credentials, stopped, or failed). Use **More actions** to **Test connection** or **Restart** a server; turning official connectors themselves on or off stays under the **DSH official** plugin group.
 
@@ -96,6 +96,6 @@ Share a plugin page from its details (the web landing page also displays install
 The **Official** filter in **PUA Market** includes Images and video, with no npm package name to enter. Connect to and select the target Host, then open the card to install.
 
 <!-- nav: commonSettings,mediaSettingsTitle -->
-`Settings › Images and video` · [Open](dshgo://open/media)
+`Settings › Images and video` · [Open](pua://open/media)
 
 When the plugin is missing, this page also offers installation on the current Host. Configure the provider and key on that page afterwards. Over DSH Remote or in Safe mode, the page explains why direct installation is unavailable.

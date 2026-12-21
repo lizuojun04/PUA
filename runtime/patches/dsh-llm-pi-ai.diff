@@ -195,7 +195,7 @@
  		};
  		case "error": {
  			const text = message.errorMessage ?? "pi-ai stream error";
-+			const initialRejection = Reflect.get(message, Symbol.for("dsh-go.initialAnthropicRejection"));
++			const initialRejection = Reflect.get(message, Symbol.for("pua.initialAnthropicRejection"));
  			return {
  				kind: "error",
  				failure: {
@@ -203,7 +203,7 @@
  					code: classifyPiAiError(text, failedResponse(text, response)?.status, message.rawStopReason),
 -					...responseFacts(text, response)
 +					...responseFacts(text, response),
-+					...initialRejection === void 0 ? {} : { [Symbol.for("dsh-go.initialAnthropicRejection")]: initialRejection }
++					...initialRejection === void 0 ? {} : { [Symbol.for("pua.initialAnthropicRejection")]: initialRejection }
  				}
  			};
  		}
@@ -437,7 +437,7 @@
      }
      case 'error': {
        const text = message.errorMessage ?? 'pi-ai stream error'
-+      const initialRejection = Reflect.get(message, Symbol.for('dsh-go.initialAnthropicRejection'))
++      const initialRejection = Reflect.get(message, Symbol.for('pua.initialAnthropicRejection'))
        return {
          kind: 'error',
          failure: {
@@ -445,7 +445,7 @@
            code: classifyPiAiError(text, failedResponse(text, response)?.status, message.rawStopReason),
            ...responseFacts(text, response),
 +          ...initialRejection === undefined ? {} : {
-+            [Symbol.for('dsh-go.initialAnthropicRejection')]: initialRejection,
++            [Symbol.for('pua.initialAnthropicRejection')]: initialRejection,
 +          },
          },
        }

@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'binary_response.dart';
 import 'connection.dart';
 import 'errors.dart';
+import 'host_http.dart';
 import 'json.dart';
 import 'mux.dart';
 import 'rpc.dart';
@@ -196,13 +197,7 @@ class DshHttpCarrier extends DshCarrier {
   Future<void> close() async => connection.close();
 }
 
-bool _isDirectLoopback(DshConnection connection) {
-  if (connection.hostHeader != null) return false;
-  final raw = connection.baseUri.host;
-  final host = raw.startsWith('[') && raw.endsWith(']') ? raw.substring(1, raw.length - 1) : raw;
-  if (host.toLowerCase() == 'localhost') return true;
-  return InternetAddress.tryParse(host)?.isLoopback == true;
-}
+bool _isDirectLoopback(DshConnection connection) => connection.hostHeader == null && isLoopbackHost(connection.baseUri);
 
 /// `/api/remote.mux`: one JSON text frame per WebSocket message. `dart:io`
 /// answers server pings; [pingInterval], when non-null, adds client pings for

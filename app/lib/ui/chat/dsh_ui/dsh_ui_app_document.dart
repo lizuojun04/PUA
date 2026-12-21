@@ -131,7 +131,7 @@ String? _plain(String? html) {
 /// the same app finds its storage again. `.invalid` never resolves, so the
 /// page's own relative URLs fail instead of reaching anything.
 Uri dshAppOrigin(String source) =>
-    Uri.parse('https://${sha1.convert(utf8.encode(source)).toString().substring(0, 16)}.app.dsh-go.invalid/');
+    Uri.parse('https://${sha1.convert(utf8.encode(source)).toString().substring(0, 16)}.app.pua.invalid/');
 
 /// The app's look: the App's theme as CSS variables, light or dark, and the
 /// text zoom the WebView applies.

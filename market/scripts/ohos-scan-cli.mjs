@@ -62,7 +62,7 @@ export async function scanInstalled(prefix) {
     }
   }
   await discover(join(root, 'node_modules'));
-  for (const path of ['runtime/ohos/process', 'runtime/bridge/dsh-go-bridge']) {
+  for (const path of ['runtime/ohos/process', 'runtime/bridge/pua-bridge']) {
     try { await lstat(join(root, path, 'package.json')); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
     await add(join(root, path));
   }

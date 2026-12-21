@@ -2,7 +2,7 @@
 // leniently, the official entry winning over dshfind's, the three sections,
 // risk tags and the confirm before a risky install, the integrity check, the
 // minimum app version, 有更新 and withdrawn versions, and 提交插件. Fixtures
-// in fixtures/official-index.json and fixtures/dsh-go.json follow §3.
+// in fixtures/official-index.json and fixtures/pua.json follow §3.
 
 import 'dart:async';
 import 'dart:convert';
@@ -49,13 +49,13 @@ void main() {
       expect(sidecar.issues, isEmpty);
       expect(sidecar.generatedAt, DateTime.utc(2026, 10, 30, 12));
       expect(sidecar.plugins.keys, [
-        '@dsh-go/media',
-        '@dsh-go/translate',
+        '@pua/media',
+        '@pua/translate',
         '@someone/dsh-weather',
         '@acme/dsh-native-helper',
         'dsh-approval-gate',
       ]);
-      final media = sidecar.plugins['@dsh-go/media']!;
+      final media = sidecar.plugins['@pua/media']!;
       expect(media.version, '0.2.0');
       expect(media.tier, MarketTier.official);
       expect(media.title!.resolve('zh'), '生图生视频');
@@ -144,15 +144,15 @@ void main() {
       List<String> names(MarketSection s, [String query = '']) => [
         for (final e in marketSection(official, s, MarketFilter(query: query))) e.name,
       ];
-      expect(names(MarketSection.official), ['@dsh-go/media', '@dsh-go/translate']);
+      expect(names(MarketSection.official), ['@pua/media', '@pua/translate']);
       expect(names(MarketSection.adapted), ['@someone/dsh-weather', '@acme/dsh-native-helper']);
       // Not adapted: only under 全部.
       expect(official.byName['dsh-approval-gate']!.section, isNull);
       // The search box reaches the sidecar's titles too.
       expect(names(MarketSection.adapted, '天气'), ['@someone/dsh-weather']);
       expect(names(MarketSection.official, '天气'), isEmpty);
-      expect(official.byName['@dsh-go/media']!.title('en'), 'Images & video');
-      expect(official.byName['@dsh-go/media']!.summary(), startsWith('在对话里用即梦'));
+      expect(official.byName['@pua/media']!.title('en'), 'Images & video');
+      expect(official.byName['@pua/media']!.summary(), startsWith('在对话里用即梦'));
     });
 
     test('a sidecar entry for another version is ignored', () {
@@ -173,8 +173,8 @@ void main() {
         'dsh-approval-gate',
         'dsh-pink-skin',
         'dsh-memory-lite',
-        '@dsh-go/media',
-        '@dsh-go/translate',
+        '@pua/media',
+        '@pua/translate',
         '@someone/dsh-weather',
         '@acme/dsh-native-helper',
       ]);
@@ -191,7 +191,7 @@ void main() {
       final index = jsonEncode(officialIndexJson());
       final sidecar = jsonEncode(officialSidecarJson());
       Never http(int status) => throw MarketFetchException('HTTP $status', statusCode: status);
-      // Both bases answer alike; [sidecarOf] stands in for dsh-go.json.
+      // Both bases answer alike; [sidecarOf] stands in for pua.json.
       MarketFileFetcher serve({Object? indexOf, Object? sidecarOf}) => (url, {etag}) async {
         final body = url.path.endsWith('index.json') ? indexOf : sidecarOf;
         if (body is Never Function()) body();
@@ -199,7 +199,7 @@ void main() {
       };
 
       final full = await fetchOfficialMarket(get: serve(indexOf: index, sidecarOf: sidecar), refresh: true);
-      expect(full.byName['@dsh-go/media']!.section, MarketSection.official);
+      expect(full.byName['@pua/media']!.section, MarketSection.official);
       SharedPreferences.setMockInitialValues({});
 
       final unpublished = await fetchOfficialMarket(get: serve(indexOf: () => http(404), sidecarOf: () => http(404)));
@@ -226,9 +226,9 @@ void main() {
     });
 
     test('the install request pins name@version and carries the integrity', () {
-      final media = officialFixtureMarket().byName['@dsh-go/media']!;
+      final media = officialFixtureMarket().byName['@pua/media']!;
       final request = marketInstallRequest(media);
-      expect(request.spec, '@dsh-go/media@0.2.0');
+      expect(request.spec, '@pua/media@0.2.0');
       expect(request.title, '生图生视频');
       expect(request.integrity?.version, '0.2.0');
       expect(request.integrity?.integrity, media.listing!.integrity);
@@ -239,10 +239,10 @@ void main() {
     test('minApp: shown to older apps but not installable', () {
       final official = officialFixtureMarket();
       final app = AppVersion.tryParse('1.0.2+1')!;
-      expect(marketNeedsApp(official.byName['@dsh-go/media']!, app), isNull, reason: 'minApp 1.0.2 == the app');
-      expect(marketNeedsApp(official.byName['@dsh-go/translate']!, app), AppVersion.tryParse('9.0.0'));
+      expect(marketNeedsApp(official.byName['@pua/media']!, app), isNull, reason: 'minApp 1.0.2 == the app');
+      expect(marketNeedsApp(official.byName['@pua/translate']!, app), AppVersion.tryParse('9.0.0'));
       expect(marketNeedsApp(official.byName['@acme/dsh-native-helper']!, app), isNull, reason: 'no minApp');
-      expect(marketNeedsApp(official.byName['@dsh-go/media']!, AppVersion.tryParse('1.0.1')!), isNotNull);
+      expect(marketNeedsApp(official.byName['@pua/media']!, AppVersion.tryParse('1.0.1')!), isNotNull);
     });
 
     test('a withdrawn version is the installed one, listed in blockedVersions', () {
@@ -338,10 +338,10 @@ void main() {
 
       expect(fill('中风险'), colors.warningContainer);
       expect(fill('高风险'), colors.dangerContainer);
-      // Non-adapted official-listed packages also appear under DSH Go 市场 「全部」.
+      // Non-adapted official-listed packages also appear under PUA 市场 「全部」.
       await tester.scrollUntilVisible(find.widgetWithText(MarketCard, '危险命令审批'), 200, scrollable: page);
       expect(inCard('危险命令审批', '更新'), findsOneWidget);
-      // Scope chips narrow to 官方 / 适配 DSH Go.
+      // Scope chips narrow to 官方 / 适配 PUA.
       await tester.drag(page, const Offset(0, 600));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, '官方'));
@@ -432,8 +432,8 @@ void main() {
 
     testWidgets('low risk installs the pinned version straight away, once npm agrees', (tester) async {
       final npm = Completer<String?>();
-      carrier.handlers['pluginManager/installBundle'] = (_) => installResult(target: '@dsh-go/media');
-      final media = officialFixtureMarket().byName['@dsh-go/media']!;
+      carrier.handlers['pluginManager/installBundle'] = (_) => installResult(target: '@pua/media');
+      final media = officialFixtureMarket().byName['@pua/media']!;
       await pumpScreen(tester, npm: (_, _) => npm.future);
       await openSheet(tester, '生图生视频');
       await tester.tap(sheetButton('安装到本机'));
@@ -445,8 +445,8 @@ void main() {
 
       npm.complete(media.listing!.integrity);
       await tester.pumpAndSettle();
-      expect(npmAsked, [('@dsh-go/media', '0.2.0')]);
-      expect(carrier.argsOf('pluginManager/installBundle').single['spec'], '@dsh-go/media@0.2.0');
+      expect(npmAsked, [('@pua/media', '0.2.0')]);
+      expect(carrier.argsOf('pluginManager/installBundle').single['spec'], '@pua/media@0.2.0');
     });
 
     testWidgets('npm reporting another integrity stops the install', (tester) async {
@@ -460,7 +460,7 @@ void main() {
     });
 
     testWidgets('npm not answering: installation stops with a retryable explanation', (tester) async {
-      carrier.handlers['pluginManager/installBundle'] = (_) => installResult(target: '@dsh-go/media');
+      carrier.handlers['pluginManager/installBundle'] = (_) => installResult(target: '@pua/media');
       await pumpScreen(tester, npm: (_, _) => null);
       await openSheet(tester, '生图生视频');
       await tester.tap(sheetButton('安装到本机'));

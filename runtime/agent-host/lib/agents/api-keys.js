@@ -1,18 +1,18 @@
-// Keys configured from DSH Go live in the DSH credential store. Claude Code
+// Keys configured from PUA live in the DSH credential store. Claude Code
 // and Codex use dsh-TUI relay channels; agy keeps its own key metadata and
 // receives GEMINI_API_KEY at spawn. Existing processes keep their route.
 // With no active key, the CLI keeps its own environment and sign-in.
 // A key never leaves the host: views carry its last four characters.
 //
-// Token refs are DSH Go's own (CHANNEL_DSH_GO_<BACKEND>_<ID>_TOKEN): dsh-TUI
+// Token refs are PUA's own (CHANNEL_PUA_<SCOPE>_<BACKEND>_<ID>_TOKEN): dsh-TUI
 // keeps its channels elsewhere but shares the credential store, and removing
 // a key here must not erase a token one of its channels still uses.
 //
-// pi keeps compatible endpoints in its own models.json, key included; DSH Go's
-// live there under provider ids it owns (`dsh-go-<id>`), the rest of the file
+// pi keeps compatible endpoints in its own models.json, key included; PUA's
+// live there under provider ids it owns (`pua-<id>`), the rest of the file
 // is the user's. pi picks a model per session, so none is active.
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { AgentError } from './errors.js';
@@ -33,7 +33,7 @@ const VALID_ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
 // The protocols models-configuration.md names for a compatible endpoint.
 export const PI_APIS = new Set(['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']);
-const PI_OWNED = 'dsh-go-';
+const PI_OWNED = 'pua-';
 
 const text = (value, max) => (typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : undefined);
 export const storeFailed = () => new AgentError('api-key-store-failed', 'the API key could not be read or saved on this host');
@@ -53,29 +53,11 @@ export function writeJson(file, data) {
 
 // The bundled channel writer only manages refs. DSH 0.3 also requires
 // the version header, including when a channel is saved before first launch.
-export function prepareChannelCredentials({ create = true } = {}) {
+export function prepareChannelCredentials() {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh');
-  const file = join(home, '.credentials.yaml');
-  let body;
-  try { body = readFileSync(file, 'utf8'); }
-  catch (error) {
-    if (error.code !== 'ENOENT') throw storeFailed();
-    if (!create) return;
-    mkdirSync(home, { recursive: true, mode: 0o700 });
-    try { writeFileSync(file, 'version: 1\n', { flag: 'wx', mode: 0o600 }); }
-    catch (err) { if (err.code !== 'EEXIST') throw storeFailed(); }
-    return;
-  }
-  // Only upgrade the legacy refs-only document produced by the channel writer.
-  if (!/^refs:\s*\n  CHANNEL_DSH_GO_/.test(body) || /\n[^\s#]/.test(body)) return;
-  const temporary = file + '.' + randomUUID() + '.tmp';
-  try {
-    writeFileSync(temporary, 'version: 1\n' + body, { flag: 'wx', mode: 0o600 });
-    renameSync(temporary, file);
-  } catch {
-    rmSync(temporary, { force: true });
-    throw storeFailed();
-  }
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  try { writeFileSync(join(home, '.credentials.yaml'), 'version: 1\n', { flag: 'wx', mode: 0o600 }); }
+  catch (error) { if (error.code !== 'EEXIST') throw storeFailed(); }
 }
 
 // agy takes an official Gemini key, not a Claude/Codex relay URL or model.
@@ -114,11 +96,6 @@ function agyMetadata(dir) {
 
 /** Deterministic short prefix scoping credential refs to a hub's `dataRoot`. */
 export function credentialScopeOf(dataRoot) {
-  // Existing keychain entries are scoped by the path used when they were created.
-  if (existsSync(join(dataRoot, '.imported'))) {
-    const home = dirname(dataRoot);
-    dataRoot = join(dirname(home), basename(home) === '.pua' ? '.dsh-go' : 'dsh-go', 'agents');
-  }
   return createHash('sha256').update(resolve(dataRoot)).digest('hex').slice(0, 8);
 }
 
@@ -127,17 +104,13 @@ function storesOf(module, backend, dir, debug, scope) {
   if (!API_KEY_BACKENDS.has(backend)) throw new AgentError('unsupported', `${backend} takes no API key here`);
   const claude = backend === 'claude';
   const agy = backend === 'acp:agy';
-  const legacyRef = id => module.channelTokenRef(`dsh-go-${backend}-${id}`);
   const derivedScope = scope ?? credentialScopeOf(dirname(dirname(dir)));
-  const scopedRef = id => module.channelTokenRef(`dsh-go-${derivedScope}-${backend}-${id}`);
   return {
     backend, dir,
     channels: agy ? agyMetadata(dir) : claude ? module.fileClaudeChannels(dir, debug) : module.fileCodexChannels(dir, debug),
     prefs: agy ? undefined : claude ? module.fileClaudePrefs(dir, debug) : module.fileCodexPrefs(dir, debug),
     tokens: module.fileChannelTokens(undefined, debug),
-    legacyRef,
-    scopedRef,
-    ref: id => (scope ? scopedRef(id) : legacyRef(id)),
+    ref: id => module.channelTokenRef(`pua-${derivedScope}-${backend}-${id}`),
   };
 }
 
@@ -344,28 +317,7 @@ export const piHasOAuth = (auth, provider) => {
 export function piOAuthBackupRef(dir, provider, scope) {
   const sanitized = String(provider ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'PROVIDER';
   const derivedScope = (scope ?? credentialScopeOf(dirname(dirname(dir)))).toUpperCase();
-  return `CHANNEL_DSH_GO_${derivedScope}_PI_OAUTH_BACKUP_${sanitized}_TOKEN`;
-}
-
-function readLegacyPiOAuthBackups(dir) {
-  const file = join(dir, 'oauth-backup.json');
-  try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    return isObject(parsed) ? { file, backups: parsed } : { file, backups: null };
-  } catch (error) {
-    if (error.code === 'ENOENT') return { file, backups: null };
-    throw storeFailed();
-  }
-}
-
-function dropLegacyPiOAuthBackup(file, backups, provider) {
-  if (!backups || !Object.hasOwn(backups, provider)) return;
-  delete backups[provider];
-  if (Object.keys(backups).length === 0) {
-    try { rmSync(file, { force: true }); } catch {}
-  } else {
-    writeJson(file, backups);
-  }
+  return `CHANNEL_PUA_${derivedScope}_PI_OAUTH_BACKUP_${sanitized}_TOKEN`;
 }
 
 /** Saves a pi provider's OAuth entry in the DSH credential store before a key login replaces it. */
@@ -375,47 +327,25 @@ export function backupPiOAuth(dir, provider, entry, { tokens, module, debug, sco
   const ref = piOAuthBackupRef(dir, provider, scope);
   // Never overwrite an already-saved OAuth backup with a non-OAuth value.
   if (tokenStore.read(ref) !== undefined) return;
-  const legacy = readLegacyPiOAuthBackups(dir);
-  const toStore = legacy.backups && Object.hasOwn(legacy.backups, provider) ? legacy.backups[provider] : entry;
-  const serialized = JSON.stringify(toStore);
+  const serialized = JSON.stringify(entry);
   tokenStore.write(ref, serialized);
   if (tokenStore.read(ref) !== serialized) throw storeFailed();
-  if (legacy.backups && Object.hasOwn(legacy.backups, provider)) {
-    dropLegacyPiOAuthBackup(legacy.file, legacy.backups, provider);
-  }
 }
 
 /** Restores a previously backed-up pi OAuth entry into pi's auth.json and clears the backup. */
 export function restorePiOAuth(dir, provider, { tokens, module, debug, scope } = {}) {
   const tokenStore = tokens ?? module?.fileChannelTokens?.(undefined, debug);
   const ref = piOAuthBackupRef(dir, provider, scope);
-  let saved;
-  let fromTokens = false;
   const raw = tokenStore?.read(ref);
-  if (typeof raw === 'string') {
-    try {
-      saved = JSON.parse(raw);
-      fromTokens = true;
-    } catch {
-      tokenStore.erase(ref);
-    }
-  }
-  let legacy = { file: join(dir, 'oauth-backup.json'), backups: null };
-  try {
-    legacy = readLegacyPiOAuthBackups(dir);
-  } catch { /* ignore unreadable legacy file if tokenStore holds the backup */ }
-  if (!fromTokens) {
-    if (!legacy.backups || !Object.hasOwn(legacy.backups, provider)) return false;
-    saved = legacy.backups[provider];
-  }
+  if (raw === undefined) return false;
+  let saved;
+  try { saved = JSON.parse(raw); }
+  catch { throw storeFailed(); }
   const authFile = piFile('auth.json');
   const auth = readPiJson(authFile);
   auth[provider] = saved;
   writeJson(authFile, auth);
-  if (fromTokens) tokenStore.erase(ref);
-  if (legacy.backups && Object.hasOwn(legacy.backups, provider)) {
-    dropLegacyPiOAuthBackup(legacy.file, legacy.backups, provider);
-  }
+  tokenStore.erase(ref);
   return true;
 }
 
@@ -432,7 +362,7 @@ function piView() {
   return { backend: 'acp:pi', active: null, keys: piRows().map(({ models, ...row }) => tailed({ ...row, model: models.join(', ') })) };
 }
 
-/** Adds or replaces the hub-owned provider `dsh-go-<id>`. */
+/** Adds or replaces the hub-owned provider `pua-<id>`. */
 export function putPiEndpoint({ id, name, key, url, api, models }) {
   if (typeof key !== 'string' || !key) throw new AgentError('missing-key', 'the channel API key is missing on this host');
   const file = piModelsFile();
@@ -557,7 +487,7 @@ export function removeApiKey(module, backend, dir, id, debug, { scope } = {}) {
   stores.channels.remove(id);
   if (stores.channels.read().channels.some(row => row.id === id)) throw storeFailed();
   // A ref this host did not make (a hand edit) may belong to someone else.
-  if (channel.tokenRef === stores.ref(id) || channel.tokenRef === stores.legacyRef(id) || channel.tokenRef === stores.scopedRef(id)) {
+  if (channel.tokenRef === stores.ref(id)) {
     stores.tokens.erase(channel.tokenRef);
   }
   if (before.active === id) {

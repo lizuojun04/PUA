@@ -2,7 +2,7 @@
 
 [English](benchmark.en.md) · [评测流程](README.md)
 
-本文说明当前单步基准。启动等待接缝变化前的四份历史资源保存在[固定提交 b4870a01](https://github.com/ccch1mneyyy/dsh-Go/tree/b4870a01768e46016852cb8c54b162a70755e24e/app/android/app/src/test/resources/phone)，不能把当前同名资源当作那次测量。
+本文说明当前单步基准。启动等待接缝变化前的四份历史资源保存在[固定提交 b4870a01](https://github.com/lizuojun04/PUA/tree/b4870a01768e46016852cb8c54b162a70755e24e/app/android/app/src/test/resources/phone)，不能把当前同名资源当作那次测量。
 
 这组 JVM 基准把确定的设备屏幕、无障碍事件和模型指令脚本交给生产 `PhoneCore`，记录可重复的计数。25 个场景覆盖搜索、填表、开关、翻页、弹窗、慢换页、持续事件、同名按钮、键盘、确认拒绝、交还用户、列表收集、后台路由和文字回退边界。默认运行旧等待策略；没有真机提速或成功率结论。
 

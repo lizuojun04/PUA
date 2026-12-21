@@ -105,7 +105,7 @@ void main() {
       HttpOverrides.global = null;
       addTearDown(() => HttpOverrides.global = savedHttp);
 
-      // Minimal fake host HTTP server: GET /dsh-go/v1/gateway, SSE ?watch=1, POST action=firewall.
+      // Minimal fake host HTTP server: GET /pua/v1/gateway, SSE ?watch=1, POST action=firewall.
       var currentFirewall = 'missing';
       final actions = <String>[];
       final sseClients = <HttpResponse>[];
@@ -130,7 +130,7 @@ void main() {
       };
 
       server.listen((req) async {
-        if (req.uri.path == '/dsh-go/v1/gateway' && req.method == 'GET') {
+        if (req.uri.path == '/pua/v1/gateway' && req.method == 'GET') {
           if (req.uri.queryParameters['watch'] == '1') {
             req.response.bufferOutput = false;
             req.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
@@ -144,7 +144,7 @@ void main() {
           await req.response.close();
           return;
         }
-        if (req.uri.path == '/dsh-go/v1/gateway' && req.method == 'POST') {
+        if (req.uri.path == '/pua/v1/gateway' && req.method == 'POST') {
           final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, Object?>;
           final action = body['action'] as String;
           actions.add(action);

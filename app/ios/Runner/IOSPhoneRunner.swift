@@ -455,7 +455,7 @@ final class IOSPhoneRunner {
   }
 
   /// The user does something themselves, likely in another app, and comes back to say they did.
-  /// A notification is how they find out when DSH Go isn't in front. Tapping it only opens the app.
+  /// A notification is how they find out when PUA isn't in front. Tapping it only opens the app.
   private func handOver(_ request: IOSPhoneRequest) async -> IOSPhoneOutcome {
     let reason = request.action.text ?? ""
     if UIApplication.shared.applicationState != .active {

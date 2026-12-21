@@ -10,7 +10,7 @@ async function context(anchor, origin, dir) {
   const require = createRequire(anchor);
   const { Context } = await import(require.resolve('@deepseek-ai/cordis'));
   const ctx = new Context();
-  const links = { [Symbol.for('dsh-go.official.cli')]: new Map(), [Symbol.for('dsh-go.official.mcp')]: new Map() };
+  const links = { [Symbol.for('pua.official.cli')]: new Map(), [Symbol.for('pua.official.mcp')]: new Map() };
   ctx.provide('mobileLinks', links);
   // There is no model or prompt here. Tools are published exclusively via McpAccess.
   const ignore = () => () => {};

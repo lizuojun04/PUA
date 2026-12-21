@@ -134,7 +134,7 @@ test('dynamic signup sends exact callback/PKCE and rejects unrelated callbacks',
     const q = auth.searchParams
     assert.equal(auth.origin + auth.pathname, AUTHORIZE)
     assert.equal(q.get('client_id'), 'dynamic_agent_client')
-    assert.equal(q.get('agent_name_hint'), 'dsh-Go')
+    assert.equal(q.get('agent_name_hint'), 'PUA')
     assert.equal(q.get('ext_agent_host_id'), HOST)
     assert.equal(q.get('scope'), SCOPE)
     assert.equal(q.get('resource'), RESOURCE)

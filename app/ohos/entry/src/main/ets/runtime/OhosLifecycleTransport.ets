@@ -87,7 +87,7 @@ export class OhosLifecycleTransport implements LifecycleTransport {
       this.cookie = matches[0];
     }
     this.current(generation);
-    const response = await this.request('control', origin + '/dsh-go/v1/lifecycle', {
+    const response = await this.request('control', origin + '/pua/v1/lifecycle', {
       method: http.RequestMethod.POST, expectDataType: http.HttpDataType.STRING,
       header: { 'cookie': this.cookie, 'content-type': 'application/json' },
       extraData: JSON.stringify({ operation: 'host', revision: observation.revision,

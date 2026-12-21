@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import test from 'node:test';
-import {createPluginConfig} from '../bridge/dsh-go-bridge/lib/plugin-config.js';
+import {createPluginConfig} from '../bridge/pua-bridge/lib/plugin-config.js';
 
 assert(process.env.DSH_PREFIX, 'DSH_PREFIX must name a prepared runtime');
 const modules = join(resolve(process.env.DSH_PREFIX), 'node_modules');
@@ -17,7 +17,7 @@ const {boot, loadProfileDirectory, createRuntimeResolution, PluginPackages, read
   await import(moduleFile('dsh-app-boot'));
 const {withFileLock} = await import(moduleFile('dsh-atomic-write'));
 const original = service => service?.[Symbol.for('cordis.original')] ?? service;
-const base = '/dsh-go/v1/plugin-config';
+const base = '/pua/v1/plugin-config';
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'bridge-config-lifecycle-'));

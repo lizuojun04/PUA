@@ -448,7 +448,7 @@ void main() {
         {
           'id': 'sess-recovered',
           'title': '修复桌面端切换 Agent',
-          'cwd': '/work/dsh-go',
+          'cwd': '/work/pua',
           'updatedAt': desktopNow.millisecondsSinceEpoch,
         },
       ];

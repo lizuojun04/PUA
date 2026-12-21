@@ -43,9 +43,9 @@ export interface TestHost {
     handlers: string[]
     dataPanels: string[]
   }
-  /** The plugin's row in GET /dsh-go/v1/contributions. */
+  /** The plugin's row in GET /pua/v1/contributions. */
   contributions(caps?: Partial<Caps>): ContributionsPlugin
-  /** POST /dsh-go/v1/invoke; rejects with HostError where the bridge answers an error. */
+  /** POST /pua/v1/invoke; rejects with HostError where the bridge answers an error. */
   invoke(id: string, request?: {
     surface?: 'composer.actions' | 'message.actions' | 'composer.strip' | 'panel' | 'composer.tools' | 'session.actions'
     action?: string
@@ -69,7 +69,7 @@ export interface TestHost {
   media(id: string, scope?: Scope, options?: { key?: string; locale?: string; signal?: AbortSignal }): Promise<{ body: Uint8Array; contentType: string }>
   subscribeMicro(id: string, scope?: Scope): TestFeed<MicroData>
   capabilityEvent(scope: Scope, event: Omit<CapabilityEvent, 'signal'>): Promise<void>
-  /** GET /dsh-go/v1/views/<pkg>/<id>. */
+  /** GET /pua/v1/views/<pkg>/<id>. */
   view(id: string, scope?: Scope, caps?: Partial<Caps>): Promise<{ view: View; stats: { bytes: number; nodes: number; depth: number } }>
   /** Start the data function of a panel, strip or turn note. Removing or replacing its registration stops the feed. */
   subscribe<D = any>(id: string, scope?: Scope): TestFeed<D>
@@ -86,7 +86,7 @@ export function createTestHost(options?: {
   /** Other cordis services by name, e.g. { sessions }. */
   services?: Record<string, unknown>
   caps?: Partial<Caps>
-  /** false: a host without dsh-go-bridge (the dshGo service never appears). */
+  /** false: a host without pua-bridge (the dshGo service never appears). */
   bridge?: boolean
 }): TestHost
 

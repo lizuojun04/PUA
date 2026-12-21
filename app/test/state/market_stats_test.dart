@@ -21,7 +21,7 @@ const _sampleStatsJson = '''
   "schema": 1,
   "generatedAt": "2026-12-10T08:00:00.000Z",
   "plugins": {
-    "@dsh-go/media": { "d": 1280, "l": 312, "t": 95, "r": { "useful": 120, "adapted": 88 } },
+    "@pua/media": { "d": 1280, "l": 312, "t": 95, "r": { "useful": 120, "adapted": 88 } },
     "dsh-approval-gate": { "d": 420, "l": 90, "t": 110, "r": { "stable": 40 } }
   },
   "workshop": {
@@ -52,7 +52,7 @@ void main() {
     test('signs canonical payload with Unix seconds and verifies with Ed25519', () async {
       final store = MemorySecretStore();
       final identity = await MarketVoterIdentity.load(store);
-      final body = utf8.encode('{"target":"plugin:@dsh-go/media","liked":true}');
+      final body = utf8.encode('{"target":"plugin:@pua/media","liked":true}');
       const unixSeconds = 1796890000;
 
       final headers = await identity.signRequest(
@@ -113,7 +113,7 @@ void main() {
       // First load from primary dl.chimneys.ai.
       final first = await fetchMarketStats(get: fetcher, now: () => clock);
       expect(requests, ['https://dl.chimneys.ai/market/stats.json']);
-      final media = first.pluginStats('@dsh-go/media');
+      final media = first.pluginStats('@pua/media');
       expect(media?.downloads, 1280);
       expect(media?.likes, 312);
       expect(media?.recentScore, 95);
@@ -130,7 +130,7 @@ void main() {
       clock = clock.add(const Duration(minutes: 9, seconds: 59));
       final cached = await fetchMarketStats(get: fetcher, now: () => clock);
       expect(requests, isEmpty);
-      expect(cached.pluginStats('@dsh-go/media')?.likes, 312);
+      expect(cached.pluginStats('@pua/media')?.likes, 312);
 
       // Past 10 minutes: sends If-None-Match and renews on 304.
       clock = clock.add(const Duration(seconds: 2));
@@ -146,14 +146,14 @@ void main() {
         'https://dl.chimneys.ai/market/stats.json "stats-v1"',
         'https://go.chimneys.ai/market/stats.json',
       ]);
-      expect(mirrored.pluginStats('@dsh-go/media')?.downloads, 1280);
+      expect(mirrored.pluginStats('@pua/media')?.downloads, 1280);
 
       // Offline days later: falls back to cached copy instead of failing.
       requests.clear();
       failAll = true;
       clock = clock.add(const Duration(days: 7));
       final offline = await fetchMarketStats(get: fetcher, now: () => clock);
-      expect(offline.pluginStats('@dsh-go/media')?.downloads, 1280);
+      expect(offline.pluginStats('@pua/media')?.downloads, 1280);
     });
 
     test('silently degrades to empty snapshot when offline with no cache or invalid schema', () async {
@@ -195,7 +195,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      const target = 'plugin:@dsh-go/media';
+      const target = 'plugin:@pua/media';
       final notifier = container.read(marketEngagementProvider.notifier);
       await notifier.ensureLoaded();
 
@@ -260,7 +260,7 @@ void main() {
         if (fail) return http.Response('{"error":"rate_limited"}', 429);
         return http.Response(
           jsonEncode({
-            'target': 'plugin:@dsh-go/media',
+            'target': 'plugin:@pua/media',
             'tags': ['stable', 'useful'],
             'reactions': {'useful': 121, 'adapted': 88, 'stable': 1},
           }),
@@ -279,7 +279,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      const target = 'plugin:@dsh-go/media';
+      const target = 'plugin:@pua/media';
       final notifier = container.read(marketEngagementProvider.notifier);
       await notifier.ensureLoaded();
 
@@ -363,9 +363,9 @@ void main() {
         expect(request.url.path, '/api/market/v1/me');
         return http.Response(
           jsonEncode({
-            'likes': ['plugin:@dsh-go/media', 'workshop:pet/deepy-whale'],
+            'likes': ['plugin:@pua/media', 'workshop:pet/deepy-whale'],
             'reactions': {
-              'plugin:@dsh-go/media': ['useful', 'adapted', 'extra-ignored'],
+              'plugin:@pua/media': ['useful', 'adapted', 'extra-ignored'],
             },
           }),
           200,
@@ -382,9 +382,9 @@ void main() {
 
       expect(await container.read(marketEngagementProvider.notifier).syncMyEngagement(), isTrue);
       final state = container.read(marketEngagementProvider);
-      expect(state.isLiked('plugin:@dsh-go/media'), isTrue);
+      expect(state.isLiked('plugin:@pua/media'), isTrue);
       expect(state.isLiked('workshop:pet/deepy-whale'), isTrue);
-      expect(state.reactionsFor('plugin:@dsh-go/media'), ['useful', 'adapted']);
+      expect(state.reactionsFor('plugin:@pua/media'), ['useful', 'adapted']);
 
       offline = true;
       expect(await container.read(marketEngagementProvider.notifier).syncMyEngagement(), isFalse);

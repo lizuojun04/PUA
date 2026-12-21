@@ -129,15 +129,11 @@ void codecCases() {
       }
     });
   }
-  test('iOS current and legacy gist links preserve the exact id and checksum', () {
+  test('iOS app and web gist links preserve the exact id and checksum', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       const gist = ShareLink.gist('0123456789abcdef01234567', 'Ab_cd-12');
-      for (final url in [
-        gist.appLink.toString(),
-        gist.webLink,
-        for (final base in legacyShareLandingUrls) '$base#gist=${gist.gistId}&c=${gist.gistSum}',
-      ]) {
+      for (final url in [gist.appLink.toString(), gist.webLink]) {
         final link = IncomingShare(text: '（$url）').shareLink!;
         expect(link.gistId, gist.gistId);
         expect(link.gistSum, gist.gistSum);

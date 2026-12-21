@@ -53,7 +53,7 @@ def main():
     root = args.rootfs.resolve()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    assert root != Path('/') and (root / 'opt/dsh-go/direct/preload.mjs').is_file()
+    assert root != Path('/') and (root / 'opt/pua/direct/preload.mjs').is_file()
     assert not any((root / 'root/.l2s').iterdir()), 'use a disposable fixture without fake hard links'
     uid = 65534 if os.geteuid() == 0 else os.geteuid()
     gid = 65534 if os.geteuid() == 0 else os.getegid()
@@ -114,7 +114,7 @@ def main():
         assert planned.returncode == 0, planned.stderr
         selection = json.loads((plan / 'selection.json').read_text())
         assert selection['actual'] == 'direct' and selection['fallbackReason'] is None, selection
-        assert (root / 'root/.dsh-go-direct-path-alias').read_text() == 'v1\n' + str(root) + '\n'
+        assert (root / 'root/.pua-direct-path-alias').read_text() == 'v1\n' + str(root) + '\n'
         result['physicalAliasPersistedWithHome'] = True
         argv = nul(plan / 'argv.nul')
         environment = dict(item.split('=', 1) for item in nul(plan / 'env.nul'))

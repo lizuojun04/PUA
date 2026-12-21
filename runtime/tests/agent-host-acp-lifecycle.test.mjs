@@ -79,7 +79,7 @@ async function startHeldAcp(t, wrapper = false) {
 
 test('vendored agent-backends bundle matches byte for byte between agent-host and bridge', () => {
   const host = new URL('../agent-host/lib/vendor/agent-backends/', import.meta.url);
-  const bridge = new URL('../bridge/dsh-go-bridge/lib/vendor/agent-backends/', import.meta.url);
+  const bridge = new URL('../bridge/pua-bridge/lib/vendor/agent-backends/', import.meta.url);
   for (const file of ['agent-backends.mjs', 'manifest.json']) {
     assert.ok(readFileSync(new URL(file, host)).equals(readFileSync(new URL(file, bridge))), file);
   }

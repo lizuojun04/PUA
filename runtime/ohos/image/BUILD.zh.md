@@ -78,7 +78,7 @@ test ! -e "$DSH_IMAGE_BUILD_DIR"
 
 ## 输出和双配置
 
-- 构建成功后会得到 `libdsh_image_codec.so`、`image-build-elf.json` 和完成 stamp。打包入口使用预构建库；改动 C/C++ 源码（例如 [#2992](https://github.com/ccch1mneyyy/dsh-go/issues/2992) 的 JPEG 扫描修复）后，需重编并更新打包输入，不能用不变的 `codecIdentity` 判断是否已换库。
+- 构建成功后会得到 `libdsh_image_codec.so`、`image-build-elf.json` 和完成 stamp。打包入口使用预构建库；改动 C/C++ 源码（例如 [#2992](https://github.com/lizuojun04/PUA/issues/2992) 的 JPEG 扫描修复）后，需重编并更新打包输入，不能用不变的 `codecIdentity` 判断是否已换库。
 - `image-build-inputs.json` 记录选定 SDK/Node/driver/runtime 输入及配对关系。它在 configure 阶段读取文件、调用 driver 版本/资源目录查询和 ELF 工具，不装载目标库。
 - `compile_commands.json` 由 CMake覆盖三个 NDK C TU。Node TU 与最终链接是 custom commands，须保留 `ninja -v` 的真实命令/输出；不能声称它们已自动进入该 JSON。Node编译同时产生 depfile，后续头依赖变化会触发重新编译。
 - 默认 getter 宏为1（destroy）；0（borrow）必须选择另一新的构建目录，配方拒绝在同一目录切换。使用同一组源码/配对输入，只修改该宏；分别保存产物 SHA 和回执。

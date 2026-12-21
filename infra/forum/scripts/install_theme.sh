@@ -3,7 +3,7 @@
 #
 #   sudo infra/forum/scripts/install_theme.sh
 #
-# 之后在 后台 → 外观 → 主题 → dsh-go 分享码卡片 → 设置 里填「download_url」。
+# 之后在 后台 → 外观 → 主题 → pua 分享码卡片 → 设置 里填「download_url」。
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

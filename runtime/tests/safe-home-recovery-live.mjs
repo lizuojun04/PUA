@@ -94,7 +94,7 @@ try {
   const generated = spawnSync(process.env.PYTHON ?? 'python3', ['-c', py, join(repo, 'runtime/lib/rtbuild.py')], { encoding: 'utf8' });
   assert.equal(generated.status, 0, generated.stderr);
   const appPatch = join(runRoot, 'app.patch.yml');
-  await fs.writeFile(appPatch, generated.stdout.replaceAll('/opt/dsh-go/dsh-go-bridge', join(repo, 'runtime/bridge/dsh-go-bridge')));
+  await fs.writeFile(appPatch, generated.stdout.replaceAll('/opt/pua/pua-bridge', join(repo, 'runtime/bridge/pua-bridge')));
   const env = { PATH: `${dirname(process.execPath)}:${join(prefix, 'node_modules/.bin')}:/usr/bin:/bin`, LANG: 'C.UTF-8', HOME: userHome,
     DSH_HOME: originalHome, DSH_TELEMETRY_DISABLED: '1', ...safeEnv, DSH_APP_SAFE_DIR: safeDir, DSH_APP_PATCH: appPatch };
   facts.guestEnvironmentKeys = Object.keys(safeEnv); facts.effectiveHome = env.DSH_HOME;

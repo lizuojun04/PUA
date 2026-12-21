@@ -72,7 +72,7 @@ struct NewChatIntent: AppIntent {
 }
 
 /// What Siri and the Shortcuts app offer without any setup. A free-text message can't be part
-/// of a spoken phrase, so Siri asks for it after "Ask DSH Go".
+/// of a spoken phrase, so Siri asks for it after "Ask PUA".
 @available(iOS 16.0, *)
 struct DshShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {

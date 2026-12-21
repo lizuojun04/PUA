@@ -165,7 +165,7 @@ fi
   it.each(['changed draft', 'unchanged draft', 'draft without digests', 'changed published release'])('%s', async scenario => {
     const dir = mkdtempSync(join(tmpdir(), 'dshgo-publish-draft-'));
     const bin = join(dir, 'bin'), dist = join(dir, 'dist'), ghRoot = join(dir, 'gh');
-    const name = 'dsh-go-0.0.0-arm64.apk', tag = 'v0.0.0';
+    const name = 'pua-0.0.0-arm64.apk', tag = 'v0.0.0';
     const logs = ['cli.log', 'npx.log', 'curl.log', 'unknown.log'];
     try {
       for (const path of [bin, dist, ghRoot, join(dir, 'tmp'), join(dir, 'persist')]) mkdirSync(path);

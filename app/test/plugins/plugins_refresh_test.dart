@@ -138,7 +138,7 @@ void main() {
               return MarketStatsSnapshot(
                 generatedAt: DateTime.utc(2026, 12, 10, 0, statsReads),
                 plugins: {
-                  '@dsh-go/media': ItemEngagementStats(downloads: 100 * statsReads, likes: statsReads),
+                  '@pua/media': ItemEngagementStats(downloads: 100 * statsReads, likes: statsReads),
                 },
               );
             },

@@ -22,7 +22,7 @@ import { RoomFiles } from '../agent-host/lib/agents/room-files.js';
 import { Rooms } from '../agent-host/lib/agents/rooms.js';
 import { Node } from '../agent-host/lib/hive/node.js';
 import { RoomLog } from '../agent-host/lib/hive/room.js';
-import { createDshAsk } from '../bridge/dsh-go-bridge/lib/agents/dsh-ask.js';
+import { createDshAsk } from '../bridge/pua-bridge/lib/agents/dsh-ask.js';
 import { idOf, stage, tick } from './fixtures/room-stage.mjs';
 
 function directory() {
@@ -68,7 +68,7 @@ const DIR_LINK_TYPE = process.platform === 'win32' ? 'junction' : 'dir';
 
 test('shared agent modules match byte for byte between agent-host and bridge', () => {
   const host = new URL('../agent-host/lib/', import.meta.url);
-  const bridge = new URL('../bridge/dsh-go-bridge/lib/', import.meta.url);
+  const bridge = new URL('../bridge/pua-bridge/lib/', import.meta.url);
   const shared = [
     'agent-install.js',
     'file-upload.js',

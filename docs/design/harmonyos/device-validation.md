@@ -41,7 +41,7 @@ Linux 单测、公开 SDK 严格 ArkTS 编译、`--hms-stubs` 占位编译、完
 
 ### 3.3 前后台、网络与恢复（L01–L05）
 
-- **L01 前后台与双暂停隔离**：多 Ability 交替与旧回调迟到不覆写新前台；手动 `pause` 与后台观察互不覆盖；`/dsh-go/v1/lifecycle` 走固定 loopback 与单调 `revision`。
+- **L01 前后台与双暂停隔离**：多 Ability 交替与旧回调迟到不覆写新前台；手动 `pause` 与后台观察互不覆盖；`/pua/v1/lifecycle` 走固定 loopback 与单调 `revision`。
 - **L02 冻结与副作用恢复**：已 `dispatch` 无结果保持 `result-unknown`，不自动重放副作用；已确认暂停时段扣减活动预算，凭据期限仍按墙钟。
 - **L03 真实网络**：手机 DNS/TLS/系统 CA/IPv4/IPv6、FormData 重放与响应体取消在目标 `libnode` 上实测通过。
 

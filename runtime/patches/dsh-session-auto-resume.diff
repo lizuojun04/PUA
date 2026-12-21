@@ -21,7 +21,7 @@
 +	key: "dshGoSessionAutoResumeOwner",
 +	init: (header) => ({ sessionId: header.id, fixedTask: false }),
 +	apply: (state, event) => {
-+		if (state.fixedTask || event.ignorable !== true || event.type !== "plugin:dsh-go/session-owner") return state;
++		if (state.fixedTask || event.ignorable !== true || event.type !== "plugin:pua/session-owner") return state;
 +		const data = event.data;
 +		if (data === null || typeof data !== "object" || Array.isArray(data) || data.kind !== "companion-fixed-task" || data.sessionId !== state.sessionId) return state;
 +		return { ...state, fixedTask: true };

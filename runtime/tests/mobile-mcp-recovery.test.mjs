@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
-import { mobileCatalog } from '../bridge/dsh-go-bridge/lib/mobile/catalog.js';
-import { mcpManager } from '../bridge/dsh-go-bridge/lib/mobile/mcp-manager.js';
-import { connectMcp } from '../bridge/dsh-go-bridge/lib/agents/mcp-access.js';
-import { PeerServer } from '../bridge/dsh-go-bridge/lib/agents/peer-server.js';
+import { mobileCatalog } from '../bridge/pua-bridge/lib/mobile/catalog.js';
+import { mcpManager } from '../bridge/pua-bridge/lib/mobile/mcp-manager.js';
+import { connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
+import { PeerServer } from '../bridge/pua-bridge/lib/agents/peer-server.js';
 
 const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.json');
 const name = 'xiaohongshu-mcp', actor = 'acp:agy';
@@ -140,7 +140,7 @@ test('only explicit, local owner profiles launch, and changed binaries need fres
 });
 
 test('AGY session/new receives an existing direct server and the discovery fallback', { skip: !anchor }, async t => {
-  const { createAcpBackend } = await import('../bridge/dsh-go-bridge/lib/vendor/agent-backends/agent-backends.mjs');
+  const { createAcpBackend } = await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs');
   const { dir, access, address, launch, row } = await setup(t);
   const relay = new PeerServer({}, dir);
   const loan = await relay.lend(access, actor);

@@ -69,7 +69,7 @@ test('owner actions and transport leases are unavailable to the browser and ordi
     const ws = new WebSocket(new URL(path, host.url), { headers });
     await once(ws, 'error');
   }
-  const gui = new WebSocket(new URL('/dsh-go/v1/agent-backends/channel', host.url), { headers });
+  const gui = new WebSocket(new URL('/pua/v1/agent-backends/channel', host.url), { headers });
   await once(gui, 'message');
   const result = once(gui, 'message');
   gui.send(JSON.stringify({ id: 1, op: 'shell', text: 'true' }));
@@ -123,7 +123,7 @@ test(
     const watching = second.call({ op: 'watch', key }, (frame) => {
       if (frame.events?.some((e) => e.type === 'user.message')) observed.resolve();
     });
-    const gui = new WebSocket(new URL('/dsh-go/v1/agent-backends/channel', host.url), {
+    const gui = new WebSocket(new URL('/pua/v1/agent-backends/channel', host.url), {
       headers: { cookie: 'pua-auth=' + host.token },
     });
     const onInput = Promise.withResolvers();

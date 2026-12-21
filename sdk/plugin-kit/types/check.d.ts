@@ -70,7 +70,7 @@ export interface PluginReport {
 
 /** Package basics, manifest, static views; `load: true` also runs the host half in a test host. */
 export function checkPlugin(dirOrPackageJson: string, options?: { load?: boolean; lang?: 'zh' | 'en'; app?: string }): Promise<PluginReport>
-/** A view file's text (or a tool result meta `{ "dsh-go/view": … }`, which gets the tool-card budget). */
+/** A view file's text (or a tool result meta `{ "pua/view": … }`, which gets the tool-card budget). */
 export function checkViewText(text: string, options?: { budget?: Budget; lang?: 'zh' | 'en'; target?: string }): { kind: 'view'; target: string; unreadable?: string; views?: Array<ViewCheck & { where: string }> }
 /** 0 fine, 1 some items do not apply, 2 nothing native applies / a view falls back / load failed, 3 unreadable. */
 export function exitCode(report: unknown): 0 | 1 | 2 | 3

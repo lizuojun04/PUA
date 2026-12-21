@@ -1,4 +1,4 @@
-import { SchemaSet } from '@dsh-go/plugin-kit/check'
+import { SchemaSet } from '@pua/plugin-kit/check'
 
 const resolved = new SchemaSet().resolve('#/$defs/binding', 'view.schema.json')
 const file: string = resolved.file

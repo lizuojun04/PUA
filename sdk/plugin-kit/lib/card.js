@@ -1,8 +1,8 @@
 // Tool cards: a view carried in a DSH tool's `presentationMeta`
 // (docs/plugins/quickstart.md). Zero dependencies.
 
-/** The key the dsh-go app reads from `tool/result.meta`. */
-export const VIEW_KEY = 'dsh-go/view'
+/** The key the pua app reads from `tool/result.meta`. */
+export const VIEW_KEY = 'pua/view'
 
 /** A tool card is written into the conversation log, so it must stay small. */
 export const CARD_MAX_BYTES = 8 * 1024

@@ -155,7 +155,7 @@ def main(argv=None):
         'id': a.id,
         'name': '小粉鱼',
         'author': 'ccch1mneyyy',
-        'license': 'dsh-go 原创形象，作者授权 dsh-go 使用',
+        'license': 'ccch1mneyyy 原创形象，使用范围见 ASSETS.md',
         'source': 'AI 生成的原图，动画帧由 GPT 生图逐帧绘制',
         'pixelArt': False,
         'scale': a.scale,

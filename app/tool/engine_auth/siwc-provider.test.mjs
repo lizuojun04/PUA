@@ -143,7 +143,7 @@ for (const [name, end] of [['EOF', 'eof'], ['DONE', 'done'], ['broken body', 'br
         const chunks = []
         await assert.rejects(collect(h.adapter.stream(options), chunks), error => {
           assert.equal(error.code, end === 'broken' ? 'TRANSPORT' : 'STREAM_CLOSED')
-          assert.deepEqual(error[Symbol.for('dsh-go.reportedResponseUsage')], expected)
+          assert.deepEqual(error[Symbol.for('pua.reportedResponseUsage')], expected)
           return true
         })
         assert.deepEqual(chunks, [])

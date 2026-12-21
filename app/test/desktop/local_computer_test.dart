@@ -78,6 +78,32 @@ void main() {
     }
   }
 
+  test('a failed cold start releases chat waiters and the next open retries', () async {
+    addTearDown(() => home.deleteSync(recursive: true));
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response
+        ..bufferOutput = false
+        ..write('data: {"id":"a","name":"desk"}\n\n');
+    });
+    final host = _RestartingHost(home, AgentHostPlace(port: server.port, token: 'test'))..attempts = 1;
+    final container = ProviderContainer(overrides: [localHostProvider.overrideWithValue(host)]);
+    addTearDown(container.dispose);
+    final controller = container.read(localComputerProvider.notifier);
+    final first = controller.place();
+    expect(controller.place(), same(first));
+    host.failed.completeError(const SocketException('unavailable'));
+    await expectLater(first, throwsA(isA<DshTransportException>()));
+    expect(container.read(localComputerProvider).phase, ThisComputerPhase.failed);
+    final retry = controller.place();
+    expect(controller.place(), same(retry));
+    expect(host.attempts, 3);
+    host.resumed.complete(host.up);
+    expect(await retry, host.up);
+    await _until(() => container.read(localComputerProvider).phase == ThisComputerPhase.ready);
+  });
+
   test('all place waiters survive a failed attempt after the gateway watch ends', () async {
     addTearDown(() => home.deleteSync());
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -125,7 +151,7 @@ void main() {
       if (home.existsSync()) home.deleteSync(recursive: true);
     });
     server.listen((request) async {
-      if (request.uri.path == '/dsh-go/v1/agent-host') {
+      if (request.uri.path == '/pua/v1/agent-host') {
         request.response
           ..statusCode = 200
           ..headers.contentType = ContentType.json
@@ -133,7 +159,7 @@ void main() {
         await request.response.close();
         return;
       }
-      if (request.uri.path == '/dsh-go/v1/gateway' && request.method == 'GET') {
+      if (request.uri.path == '/pua/v1/gateway' && request.method == 'GET') {
         request.response
           ..bufferOutput = false
           ..headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8')
@@ -142,7 +168,7 @@ void main() {
         sseClients.add(request.response);
         return;
       }
-      if (request.uri.path == '/dsh-go/v1/gateway' && request.method == 'POST') {
+      if (request.uri.path == '/pua/v1/gateway' && request.method == 'POST') {
         final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, Object?>;
         firewallRefreshes.add(body['action'] as String);
         request.response
@@ -311,7 +337,7 @@ void main() {
 
     await controller.pair();
     final pairing = container.read(localComputerProvider).gateway!.pairing!;
-    expect(pairing.link, startsWith('dshgo://pair?'));
+    expect(pairing.link, startsWith('pua://pair?'));
     expect(container.read(localComputerProvider).gateway!.listening, isTrue);
     expect(container.read(localComputerProvider).gateway!.firewall, isNull, reason: 'on the loopback it is not asked');
     await controller.rename('Desk');

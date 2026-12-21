@@ -13,8 +13,8 @@ import { PassThrough, Readable, Writable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { createAppExecHostProviders } from '../bridge/dsh-go-bridge/lib/exec-hosts/provider.js';
-import { APP_KEYGEN, APP_SSH, appSshAlias, createAppSshSubprocessPlugin } from '../bridge/dsh-go-bridge/lib/exec-hosts/subprocess.js';
+import { createAppExecHostProviders } from '../bridge/pua-bridge/lib/exec-hosts/provider.js';
+import { APP_KEYGEN, APP_SSH, appSshAlias, createAppSshSubprocessPlugin } from '../bridge/pua-bridge/lib/exec-hosts/subprocess.js';
 
 const prefix = process.env.DSH_PREFIX;
 const integration = (name, run) => test(name, {

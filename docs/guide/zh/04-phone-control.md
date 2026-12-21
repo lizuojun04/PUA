@@ -5,14 +5,14 @@
 ## iPhone / iOS
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`设置 › 手机操控` · [打开](dshgo://open/phone)
+`设置 › 手机操控` · [打开](pua://open/phone)
 
 iPhone 使用本机开发者连接（默认路线为 CoreDevice），不使用 Android 无障碍、Shizuku、ADB 或不打扰后台屏。
 
 准备步骤：
 
 1. 开启系统开发者模式并保持 iPhone 解锁；确认本机开发者 VPN（本项目称 LocalDevVPN）已显示**已连接**。
-2. 在本机连接里导入 Remote Pairing 配对文件（旧版已有文件可迁移并选择记住或仅本次使用）；没有文件时需先用电脑通过 USB 生成，普通 USB 信任或 Apple ID 不可替代，见[配对文件说明](https://github.com/ccch1mneyyy/dsh-Go/blob/main/tooling/ios/phone-control/PAIRING-WINDOWS.md)。
+2. 在本机连接里导入 Remote Pairing 配对文件（旧版已有文件可迁移并选择记住或仅本次使用）；没有文件时需先用电脑通过 USB 生成，普通 USB 信任或 Apple ID 不可替代，见[配对文件说明](https://github.com/lizuojun04/PUA/blob/main/tooling/ios/phone-control/PAIRING-WINDOWS.md)。
 3. 打开开发者连接并点检查（保存凭据不等于连上）。若**正在处理…**一直不结束，先点**取消**并检查 LocalDevVPN，不要重复检查或反复下载镜像；仅在确实缺镜像时点准备。
 4. 宠物画中画默认关闭且非前置条件，需要额外后台辅助时再选宠物开启；手机任务离屏时会主动申请系统持续运行，后台时长由 iOS 决定。
 
@@ -27,7 +27,7 @@ iPhone 使用本机开发者连接（默认路线为 CoreDevice），不使用 A
 ## 开启
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`设置 › 手机操控` · [打开](dshgo://open/phone)
+`设置 › 手机操控` · [打开](pua://open/phone)
 
 1. 打开页面顶部的开关。第一次会说明读取哪些内容、发给谁，点**同意并开启**。开关时，运行中的引擎会重启，正在生成的回复会中断。
 2. 在**准备**里，**无障碍服务**一行点**去开启**，在系统无障碍设置里打开「DSH 手机操控」。侧载安装的 App 打不开时，点**无障碍开关点不动？**，按品牌查看「允许受限制的设置」的做法。
@@ -106,7 +106,7 @@ iPhone 使用本机开发者连接（默认路线为 CoreDevice），不使用 A
 ## 确认方式
 
 <!-- nav: commonSettings,hubSettingsPhoneControl,phoneConfirmTitle -->
-`设置 › 手机操控 › 确认方式` · [打开](dshgo://open/phone-confirm)
+`设置 › 手机操控 › 确认方式` · [打开](pua://open/phone-confirm)
 
 - **每次都询问**（默认）：进入新 App，以及真正发出消息、删除内容或付款前先问你（普通搜索提交不重复弹窗）。
 - **本任务免确认**：本轮只问一次。确认卡上选**本轮允许**后，本轮剩下的步骤直接执行；空闲 30 分钟后授权过期。
@@ -152,7 +152,7 @@ iPhone 使用本机开发者连接（默认路线为 CoreDevice），不使用 A
 ## 解除限制
 
 <!-- nav: commonSettings,hubSettingsPhoneControl,phoneUnlockTitle -->
-`设置 › 手机操控 › 解除限制` · [打开](dshgo://open/phone-unlocks)
+`设置 › 手机操控 › 解除限制` · [打开](pua://open/phone-unlocks)
 
 三项默认都关闭，可以分别开启：
 

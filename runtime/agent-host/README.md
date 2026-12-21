@@ -158,7 +158,7 @@ pua stop     # 结束它和它管理的 agent
 HTTP 和 WebSocket 同时支持该 cookie 或 `Authorization: Bearer <token>`。
 WebSocket 接受同源或没有 Origin 的请求；SSH 客户端使用自己的端口转发地址。
 
-接口为 `/dsh-go/v1/agent-backends`，会话目录与图片分别在 `/sessions`、`/image`，
+接口为 `/pua/v1/agent-backends`，会话目录与图片分别在 `/sessions`、`/image`，
 WebSocket 在 `/channel`。channel 首帧为 `{op:'ready',v:1}`，操作和事件沿用
 PUA 的外部 agent 协议。输入不会自动重发。
 

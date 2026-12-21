@@ -19,7 +19,7 @@ const integration = (name, run) => test(name, {
   skip: !prefix && 'Set DSH_COMPANION_PIAI_PREFIX to the verified core/companion 0.3 prefix',
   concurrency: false, timeout: 15000,
 }, run);
-const completed = Symbol.for('dsh-go.emptyResponseCompleted');
+const completed = Symbol.for('pua.emptyResponseCompleted');
 const provider = 'companion-piai-fixture', model = 'companion-piai-model';
 const jpeg = Object.freeze({ mediaType: 'image/jpeg', width: 1, height: 1, data: '/9j/wAALCAABAAEBAREA/9k=' });
 const jpeg2Bytes = Buffer.from(jpeg.data, 'base64'); jpeg2Bytes.writeUInt16BE(2, 7); jpeg2Bytes.writeUInt16BE(2, 9);

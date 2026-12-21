@@ -1,4 +1,4 @@
-// Where share codes come in — `dshgo://share/…` links, the landing page's https
+// Where share codes come in — `pua://share/…` links, the landing page's https
 // links (once App Links are verified) and `.dshgo` files opened with or shared
 // to the app — and the confirm sheet they open. A conversation file opens its
 // replay instead (lib/ui/replay/).
@@ -119,10 +119,8 @@ class _ShareCodeHostState extends ConsumerState<ShareCodeHost> {
     final router = ref.read(linkRouterProvider);
     _off
       ..add(router.registerLinkHandler(shareLinkHost, _link))
-      ..add(router.registerFileHandler(shareFileExtension, _file));
-    for (final route in shareLandingRoutes) {
-      _off.add(router.registerLinkHandler(route, _link));
-    }
+      ..add(router.registerFileHandler(shareFileExtension, _file))
+      ..add(router.registerLinkHandler(shareLandingRoute, _link));
   }
 
   BuildContext? get _ui {

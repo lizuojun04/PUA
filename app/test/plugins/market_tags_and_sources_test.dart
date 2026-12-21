@@ -334,27 +334,27 @@ void main() {
     test('haystack searches category titles, label titles/ids and dshGo.features', () {
       final official = officialFixtureMarket();
       // Category title in zh/en
-      expect(filterOfficialMarket(official, const MarketFilter(query: '媒体')).map((e) => e.name), ['@dsh-go/media']);
+      expect(filterOfficialMarket(official, const MarketFilter(query: '媒体')).map((e) => e.name), ['@pua/media']);
       expect(filterOfficialMarket(official, const MarketFilter(query: 'Tools')).map((e) => e.name), [
-        '@dsh-go/translate',
+        '@pua/translate',
         '@someone/dsh-weather',
         '@acme/dsh-native-helper',
         'dsh-approval-gate',
       ]);
       // Label title & id
-      expect(filterOfficialMarket(official, const MarketFilter(query: '图像与视觉')).map((e) => e.name), ['@dsh-go/media']);
+      expect(filterOfficialMarket(official, const MarketFilter(query: '图像与视觉')).map((e) => e.name), ['@pua/media']);
       expect(filterOfficialMarket(official, const MarketFilter(query: '开发与调试')).map((e) => e.name), [
         '@someone/dsh-weather',
       ]);
       // dshGo.features
       expect(filterOfficialMarket(official, const MarketFilter(query: 'settings-page')).map((e) => e.name), [
-        '@dsh-go/media',
+        '@pua/media',
         '@acme/dsh-native-helper',
       ]);
       // Multi-tag AND filtering
       expect(
         filterOfficialMarket(official, const MarketFilter(tags: {'image', 'video'})).map((e) => e.name),
-        ['@dsh-go/media'],
+        ['@pua/media'],
       );
       expect(
         filterOfficialMarket(official, const MarketFilter(tags: {'image', 'dev'})),
@@ -398,7 +398,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Default view is DSH Go 市场 and works despite Pro failing.
+      // Default view is PUA 市场 and works despite Pro failing.
       expect(find.widgetWithText(MarketCard, '生图生视频'), findsOneWidget);
       expect(find.text('插件目录没打开'), findsNothing);
 
@@ -425,7 +425,7 @@ void main() {
       expect(find.widgetWithText(MarketCard, '同声翻译'), findsOneWidget);
       expect(find.widgetWithText(MarketCard, 'novel-writer'), findsNothing);
 
-      // Switch back to DSH Go 市场: previous category+tag filter stayed intact; 重置筛选 restores all 5.
+      // Switch back to PUA 市场: previous category+tag filter stayed intact; 重置筛选 restores all 5.
       await tester.tap(find.text('PUA 市场'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(MarketCard, '生图生视频'), findsOneWidget);
@@ -505,7 +505,7 @@ void main() {
                 'schema': 1,
                 'revision': 1,
                 'plugins': [
-                  {'name': '@dsh-go/media', 'note': '官方媒体插件'},
+                  {'name': '@pua/media', 'note': '官方媒体插件'},
                   {'name': 'pro-mcp-bridge', 'note': '社区 MCP 桥接'},
                 ],
               }),
@@ -551,7 +551,7 @@ void main() {
       expect(officialCalls, 1);
       expect(communityCalls, 0);
 
-      // Refresh on DSH Go Market: refreshes official only, never fetches or blocks on community.
+      // Refresh on PUA Market: refreshes official only, never fetches or blocks on community.
       await tester.tap(find.byIcon(AppIcons.refresh));
       await tester.pumpAndSettle();
       expect(officialCalls, 2);

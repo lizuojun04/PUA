@@ -102,7 +102,7 @@ export class ManagedSkillRequest {
         typeof token !== 'string' || token.length === 0 || token.length > 4096 ||
         typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 1 ||
         typeof name !== 'string' ||
-        !['dsh-go-ui', 'dsh-go-plugin', 'dsh-go-guide', 'dsh-go-support', 'dsh-go-visual'].includes(name) ||
+        !['pua-ui', 'pua-plugin', 'pua-guide', 'pua-support', 'pua-visual'].includes(name) ||
         !(files instanceof Map) || files.size < 1 || files.size > ManagedSkillRequest.MAX_FILES) return null;
     const checked = new Map<string, string>();
     let units = 0;
@@ -153,7 +153,7 @@ export function validManagedSkillUtf16(text: string): boolean {
 
 export function managedSkillText(text: string): boolean {
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  return front !== null && front[1].split(/\r?\n/).some((line: string) => line.trimStart().startsWith('# dsh-go:managed'));
+  return front !== null && front[1].split(/\r?\n/).some((line: string) => line.trimStart().startsWith('# pua:managed'));
 }
 
 export interface ManagedSkillStorage {

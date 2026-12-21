@@ -44,7 +44,7 @@ abstract class ThisComputerController extends Notifier<ThisComputer> {
   Future<void> pair();
   Future<void> cancelPairing();
 
-  /// Pairs with the computer whose `dshgo://pair` link this is.
+  /// Pairs with the computer whose `pua://pair` link this is.
   Future<void> join(String link);
   Future<void> rename(String name);
   Future<void> remove(String deviceId);

@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { createCompanionPromptContext } from '../bridge/dsh-go-bridge/lib/companion/prompt-context.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
+import { createCompanionPromptContext } from '../bridge/pua-bridge/lib/companion/prompt-context.js';
 
-const preset = 'dsh-go-companion-full';
-const endpoint = '/dsh-go/v1/companion/restore-model';
+const preset = 'pua-companion-full';
+const endpoint = '/pua/v1/companion/restore-model';
 const initial = { provider: 'local-lifecycle', model: 'initial' };
 const restored = { provider: 'local-lifecycle', model: 'restored' };
 

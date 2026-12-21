@@ -41,20 +41,20 @@ flowchart TD
     MCP --> Servers["Local packages and remote MCP servers"]
 ```
 
-**AgentHub owns every local chat.** The [registry](runtime/bridge/dsh-go-bridge/lib/agents/harness-registry.js) assembles native adapters and ACP commands and defines engine-specific detection, login and installation policies. The [session library](runtime/bridge/dsh-go-bridge/lib/agents/session-library.js) stores titles, pins, archives, forks and reviews per host, agent and session. The [DSH adapter](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) starts DSH and translates its SDK events. It provides optional provider and plugin settings. Other agents and official connectors run independently.
+**AgentHub owns every local chat.** The [registry](runtime/bridge/pua-bridge/lib/agents/harness-registry.js) assembles native adapters and ACP commands and defines engine-specific detection, login and installation policies. The [session library](runtime/bridge/pua-bridge/lib/agents/session-library.js) stores titles, pins, archives, forks and reviews per host, agent and session. The [DSH adapter](runtime/bridge/pua-bridge/lib/mobile/dsh-backend.js) starts DSH and translates its SDK events. It provides optional provider and plugin settings. Other agents and official connectors run independently.
 
 Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves the directory by backend and session ID for every engine, including DSH. Engines can share a directory while keeping separate conversation histories.
 
-**Adding a harness.** Register an ACP command for an ACP-compatible CLI. For a native integration, register an adapter in [harnesses.js](runtime/bridge/dsh-go-bridge/lib/mobile/harnesses.js). Provide an ID, descriptor, detection and session opening. Implement history and settings according to the engine’s capabilities. AgentHub supplies the session channel and authorized MCP tools.
+**Adding a harness.** Register an ACP command for an ACP-compatible CLI. For a native integration, register an adapter in [harnesses.js](runtime/bridge/pua-bridge/lib/mobile/harnesses.js). Provide an ID, descriptor, detection and session opening. Implement history and settings according to the engine’s capabilities. AgentHub supplies the session channel and authorized MCP tools.
 
 [Session adapters](app/lib/state/session_hub.dart) share the interface for regular messages, queueing, stopping and reading turn traces. Tap the metrics below a reply to inspect that turn or a workspace image link to preview its latest version. The composer shows only the active turn’s plan. Progress keeps the latest status reported by the agent. Extensions, background tasks and context details depend on the capabilities of each engine.
 
 | Component | Responsibility |
 | --- | --- |
 | [Flutter app](app/lib) and [Dart client](packages/dsh_client) | Manage conversations, model providers and the default agent. A handoff can bring a summary or transcript into a new session with another agent. |
-| [Mobile host](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | Runs AgentHub and the MCP service inside Android’s PRoot environment. |
-| [AgentHub](runtime/bridge/dsh-go-bridge/lib/agents/hub.js) | Manages sessions through native adapters and the Agent Client Protocol (ACP). Delegation between agents and phone control have separate permissions. |
-| [MCP management](runtime/bridge/dsh-go-bridge/lib/mobile/mcp-manager.js) | Handles installation requests from the UI and chat, reuses installed files by package and version, and checks access by agent and account. |
+| [Mobile host](runtime/bridge/pua-bridge/lib/mobile/host.js) | Runs AgentHub and the MCP service inside Android’s PRoot environment. |
+| [AgentHub](runtime/bridge/pua-bridge/lib/agents/hub.js) | Manages sessions through native adapters and the Agent Client Protocol (ACP). Delegation between agents and phone control have separate permissions. |
+| [MCP management](runtime/bridge/pua-bridge/lib/mobile/mcp-manager.js) | Handles installation requests from the UI and chat, reuses installed files by package and version, and checks access by agent and account. |
 | [Remote host](runtime/agent-host) | Optionally runs AgentHub on a computer. The phone connects through the [SSH client](app/lib/remote/ssh/agent_host_link.dart). |
 
 ### Tool sharing and permission boundaries
@@ -100,6 +100,6 @@ The ARM64 APK is written to `app/build/app/outputs/flutter-apk/app-arm64-release
 
 ## License and credits
 
-Thanks to the contributors of [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI) and [ds-harness-remote](https://github.com/liguobao/ds-harness-remote). PUA is an independently maintained community project with no affiliation to DeepSeek.
+Thanks to the contributors of [PUA](https://github.com/lizuojun04/PUA), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI) and [ds-harness-remote](https://github.com/liguobao/ds-harness-remote). PUA is an independently maintained community project with no affiliation to DeepSeek.
 
-The core uses [AGPL-3.0](LICENSE). The `sdk/` and `examples/` directories use MIT. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [separate terms for DSH Go branding and mascots](ASSETS.md). When distributing a derivative, use your own name and assets, credit the upstream project and [contact the original maintainer](https://github.com/ccch1mneyyy/dsh-Go/issues) in advance as requested.
+The core uses [AGPL-3.0](LICENSE). The `sdk/` and `examples/` directories use MIT. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [separate terms for PUA branding and mascots](ASSETS.md). When distributing a derivative, use your own name and assets, credit the upstream project and [contact the original maintainer](https://github.com/lizuojun04/PUA/issues) in advance as requested.

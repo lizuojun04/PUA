@@ -1,4 +1,4 @@
-// Exercise the published providers; createPaths is the adapter shipped by dsh-Go.
+// Exercise the published providers; createPaths is the adapter shipped by PUA.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, symlink, rm, readFile } from 'node:fs/promises';

@@ -10,7 +10,7 @@ import '../crypto/noise_ik.dart';
 import '../util/bytes.dart';
 import 'channel.dart';
 
-const _prologue = 'dsh-go-gateway/1';
+const _prologue = 'pua-gateway/1';
 
 /// A refusal or a break: [code] is `unknown`, `expired`, `version` (the host said so),
 /// or `handshake`, `closed`, `timeout`, `reset`.

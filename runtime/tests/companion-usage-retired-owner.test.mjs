@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createCompanionUsage } from '../bridge/dsh-go-bridge/lib/companion/usage.js';
+import { createCompanionUsage } from '../bridge/pua-bridge/lib/companion/usage.js';
 
 async function collect() {
   for (let i = 0; i < 5; i++) {

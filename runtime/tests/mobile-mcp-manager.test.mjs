@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { PeerServer } from '../bridge/dsh-go-bridge/lib/agents/peer-server.js';
-import { connectMcp } from '../bridge/dsh-go-bridge/lib/agents/mcp-access.js';
-import { mobileCatalog } from '../bridge/dsh-go-bridge/lib/mobile/catalog.js';
-import { importServers } from '../bridge/dsh-go-bridge/lib/mobile/import-servers.js';
-import { mcpManager } from '../bridge/dsh-go-bridge/lib/mobile/mcp-manager.js';
+import { PeerServer } from '../bridge/pua-bridge/lib/agents/peer-server.js';
+import { connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
+import { mobileCatalog } from '../bridge/pua-bridge/lib/mobile/catalog.js';
+import { importServers } from '../bridge/pua-bridge/lib/mobile/import-servers.js';
+import { mcpManager } from '../bridge/pua-bridge/lib/mobile/mcp-manager.js';
 
 const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.json');
 const end = () => new AbortController().signal;

@@ -6,7 +6,7 @@ import {test} from 'node:test';
 import {createServer} from 'node:http';
 import {createTaskModel} from './fixtures/companion-task-model.mjs';
 import {fixture, proposal, harness} from './fixtures/companion-notes-runner-fixture.mjs';
-import {notesSystem, notesModelInput, notesInputEstimate, NOTES_LIMITS} from '../bridge/dsh-go-bridge/lib/companion/notes-content.js';
+import {notesSystem, notesModelInput, notesInputEstimate, NOTES_LIMITS} from '../bridge/pua-bridge/lib/companion/notes-content.js';
 
 const finalUsage = {output_tokens: 13, cache_read_input_tokens: 7, vendor_field: 'actual-cumulative-final'};
 async function source(t, contextWindow = 64000, wire) {

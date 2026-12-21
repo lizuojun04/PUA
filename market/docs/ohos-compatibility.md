@@ -12,7 +12,7 @@
 
 - 所有报告固定带 `deviceValidated: false`、文件 SHA-256 与最多 12 处源码定位，并区分 `ownStatus` 与含依赖的最终 `status`。
 - 单包模式如实列出未遍历的 `dependencies` / 必需 peers；安装树模式按 `node_modules` 向上规则遍历完整必需闭包（去重循环、校验 semver），不联网解析也不纳管可选依赖。
-- 扫描结果由可信构建器写入 `dsh-go.json`（`plugins[name].platforms.ohos`）与格式 1 `index.json`（`metadata.platforms.ohos`）；作者提交的 `plugins/*.json` 不允许自填此字段。
+- 扫描结果由可信构建器写入 `pua.json`（`plugins[name].platforms.ohos`）与格式 1 `index.json`（`metadata.platforms.ohos`）；作者提交的 `plugins/*.json` 不允许自填此字段。
 
 ## CLI 与测试命令
 
@@ -29,7 +29,7 @@ node scripts/ohos-scan-cli.mjs --tarball /abs/package.tgz --integrity 'sha512-..
 node scripts/ohos-scan-cli.mjs --installed /abs/runtime-root --out /abs/bundled-report
 
 # 为既有 sidecar 应用版本与完整性绑定的平台数据补丁
-node scripts/ohos-scan-cli.mjs --apply-sidecar /abs/dsh-go.json --data platforms/ohos-2026-11-02.json --out /abs/new-dsh-go.json
+node scripts/ohos-scan-cli.mjs --apply-sidecar /abs/pua.json --data platforms/ohos-2026-11-02.json --out /abs/new-pua.json
 
 # 运行离线测试套件
 node --test --test-isolation=none

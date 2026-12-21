@@ -1,6 +1,7 @@
 // Model channels against the vendored dsh-TUI stores and a fake pi package on
 // PATH, in a temporary home: no real agent, credential, key or network.
 import assert from 'node:assert/strict';
+import { credentialScopeOf } from '../agent-host/lib/agents/api-keys.js';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -80,6 +81,7 @@ function fixture(t) {
   const native = id => json(join(dataRoot, 'backends', id.replace(':', '-'), id === 'acp:agy' ? 'api-keys.json' : 'channels.json'));
   return {
     hub, native,
+    channelRef: id => vendor.channelTokenRef(`pua-ch-${credentialScopeOf(dataRoot)}-${id}`),
     piAuth: () => json(join(agentDir, 'auth.json')) ?? {},
     piModels: () => json(join(agentDir, 'models.json'))?.providers ?? {},
     token: ref => vendor.fileChannelTokens().read(ref),
@@ -146,7 +148,7 @@ test('pi holds a channel as its own provider key or as a custom endpoint, and le
 
   await f.run({ op: 'channel-save', name: 'Relay', endpoints: { responses: 'https://relay.example.com/v1' }, models: ['m1', 'm2'], key: OTHER });
   assert.deepEqual((await f.run({ op: 'channel-use', channelId: 'relay', backend: 'acp:pi', on: true })).result.channel.uses, ['acp:pi']);
-  assert.deepEqual(f.piModels()['dsh-go-relay'], { name: 'Relay', baseUrl: 'https://relay.example.com/v1', api: 'openai-responses', apiKey: OTHER,
+  assert.deepEqual(f.piModels()['pua-relay'], { name: 'Relay', baseUrl: 'https://relay.example.com/v1', api: 'openai-responses', apiKey: OTHER,
     models: [{ id: 'm1' }, { id: 'm2' }] });
   await f.run({ op: 'channel-use', channelId: 'relay', backend: 'acp:pi', on: false });
   assert.deepEqual(f.piModels(), {});
@@ -168,11 +170,12 @@ test('a changed key reaches every agent that uses the channel', async t => {
 test('removing a channel takes it out of every agent first', async t => {
   const f = fixture(t);
   await f.run({ op: 'channel-save', name: 'OpenAI', endpoints: { responses: 'https://api.openai.com/v1' }, models: ['gpt-5.5'], key: KEY });
+  assert.equal(f.token(f.channelRef('openai')), KEY);
   await f.run({ op: 'channel-use', channelId: 'openai', backend: 'codex', on: true });
   assert.deepEqual((await f.run({ op: 'channel-use', channelId: 'openai', backend: 'acp:pi', on: true })).result.channel.uses, ['codex', 'acp:pi']);
   assert.deepEqual(await f.run({ op: 'channel-remove', channelId: 'openai' }), { ok: true, result: {} });
   assert.deepEqual([f.native('codex'), f.piModels()], [{ channels: [] }, {}]);
-  assert.equal(f.token('CHANNEL_DSH_GO_CHANNEL_OPENAI_TOKEN'), undefined);
+  assert.equal(f.token(f.channelRef('openai')), undefined);
   assert.deepEqual((await f.run({ op: 'channels' })).result.channels, []);
   assert.equal((await f.run({ op: 'channel-remove', channelId: 'openai' })).error.code, 'unknown-channel');
 });

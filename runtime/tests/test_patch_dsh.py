@@ -358,12 +358,12 @@ class PatchDsh(unittest.TestCase):
         root = Path(self.tmp.name, "host-root")
         (root / "opt").mkdir(parents=True)
         os.rename(self.prefix, root / "opt/dsh")
-        client = root / "opt/dsh-go/dsh-go-bridge/lib/client.js"
+        client = root / "opt/pua/pua-bridge/lib/client.js"
         client.parent.mkdir(parents=True)
         client.write_text("// layout fixture\n")
         overlay = root / "etc/dsh-app/dsh-web.patch.yml"
         overlay.parent.mkdir(parents=True)
-        overlay.write_text("- insert:\n    - name: /opt/dsh-go/dsh-go-bridge/lib/index.js\n")
+        overlay.write_text("- insert:\n    - name: /opt/pua/pua-bridge/lib/index.js\n")
         manifest = root / "manifest.json"
         manifest.write_text(json.dumps({"dshVersion": "1.0.0", "dshPatches": load(applied)}))
         script = read(os.path.join(HERE, "..", "test-host.sh"))
@@ -492,7 +492,7 @@ class PatchDsh(unittest.TestCase):
                                dsh_version="0.3.0-rc.2", record=True, out=None, target_report=None)
         with mock.patch.object(rtbuild, "__file__", str(runtime / "lib/rtbuild.py")):
             rtbuild.cmd_patch_dsh(args)
-            self.assertEqual((package / "dsh-go-deletion.mjs").read_bytes(), source.read_bytes())
+            self.assertEqual((package / "pua-deletion.mjs").read_bytes(), source.read_bytes())
             pins = load(Path(self.patches, "pins.json"))
             inputs, first = rtbuild.dsh_patch_inputs(pins, self.patches, [name], "android", args.dsh_version)
             self.assertEqual(inputs["companionSha256"], hashlib.sha256(source.read_bytes()).hexdigest())
@@ -501,7 +501,7 @@ class PatchDsh(unittest.TestCase):
             self.assertNotEqual(first, second)
             args.record = False
             rtbuild.cmd_patch_dsh(args)
-            self.assertEqual((package / "dsh-go-deletion.mjs").read_bytes(), source.read_bytes())
+            self.assertEqual((package / "pua-deletion.mjs").read_bytes(), source.read_bytes())
 
     def test_record_refuses_ambiguous_or_missing_context(self):
         with open(self.target, "w", newline="\n") as f:

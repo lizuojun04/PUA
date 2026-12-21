@@ -176,7 +176,7 @@ test('selected execution host preserves session ownership of media results', { s
   assert.equal(owned.isError, false, JSON.stringify({ owned, foreign }));
   assert.deepEqual(owned.value, value);
   assert.deepEqual(owned.content, [{ type: 'text', text: value.text }]);
-  assert.deepEqual(owned.meta, { 'dsh-go/media': value.meta });
+  assert.deepEqual(owned.meta, { 'pua/media': value.meta });
   assert.equal(foreign.isError, true);
   assert.equal(foreign.error.message, new MediaError('permission').message);
   assert.equal(foreign.value, undefined);

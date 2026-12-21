@@ -67,7 +67,7 @@
 +		return this.dshGoScreenLines !== null && !this.dshGoDeleting
 +			&& !INACTIVE_STATES.has(this.ctx.fiber.state) && !INACTIVE_STATES.has(this.loopCtx.fiber.state)
 +			&& this.loopCtx.agents.get(this.id) === this && this.loopCtx.sessions.get(this.id) === this.session
-+			&& this.loopCtx.get("agentPresets")?.presetForSession(this.session) === "dsh-go-companion-full";
++			&& this.loopCtx.get("agentPresets")?.presetForSession(this.session) === "pua-companion-full";
 +	}
 +	/** Record an already-generated response without making another model request. */
 +	async dshGoAppendScreenLine(line, legacyDirection) {

@@ -1,4 +1,4 @@
-## dsh-go 社区论坛（Discourse）容器配置 · 反向代理模式
+## pua 社区论坛（Discourse）容器配置 · 反向代理模式
 ##
 ## 用在服务器上已经有一个反向代理占着 80/443（nginx、Caddy、Traefik…）的情况：
 ## Discourse 只在本机提供 HTTP，HTTPS 证书和 80→443 跳转都由现有代理负责。

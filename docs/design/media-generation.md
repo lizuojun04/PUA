@@ -1,6 +1,6 @@
 # 图像与视频生成（`dsh-media` 与 App 媒体展示）
 
-职责：定义主机侧媒体生成插件 `@ccch1mneyyy/dsh-media`、用户消息参数头语法 `HEADER-V1`、工具展示元数据 `dsh-go/media` v1、预算账本护栏及 App 端图像/视频卡片与作品库契约。
+职责：定义主机侧媒体生成插件 `@ccch1mneyyy/dsh-media`、用户消息参数头语法 `HEADER-V1`、工具展示元数据 `pua/media` v1、预算账本护栏及 App 端图像/视频卡片与作品库契约。
 
 ## 核心入口路径
 
@@ -37,7 +37,7 @@ App 与插件 `src/header.js` 严格对齐共享测试向量 `app/test/media/fix
 
 ## 3. 元数据、配置与展示协议
 
-- **目录与结果协议**：目录采用 `dsh-go/media/catalog` v1；工具 `output.presentationMeta` 写入冻结的 `dsh-go/media` v1，由 `packages/dsh_client/lib/src/media_meta.dart` 解析渲染 `MediaCard`（与回复内同路径 Markdown 图片去重）。
+- **目录与结果协议**：目录采用 `pua/media/catalog` v1；工具 `output.presentationMeta` 写入冻结的 `pua/media` v1，由 `packages/dsh_client/lib/src/media_meta.dart` 解析渲染 `MediaCard`（与回复内同路径 Markdown 图片去重）。
 - **默认值与设置页**：`value.defaults` 区分 `imageServiceId/imageModelId` 与 `videoServiceId/videoModelId`（旧 `serviceId/modelId` 仅作回落）；设置页按默认模型、服务列表、密钥（只写不读）与费用保护分组呈现。
 - **视频播放与缓存**：App 端按编码判断原生播放能力（不可播回退外部应用）；远程作品缓存与产物缓存隔离（LRU 封顶，单视频上限 300 MiB）。
 

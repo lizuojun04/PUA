@@ -25,7 +25,7 @@ import kotlin.concurrent.thread
  * Sources: MainActivity's launch intent (cold start) and every onNewIntent (the activity is
  * singleTop). What is delivered, one map per arrival:
  *
- * - `{uri}`: an ACTION_VIEW link (`dshgo://…`, or `https://…` once App Links are verified).
+ * - `{uri}`: an ACTION_VIEW link (`pua://…`, or `https://…` once App Links are verified).
  * - `{uri: "file://…", name}`: a file opened with the app (ACTION_VIEW `content:` / `file:`),
  *   copied into `cache/links/` first so Dart can read it with dart:io. The copy keeps the
  *   sender's display name as its last path segment. (Files *shared* to the app, `.dshgo`
@@ -196,7 +196,7 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     companion object {
         const val CHANNEL = "dsh/links"
-        const val SCHEME = "dshgo"
+        const val SCHEME = "pua"
         private const val EXTRA_TAKEN = "io.github.ccch1mneyyy.dsh_app.links.TAKEN"
         private const val MAX_FILE_BYTES = 4L * 1024 * 1024
 

@@ -128,7 +128,7 @@ describe('MarketStats Ed25519 auth and validation', () => {
       new Request(`${ORIGIN}/api/market/v1/install`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target: 'plugin:@dsh-go/demo' }),
+        body: JSON.stringify({ target: 'plugin:@pua/demo' }),
       }),
       f.env,
       makeCtx().ctx,
@@ -137,7 +137,7 @@ describe('MarketStats Ed25519 auth and validation', () => {
     expect(await noSig.json()).toEqual({ error: 'bad_signature' });
 
     const stale = await worker.fetch(
-      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }, {
+      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }, {
         timeSec: Math.floor(BASE_TIME / 1000) - 301,
       }),
       f.env,
@@ -147,11 +147,11 @@ describe('MarketStats Ed25519 auth and validation', () => {
     expect(await stale.json()).toEqual({ error: 'stale_request' });
 
     // Tampered body invalidates signature.
-    const validReq = await signedRequest(alice, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/demo', liked: true });
+    const validReq = await signedRequest(alice, 'PUT', '/api/market/v1/like', { target: 'plugin:@pua/demo', liked: true });
     const tampered = new Request(validReq.url, {
       method: 'PUT',
       headers: validReq.headers,
-      body: JSON.stringify({ target: 'plugin:@dsh-go/other', liked: true }),
+      body: JSON.stringify({ target: 'plugin:@pua/other', liked: true }),
     });
     expect((await worker.fetch(tampered, f.env, makeCtx().ctx)).status).toBe(401);
 
@@ -168,7 +168,7 @@ describe('MarketStats Ed25519 auth and validation', () => {
     // Missing USAGE_SECRET fails closed with 503.
     const noSecret = setup({ USAGE_SECRET: undefined });
     const res503 = await worker.fetch(
-      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
+      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }),
       noSecret.env,
       makeCtx().ctx,
     );
@@ -183,28 +183,28 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
     const alice = makeIdentity();
 
     const first = await worker.fetch(
-      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
+      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }),
       f.env,
       makeCtx().ctx,
     );
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ target: 'plugin:@dsh-go/demo', downloads: 1, likes: 0, counted: true });
+    expect(await first.json()).toEqual({ target: 'plugin:@pua/demo', downloads: 1, likes: 0, counted: true });
 
     // Repeat install from same device is idempotent and does not consume IP quota.
     for (let i = 0; i < 6; i++) {
       const dup = await worker.fetch(
-        await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
+        await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }),
         f.env,
         makeCtx().ctx,
       );
       expect(dup.status).toBe(200);
-      expect(await dup.json()).toEqual({ target: 'plugin:@dsh-go/demo', downloads: 1, likes: 0, counted: false });
+      expect(await dup.json()).toEqual({ target: 'plugin:@pua/demo', downloads: 1, likes: 0, counted: false });
     }
 
     // Up to MAX_DAILY_INSTALLS_PER_IP_ITEM distinct devices from same IP succeed; next one gets 429.
     for (let i = 2; i <= MAX_DAILY_INSTALLS_PER_IP_ITEM; i++) {
       const res = await worker.fetch(
-        await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
+        await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }),
         f.env,
         makeCtx().ctx,
       );
@@ -212,7 +212,7 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
       expect(await res.json()).toMatchObject({ downloads: i, counted: true });
     }
     const blocked = await worker.fetch(
-      await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
+      await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }),
       f.env,
       makeCtx().ctx,
     );
@@ -221,7 +221,7 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
 
     // Different IP still succeeds.
     const otherIp = await worker.fetch(
-      await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }, { ip: '203.0.113.5' }),
+      await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: 'plugin:@pua/demo' }, { ip: '203.0.113.5' }),
       f.env,
       makeCtx().ctx,
     );
@@ -279,7 +279,7 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
 
     for (const badTags of [['invalid'], ['stable', 'adapted', 'useful'], ['stable', 'stable'], 'stable']) {
       const res = await worker.fetch(
-        await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@dsh-go/media', tags: badTags }),
+        await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@pua/media', tags: badTags }),
         f.env,
         makeCtx().ctx,
       );
@@ -287,32 +287,32 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
     }
 
     const r1 = await worker.fetch(
-      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@dsh-go/media', tags: ['useful', 'adapted'] }),
+      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@pua/media', tags: ['useful', 'adapted'] }),
       f.env,
       makeCtx().ctx,
     );
     expect(r1.status).toBe(200);
     expect(await r1.json()).toEqual({
-      target: 'plugin:@dsh-go/media',
+      target: 'plugin:@pua/media',
       tags: ['adapted', 'useful'],
       reactions: { adapted: 1, useful: 1 },
     });
 
     // Replace alice's tags: drops useful, keeps adapted, adds stable.
     const r2 = await worker.fetch(
-      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@dsh-go/media', tags: ['adapted', 'stable'] }),
+      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@pua/media', tags: ['adapted', 'stable'] }),
       f.env,
       makeCtx().ctx,
     );
     expect(r2.status).toBe(200);
     expect(await r2.json()).toEqual({
-      target: 'plugin:@dsh-go/media',
+      target: 'plugin:@pua/media',
       tags: ['adapted', 'stable'],
       reactions: { adapted: 1, stable: 1 },
     });
 
     await worker.fetch(
-      await signedRequest(alice, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/media', liked: true }),
+      await signedRequest(alice, 'PUT', '/api/market/v1/like', { target: 'plugin:@pua/media', liked: true }),
       f.env,
       makeCtx().ctx,
     );
@@ -325,23 +325,23 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
     const meAlice = await worker.fetch(await signedRequest(alice, 'GET', '/api/market/v1/me'), f.env, makeCtx().ctx);
     expect(meAlice.status).toBe(200);
     expect(await meAlice.json()).toEqual({
-      likes: ['plugin:@dsh-go/media'],
-      reactions: { 'plugin:@dsh-go/media': ['adapted', 'stable'] },
+      likes: ['plugin:@pua/media'],
+      reactions: { 'plugin:@pua/media': ['adapted', 'stable'] },
     });
 
     // Clearing reactions does not fail and removes zeroed reaction counts.
     const cleared = await worker.fetch(
-      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@dsh-go/media', tags: [] }),
+      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target: 'plugin:@pua/media', tags: [] }),
       f.env,
       makeCtx().ctx,
     );
     expect(cleared.status).toBe(200);
-    expect(await cleared.json()).toEqual({ target: 'plugin:@dsh-go/media', tags: [], reactions: {} });
+    expect(await cleared.json()).toEqual({ target: 'plugin:@pua/media', tags: [], reactions: {} });
   });
 
   it('computes 14-day exponentially decayed recentScore and cleans expired ip_guard/item_daily on alarm', async () => {
     const f = setup();
-    const target = 'plugin:@dsh-go/trend';
+    const target = 'plugin:@pua/trend';
 
     // Day 0: 2 installs, 1 like → raw = 2 + 3 = 5.
     await worker.fetch(await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target }), f.env, makeCtx().ctx);
@@ -356,13 +356,13 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
     await publishMarketStats(f.env);
     const snap5 = JSON.parse(new TextDecoder().decode(f.dl.objects.get(STATS_R2_KEY)!.bytes));
     const expected5 = Math.round(5 * Math.exp(-0.15 * 5) + 4 * Math.exp(0));
-    expect(snap5.plugins['@dsh-go/trend']).toEqual({ d: 3, l: 2, t: expected5 });
+    expect(snap5.plugins['@pua/trend']).toEqual({ d: 3, l: 2, t: expected5 });
 
     // Advance to Day 15 (Day 0 is now 15 days old → outside 14-day window; Day 5 is 10 days old).
     vi.setSystemTime(BASE_TIME + 15 * DAY_MS);
     await publishMarketStats(f.env);
     const snap15 = JSON.parse(new TextDecoder().decode(f.dl.objects.get(STATS_R2_KEY)!.bytes));
-    expect(snap15.plugins['@dsh-go/trend']).toEqual({ d: 3, l: 2, t: Math.round(4 * Math.exp(-0.15 * 10)) });
+    expect(snap15.plugins['@pua/trend']).toEqual({ d: 3, l: 2, t: Math.round(4 * Math.exp(-0.15 * 10)) });
 
     // Advance to Day 35 and run midnight alarm: old ip_guard and >30d item_daily (Day 0) cleared; exact 30d row (Day 5) kept.
     vi.setSystemTime(BASE_TIME + 35 * DAY_MS);
@@ -513,17 +513,17 @@ describe('publishMarketStats, WhaleIsland /lookup, passive Workshop download, an
     };
     const index = {
       format: 1,
-      title: { en: 'DSH Go' },
-      plugins: [{ name: '@dsh-go/media', versions: [{ version: '1.0.0', source: { type: 'npm' } }] }],
+      title: { en: 'PUA' },
+      plugins: [{ name: '@pua/media', versions: [{ version: '1.0.0', source: { type: 'npm' } }] }],
     };
-    const sidecar = { schema: 1, generatedAt: '2026-12-10T00:00:00Z', plugins: { '@dsh-go/media': entry } };
+    const sidecar = { schema: 1, generatedAt: '2026-12-10T00:00:00Z', plugins: { '@pua/media': entry } };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
       Response.json(String(input).endsWith('index.json') ? index : sidecar),
     );
 
     // Without stats.json: renders cleanly without stats row.
     const plainRes = await worker.fetch(
-      new Request(`${ORIGIN}/p/@dsh-go/media`, { headers: { 'Accept-Language': 'zh-CN' } }),
+      new Request(`${ORIGIN}/p/@pua/media`, { headers: { 'Accept-Language': 'zh-CN' } }),
       f.env,
       makeCtx().ctx,
     );
@@ -538,14 +538,14 @@ describe('publishMarketStats, WhaleIsland /lookup, passive Workshop download, an
       JSON.stringify({
         schema: 1,
         generatedAt: '2026-12-10T08:00:00.000Z',
-        plugins: { '@dsh-go/media': { d: 42, l: 17, t: 55 } },
+        plugins: { '@pua/media': { d: 42, l: 17, t: 55 } },
         workshop: {},
       }),
       { httpMetadata: { contentType: 'application/json; charset=utf-8' } },
     );
 
     const zhRes = await worker.fetch(
-      new Request(`${ORIGIN}/p/@dsh-go/media`, { headers: { 'Accept-Language': 'zh-CN' } }),
+      new Request(`${ORIGIN}/p/@pua/media`, { headers: { 'Accept-Language': 'zh-CN' } }),
       f2.env,
       makeCtx().ctx,
     );
@@ -555,7 +555,7 @@ describe('publishMarketStats, WhaleIsland /lookup, passive Workshop download, an
     expect(zhHtml).toContain('17 赞');
 
     const enRes = await worker.fetch(
-      new Request(`${ORIGIN}/p/@dsh-go/media`, { headers: { 'Accept-Language': 'en-US' } }),
+      new Request(`${ORIGIN}/p/@pua/media`, { headers: { 'Accept-Language': 'en-US' } }),
       f2.env,
       makeCtx().ctx,
     );

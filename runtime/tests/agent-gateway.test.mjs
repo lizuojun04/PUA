@@ -58,7 +58,7 @@ async function startHost(undo, { dataRoot, name = 'host', gateway, dsh } = {}) {
     return { status: response.status, ...await response.json() };
   };
   undo(async () => { await service.close(); if (!dataRoot) rmSync(root, { recursive: true, force: true }); });
-  return { service, gateway: service.gateway, root, token, url, api, state: () => api('/dsh-go/v1/gateway'), post: body => api('/dsh-go/v1/gateway', body) };
+  return { service, gateway: service.gateway, root, token, url, api, state: () => api('/pua/v1/gateway'), post: body => api('/pua/v1/gateway', body) };
 }
 
 /** A device's side: a key of its own and what it takes to dial a host. */
@@ -297,10 +297,10 @@ test('gateway: a paired device reaches the host\'s HTTP API and its WebSocket ch
   const { wire, reply } = await phone.dial(link, { pair: link.secret });
   const port = await forward(undo, wire, 'agents');
 
-  const state = await request(port, '/dsh-go/v1/gateway', { authorization: `Bearer ${reply.token}` });
+  const state = await request(port, '/pua/v1/gateway', { authorization: `Bearer ${reply.token}` });
   assert.equal(state.status, 200);
   assert.equal(JSON.parse(state.body).id, (await host.state()).id);
-  assert.equal((await request(port, '/dsh-go/v1/gateway')).status, 401, 'the token is still needed');
+  assert.equal((await request(port, '/pua/v1/gateway')).status, 401, 'the token is still needed');
 
   const socket = webSocket(port, reply.token);
   undo(() => socket.socket.destroy());
@@ -315,7 +315,7 @@ test('gateway: a paired device reaches the host\'s HTTP API and its WebSocket ch
   const stray = wire.open('nothing');
   await until(() => stray.destroyed);
   assert.equal(stray.resetReason, 'no such service');
-  assert.equal((await request(port, '/dsh-go/v1/gateway', { authorization: `Bearer ${reply.token}` })).status, 200);
+  assert.equal((await request(port, '/pua/v1/gateway', { authorization: `Bearer ${reply.token}` })).status, 200);
 });
 
 test('gateway: a large transfer is not held up by a stream nobody reads, which is held to its credit', TIMEOUT, async t => {
@@ -528,25 +528,25 @@ server.listen(0, '127.0.0.1', () => console.log('dsh web: http://127.0.0.1:' + s
 
 test('dsh: not installed is said so; a found one is started once, reused, tunnelled and left as it was', TIMEOUT, async t => {
   const undo = cleanup(t), empty = await startHost(undo);
-  assert.deepEqual(await empty.api('/dsh-go/v1/dsh'), { status: 200, v: 1, installed: false, version: null, running: false, port: null, token: null });
-  const refused = await empty.api('/dsh-go/v1/dsh', { action: 'start' });
+  assert.deepEqual(await empty.api('/pua/v1/dsh'), { status: 200, v: 1, installed: false, version: null, running: false, port: null, token: null });
+  const refused = await empty.api('/pua/v1/dsh', { action: 'start' });
   assert.deepEqual([refused.status, refused.error.code], [409, 'not-installed']);
-  assert.equal((await empty.api('/dsh-go/v1/dsh', { action: 'nope' })).status, 400);
+  assert.equal((await empty.api('/pua/v1/dsh', { action: 'nope' })).status, 400);
 
   const tools = mkdtempSync(join(tmpdir(), 'gw-dsh-'));
   undo(() => rmSync(tools, { recursive: true, force: true }));
   const bin = fakeDsh(tools), before = readdirSync(home).sort();
   const host = await startHost(undo, { dsh: { env: { PATH: `${bin}${delimiter}${dirname(process.execPath)}` } } });
   undo(() => host.service.dsh.stop());
-  const found = await host.api('/dsh-go/v1/dsh');
+  const found = await host.api('/pua/v1/dsh');
   assert.deepEqual([found.installed, found.version, found.running], [true, '0.0.0-fake', false]);
 
-  const started = await host.api('/dsh-go/v1/dsh', { action: 'start' });
+  const started = await host.api('/pua/v1/dsh', { action: 'start' });
   assert.deepEqual([started.status, started.running, started.token], [200, true, 'fake-token']);
   assert.ok(started.port > 0);
-  const again = await host.api('/dsh-go/v1/dsh', { action: 'start' });
+  const again = await host.api('/pua/v1/dsh', { action: 'start' });
   assert.equal(again.port, started.port, 'a running one is reused');
-  assert.equal((await host.api('/dsh-go/v1/dsh')).port, started.port);
+  assert.equal((await host.api('/pua/v1/dsh')).port, started.port);
   assert.equal((await fetch(`http://127.0.0.1:${started.port}/`)).status, 401);
   const login = await fetch(`http://127.0.0.1:${started.port}/?token=${started.token}`, { redirect: 'manual' });
   assert.equal(login.status, 303);
@@ -578,10 +578,10 @@ test('gateway: the host answers a discovery request for its own key only, and on
   const ask = async find => {
     const socket = dgram.createSocket('udp4');
     const answer = new Promise(resolve => socket.once('message', message => resolve(JSON.parse(message))));
-    socket.bind(0, '127.0.0.1', () => socket.send(JSON.stringify({ dshgo: 1, find }), discoveryPort, '127.0.0.1'));
+    socket.bind(0, '127.0.0.1', () => socket.send(JSON.stringify({ pua: 1, find }), discoveryPort, '127.0.0.1'));
     try { return await Promise.race([answer, sleep(400).then(() => null)]); } finally { socket.close(); }
   };
-  assert.deepEqual(await ask(id), { dshgo: 1, here: id, port });
+  assert.deepEqual(await ask(id), { pua: 1, here: id, port });
   assert.equal(await ask('0123456789abcdef'), null);
   await host.post({ action: 'cancel' });
   assert.equal(await ask(id), null);
@@ -589,7 +589,7 @@ test('gateway: the host answers a discovery request for its own key only, and on
 
 test('gateway: watching sends the state first and again whenever it changes', TIMEOUT, async t => {
   const undo = cleanup(t), host = await startHost(undo), phone = device(undo);
-  const response = await fetch(`${host.url.origin}/dsh-go/v1/gateway?watch=1`, { headers: { authorization: `Bearer ${host.token}` } });
+  const response = await fetch(`${host.url.origin}/pua/v1/gateway?watch=1`, { headers: { authorization: `Bearer ${host.token}` } });
   assert.match(response.headers.get('content-type'), /text\/event-stream/);
   const reader = response.body.getReader(), decoder = new TextDecoder(), states = [];
   let pending = '';
@@ -623,7 +623,7 @@ async function rawHandshake(undo, link, identity, hello, message1) {
   const socket = net.connect(portOf(link.addresses[0]), '127.0.0.1'), received = [];
   socket.on('error', () => {});
   undo(() => socket.destroy());
-  const session = new NoiseSession({ initiator: true, privateKey: identity.privateKey, remotePublicKey: Buffer.from(link.publicKey, 'base64url'), prologue: Buffer.from('dsh-go-gateway/1') });
+  const session = new NoiseSession({ initiator: true, privateKey: identity.privateKey, remotePublicKey: Buffer.from(link.publicKey, 'base64url'), prologue: Buffer.from('pua-gateway/1') });
   const messages = new Messages(socket);
   messages.handler = message => received.push(Buffer.from(message));
   const sent = message1 ?? frame(session.writeHandshake(Buffer.from(JSON.stringify({ v: 1, name: 'Phone', platform: 'android', ...hello }))));
@@ -702,8 +702,8 @@ test('dsh: the log is private, and another program on the port is not DSH', TIME
   mkdirSync(join(host.root, 'dsh'), { recursive: true });
   writeFileSync(join(host.root, 'dsh', 'web.pid'), String(process.pid));
   writeFileSync(join(host.root, 'dsh', 'web.log'), `dsh web: http://127.0.0.1:${other.address().port}/?token=stale\n`);
-  assert.equal((await host.api('/dsh-go/v1/dsh')).running, false);
-  const started = await host.api('/dsh-go/v1/dsh', { action: 'start' });
+  assert.equal((await host.api('/pua/v1/dsh')).running, false);
+  const started = await host.api('/pua/v1/dsh', { action: 'start' });
   assert.equal(started.running, true);
   assert.notEqual(started.port, other.address().port);
   if (process.platform !== 'win32') {

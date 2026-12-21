@@ -706,7 +706,7 @@ test('model catalog is capped at forty, native suspended and unreviewed entries 
   assert.equal(listing.find(skill => skill.name === 'phone-unreviewed').invocation.userInvocable, false);
   const contexts = f.requests[0].messages.filter(message => message.source?.kind === 'runtime-context');
   const index = contexts.flatMap(message => message.source.sections ?? [])
-    .find(section => section.name === 'dsh-go:phone-skills').text;
+    .find(section => section.name === 'pua:phone-skills').text;
   assert(index.includes('"display":"Find an item"'));
   assert(index.includes('"description":'));
   assert(index.indexOf(skills[41].name) < index.indexOf(skills[0].name));
@@ -939,7 +939,7 @@ test('first native outage shadows actual filesystem definitions and hot-mounted 
   const f = await fixture(t, { nativeFailure: 'catalog', guestRoot: root, mountLate: true });
   await f.send('Ordinary conversation');
   const skill = (await f.ctx.skills.list({ scope: f.agent })).find(skill => skill.name === 'phone-search');
-  assert.equal(skill.provider, 'dsh-go-phone');
+  assert.equal(skill.provider, 'pua-phone');
   assert.deepEqual(skill.invocation, { modelInvocable: false, userInvocable: false });
   assert(!JSON.stringify(f.requests[0].messages).includes('Unapproved filesystem body'));
 });

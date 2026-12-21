@@ -1,5 +1,5 @@
 // What a computer's agent host says of the gateway and of the DSH on that computer
-// (docs/design/desktop.md): `/dsh-go/v1/gateway` and `/dsh-go/v1/dsh`.
+// (docs/design/desktop.md): `/pua/v1/gateway` and `/pua/v1/dsh`.
 
 import 'connection.dart';
 import 'errors.dart';
@@ -30,8 +30,8 @@ class DshOnComputer {
 }
 
 extension ComputerApi on DshConnection {
-  static const _gateway = '/dsh-go/v1/gateway';
-  static const _dsh = '/dsh-go/v1/dsh';
+  static const _gateway = '/pua/v1/gateway';
+  static const _dsh = '/pua/v1/dsh';
 
   Future<GatewayState> gatewayState() async =>
       GatewayState.fromJson(_answer(await get(_gateway, timeout: const Duration(seconds: 20))));

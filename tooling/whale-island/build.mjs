@@ -137,7 +137,7 @@ function buildHtmlShell(bundledJs) {
       <p id="letterBody1"></p>
       <p id="letterBody2"></p>
       <div class="letter-foot">
-        <span id="letterFootTag">★ VERIFIED STARGAZER · DSH-Go</span>
+        <span id="letterFootTag">★ VERIFIED STARGAZER · PUA</span>
         <button class="letter-close" id="closeLetter">收好信封</button>
       </div>
     </div>

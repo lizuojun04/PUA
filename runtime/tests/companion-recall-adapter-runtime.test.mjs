@@ -7,8 +7,8 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createRecallEngineAdapter } from '../bridge/dsh-go-bridge/lib/companion/recall-engine.js';
-import { createRecallContexts } from '../bridge/dsh-go-bridge/lib/companion/recall-context.js';
+import { createRecallEngineAdapter } from '../bridge/pua-bridge/lib/companion/recall-engine.js';
+import { createRecallContexts } from '../bridge/pua-bridge/lib/companion/recall-context.js';
 
 const prefix = process.env.DSH_COMPANION_RECALL_PREFIX;
 

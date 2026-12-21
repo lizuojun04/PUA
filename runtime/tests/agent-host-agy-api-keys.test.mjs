@@ -1,21 +1,22 @@
 // A real bundled ACP factory starts only the local protocol fixture. Keys and
 // DSH_HOME are synthetic; receiving an env value is not proof of agy sign-in.
 import assert from 'node:assert/strict';
+import { credentialScopeOf } from '../agent-host/lib/agents/api-keys.js';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { createAgentCommands, runAgentCommand } from '../agent-host/lib/agents/commands.js';
-import { AgentHub as BridgeAgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { AgentHub as BridgeAgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } from '../bridge/pua-bridge/lib/agents/commands.js';
 
 const KEY_A = 'dsh-test-gemini-key-aaaa';
 const KEY_B = 'dsh-test-gemini-key-bbbb';
 const PARENT_KEY = 'dsh-test-parent-key-pppp';
 const implementations = [
   ['host', AgentHub, createAgentCommands, runAgentCommand, await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs')],
-  ['bridge', BridgeAgentHub, bridgeCommands, bridgeRun, await import('../bridge/dsh-go-bridge/lib/vendor/agent-backends/agent-backends.mjs')],
+  ['bridge', BridgeAgentHub, bridgeCommands, bridgeRun, await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs')],
 ];
 
 function fixture(t, implementation, { discardTokens = false } = {}) {
@@ -78,7 +79,7 @@ function fixture(t, implementation, { discardTokens = false } = {}) {
     detect: () => hub.list({ cwd: root }),
     open: () => hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: root } }),
     custom: () => hub.addCustomAgent({ label: 'Unmanaged', command: process.execPath, args: [script, records, 'custom'] }),
-    tokenRef: id => vendor.channelTokenRef('dsh-go-acp-agy-' + id),
+    tokenRef: id => vendor.channelTokenRef(`pua-${credentialScopeOf(dataRoot)}-acp-agy-${id}`),
   };
 }
 
@@ -104,7 +105,7 @@ for (const implementation of implementations) {
     assert.doesNotMatch(JSON.stringify(saved), /dsh-test|tokenRef|baseUrl|model/);
     const file = join(f.dir, 'api-keys.json');
     const metadata = readFileSync(file, 'utf8');
-    assert.match(metadata, /CHANNEL_DSH_GO_ACP_AGY_GEMINI_A_TOKEN/);
+    assert.ok(metadata.includes(f.tokenRef('gemini-a')));
     assert.doesNotMatch(metadata, /dsh-test|baseUrl|model|wireApi/);
     assert.equal(existsSync(join(f.dir, 'channels.json')), false);
     assert.equal(existsSync(join(f.dir, 'prefs.json')), false);

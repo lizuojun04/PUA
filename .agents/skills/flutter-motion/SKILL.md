@@ -1,9 +1,9 @@
 ---
 name: flutter-motion
-description: "Design, implement, and review Flutter animations and micro-interactions in dsh-Go. Use when adding or tuning transitions, springs, gesture feedback, streaming motion, blur/shimmer/scramble/toolbar primitives, or auditing UI motion for restraint, interruptibility, accessibility, and performance."
+description: "Design, implement, and review Flutter animations and micro-interactions in PUA. Use when adding or tuning transitions, springs, gesture feedback, streaming motion, blur/shimmer/scramble/toolbar primitives, or auditing UI motion for restraint, interruptibility, accessibility, and performance."
 ---
 
-# dsh-Go Flutter 动效设计与审查规范
+# PUA Flutter 动效设计与审查规范
 
 目标：**克制、安静、短促、跟手、不抢戏**。动效只用于交代空间关系与状态反馈，不为动而动。本规范整合 `docs/design/polish-guide.md` §2、`docs/design/libraries-fx.md` 与 `app/lib/ui/theme/motion.dart` 契约，作为本仓库编写与审查 Flutter 动效的统一标准。
 

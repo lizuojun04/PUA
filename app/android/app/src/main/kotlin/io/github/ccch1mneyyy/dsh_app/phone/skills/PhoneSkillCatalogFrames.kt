@@ -21,7 +21,7 @@ internal object PhoneSkillCatalogFrames {
             var end = start + minOf(PART_SIZE, reply.length - start)
             // Each notification is encoded separately as UTF-8, so keep both halves together.
             if (end < reply.length && reply[end - 1].isHighSurrogate() && reply[end].isLowSurrogate()) end--
-            emit(Json.write(mapOf("jsonrpc" to "2.0", "method" to "dsh-go/phone-skills/catalog-part",
+            emit(Json.write(mapOf("jsonrpc" to "2.0", "method" to "pua/phone-skills/catalog-part",
                 "params" to mapOf("id" to request.id, "index" to index, "units" to reply.length, "text" to reply.substring(start, end)))))
             start = end
             index++

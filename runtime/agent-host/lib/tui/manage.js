@@ -232,7 +232,7 @@ export async function channels(app, backend = app.agent) {
       'Channels · ' + (backend || app.host),
       [
         option('Official login', null, id ? '' : '✓'),
-        ...channels.map((c) => option((c.id === id ? '✓ ' : '') + c.name, c, c.uses.join(' · '))),
+        ...channels.map((c) => option((c.id === id ? '✓ ' : '') + c.name, c, c.hasKey === false ? 'API key required' : c.uses.join(' · '))),
         option('+ Add channel', 'new'),
         option('Gateway status', 'gateway'),
       ],
@@ -301,7 +301,7 @@ async function channelOptions(app, backend, c, all) {
   );
 }
 
-const localized = (s) => (typeof s === 'string' ? s : s?.en || s?.zh);
+const localized = (s) => (typeof s === 'string' ? s : s?.en);
 async function connector(app, id) {
   const { ui } = app;
   const request = (op, args) => app.call('runtime', { runtime: { action: 'connectors', op, id, ...args } });

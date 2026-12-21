@@ -939,7 +939,7 @@ function buildGeekDesk(parent, deskSlot, config) {
   matMesh.receiveShadow = true;
   desk.add(matMesh);
 
-  // Main horizontal DSH-Go terminal monitor
+  // Main horizontal PUA terminal monitor
   const mainMonCtrl = createTerminalScreen({ serialNo, githubId: config.githubId, handle, daysTogether, starLit, themeKey: dna.theme });
   const mon1 = new THREE.Group();
   mon1.position.set(-0.16, deskH, -0.22);

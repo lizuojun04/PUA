@@ -13,7 +13,7 @@ export interface Env {
   /** Tests and the local rehearsal only: an HTTPS origin standing in for
    *  https://api.github.com. Never set in production; never request-supplied. */
   WORKSHOP_GITHUB_API_URL?: string;
-  /** HTTPS publication root; defaults to dsh-go-market GitHub Pages. */
+  /** HTTPS publication root; defaults to pua-market GitHub Pages. */
   MARKET_SOURCE_URL?: string;
   /** "1": cron also verifies and mirrors pets/adapters from the same market. */
   PET_MARKET_ENABLED?: string;

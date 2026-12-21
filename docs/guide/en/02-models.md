@@ -29,7 +29,7 @@ Switching hosts or reconnecting reads that host's defaults again; unsubmitted ch
 ## Providers
 
 <!-- nav: commonSettings,hubSettingsProviders -->
-`Settings › Models` · [Open](dshgo://open/models)
+`Settings › Models` · [Open](pua://open/models)
 
 Providers come in three groups:
 
@@ -74,7 +74,7 @@ Providers configured in DSH Web can only be viewed or deleted here. Providers fr
 
 ## DeepSeek account and API key
 
-Tap DeepSeek under **Official**, or the account card at the top of Settings ([Open](dshgo://open/account)):
+Tap DeepSeek under **Official**, or the account card at the top of Settings ([Open](pua://open/account)):
 
 - **Sign in with DeepSeek**: sign in with your browser. Needs DSH installed on this phone.
 - **DeepSeek API key**: enter one if you haven't; otherwise **Replace key** or **Clear**. Clearing while this phone's engine is running deletes the engine's key too. If the engine isn't running, the engine keeps its key; remove it in DSH Web's model settings.

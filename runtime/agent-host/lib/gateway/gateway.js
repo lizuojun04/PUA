@@ -15,7 +15,7 @@ import { generateKey, NoiseSession, publicKeyOf } from './noise.js';
 import { frame, Messages, PING, Wire } from './wire.js';
 
 export const DISCOVERY_PORT = 47115;
-const PROLOGUE = Buffer.from('dsh-go-gateway/1');
+const PROLOGUE = Buffer.from('pua-gateway/1');
 const PAIRING_MS = 5 * 60_000;
 const HIVE_LINE = 8 * 1024 * 1024;
 const text = (value, size) => typeof value === 'string' ? value.slice(0, size) : '';
@@ -112,7 +112,7 @@ export function parseLink(link) {
   let url;
   try { url = new URL(link); } catch { throw new GatewayError('bad-link', 'not a pairing link'); }
   const k = url.searchParams.get('k'), s = url.searchParams.get('s'), a = url.searchParams.get('a');
-  if (url.protocol !== 'dshgo:' || url.hostname !== 'pair' || url.searchParams.get('v') !== '1' || !k || !s || !a || Buffer.from(k, 'base64url').length !== 32) {
+  if (url.protocol !== 'pua:' || url.hostname !== 'pair' || url.searchParams.get('v') !== '1' || !k || !s || !a || Buffer.from(k, 'base64url').length !== 32) {
     throw new GatewayError('bad-link', 'not a pairing link');
   }
   return { publicKey: k, secret: s, name: url.searchParams.get('n') ?? '', addresses: a.split(',').filter(Boolean) };
@@ -311,7 +311,7 @@ export class Gateway extends EventEmitter {
       if (message.length > 256) return;
       let find;
       try { find = JSON.parse(message).find; } catch { return; }
-      if (find === this.id) udp.send(JSON.stringify({ dshgo: 1, here: this.id, port }), from.port, from.address);
+      if (find === this.id) udp.send(JSON.stringify({ pua: 1, here: this.id, port }), from.port, from.address);
     });
     udp.bind(discoveryPort, host === '::' ? '0.0.0.0' : host);
   }
@@ -333,7 +333,7 @@ export class Gateway extends EventEmitter {
     await this.#whenListening();
     if (this.#pairing?.secret !== secret) return this.state();
     const query = `v=1&k=${this.#identity.publicKey}&s=${secret}&n=${encodeURIComponent(this.name)}`;
-    this.#pairing.link = `dshgo://pair?${query}`;
+    this.#pairing.link = `pua://pair?${query}`;
     this.#changedSoon();
     return this.state();
   }
@@ -580,7 +580,7 @@ export class Gateway extends EventEmitter {
       udp.bind(0, () => {
         if (!timer) return;
         udp.setBroadcast(true);
-        const question = JSON.stringify({ dshgo: 1, find: device.id });
+        const question = JSON.stringify({ pua: 1, find: device.id });
         for (const target of targets) udp.send(question, port, target, () => {});
       });
     });
@@ -588,7 +588,7 @@ export class Gateway extends EventEmitter {
 
   // ── HTTP ───────────────────────────────────────────────────────────────────
 
-  /** `/dsh-go/v1/gateway`; `io`: { send, readJson, error } of server.js. */
+  /** `/pua/v1/gateway`; `io`: { send, readJson, error } of server.js. */
   async handle(req, res, url, { send, readJson, error }) {
     if (req.method === 'GET') {
       if (!url.searchParams.has('watch')) return send(res, 200, this.state());

@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 import { createAgentCommands as hostCommands } from '../agent-host/lib/agents/commands.js';
-import { createAgentCommands as bridgeCommands } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { createAgentCommands as bridgeCommands } from '../bridge/pua-bridge/lib/agents/commands.js';
 import { createAgentRoutes as hostRoutes } from '../agent-host/lib/agents/routes.js';
-import { createAgentRoutes as bridgeRoutes } from '../bridge/dsh-go-bridge/lib/agents/routes.js';
+import { createAgentRoutes as bridgeRoutes } from '../bridge/pua-bridge/lib/agents/routes.js';
 
 function fixture(t, Hub, commands) {
   const root = mkdtempSync(join(tmpdir(), 'agent-selective-detection-'));
@@ -112,7 +112,7 @@ for (const [name, Hub, commands, routes] of [
     let reply;
     const route = routes({ getHub: () => f.hub, send: (_res, status, body) => { reply = { status, body }; } });
     t.after(() => route.dispose());
-    const url = new URL('http://fixture/dsh-go/v1/agent-backends?refresh=1');
+    const url = new URL('http://fixture/pua/v1/agent-backends?refresh=1');
     url.searchParams.set('only', JSON.stringify(['codex']));
     await route.handle({ method: 'GET' }, {}, url.pathname, url);
     assert.equal(reply.status, 200);

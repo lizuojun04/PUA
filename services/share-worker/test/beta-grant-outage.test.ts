@@ -22,7 +22,7 @@ async function seeded() {
   state.kv.values.set(CHANNEL_PREFIX + await channelId(TOKEN), grant);
   state.bucket.objects.set('beta/update.json', {
     bytes: new TextEncoder().encode(JSON.stringify({ version: '1.0.0',
-      assets: { arm64: { name: 'dsh-go-1.0.0-arm64.apk', size: 1234, sha256: 'ab'.repeat(32) } } })),
+      assets: { arm64: { name: 'pua-1.0.0-arm64.apk', size: 1234, sha256: 'ab'.repeat(32) } } })),
     uploaded: new Date(), customMetadata: {},
   });
   return state;

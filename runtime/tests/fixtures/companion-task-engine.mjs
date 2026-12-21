@@ -6,9 +6,9 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFixture } from './companion-recall-engine.mjs';
-import { openCompanionTaskStore } from '../../bridge/dsh-go-bridge/lib/companion/task-store.js';
-import { createNotesExecutionOwner } from '../../bridge/dsh-go-bridge/lib/companion/task-execution.js';
-import { createNotesToTodosRunner } from '../../bridge/dsh-go-bridge/lib/companion/notes-to-todos.js';
+import { openCompanionTaskStore } from '../../bridge/pua-bridge/lib/companion/task-store.js';
+import { createNotesExecutionOwner } from '../../bridge/pua-bridge/lib/companion/task-execution.js';
+import { createNotesToTodosRunner } from '../../bridge/pua-bridge/lib/companion/notes-to-todos.js';
 
 export const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => Promise.withResolvers();
@@ -46,7 +46,7 @@ export async function createTaskEngine(t, { model = false, home, keepHome = fals
       setup: async scope => { await f.ctx.agentPresets.mount(scope, 'ordinary'); } })
     : await f.createAgent('task-approval-real', { preset: 'ordinary', options: model ? f.route : {} });
   const gateway = f.ctx.get('typertGateway'), approval = agent.ctx.get('approval');
-  const require = createRequire(new URL('../../bridge/dsh-go-bridge/lib/companion/task-execution.js', import.meta.url));
+  const require = createRequire(new URL('../../bridge/pua-bridge/lib/companion/task-execution.js', import.meta.url));
   const gatewayPath = require.resolve('@deepseek-ai/dsh-api-gateway');
   assert.equal(await realpath(gatewayPath), await realpath(join(f.engine.base, 'dsh-api-gateway/lib/index.js')));
   const { dshGoBindTaskDelivery } = await import(pathToFileURL(gatewayPath));

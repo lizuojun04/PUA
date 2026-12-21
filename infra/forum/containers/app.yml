@@ -1,4 +1,4 @@
-## dsh-go 社区论坛（Discourse）容器配置
+## pua 社区论坛（Discourse）容器配置
 ##
 ## 用法：放到 /var/discourse/containers/app.yml，然后
 ##   cd /var/discourse && ./launcher rebuild app
@@ -79,7 +79,7 @@ env:
   ## 只在服务商要求时设置 HELO 域名
   #DISCOURSE_SMTP_DOMAIN: "<<FILL: 发件域名>>"
 
-  ## ── App 接口限流（dsh-go 用 User API Key 访问）──────────────────────
+  ## ── App 接口限流（pua 用 User API Key 访问）──────────────────────
   ## 官方默认每个 key 每分钟 50、每天 4000 次，对 App 足够；一般不用改
   #DISCOURSE_MAX_USER_API_REQS_PER_MINUTE: 50
   #DISCOURSE_MAX_USER_API_REQS_PER_DAY: 4000

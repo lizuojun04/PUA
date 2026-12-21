@@ -74,7 +74,7 @@ def prepare(prefix, out, *, companion=False, bridge_prefix=None):
             destination = out / 'node_modules' / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.symlink_to(prefix / 'node_modules' / name, target_is_directory=True)
-    bridge = runtime / 'bridge/dsh-go-bridge/lib/companion'
+    bridge = runtime / 'bridge/pua-bridge/lib/companion'
     if companion:
         shutil.copytree(bridge, out / 'companion')
     else:

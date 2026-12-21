@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { McpAccess, mcpEntries, connectMcp } from '../bridge/dsh-go-bridge/lib/agents/mcp-access.js';
-import { PeerServer } from '../bridge/dsh-go-bridge/lib/agents/peer-server.js';
-import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { createAgentCommands, runAgentCommand } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { McpAccess, mcpEntries, connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
+import { PeerServer } from '../bridge/pua-bridge/lib/agents/peer-server.js';
+import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { createAgentCommands, runAgentCommand } from '../bridge/pua-bridge/lib/agents/commands.js';
 
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'mcp-access-'));

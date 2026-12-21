@@ -9,7 +9,7 @@
 | 领域状态、包管理、记忆、适配 | `app/lib/companion/`（`companion_state.dart`, `companion_pack.dart`, `companion_adapt.dart`, `companion_memory.dart`, `companion_memory_worker.dart`, `companion_light.dart`） |
 | 页面与 Live2D 舞台 | `app/lib/ui/companion/`（`companion_page.dart`, `companion_stage.dart`, `companion_notices_page.dart`）、`app/assets/companion/stage.js` |
 | 本地记忆 SQLite 规则与存储 | `packages/dsh_client/lib/src/companion_memory_{rules,store}.dart`、`packages/dsh_client/lib/src/companion_api.dart` |
-| 桥接与打包工具 | `runtime/bridge/dsh-go-bridge/lib/companion/`、`tooling/companion/build-pack.mjs`、`tooling/companion_pack.py`、`app/assets/companion/notice_triage.md` |
+| 桥接与打包工具 | `runtime/bridge/pua-bridge/lib/companion/`、`tooling/companion/build-pack.mjs`、`tooling/companion_pack.py`、`app/assets/companion/notice_triage.md` |
 | 替你在蜂巢里传话 | `app/lib/companion/companion_hive{,_news,_tools}.dart`、`companion_agent_telling.dart`，界面 `app/lib/ui/companion/companion_hive_{card,helpers}.dart` |
 | 悬浮窗与 Android 原生服务 | `app/android/.../companion/`、`app/lib/ui/pets/overlay_settings_tile.dart` |
 
@@ -19,7 +19,7 @@
 - **规则层优先**：眨眼、视线弹簧、呼吸、闲置漂移、昼夜光影、触摸反应（摸头/连戳/摇晃/双指缩放）全由 `stage.js` 规则层逐帧驱动，不消耗 token。
 - **双对话模式**：
   - **轻量**：手机直连模型，不启引擎不连主机，记录仅存本机。默认 DeepSeek；也可换成本机渠道里的模型或手填的 OpenAI / Anthropic 兼容服务（`companion_mind.dart` 是选择，`companion_openai_wire.dart` 是 Chat Completions 的收发转换）。人设、记忆和工具不随模型变。
-  - **完整**：复用当前主机普通会话 + `dsh-go-companion-full` 预设，拥有主机工具与手机操控能力（仍走原屏幕审批）。
+  - **完整**：复用当前主机普通会话 + `pua-companion-full` 预设，拥有主机工具与手机操控能力（仍走原屏幕审批）。
 - **养成与日常不惩罚缺席**：潮水物件最多滞留 7 样、超出自动入收藏册；离开后按离线时长生成生活故事供回来讲述；主动开口受「她多主动」配额与夜间静音窗口约束。
 
 ## 2. AI 模型参数适配（`companion_adapt.dart`）

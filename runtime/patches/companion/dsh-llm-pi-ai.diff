@@ -116,7 +116,7 @@
  			if (argumentsError !== void 0 && event.message.stopReason !== "length") throw new LlmError(argumentsError, "INVALID_TOOL_ARGUMENTS");
 +			const reason = mapStopReason(event.message, contextWindow);
 +			if (empty.clean && empty.stop && reason.failure?.code === EMPTY_RESPONSE_CODE && event.message.rawStopReason === empty.stop) {
-+				reason.failure[Symbol.for("dsh-go.emptyResponseCompleted")] = true;
++				reason.failure[Symbol.for("pua.emptyResponseCompleted")] = true;
 +			}
  			yield {
  				type: "finish",

@@ -17,11 +17,11 @@ import {
 } from '../agent-host/lib/agents/wsl-scan.js';
 import { CliEnvironmentManager } from '../agent-host/lib/agents/cli-env.js';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 import { createAgentCommands as hostCommands } from '../agent-host/lib/agents/commands.js';
-import { createAgentCommands as bridgeCommands } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { createAgentCommands as bridgeCommands } from '../bridge/pua-bridge/lib/agents/commands.js';
 import { createAgentRoutes as hostRoutes } from '../agent-host/lib/agents/routes.js';
-import { createAgentRoutes as bridgeRoutes } from '../bridge/dsh-go-bridge/lib/agents/routes.js';
+import { createAgentRoutes as bridgeRoutes } from '../bridge/pua-bridge/lib/agents/routes.js';
 
 function makeTempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), 'wsl-scan-test-'));
@@ -379,7 +379,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     let reply;
     const route = routesFactory({ getHub: () => hub, send: (_res, status, body) => { reply = { status, body }; } });
     t.after(() => route.dispose());
-    await route.handle({ method: 'GET' }, {}, '/dsh-go/v1/agent-backends', new URL('http://fixture/dsh-go/v1/agent-backends?wsl=0'));
+    await route.handle({ method: 'GET' }, {}, '/pua/v1/agent-backends', new URL('http://fixture/pua/v1/agent-backends?wsl=0'));
     assert.equal(reply.status, 200);
     assert.equal(reply.body.wsl, undefined);
 

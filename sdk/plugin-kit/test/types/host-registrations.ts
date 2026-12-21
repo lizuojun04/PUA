@@ -1,5 +1,5 @@
-import { createTestHost } from '@dsh-go/plugin-kit/testing'
-import { checkManifest } from '@dsh-go/plugin-kit/check'
+import { createTestHost } from '@pua/plugin-kit/testing'
+import { checkManifest } from '@pua/plugin-kit/check'
 
 const pkg = { name: 'host-registration-consumer', version: '1.0.0' }
 const registrations = createTestHost({ pkg }).registrations()

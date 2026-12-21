@@ -51,7 +51,7 @@ async def scenario_run(scenario, args):
         message = {
             "jsonrpc": "2.0", "id": main_sequence, "method": "tools/call",
             "params": {"name": tool, "arguments": arguments, "_meta": {
-                "dsh-go/phone-caller": {"v": 1, "sessionId": "benchmark/" + scenario,
+                "pua/phone-caller": {"v": 1, "sessionId": "benchmark/" + scenario,
                     "runId": "task-route", "callId": "main/" + str(main_sequence), "runLifecycle": 1},
             }},
         }

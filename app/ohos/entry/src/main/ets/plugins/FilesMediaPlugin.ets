@@ -298,7 +298,7 @@ export default class FilesMediaPlugin implements FlutterPlugin, AbilityAware {
         }
       }
     };
-    for (const root of [this.paths!.outputs, this.paths!.workspace + '/DSH-Go']) {
+    for (const root of [this.paths!.outputs, this.paths!.workspace + '/PUA']) {
       if (!await fs.access(root)) continue;
       const rootStat = await fs.lstat(root);
       if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {

@@ -184,10 +184,10 @@ impl State {
                 } else {
                     value
                 },
-                w - label.len() as u16 - 1,
+                w - label.width() as u16 - 1,
                 label == "Workspace" || label == "Host",
             );
-            let gap = w as usize - label.len() - value.width();
+            let gap = w as usize - label.width() - value.width();
             Line::from(vec![
                 label.dark_gray(),
                 " ".repeat(gap).into(),

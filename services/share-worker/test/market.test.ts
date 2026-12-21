@@ -18,7 +18,7 @@ const entry = {
 const docs = () => ({
   index: {
     format: 1,
-    title: { en: 'DSH Go' },
+    title: { en: 'PUA' },
     plugins: [{ name: '@scope/plugin', versions: [{ version: '1.2.3', source: { type: 'npm' } }] }],
   },
   sidecar: { schema: 1, generatedAt: '2026-10-30T00:00:00Z', plugins: { '@scope/plugin': structuredClone(entry) } },
@@ -67,7 +67,7 @@ describe('market routes', () => {
       headers: { Accept: 'application/json', 'User-Agent': 'dshgo-share (+https://go.chimneys.ai)' },
       redirect: 'manual',
     });
-    const s = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const s = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect((await s.json()).schema).toBe(1);
     expect(f).toHaveBeenCalledTimes(2);
     expect(c.kv.values.size).toBe(1);
@@ -79,7 +79,7 @@ describe('market routes', () => {
     await worker.fetch(request('/market/index.json'), c.env, c.ctx);
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 601000);
     f.mockRejectedValue(new Error('offline'));
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
     expect(r.headers.get('x-market-stale')).toBe('true');
     expect((await r.json()).plugins['@scope/plugin'].version).toBe('1.2.3');
@@ -149,7 +149,7 @@ describe('market routes', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('执行命令');
     // Preserves deep-link compatibility with shipped v1.6.1 clients while v1.6.2+ accepts both hosts.
-    expect(html).toContain('dshgo://go.dshtui.com/p/%40scope%2Fplugin');
+    expect(html).toContain('pua://go.dshtui.com/p/%40scope%2Fplugin');
     expect(html).toContain('href="/download"');
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     const en = await worker.fetch(request('/p/@scope/plugin', 'GET', { 'Accept-Language': 'en-US' }), c.env, c.ctx);
@@ -189,7 +189,7 @@ describe('market routes', () => {
     if (method === 'HEAD') expect(body).toBe('');
     else {
       expect(body).toContain('Search the web');
-      expect(body).toContain('dshgo://go.dshtui.com/p/constructor');
+      expect(body).toContain('pua://go.dshtui.com/p/constructor');
     }
   });
   it('validates package identity, audit shape and paired pinned versions', () => {
@@ -208,7 +208,7 @@ describe('market routes', () => {
     const d = docs();
     const indexWithTaxonomy = {
       ...d.index,
-      title: { zh: 'DSH Go 插件市场', en: 'DSH Go plugins' },
+      title: { zh: 'PUA 插件市场', en: 'PUA plugins' },
       metadata: {
         categories: {
           usage: { title: { zh: '用量与费用', en: 'Usage & Cost' } },
@@ -277,7 +277,7 @@ describe('market routes', () => {
     expect(servedIndex.metadata.labels['web-search'].title.zh).toBe('联网搜索');
     expect(servedIndex.plugins[0]!.metadata.labels).toEqual(['web-search', 'mcp']);
     expect(servedIndex.plugins[0]!.metadata.keywords).toEqual(['联网搜索', 'web search']);
-    const sideRes = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const sideRes = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(sideRes.status).toBe(200);
     expect((await sideRes.json()).schema).toBe(1);
   });
@@ -285,7 +285,7 @@ describe('market routes', () => {
     const c = setup(), d = docs();
     d.sidecar.plugins['@scope/plugin'].tier = tier;
     upstream(d);
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
     expect((await r.json()).plugins['@scope/plugin'].tier).toBe(tier);
   });
@@ -293,7 +293,7 @@ describe('market routes', () => {
     const c = setup(), d = docs();
     Object.assign(d.sidecar.plugins['@scope/plugin'], { tier: [tier] });
     upstream(d);
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(503);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(c.kv.values.size).toBe(0);
@@ -303,12 +303,12 @@ describe('market routes', () => {
     const c = setup(), d = docs();
     d.sidecar.plugins['@scope/plugin'].tier = 'official';
     const f = upstream(d);
-    expect((await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx)).status).toBe(200);
+    expect((await worker.fetch(request('/market/pua.json'), c.env, c.ctx)).status).toBe(200);
     const saved = [...c.kv.values], bad = structuredClone(d);
     Object.assign(bad.sidecar.plugins['@scope/plugin'], { tier: ['official'] });
     f.mockImplementation(async (input) => Response.json(String(input).endsWith('index.json') ? bad.index : bad.sidecar));
     clock.mockReturnValue(now + 601000);
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
     expect(r.headers.get('x-market-stale')).toBe('true');
     expect(await r.json()).toEqual(d.sidecar);
@@ -321,7 +321,7 @@ describe('market routes', () => {
       JSON.stringify({ at: Date.now(), index: JSON.stringify(d.index), sidecar: JSON.stringify(d.sidecar) }));
     const saved = [...c.kv.values];
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(503);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect([...c.kv.values]).toEqual(saved);
@@ -340,7 +340,7 @@ describe('market routes', () => {
     const c = setup(), d = docs();
     d.sidecar.plugins['@scope/plugin'].risk = { level, flags };
     upstream(d);
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
     expect((await r.json()).plugins['@scope/plugin'].risk).toEqual({ level, flags });
     expect(c.kv.values.size).toBe(1);
@@ -349,7 +349,7 @@ describe('market routes', () => {
     const c = setup(), d = docs();
     d.sidecar.plugins['@scope/plugin'].risk = { level: 'low', flags: ['install-scripts'] };
     upstream(d);
-    expect((await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx)).status).toBe(503);
+    expect((await worker.fetch(request('/market/pua.json'), c.env, c.ctx)).status).toBe(503);
     expect(c.kv.values.size).toBe(0);
   });
   it.each(['install-scripts', 'shell'])('rejects a JSON array masquerading as the %s risk flag', async (flag) => {
@@ -357,7 +357,7 @@ describe('market routes', () => {
     // Upstream JSON is untrusted: an array also stringifies to a known flag.
     Object.assign(d.sidecar.plugins['@scope/plugin'].risk, { level: 'low', flags: [[flag]] });
     upstream(d);
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(503);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(c.kv.values.size).toBe(0);
@@ -366,13 +366,13 @@ describe('market routes', () => {
     const now = Date.parse('2026-10-30T04:00:00Z');
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
     const c = setup(), f = upstream();
-    await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     const before = [...c.kv.values];
     const d = docs();
     Object.assign(d.sidecar.plugins['@scope/plugin'].risk, { level: 'low', flags: [['install-scripts']] });
     f.mockImplementation(async (input) => Response.json(String(input).endsWith('index.json') ? d.index : d.sidecar));
     clock.mockReturnValue(now + 601000);
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
     expect(r.headers.get('x-market-stale')).toBe('true');
     expect(await r.json()).toEqual(docs().sidecar);
@@ -386,7 +386,7 @@ describe('market routes', () => {
       JSON.stringify({ at: Date.now(), index: JSON.stringify(d.index), sidecar: JSON.stringify(d.sidecar) }),
     );
     const f = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
+    const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);
     expect(r.status).toBe(503);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(f).toHaveBeenCalledTimes(2);
@@ -399,11 +399,11 @@ describe('market cron', () => {
     const c = setup(),
       f = upstream();
     await scheduled(c);
-    for (const key of ['market/index.json', 'market/dsh-go.json']) {
+    for (const key of ['market/index.json', 'market/pua.json']) {
       expect(c.dl.objects.get(key)).toMatchObject({ contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300' });
     }
     expect(JSON.parse(text(c, 'market/index.json'))).toEqual(docs().index);
-    expect(JSON.parse(text(c, 'market/dsh-go.json'))).toEqual(docs().sidecar);
+    expect(JSON.parse(text(c, 'market/pua.json'))).toEqual(docs().sidecar);
     const r = await worker.fetch(request('/market/index.json'), c.env, c.ctx);
     expect(await r.text()).toBe(text(c, 'market/index.json'));
     expect(f).toHaveBeenCalledTimes(2);

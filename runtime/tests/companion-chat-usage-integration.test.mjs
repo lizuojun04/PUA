@@ -37,7 +37,7 @@ integration('actual full-engine ordinary turn closes one physical receipt withou
   assert.deepEqual(events.find(event => event.type === 'user/message').data.content,
     [{ type: 'text', text: 'SYNTHETIC_ORIGINAL_HUMAN' }]);
   assert(!JSON.stringify(events).includes(receipt.receiptId));
-  const ownership = events.filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership');
+  const ownership = events.filter(event => event.type === 'plugin:pua/companion-phone-ownership');
   assert.equal(ownership.length, 1);
   assert.deepEqual(f.engine.session.pluginRecordOf(ownership[0])?.data, {
     v: 1, sessionId: f.agent.id, archiveId: 'PHONE_ARCHIVE', controlRevision: 0, historyAfterSeq: 0,

@@ -335,7 +335,7 @@ test('image refs become descriptors in relayed events and the image route serves
     if (!await routes.handle(req, res, url.pathname, url)) send(res, 404, {});
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const image = (key, id) => fetch(`http://127.0.0.1:${server.address().port}/dsh-go/v1/agent-backends/image?${new URLSearchParams({ key, id })}`);
+  const image = (key, id) => fetch(`http://127.0.0.1:${server.address().port}/pua/v1/agent-backends/image?${new URLSearchParams({ key, id })}`);
   try {
     const socket = new FakeSocket();
     serve(socket, hub);

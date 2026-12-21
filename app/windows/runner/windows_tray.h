@@ -16,7 +16,7 @@ struct WindowsTrayMenuItem {
   bool disabled = false;
 };
 
-// Native Windows notification-area icon and context menu for DSH Go.
+// Native Windows notification-area icon and context menu for PUA.
 // Handles DPI-scaled icon loading (with embedded IDI_APP_ICON fallback),
 // Unicode menu labels, outside-click menu dismissal (MSDN KB135788),
 // Explorer restart / sleep-wake recovery, and clean removal on exit.

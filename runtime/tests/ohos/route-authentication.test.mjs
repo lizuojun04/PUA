@@ -68,9 +68,9 @@ test('platform routes delegate admission to the real authenticated WebServer', {
   registerLinuxControlRoutes(ctx, { status: () => result('linux'), command: async () => result('command') });
   await mount(capabilities);
   const origin = ctx.webServer.getOrigin();
-  const paths = ['/dsh-go/v1/runtime-capabilities', '/dsh-go/v1/lifecycle',
-    '/dsh-go/v1/lifecycle/result', '/dsh-go/v1/linux',
-    ...['next', 'claim', 'result', 'cancel'].map(action => '/dsh-go/v1/phone/' + action)];
+  const paths = ['/pua/v1/runtime-capabilities', '/pua/v1/lifecycle',
+    '/pua/v1/lifecycle/result', '/pua/v1/linux',
+    ...['next', 'claim', 'result', 'cancel'].map(action => '/pua/v1/phone/' + action)];
   await t.test('all eight registrations explicitly require authentication', () => {
     for (const path of paths) assert.equal(ctx.webServer.exact.get(path).auth, 'required', path);
   });

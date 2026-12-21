@@ -53,7 +53,7 @@ class AndroidRecipe(unittest.TestCase):
         self.assertEqual(self.inputs(), original)
 
     def test_installed_bridge_dependencies_do_not_replace_the_locked_input(self):
-        bridge = self.runtime / "bridge/dsh-go-bridge"
+        bridge = self.runtime / "bridge/pua-bridge"
         bridge.mkdir()
         lock = bridge / "package-lock.json"
         lock.write_text('{"lockfileVersion": 3}\n')

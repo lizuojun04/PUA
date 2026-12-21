@@ -9,8 +9,8 @@ import worker from '../src/index';
 import { serveObject } from '../src/files';
 import { FakeCache, makeCtx, makeEnv } from './fakes';
 
-const key = 'beta/0.9.8/dsh-go-0.9.8-arm64.apk';
-const url = 'https://go.dshtui.com/download/0.9.8/dsh-go-0.9.8-arm64.apk';
+const key = 'beta/0.9.8/pua-0.9.8-arm64.apk';
+const url = 'https://go.dshtui.com/download/0.9.8/pua-0.9.8-arm64.apk';
 const runtimes: Miniflare[] = [];
 async function setup(size = 1024 * 1024) {
   const mf = new Miniflare({ telemetry: { enabled: false }, cf: false, workers: [{ config: {

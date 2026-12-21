@@ -202,7 +202,7 @@ trap 'rm -f "$WRANGLER_CONFIG"; rm -rf "$tmp"' EXIT
 same=0
 for _ in $(seq 1 30); do
   same=1
-  for f in index.json dsh-go.json; do
+  for f in index.json pua.json; do
     curl -sf -o "$tmp/dl" "$DL_BASE/market/$f" && curl -sf -H "Origin: https://$HOST" -o "$tmp/worker" "https://$HOST/market/$f" \
       && jq -e . "$tmp/dl" >/dev/null && cmp -s "$tmp/dl" "$tmp/worker" || same=0
   done
@@ -215,7 +215,7 @@ echo "  same files"
 DESCRIPTION="dshgo-share: plugin market from the public bucket"
 rule=$(jq -nc --arg d "$DESCRIPTION" --arg host "$HOST" --arg base "$DL_BASE" '{
   description: $d,
-  expression: "(http.host eq \"\($host)\" and http.request.uri.path in {\"/market/index.json\" \"/market/dsh-go.json\"} and not any(http.request.headers.names[*] eq \"origin\"))",
+  expression: "(http.host eq \"\($host)\" and http.request.uri.path in {\"/market/index.json\" \"/market/pua.json\"} and not any(http.request.headers.names[*] eq \"origin\"))",
   action: "redirect",
   action_parameters: {from_value: {status_code: 302, preserve_query_string: true,
     target_url: {expression: "concat(\"\($base)\", http.request.uri.path)"}}},

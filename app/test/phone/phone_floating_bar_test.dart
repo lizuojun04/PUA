@@ -2,7 +2,7 @@
 // (30–100 %, 70 % by default, sent to the native side on every step so a showing
 // pill follows), 闲置时自动收起 (off by default), 屏幕边缘光效 (on by default),
 // 用系统灵动岛显示 (on by default, usable only where the phone has an island)
-// and 完成后返回 DSH Go, shown once phone control is on.
+// and 完成后返回 PUA, shown once phone control is on.
 
 import 'dart:ui' show Tristate;
 

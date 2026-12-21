@@ -26,7 +26,7 @@ it.each([
   kv.values.set(KEY_PREFIX + await keyId(secret, key), JSON.stringify({ label: 'synthetic' }));
   const publish = (version: string, sha: string, routes: string[]) => bucket.objects.set('beta/update.json', {
     bytes: new TextEncoder().encode(JSON.stringify({ version, routes,
-      assets: { arm64: { name: `dsh-go-${version}-arm64.apk`, size: 1234, sha256: sha } } })),
+      assets: { arm64: { name: `pua-${version}-arm64.apk`, size: 1234, sha256: sha } } })),
     uploaded: new Date(now), customMetadata: {},
   });
   publish('1.0.0', 'ab'.repeat(32), initialRoutes);

@@ -25,7 +25,7 @@
  * capability-seam Agent Note); enforce
  * containment with a stricter backend or a `tools/execute` permission plugin.
  */
-+//#region dsh-go companion notes filesystem
++//#region pua companion notes filesystem
 +// These operations are for the fixed notes task. Ordinary writeText keeps its existing semantics.
 +// Linux local ext2/3/4, XFS and Btrfs magic values: linux/uapi/linux/magic.h.
 +const COMPANION_LOCAL_FILESYSTEMS = new Set([0xef53n, 0x58465342n, 0x9123683en]);

@@ -6,11 +6,9 @@
 // channel's name, addresses per protocol, models, optional modelSlots,
 // authHeader, headers, extraEnv, transport ('direct' | 'gateway'), fallbackIds,
 // note, piProvider, dsh route tag, and ACP backend bindings. Keys live in the
-// DSH credential store under dataRoot-scoped refs (reading legacy refs for
-// backward compatibility).
+// DSH credential store under dataRoot-scoped refs.
 //
-// A native row the registry does not know (a key saved by an older App, or by
-// hand) becomes a channel when channels are listed; rows of the same service
+// A native row the registry does not know (a key configured by hand) becomes a channel when channels are listed; rows of the same service
 // and key under several agents become one.
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -374,7 +372,7 @@ export function activeChannelSummary(file, dirOf, backendId) {
     const providers = (() => {
       try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
     })();
-    const owned = Object.keys(providers).filter(id => id.startsWith('dsh-go-')).map(id => id.slice('dsh-go-'.length));
+    const owned = Object.keys(providers).filter(id => id.startsWith('pua-')).map(id => id.slice('pua-'.length));
     channel = store.channels.find(ch => owned.includes(nativeId(ch, 'acp:pi')));
     if (!channel) return null;
   } else if (isAcpBound(backendId)) {
@@ -444,12 +442,10 @@ export class ModelChannels {
     });
   }
 
-  #scopedRef(id) { return this.#module.channelTokenRef(`dsh-go-ch-${this.#scope}-${id}`); }
-
-  #legacyRef(id) { return this.#module.channelTokenRef(`dsh-go-channel-${id}`); }
+  #scopedRef(id) { return this.#module.channelTokenRef(`pua-ch-${this.#scope}-${id}`); }
 
   #key(channel) {
-    return this.#tokens.read(this.#scopedRef(channel.id)) ?? this.#tokens.read(this.#legacyRef(channel.id));
+    return this.#tokens.read(this.#scopedRef(channel.id));
   }
 
   #storeKey(id, key) {
@@ -635,7 +631,7 @@ export class ModelChannels {
       const providers = (() => {
         try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
       })();
-      const owned = Object.keys(providers).filter(id => id.startsWith('dsh-go-')).map(id => id.slice('dsh-go-'.length));
+      const owned = Object.keys(providers).filter(id => id.startsWith('pua-')).map(id => id.slice('pua-'.length));
       channel = store.channels.find(ch => owned.includes(nativeId(ch, 'acp:pi')));
     } else if (isAcpBound(backendId)) {
       const id = store.bindings[backendId];
@@ -655,7 +651,7 @@ export class ModelChannels {
     })();
     for (const channel of store.channels) {
       if (channel.transport !== 'gateway') continue;
-      if (!Object.hasOwn(providers, `dsh-go-${nativeId(channel, 'acp:pi')}`)) continue;
+      if (!Object.hasOwn(providers, `pua-${nativeId(channel, 'acp:pi')}`)) continue;
       if (slugOf(`acp:pi:${channel.id}`) !== slug) continue;
       const key = this.#key(channel);
       if (!key) return null;
@@ -692,7 +688,7 @@ export class ModelChannels {
       const providers = (() => {
         try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
       })();
-      return store.channels.some(ch => ch.transport === 'gateway' && Object.hasOwn(providers, `dsh-go-${nativeId(ch, 'acp:pi')}`));
+      return store.channels.some(ch => ch.transport === 'gateway' && Object.hasOwn(providers, `pua-${nativeId(ch, 'acp:pi')}`));
     }
     const resolved = this.resolveForBackend(backendId);
     return resolved?.channel.transport === 'gateway';
@@ -710,7 +706,7 @@ export class ModelChannels {
       const providers = readPiJson(piFile('models.json')).providers ?? {};
       for (const ch of store.channels) {
         if (ch.transport !== 'gateway') continue;
-        if (!Object.hasOwn(providers, `dsh-go-${nativeId(ch, 'acp:pi')}`)) continue;
+        if (!Object.hasOwn(providers, `pua-${nativeId(ch, 'acp:pi')}`)) continue;
         const key = this.#key(ch);
         if (!key) continue;
         await this.#apply('acp:pi', ch, key, undefined, natives, store, { ensureGateway });
@@ -929,9 +925,7 @@ export class ModelChannels {
       }
     }
     this.#writeStore(store);
-    const hadScoped = this.#tokens.read(this.#scopedRef(id)) !== undefined;
     this.#tokens.erase(this.#scopedRef(id));
-    if (!hadScoped) this.#tokens.erase(this.#legacyRef(id));
     return {};
   }
 

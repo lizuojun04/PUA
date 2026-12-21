@@ -63,7 +63,7 @@ void useDesktop(WidgetTester tester, Size size) {
 
 GatewayPairing samplePairing([Duration left = const Duration(minutes: 4, seconds: 32)]) => GatewayPairing(
   link:
-      'dshgo://pair?v=1&k=q3Jm0x7VQpN1fW8sKc2LrYb6TgHd9ZeA4uiOE5nSvMI&s=Hk2t9wQ'
+      'pua://pair?v=1&k=q3Jm0x7VQpN1fW8sKc2LrYb6TgHd9ZeA4uiOE5nSvMI&s=Hk2t9wQ'
       '&n=%E4%B9%A6%E6%88%BF%E7%94%B5%E8%84%91&a=192.168.1.8:47120',
   expires: desktopNow.add(left),
 );

@@ -11,9 +11,9 @@ Check the host status at the bottom of the chat list:
 Reset and uninstall both erase on-device data; you rarely need them for troubleshooting.
 
 <!-- nav: commonSettings,phoneEngineDiagnostics -->
-`Settings › Diagnostics` · [Open](dshgo://open/diagnostics)
+`Settings › Diagnostics` · [Open](pua://open/diagnostics)
 
-Export a diagnostics bundle when reporting bugs (version, device, bounded engine logs and captured errors; not full system logs or complete crash stacks. The app strips keys and tokens, but inspect the file before sharing). Or tap **Let the AI read diagnostics** so the bundled `dsh-go-support` skill inspects a bounded snapshot and drafts an issue.
+Export a diagnostics bundle when reporting bugs (version, device, bounded engine logs and captured errors; not full system logs or complete crash stacks. The app strips keys and tokens, but inspect the file before sharing). Or tap **Let the AI read diagnostics** so the bundled `pua-support` skill inspects a bounded snapshot and drafts an issue.
 
 ### Crashes and automatic failure analysis
 
@@ -28,7 +28,7 @@ After reproducing the issue, tap **Export recent keyboard geometry** under **Thi
 ## The engine stops in the background, or notifications don't arrive
 
 <!-- nav: commonSettings,phoneEngineKeepAlive -->
-`Settings › Background running` · [Open](dshgo://open/background)
+`Settings › Background running` · [Open](pua://open/background)
 
 - Local long-running task protection (off by default): the system may suspend the app soon after it leaves the screen. When on, the app requests continuous execution only while a local task runs and this build has system eligibility, reporting the real status; missing permissions, restricted signing eligibility or unsupported modes show the next step (notification settings cannot grant restricted signing eligibility). The system can still refuse or revoke it; local protection uses neither silent audio nor location.
 - Remote silent audio protection (off by default): applies only to remote connections without starting the local engine; requests a background audio task (may increase battery use and can be revoked by the system). HarmonyOS does not request location for remote keep-alive.
@@ -67,7 +67,7 @@ If the AI reports unsupported: screen reading, tapping inside other apps, readin
 ## The AI says gh, python3 or pip isn't available
 
 <!-- nav: commonSettings,linuxTitle -->
-`Settings › Linux environment` · [Open](dshgo://open/linux)
+`Settings › Linux environment` · [Open](pua://open/linux)
 
 On HarmonyOS's local engine, these commands rely on the Linux environment (see [Engine and remote hosts](03-engine-hosts.md#linux-environment)). Check the page status:
 
@@ -94,7 +94,7 @@ Ensure the plugin is enabled and restart the engine if prompted. Native UI requi
 ## What the app sends
 
 <!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](dshgo://open/usage-stats)
+`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](pua://open/usage-stats)
 
 Usage statistics aren't sent on HarmonyOS for now. The switch stays off and locked, and neither the welcome screen nor upgrade notices offer it.
 

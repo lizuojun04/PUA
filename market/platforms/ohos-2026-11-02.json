@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scanner": "dsh-go-ohos-static/1",
+  "scanner": "pua-ohos-static/1",
   "inputManifestSha256": "050b00ffcb15e3f17dea8fa076f1157051b453fc522e5ffde28aa1ef4f9fc30c",
   "packages": [
     {
@@ -13,7 +13,7 @@
       "platforms": {
         "ohos": {
           "schema": 1,
-          "scanner": "dsh-go-ohos-static/1",
+          "scanner": "pua-ohos-static/1",
           "name": "@ccch1mneyyy/dsh-media",
           "version": "0.2.1",
           "status": "partial",
@@ -133,7 +133,7 @@
       "platforms": {
         "ohos": {
           "schema": 1,
-          "scanner": "dsh-go-ohos-static/1",
+          "scanner": "pua-ohos-static/1",
           "name": "@liustack/modlens",
           "version": "3.27.2",
           "status": "partial",
@@ -232,7 +232,7 @@
       "platforms": {
         "ohos": {
           "schema": 1,
-          "scanner": "dsh-go-ohos-static/1",
+          "scanner": "pua-ohos-static/1",
           "name": "@liustack/modsearch",
           "version": "5.10.11",
           "status": "partial",
@@ -331,7 +331,7 @@
       "platforms": {
         "ohos": {
           "schema": 1,
-          "scanner": "dsh-go-ohos-static/1",
+          "scanner": "pua-ohos-static/1",
           "name": "@xmanrui/dsh-im",
           "version": "5.8.0",
           "status": "partial",
@@ -551,7 +551,7 @@
       "platforms": {
         "ohos": {
           "schema": 1,
-          "scanner": "dsh-go-ohos-static/1",
+          "scanner": "pua-ohos-static/1",
           "name": "dsh-context",
           "version": "0.78.2",
           "status": "partial",

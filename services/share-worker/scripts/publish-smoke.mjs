@@ -34,7 +34,7 @@ const dryOnly = process.argv.includes('--dry-run-only');
 const changelog = readFileSync(join(worker, '../../docs/changelog.md'), 'utf8');
 const [VERSION, OLDER] = [...changelog.matchAll(/^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/gm)].map((m) => m[1]);
 
-const patchName = (version) => `dsh-go-${version}-from-0.9.0-arm64.dshdelta`;
+const patchName = (version) => `pua-${version}-from-0.9.0-arm64.dshdelta`;
 
 function makeDist(version) {
   const dir = join(state, `dist-${version}`);
@@ -47,12 +47,12 @@ function makeDist(version) {
     sums.push(`${sha256}  ${name}`);
     return { name, size, sha256 };
   };
-  const assets = { arm64: file(`dsh-go-${version}-arm64.apk`, 900_000) };
+  const assets = { arm64: file(`pua-${version}-arm64.apk`, 900_000) };
   const patch = file(patchName(version), 70_000);
   writeFileSync(join(dir, 'SHA256SUMS'), sums.join('\n') + '\n');
   writeFileSync(join(dir, 'update.json'), JSON.stringify({
-    schema: 1, version: `${version}+10291200`, tag: `v${version}`, title: `DSH Go ${version}`, publishedAt: '2026-10-29T04:00:00Z',
-    notes: '', page: `https://github.com/ccch1mneyyy/dsh-go/releases/tag/v${version}`, assets,
+    schema: 1, version: `${version}+10291200`, tag: `v${version}`, title: `PUA ${version}`, publishedAt: '2026-10-29T04:00:00Z',
+    notes: '', page: `https://github.com/lizuojun04/PUA/releases/tag/v${version}`, assets,
     patches: { arm64: [{ from: 'ab'.repeat(32), fromVersion: '0.9.0+10200000', ...patch }] },
   }, null, 2));
   return dir;
@@ -142,7 +142,7 @@ function dryRuns() {
   const oss = publish(dist, ['--dry-run', '--github'], { PATH, ...CN.oss, CN_BASE_URL: 'https://dshgo-cn.oss-cn-hongkong.aliyuncs.com/' });
   console.log(oss.out.replace(/^/gm, '  | '));
   check(oss.code === 0, 'dry run (OSS + GitHub) exits 0', oss.out);
-  const apk = `dsh-go-${VERSION}-arm64.apk`;
+  const apk = `pua-${VERSION}-arm64.apk`;
   const immutable = "'Cache-Control: public, max-age=31536000, immutable'";
   for (const s of ['== 1/5 R2 dshgo-share/beta/', `dshgo-dl/download/${VERSION}/`, '== 2/5 China oss dshgo-cn', '== 3/5 GitHub', '== 4/5 check', '== 5/5 go live', 'ossutil cp', 'gh release create', '--draft', 'gh release edit', '--draft=false',
     `download China ${apk}`, `download dl ${apk}`, `download dl ${patchName(VERSION)}`, `download R2 ${patchName(VERSION)}`, 'routes: global dl cn github', '"routes": [',
@@ -185,7 +185,7 @@ function dryRuns() {
   const missing = publish(dist, ['--dry-run'], { PATH, CN_BASE_URL: 'https://dshgo-cn.oss-cn-hongkong.aliyuncs.com/', CN_ACCESS_KEY_SECRET_FILE: join(keys, 'nope') });
   check(missing.code === 1 && ['CN_PROVIDER', 'CN_BUCKET', 'CN_REGION', 'CN_ACCESS_KEY_SECRET_FILE'].every((s) => missing.out.includes(s)), 'missing settings are all listed at once', missing.out);
   const stale = makeDist(OLDER);
-  writeFileSync(join(stale, 'SHA256SUMS'), readFileSync(join(stale, 'SHA256SUMS'), 'utf8').replace(/^\w+(  dsh-go-[^\n]*\.dshdelta)$/m, `${'0'.repeat(64)}$1`));
+  writeFileSync(join(stale, 'SHA256SUMS'), readFileSync(join(stale, 'SHA256SUMS'), 'utf8').replace(/^\w+(  pua-[^\n]*\.dshdelta)$/m, `${'0'.repeat(64)}$1`));
   const mismatch = publish(stale, ['--dry-run'], { PATH, CN_BASE_URL: '' });
   check(mismatch.code === 1 && mismatch.out.includes(`${patchName(OLDER)}: SHA-256 differs from SHA256SUMS`), 'a patch unlike SHA256SUMS is refused', mismatch.out);
   const skip = publish(dist, ['--dry-run', '--skip-verify'], { PATH, CN_BASE_URL: '' });
@@ -210,7 +210,7 @@ function dryRuns() {
   const runMisused = publish(runDist, ['--dry-run'], { PATH, CN_BASE_URL: '' });
   check(runMisused.code === 1 && runMisused.out.includes('pass --run'), 'DSH Run dist is refused without --run', runMisused.out);
   const releaseMisused = publish(dist, ['--run', '--dry-run'], { PATH });
-  check(releaseMisused.code === 1 && releaseMisused.out.includes('--channel run'), 'DSH Go dist is refused with --run', releaseMisused.out);
+  check(releaseMisused.code === 1 && releaseMisused.out.includes('--channel run'), 'PUA dist is refused with --run', releaseMisused.out);
   const runGithub = publish(runDist, ['--run', '--github', '--dry-run'], { PATH });
   check(runGithub.code === 1 && runGithub.out.includes('not GitHub'), '--run refuses --github', runGithub.out);
   check(publish(dist, ['--dry-run', '--skip-verify', '--no-latest'], { PATH, CN_BASE_URL: '' }).code === 0, '--skip-verify --no-latest is fine');
@@ -282,27 +282,27 @@ async function realRun(mode, provider) {
     check(first.code === 0 && first.out.includes(`published ${VERSION}: global dl cn github`), `${mode}/${provider}: publishes to R2, dl, China and GitHub`, first.out);
     check(first.out.includes({ public: `${origin}/download offers ${VERSION}`, key: `${origin}/beta (access key) offers ${VERSION}` }[mode]), `${mode}: the live page offers it on every route`);
     check(noSecrets(first.out + readFileSync(log, 'utf8')), `${mode}: no secret in the output or on any command line`);
-    const apk = `dsh-go-${VERSION}-arm64.apk`;
+    const apk = `pua-${VERSION}-arm64.apk`;
     const files = `SHA256SUMS ${apk} ${patchName(VERSION)}`;
     check(readdirSync(join(served, 'cn', VERSION)).sort().join(' ') === files, `${mode}: China has every file in SHA256SUMS`);
     check(readdirSync(join(served, 'dl', 'download', VERSION)).sort().join(' ') === `${files} update.json`, `${mode}: dl has every file in SHA256SUMS, and update.json`);
     const dl = JSON.parse(readFileSync(join(served, 'dl', 'update.json'), 'utf8'));
-    check(dl.version === `${VERSION}+10291200` && dl.assets.arm64.url === `${dlBase}download/${VERSION}/${apk}` && dl.page === `https://github.com/ccch1mneyyy/dsh-go/releases/tag/${tag}`
+    check(dl.version === `${VERSION}+10291200` && dl.assets.arm64.url === `${dlBase}download/${VERSION}/${apk}` && dl.page === `https://github.com/lizuojun04/PUA/releases/tag/${tag}`
       && dl.notesByLocale.zh && !('routes' in dl) && dl.patches.arm64[0].name === patchName(VERSION) && !('url' in dl.patches.arm64[0]), `${mode}: dl's update.json: absolute APK URLs on dl, the patches as release_assets.py wrote them`);
     check(readFileSync(join(served, 'dl', 'download', VERSION, 'update.json'), 'utf8') === readFileSync(join(served, 'dl', 'update.json'), 'utf8'), `${mode}: dl keeps the version's copy`);
     const gh = JSON.parse(readFileSync(join(served, 'gh', tag, 'update.json'), 'utf8'));
     const release = JSON.parse(readFileSync(join(served, 'gh', tag, '.release.json'), 'utf8'));
-    check(!existsSync(join(served, 'gh', '_drafts', tag)) && release.title === `DSH Go ${VERSION}` && /### 中文\n[\s\S]+\n### English\n/.test(release.notes), `${mode}: GitHub release published, notes from the changelog`);
+    check(!existsSync(join(served, 'gh', '_drafts', tag)) && release.title === `PUA ${VERSION}` && /### 中文\n[\s\S]+\n### English\n/.test(release.notes), `${mode}: GitHub release published, notes from the changelog`);
     check(!('url' in gh.assets.arm64) && !('routes' in gh) && gh.notesByLocale.en, `${mode}: GitHub's update.json lets the app use GitHub URLs`);
     check(existsSync(join(served, 'gh', tag, patchName(VERSION))) && gh.patches.arm64[0].sha256 === dl.patches.arm64[0].sha256 && release.notes.includes('`*.dshdelta`'), `${mode}: GitHub has the patch too, and says what it is`);
-    check(!existsSync(join(served, 'gh', tag, `dsh-go-${VERSION}-x64.apk`)) && existsSync(join(served, 'gh', tag, `dsh-go-${VERSION}-arm64.apk`))
+    check(!existsSync(join(served, 'gh', tag, `pua-${VERSION}-x64.apk`)) && existsSync(join(served, 'gh', tag, `pua-${VERSION}-arm64.apk`))
       && Object.keys(gh.assets).join(' ') === 'arm64'
       && !release.notes.includes('### 其他版本下载') && !release.notes.includes('-x64.apk')
-      && release.notes.includes(`${ghBase}/${tag}/dsh-go-${VERSION}-arm64.apk`)
+      && release.notes.includes(`${ghBase}/${tag}/pua-${VERSION}-arm64.apk`)
       && release.notes.includes('update.json') && release.notes.includes('SHA256SUMS')
       && release.notes.includes('无需手动下载'), `${mode}: GitHub offers only arm64 with a clear install link and helper-file explanation`);
     const latest = await feed();
-    check(JSON.stringify(latest.routes) === '["global","dl","cn","github"]' && latest.assets.arm64.url === `/beta/${VERSION}/dsh-go-${VERSION}-arm64.apk` && latest.patches.arm64.length === 1, `${mode}: beta/update.json lists the routes with origin-relative APK URLs`);
+    check(JSON.stringify(latest.routes) === '["global","dl","cn","github"]' && latest.assets.arm64.url === `/beta/${VERSION}/pua-${VERSION}-arm64.apk` && latest.patches.arm64.length === 1, `${mode}: beta/update.json lists the routes with origin-relative APK URLs`);
     const calls = readFileSync(log, 'utf8');
     check(calls.indexOf('--draft=false') > calls.lastIndexOf('release download'), `${mode}: GitHub went public after every file was downloaded back`);
 
@@ -313,10 +313,10 @@ async function realRun(mode, provider) {
       const page = await (await get(`${origin}/download?via=cn`)).text();
       check(page.includes(`href="/download/get?via=cn&amp;v=${VERSION}"`) && /id="via-0" value="cn" checked/.test(page), 'public: ?via=cn picks the China route');
       const hop = await get(`${origin}/download/get?via=cn&v=${VERSION}`, { redirect: 'manual' });
-      check(hop.status === 302 && hop.headers.get('location') === `${cnBase}${VERSION}/dsh-go-${VERSION}-arm64.apk`, 'public: the China button is counted and redirects to the bucket');
+      check(hop.status === 302 && hop.headers.get('location') === `${cnBase}${VERSION}/pua-${VERSION}-arm64.apk`, 'public: the China button is counted and redirects to the bucket');
       const global = await get(`${origin}/download/get?via=global&v=${VERSION}`, { redirect: 'manual' });
-      check(global.status === 302 && global.headers.get('location') === `${dlBase}download/${VERSION}/dsh-go-${VERSION}-arm64.apk`, 'public: the Global button redirects to the public bucket');
-      const file = `${origin}/download/${VERSION}/dsh-go-${VERSION}-arm64.apk`;
+      check(global.status === 302 && global.headers.get('location') === `${dlBase}download/${VERSION}/pua-${VERSION}-arm64.apk`, 'public: the Global button redirects to the public bucket');
+      const file = `${origin}/download/${VERSION}/pua-${VERSION}-arm64.apk`;
       const part = await get(file, { headers: { Range: 'bytes=100-199' } });
       check(part.status === 206 && part.headers.get('content-range') === `bytes 100-199/900000` && (await part.arrayBuffer()).byteLength === 100, 'public: Range gives 206');
       const full = await get(file);
@@ -350,7 +350,7 @@ async function realRun(mode, provider) {
 
     // The Hong Kong bucket holds a broken copy of the older version: nothing goes live.
     const older = makeDist(OLDER);
-    const name = `dsh-go-${OLDER}-arm64.apk`;
+    const name = `pua-${OLDER}-arm64.apk`;
     mkdirSync(join(served, 'cn', OLDER));
     const broken = readFileSync(join(older, name));
     broken[1234] ^= 0xff;

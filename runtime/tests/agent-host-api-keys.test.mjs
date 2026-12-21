@@ -1,6 +1,7 @@
 // API keys for Claude Code and Codex go through the vendored dsh-TUI stores
 // into a temporary home: no real CLI, credential file, key or network.
 import assert from 'node:assert/strict';
+import { credentialScopeOf } from '../agent-host/lib/agents/api-keys.js';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,6 +53,7 @@ function fixture(t, { realCodex = false } = {}) {
   });
   const dir = id => join(dataRoot, 'backends', id);
   return {
+    scope: credentialScopeOf(dataRoot).toUpperCase(),
     detections,
     hosts,
     dir,
@@ -80,7 +82,7 @@ test('a Claude Code key becomes the active channel the backend reads, and only i
 
   const channels = f.channels('claude');
   assert.equal(channels.active, 'deepseek');
-  assert.equal(channels.channels[0].tokenRef, 'CHANNEL_DSH_GO_CLAUDE_DEEPSEEK_TOKEN');
+  assert.equal(channels.channels[0].tokenRef, `CHANNEL_PUA_${f.scope}_CLAUDE_DEEPSEEK_TOKEN`);
   assert.equal(channels.channels[0].env.ANTHROPIC_MODEL, 'deepseek-flash[1m]');
   assert.equal(channels.channels[0].env.ANTHROPIC_DEFAULT_HAIKU_MODEL, 'deepseek-flash[1m]');
   assert.doesNotMatch(readFileSync(join(f.dir('claude'), 'channels.json'), 'utf8'), /sk-test/);
@@ -98,7 +100,7 @@ test('an official Codex key is a channel whose model the next session starts on;
   const saved = await f.run({ op: 'api-key-save', backend: 'codex', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', key: KEY, model: 'gpt-5.5' });
   assert.equal(saved.result.active, 'openai');
   const channel = f.channels('codex').channels[0];
-  assert.deepEqual([channel.baseUrl, channel.tokenRef, channel.models], ['https://api.openai.com/v1', 'CHANNEL_DSH_GO_CODEX_OPENAI_TOKEN', { 'gpt-5.5': 'gpt-5.5' }]);
+  assert.deepEqual([channel.baseUrl, channel.tokenRef, channel.models], ['https://api.openai.com/v1', `CHANNEL_PUA_${f.scope}_CODEX_OPENAI_TOKEN`, { 'gpt-5.5': 'gpt-5.5' }]);
   assert.equal(f.prefs('codex').model, 'gpt-5.5');
   // Codex reads the channel token through the host the hub hands it.
   await f.row('codex');
@@ -138,8 +140,8 @@ test('removing a key erases its token and nothing another channel stored', async
   assert.equal(removed.result.active, 'api-example-com');
   const store = f.credentials();
   assert.match(store, /CHANNEL_KIMI_TOKEN: tui-token/);
-  assert.doesNotMatch(store, /CHANNEL_DSH_GO_CLAUDE_KIMI_TOKEN/);
-  assert.match(store, /CHANNEL_DSH_GO_CLAUDE_API_EXAMPLE_COM_TOKEN/);
+  assert.ok(!store.includes(`CHANNEL_PUA_${f.scope}_CLAUDE_KIMI_TOKEN`));
+  assert.ok(store.includes(`CHANNEL_PUA_${f.scope}_CLAUDE_API_EXAMPLE_COM_TOKEN`));
 });
 
 test('a change re-detects the backend; a plain list uses the cached detection', async t => {

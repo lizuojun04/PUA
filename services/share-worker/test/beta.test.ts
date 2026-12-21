@@ -20,7 +20,7 @@ import { FakeCache, makeCtx, makeEnv, serve } from './fakes';
 const ORIGIN = 'https://go.dshtui.com';
 const SECRET = 'test-beta-secret-0123456789abcdef0123456789abcdef';
 const VERSION = '0.9.1';
-const APK = `dsh-go-${VERSION}-arm64.apk`;
+const APK = `pua-${VERSION}-arm64.apk`;
 const APK_PATH = `/beta/${VERSION}/${APK}`;
 const apkBytes = Uint8Array.from({ length: 5000 }, (_, i) => (i * 7) & 0xff);
 const SHA = 'ab'.repeat(32);

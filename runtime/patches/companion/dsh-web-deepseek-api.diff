@@ -138,7 +138,7 @@
 +			if (web.companionLookupCapability === capability) delete web.companionLookupCapability;
 +			if (web.prepareCompanionLookupCall === prepare) delete web.prepareCompanionLookupCall;
 +		};
-+	}, "dsh-go: companion direct lookup");
++	}, "pua: companion direct lookup");
 +}
  /**
  * Register the Search API and Fetch API providers over one live settings section. Each operation reads one settings

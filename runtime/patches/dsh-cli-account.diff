@@ -6,7 +6,7 @@
  			yield registerCliPathContext(caller, `${name}:cli`, cli, prepare === void 0 ? void 0 : () => prepare.ready());
  			yield () => runtime.dispose();
 +			if (caller.get("mobileLinks")) {
-+				const live = caller.get("mobileLinks")[Symbol.for("dsh-go.official.cli")];
++				const live = caller.get("mobileLinks")[Symbol.for("pua.official.cli")];
 +				live.set(packageName, runtime);
 +				yield () => { if (live.get(packageName) === runtime) live.delete(packageName); };
 +			}

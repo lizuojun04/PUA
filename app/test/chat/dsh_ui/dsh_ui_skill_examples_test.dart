@@ -1,5 +1,5 @@
-// What teaches the model to write visual replies: the dsh-go-visual skill
-// (assets/skills/dsh-go-visual/) and the short always-on 「可视化回复」 section
+// What teaches the model to write visual replies: the pua-visual skill
+// (assets/skills/pua-visual/) and the short always-on 「可视化回复」 section
 // that GuestSetup.kt, EngineChannel.swift and RuntimeController.ets each write
 // into AGENTS.md. A model copies the cards it is shown, so every ```dsh-ui
 // card in them must parse with no issue at all; the three hand-kept copies of
@@ -12,7 +12,7 @@ import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _skillDir = 'assets/skills/dsh-go-visual';
+const _skillDir = 'assets/skills/pua-visual';
 const _kotlin = 'android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/GuestSetup.kt';
 const _swift = 'ios/Runner/EngineChannel.swift';
 const _arkts = 'ohos/entry/src/main/ets/runtime/RuntimeController.ets';
@@ -94,7 +94,7 @@ List<String> _trimBlank(List<String> lines) {
 }
 
 void main() {
-  group('the dsh-go-visual skill', () {
+  group('the pua-visual skill', () {
     test('ships every file in its manifest as a managed skill', () async {
       final manifest = jsonDecode(File('$_skillDir/manifest.json').readAsStringSync()) as Map;
       final files = (manifest['files'] as Map).cast<String, String>();
@@ -103,10 +103,10 @@ void main() {
       expect(files.keys.toSet(), onDisk);
 
       final bundle = await loadUiSkillBundle(_readAsset, visualSkillName);
-      expect(bundle.name, 'dsh-go-visual');
+      expect(bundle.name, 'pua-visual');
       final skill = bundle.skillMd;
       expect(skill.split('\n').first, '---', reason: 'DSH ignores a skill whose first line is not ---');
-      expect(RegExp(r'^name: dsh-go-visual$', multiLine: true).hasMatch(skill), isTrue);
+      expect(RegExp(r'^name: pua-visual$', multiLine: true).hasMatch(skill), isTrue);
       expect(RegExp(r'^description: \S', multiLine: true).hasMatch(skill), isTrue);
       expect(RegExp(r'^whenToUse: \S', multiLine: true).hasMatch(skill), isTrue);
       expect(isManagedUiSkill(skill), isTrue);
@@ -159,7 +159,7 @@ void main() {
         ('DSH_UI_SECTION_EN', _kotlinSection('DSH_UI_SECTION_EN')),
       ]) {
         final text = lines.join('\n');
-        expect(text, contains('`dsh-go-visual`'), reason: name);
+        expect(text, contains('`pua-visual`'), reason: name);
         expect(_expectCleanCards(text, name), 1, reason: name);
         // Sent with every request: the full manual lives in the skill.
         expect(text.length, lessThan(name.endsWith('EN') ? 3200 : 1600), reason: '$name: ${text.length}');

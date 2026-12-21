@@ -154,7 +154,7 @@ function observe(t, { hub, socket }, { watchAgent, createAgentCommands }, carrie
   return { result: pending.then(view => ({ view }), error => ({ error })), stream };
 }
 
-for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '../bridge/dsh-go-bridge/lib/agents/']]) {
+for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '../bridge/pua-bridge/lib/agents/']]) {
   const [{ AgentHub: Hub }, { serve: channel }, { watchAgent }, { createAgentCommands }] = await Promise.all(
     ['hub.js', 'routes.js', 'watch.js', 'commands.js'].map(file => import(new URL(path + file, import.meta.url))),
   );

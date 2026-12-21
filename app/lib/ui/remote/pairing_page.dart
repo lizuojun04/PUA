@@ -51,11 +51,11 @@ final relayPairingSupportProvider = FutureProvider.autoDispose<bool>((ref) async
 class RemotePairingPage extends ConsumerStatefulWidget {
   const RemotePairingPage({super.key, this.computers = false, this.link});
 
-  /// Pairs a computer running DSH Go (its `dshgo://pair` code), which needs no account; else the page is
+  /// Pairs a computer running PUA (its `pua://pair` code), which needs no account; else the page is
   /// for DSH Remote's codes.
   final bool computers;
 
-  /// A `dshgo://pair` link that came by itself: shown for confirming at once.
+  /// A `pua://pair` link that came by itself: shown for confirming at once.
   final String? link;
 
   static Route<void> route({bool computers = false, String? link}) => MaterialPageRoute<void>(

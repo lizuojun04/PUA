@@ -8,14 +8,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createCompanionPhoneOwnership } from '../bridge/dsh-go-bridge/lib/companion/phone-ownership.js';
+import { createCompanionPhoneOwnership } from '../bridge/pua-bridge/lib/companion/phone-ownership.js';
 
 const prefix = process.env.DSH_COMPANION_PHONE_OWNERSHIP_PREFIX;
 const integration = (name, run) => test(name, {
   skip: !prefix && 'Set DSH_COMPANION_PHONE_OWNERSHIP_PREFIX to the verified 0.3 companion prefix',
   concurrency: false, timeout: 15000,
 }, run);
-const recordType = 'plugin:dsh-go/companion-phone-ownership';
+const recordType = 'plugin:pua/companion-phone-ownership';
 const phone = Object.freeze({ archiveId: 'phone-archive', controlRevision: 1, historyAfterSeq: 3 });
 
 async function fixture(t) {

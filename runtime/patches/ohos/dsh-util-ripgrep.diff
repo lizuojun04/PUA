@@ -5,6 +5,6 @@
 @@ -11,4 +11,5 @@
  */
  function resolveRgPath() {
-+	if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) return Promise.resolve("/dsh-go/ohos/bin/rg");
++	if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) return Promise.resolve("/pua/ohos/bin/rg");
  	rgPathPromise ??= Promise.resolve().then(async () => {
  		const executable = parse(process.execPath);

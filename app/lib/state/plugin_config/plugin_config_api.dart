@@ -4,7 +4,7 @@
 // reloads the plugin for the rest, and the credential store for secrets bound
 // to a reference.
 //
-// Two Hosts implement it: the dsh-go bridge's `/dsh-go/v1/plugin-config`
+// Two Hosts implement it: the pua bridge's `/pua/v1/plugin-config`
 // routes (BridgePluginConfigApi), and where those are missing DSH's own
 // `settings/describe` + `settings/mutate`, which serve `.volatile()` fields
 // only (EngineSettingsPluginConfigApi). MemoryPluginConfigApi is for tests.

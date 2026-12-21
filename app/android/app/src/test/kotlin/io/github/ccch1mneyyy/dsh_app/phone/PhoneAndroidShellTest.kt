@@ -394,7 +394,7 @@ class PhoneAndroidShellTest {
                 val server = McpServer(PhoneToolCatalog.listJson(), { _, _, _ -> error("unexpected dispatch") })
                 val request = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
                     "name":"android_shell","arguments":{"command":"id","timeout_ms":5000},
-                    "_meta":{"dsh-go/phone-caller":{"v":1,"sessionId":"session-shell","runId":"run","callId":"call","runLifecycle":1}}}}"""
+                    "_meta":{"pua/phone-caller":{"v":1,"sessionId":"session-shell","runId":"run","callId":"call","runLifecycle":1}}}}"""
                 val dispatch = server.dispatch(request) as McpServer.Dispatch.Call
                 assertEquals(PhoneCaller("session-shell", "run", "call", 1), dispatch.caller)
                 assertFalse(sessions.run(sessions.admit(dispatch.caller), dispatch.name, dispatch.args).isError)

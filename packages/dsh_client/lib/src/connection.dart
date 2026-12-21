@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'background_session_read.dart';
 import 'errors.dart';
+import 'host_http.dart';
 import 'json.dart';
 import 'mcp_trace.dart';
 import 'models.dart' show SessionSummary;
@@ -212,7 +213,7 @@ class DshConnection {
     this.requestTimeout = const Duration(seconds: 120),
     DshTracer? tracer,
   }) : baseUri = _normalizeBase(baseUri),
-       _http = httpClient ?? HttpClient(),
+       _http = httpClient ?? hostHttpClient(baseUri),
        _ownsClient = httpClient == null,
        _usesDefaultHttp = httpClient == null && HttpOverrides.current == null,
        _tracer = tracer {
@@ -226,6 +227,9 @@ class DshConnection {
 
   /// `http://127.0.0.1:3080` (plus an optional mount path, no trailing `/`).
   final Uri baseUri;
+
+  /// A separately closeable stream or download to this same Host.
+  HttpClient newHttpClient() => hostHttpClient(baseUri)..connectionTimeout = connectTimeout;
 
   /// Overrides the `Host` header (`host:port`); defaults to [baseUri]'s authority.
   final String? hostHeader;
@@ -523,9 +527,7 @@ class DshConnection {
   }) async {
     if (maxBytes < 1) throw ArgumentError.value(maxBytes, 'maxBytes');
     if (abort?.isAborted == true) throw const DshClosedException('HTTP request cancelled');
-    final http = HttpClient()
-      ..connectionTimeout = connectTimeout
-      ..autoUncompress = autoUncompress;
+    final http = newHttpClient()..autoUncompress = autoUncompress;
     final unsubscribe = abort?._listen(() => http.close(force: true));
     var timedOut = false;
     // One deadline for connecting, headers and body: closing the client

@@ -95,7 +95,7 @@ await test('profile without workshop keeps existing subtitle and groups unchange
       v: 1,
       kind: 'profile',
       name: '基础配置',
-      plugins: [{ name: '@dsh-go/media', source: 'npm', spec: '@dsh-go/media@1.0.0', version: '1.0.0', title: '媒体' }],
+      plugins: [{ name: '@pua/media', source: 'npm', spec: '@pua/media@1.0.0', version: '1.0.0', title: '媒体' }],
     },
     'zh-CN',
   );
@@ -111,7 +111,7 @@ await test('profile with workshop renders workshop items in zh with kind, title/
       v: 1,
       kind: 'profile',
       name: '桌搭合集',
-      plugins: [{ name: '@dsh-go/media', source: 'npm', spec: '@dsh-go/media@1.0.0', version: '1.0.0', title: '媒体' }],
+      plugins: [{ name: '@pua/media', source: 'npm', spec: '@pua/media@1.0.0', version: '1.0.0', title: '媒体' }],
       workshop: [
         { kind: 'pet', id: 'deepy-whale', title: '大肥鱼', author: '林小满' },
         { kind: 'theme', id: 'claude-paper', author: 'YOUNG-FELIX' },
@@ -158,7 +158,7 @@ await test('profile titles keep Unicode characters intact at the display limit',
     ]) {
       const { document, nodes } = await runSharePage({ v: 1, kind: 'profile', name }, language);
       assert.equal(nodes.title.textContent, expected, language);
-      assert.equal(document.title, expected + ' · dsh-go', language);
+      assert.equal(document.title, expected + ' · pua', language);
     }
   }
 });
@@ -174,10 +174,10 @@ await test('browsers without raw decompression retain the inline app link', asyn
   const payload = { v: 1, kind: 'profile', name: '基础配置', settings: { locale: { language: 'zh' } } };
   for (const decompressionStream of [undefined, NoRawDecompressionStream]) {
     const { nodes } = await runSharePage(payload, 'zh-CN', { DecompressionStream: decompressionStream });
-    assert.equal(nodes.title.textContent, 'dsh-go 分享');
-    assert.equal(nodes.sub.textContent, '在 dsh-go 里查看内容');
+    assert.equal(nodes.title.textContent, 'pua 分享');
+    assert.equal(nodes.sub.textContent, '在 pua 里查看内容');
     assert.equal(nodes.open.hidden, false);
-    assert.equal(nodes.open.href, 'dshgo://share/plugin?p=' + encodeShareCode(payload));
+    assert.equal(nodes.open.href, 'pua://share/plugin?p=' + encodeShareCode(payload));
   }
 });
 
@@ -188,10 +188,10 @@ await test('browsers without raw decompression retain the Gist app link without 
     DecompressionStream: NoRawDecompressionStream,
     location: { hash: `#gist=${gist}&c=${sum}` },
   });
-  assert.equal(nodes.title.textContent, 'dsh-go share');
-  assert.equal(nodes.sub.textContent, 'View this in dsh-go');
+  assert.equal(nodes.title.textContent, 'pua share');
+  assert.equal(nodes.sub.textContent, 'View this in pua');
   assert.equal(nodes.open.hidden, false);
-  assert.equal(nodes.open.href, `dshgo://share/profile?gist=${gist}&c=${sum}`);
+  assert.equal(nodes.open.href, `pua://share/profile?gist=${gist}&c=${sum}`);
 });
 
 await test('a damaged checksum still hides the app link when raw decompression is supported', async () => {
@@ -237,7 +237,7 @@ await test('Gist request failures use the existing Gist message in both language
       assert.deepEqual(calls, [`https://api.github.com/gists/${gistId}`]);
       assert.equal(nodes.title.textContent, message, `${language}: ${mode}`);
       assert.equal(nodes.open.hidden, true);
-      assert.equal(nodes.open.href, `dshgo://share/profile?gist=${gistId}&c=AbCdEf12`);
+      assert.equal(nodes.open.href, `pua://share/profile?gist=${gistId}&c=AbCdEf12`);
     }
   }
 });
@@ -276,7 +276,7 @@ await test('Gist response and raw-file failures stay in the retrieval stage', as
       assert.deepEqual(calls, mode.startsWith('metadata-') ? [apiUrl] : [apiUrl, rawUrl]);
       assert.equal(nodes.title.textContent, mode === 'raw-ok' ? 'Raw Gist profile' : message, `${language}: ${mode}`);
       assert.equal(nodes.open.hidden, mode !== 'raw-ok');
-      assert.equal(nodes.open.href, `dshgo://share/profile?gist=${gistId}&c=${sum}`);
+      assert.equal(nodes.open.href, `pua://share/profile?gist=${gistId}&c=${sum}`);
     }
   }
 });
@@ -288,7 +288,7 @@ await test('retrieved Gist codes keep their checksum and version classifications
   for (const [code, title, hidden] of [
     [valid, 'Gist profile', false],
     [bad, 'This share code is incomplete or damaged', true],
-    [encodeShareCode({ ...payload, v: 2 }), 'Update dsh-go to open this', true],
+    [encodeShareCode({ ...payload, v: 2 }), 'Update pua to open this', true],
   ]) {
     const { nodes } = await runSharePage({}, 'en-US', {
       location: { hash: `#gist=${gistId}&c=${code.split('.')[1]}` },

@@ -3,7 +3,7 @@
 工作区是主机上的目录，对话在这些目录里读写文件。本机引擎的工作区在这台手机上，远程主机的工作区在对方电脑或服务器上。
 
 <!-- nav: catalogAllFeatures,catalogWorkspaces -->
-`全部功能 › 工作区` · [打开](dshgo://open/workspaces)
+`全部功能 › 工作区` · [打开](pua://open/workspaces)
 
 列表按置顶、分组、其余顺序排列，每项显示路径与对话数。
 

@@ -21,7 +21,7 @@ const safe = s => stripVTControlCharacters(String(s)).replace(/[\x00-\x08\x0b-\x
 async function request(message, signal) {
   const host = await findHost();
   if (!host) throw Error('PUA is offline. Run pua server start');
-  const res = await fetch(new URL('/pua/cli',host.url), { method:'POST', signal, headers:{authorization:'Bearer '+host.token},body:JSON.stringify(message) });
+  const res = await fetch(new URL('/pua/cli',host.url), { method:'POST', signal, headers:{authorization:'Bearer '+host.token},body:JSON.stringify({ ...message, lang:'en' }) });
   if (!res.ok) throw Error((await res.json()).error.message);
   return res;
 }

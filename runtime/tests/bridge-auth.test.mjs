@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {connect} from 'node:net';
 import {test} from 'node:test';
-import {apply} from '../bridge/dsh-go-bridge/lib/index.js';
+import {apply} from '../bridge/pua-bridge/lib/index.js';
 
 async function fixture(t, {modern, late = false}) {
   const dispose = [], consumers = [], provided = new Map();
@@ -99,7 +99,7 @@ async function fixture(t, {modern, late = false}) {
 for (const late of [false, true]) test(`native route policy retains Peer and anonymous routes, late=${late}`, async t => {
   const host = await fixture(t, {modern: true, late});
   if (late) {
-    assert.equal((await host.request('/dsh-go/v1/capabilities')).status, 503);
+    assert.equal((await host.request('/pua/v1/capabilities')).status, 503);
     host.setConnection(true);
   }
   assert.equal((await host.request('/fixture/public', false)).text, 'anonymous');
@@ -108,7 +108,7 @@ for (const late of [false, true]) test(`native route policy retains Peer and ano
   assert.equal((await host.request('/fixture/required', false)).status, 401);
   assert.equal((await host.request('/fixture/denied')).status, 403);
   assert.match(await host.upgrade(), /\r\n\r\nowner$/);
-  const inventory = (await host.request('/dsh-go/v1/inventory')).body;
+  const inventory = (await host.request('/pua/v1/inventory')).body;
   assert.equal(inventory.routeGuardMode, 'native');
   assert.equal(inventory.routeGuard, true);
   host.setConnection(false);
@@ -126,7 +126,7 @@ test('legacy fallback covers earlier and later routes across connection restart'
   host.setConnection(false);
   assert.equal((await host.request('/fixture/required')).status, 503);
   host.setConnection(true);
-  const inventory = (await host.request('/dsh-go/v1/inventory')).body;
+  const inventory = (await host.request('/pua/v1/inventory')).body;
   assert.equal(inventory.routeGuardMode, 'bridge');
   assert.equal(inventory.routeGuard, true);
 });

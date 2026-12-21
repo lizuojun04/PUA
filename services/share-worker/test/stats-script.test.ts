@@ -111,7 +111,7 @@ describe('stats.sh', () => {
     expect(seen.every((s) => s.path === `/client/v4/accounts/${ACCOUNT}/analytics_engine/sql` && s.auth === `Bearer ${TOKEN}`)).toBe(true);
     expect(out).not.toContain(TOKEN);
     const text = squash(out);
-    expect(text).toContain('DSH Go 统计 · 2026-10-24 – 2026-11-06（UTC+8）');
+    expect(text).toContain('PUA 统计 · 2026-10-24 – 2026-11-06（UTC+8）');
     // Downloads: clicks, people (distinct codes), per route, before the window left out.
     expect(text).toContain('2026-11-05 5 4 3 1 1 0.9.8×5');
     expect(text).toContain('2026-11-06 2 1 1 1 0 0.9.8×2');
@@ -161,7 +161,7 @@ describe('stats.sh', () => {
     });
     expect(code, out).toBe(0);
     expect(seen).toHaveLength(3);
-    expect(out).toContain('DSH Go 统计 · 2026-10-31 – 2026-11-06（UTC+8）');
+    expect(out).toContain('PUA 统计 · 2026-10-31 – 2026-11-06（UTC+8）');
     expect(out.match(/（没有数据）/g)).toHaveLength(3);
     expect(out).not.toContain(TOKEN);
   });
@@ -179,7 +179,7 @@ describe('stats.sh', () => {
     const { code, out } = await sh('stats.sh', [], { CF_TOKEN_FILE: join(dir, 'token'), CF_API_BASE: api });
     expect(code, out).toBe(1);
     expect(out).toContain(`downloads: HTTP ${status}: ${body.replaceAll('{table}', 'dshgo_downloads')}`);
-    expect(out).not.toContain('DSH Go 统计');
+    expect(out).not.toContain('PUA 统计');
     expect(out).not.toContain(TOKEN);
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every(({ sql }) => sql.includes('FROM dshgo_downloads\n'))).toBe(true);
@@ -191,23 +191,23 @@ describe('github-downloads.sh', () => {
     const pages = join(dir, 'releases.json');
     const asset = (name: string, download_count: number) => ({ name, download_count, size: 1 });
     writeFileSync(pages, JSON.stringify([
-      { tag_name: 'v0.9.8', published_at: '2026-10-30T02:00:00Z', draft: false, prerelease: false, assets: [asset('dsh-go-0.9.8-arm64.apk', 1234), asset('update.json', 5678), asset('dsh-go-0.9.8-x64.apk', 12)] },
-      { tag_name: 'v0.9.9', published_at: null, draft: true, prerelease: false, assets: [asset('dsh-go-0.9.9-arm64.apk', 0)] },
+      { tag_name: 'v0.9.8', published_at: '2026-10-30T02:00:00Z', draft: false, prerelease: false, assets: [asset('pua-0.9.8-arm64.apk', 1234), asset('update.json', 5678), asset('pua-0.9.8-x64.apk', 12)] },
+      { tag_name: 'v0.9.9', published_at: null, draft: true, prerelease: false, assets: [asset('pua-0.9.9-arm64.apk', 0)] },
     ]) + JSON.stringify([
-      { tag_name: 'v0.9.0', published_at: '2026-10-25T02:00:00Z', draft: false, prerelease: false, assets: [asset('dsh-go-0.9.0-arm64.apk', 300)] },
+      { tag_name: 'v0.9.0', published_at: '2026-10-25T02:00:00Z', draft: false, prerelease: false, assets: [asset('pua-0.9.0-arm64.apk', 300)] },
     ]));
     const log = join(dir, 'gh.log');
     writeFileSync(log, '');
     const { code, out } = await sh('github-downloads.sh', [], { PATH: `${fakes}:${process.env.PATH}`, FAKE_GH_API: pages, FAKE_LOG: log });
     expect(code, out).toBe(0);
     const text = squash(out);
-    expect(text).toContain('v0.9.8 2026-10-30 dsh-go-0.9.8-arm64.apk 1234');
+    expect(text).toContain('v0.9.8 2026-10-30 pua-0.9.8-arm64.apk 1234');
     expect(text).toContain('v0.9.8 2026-10-30 update.json 5678');
-    expect(text).toContain('v0.9.0 2026-10-25 dsh-go-0.9.0-arm64.apk 300');
+    expect(text).toContain('v0.9.0 2026-10-25 pua-0.9.0-arm64.apk 300');
     expect(text).not.toContain('v0.9.9');
     expect(text).toContain('APKs in all 1546');
-    expect(readFileSync(log, 'utf8')).toBe('gh api --paginate repos/ccch1mneyyy/dsh-go/releases?per_page=100\n');
+    expect(readFileSync(log, 'utf8')).toBe('gh api --paginate repos/lizuojun04/PUA/releases?per_page=100\n');
     const dry = await sh('github-downloads.sh', ['--dry-run'], { PATH: `${fakes}:${process.env.PATH}`, FAKE_LOG: log });
-    expect(dry.out).toContain('dry run: gh api --paginate repos/ccch1mneyyy/dsh-go/releases?per_page=100');
+    expect(dry.out).toContain('dry run: gh api --paginate repos/lizuojun04/PUA/releases?per_page=100');
   });
 });

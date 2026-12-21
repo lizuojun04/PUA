@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end on a desktop host: installs the three example plugins into a throwaway DSH profile
-# the way a person does (`dsh plugin --profile web add <path>`), boots `dsh web` with the dsh-go
+# the way a person does (`dsh plugin --profile web add <path>`), boots `dsh web` with the pua
 # bridge loaded by path (as the app's on-device runtime does), and checks what the app would get
 # from the bridge (host-e2e.mjs). Never touches ~/.dsh; nothing is published or committed.
 #
@@ -32,7 +32,7 @@ NODE="$(command -v node)"
 DSH="$PREFIX/node_modules/@deepseek-ai/dsh/lib/bin.js"
 [[ -f "$DSH" ]] || { echo "no DSH at $DSH" >&2; exit 2; }
 [[ -x "$PNPM" ]] || { echo "no pnpm at $PNPM" >&2; exit 2; }
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/dsh-go-examples-e2e.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/pua-examples-e2e.XXXXXX")"
 DSH_PID=""
 cleanup() {
   if [[ -n "$DSH_PID" ]]; then kill -TERM "$DSH_PID" 2>/dev/null || true; wait "$DSH_PID" 2>/dev/null || true; fi
@@ -45,19 +45,19 @@ mkdir -p "$TMP/home/.dsh" "$TMP/bin" "$TMP/plugins" "$TMP/work"
 ln -s "$PNPM" "$TMP/bin/pnpm"
 # Copies, as a person would put them on the host (the repo checkout stays untouched).
 for p in weather usage quick; do
-  cp -r "$REPO/examples/plugins/dsh-go-example-$p" "$TMP/plugins/"
-  rm -rf "$TMP/plugins/dsh-go-example-$p/test"
+  cp -r "$REPO/examples/plugins/pua-example-$p" "$TMP/plugins/"
+  rm -rf "$TMP/plugins/pua-example-$p/test"
 done
 # A probe that runs one weather_forecast call through DSH's own tool registry (pre-policy, guards,
 # output schema, presentationMeta snapshot) and returns the result, meta included.
 mkdir -p "$TMP/probe"
 cat > "$TMP/probe/index.js" <<'JS'
-export const name = 'dsh-go-e2e-probe'
+export const name = 'pua-e2e-probe'
 export const inject = ['tools', 'webServer']
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
-    path: '/dsh-go-e2e-probe/weather',
+    path: '/pua-e2e-probe/weather',
     handler: async (req, res) => {
       const result = await ctx.tools.execute({ callId: 'e2e-weather-1', name: 'weather_forecast', arguments: { city: 'Hangzhou', days: 3, language: 'zh' }, signal: AbortSignal.timeout(40000) })
       res.writeHead(200, { 'content-type': 'application/json' })
@@ -68,9 +68,9 @@ export function apply(ctx) {
 JS
 cat > "$TMP/bridge.patch.yml" <<YML
 - insert:
-    - id: dsh-go-bridge
-      name: $REPO/runtime/bridge/dsh-go-bridge/lib/index.js
-    - id: dsh-go-e2e-probe
+    - id: pua-bridge
+      name: $REPO/runtime/bridge/pua-bridge/lib/index.js
+    - id: pua-e2e-probe
       name: $TMP/probe/index.js
 YML
 
@@ -81,13 +81,13 @@ run_env() { "${ENVV[@]}" "$@"; }
 
 echo "== install (dsh plugin --profile web add <path>)"
 for p in weather usage quick; do
-  if run_env "$NODE" "$DSH" plugin --profile web add "$TMP/plugins/dsh-go-example-$p" > "$TMP/install-$p.log" 2>&1; then
-    echo "  PASS installed dsh-go-example-$p"
+  if run_env "$NODE" "$DSH" plugin --profile web add "$TMP/plugins/pua-example-$p" > "$TMP/install-$p.log" 2>&1; then
+    echo "  PASS installed pua-example-$p"
   else
-    echo "  FAIL install dsh-go-example-$p"; tail -30 "$TMP/install-$p.log"; exit 1
+    echo "  FAIL install pua-example-$p"; tail -30 "$TMP/install-$p.log"; exit 1
   fi
 done
-grep -o '"dsh-go-example-[a-z]*": "[^"]*"' "$TMP/home/.dsh/profiles/web/package.json" | sed 's/^/  profile dependency /'
+grep -o '"pua-example-[a-z]*": "[^"]*"' "$TMP/home/.dsh/profiles/web/package.json" | sed 's/^/  profile dependency /'
 
 echo "== boot dsh web"
 cd "$TMP/work"
@@ -113,5 +113,5 @@ fi
 rc=0
 "$NODE" "$HERE/host-e2e.mjs" "http://127.0.0.1:$BASE_PORT" "$TOKEN" "$REPO" || rc=$?
 [[ -n "$PROXY_PID" ]] && kill "$PROXY_PID" 2>/dev/null
-if grep -nE 'TypeError|ReferenceError|SyntaxError|unhandled|dsh-go-example' "$TMP/dsh-web.log" | grep -viE 'loaded|mounted' | head -20; then :; fi
+if grep -nE 'TypeError|ReferenceError|SyntaxError|unhandled|pua-example' "$TMP/dsh-web.log" | grep -viE 'loaded|mounted' | head -20; then :; fi
 exit $rc

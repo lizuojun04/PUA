@@ -121,7 +121,7 @@ class _RecordingLocalConnection extends DshConnection {
     int? maxResponseBytes,
     DshHttpAbort? abort,
   }) async {
-    if (path == '/dsh-go/v1/usage/collect') collectCalls++;
+    if (path == '/pua/v1/usage/collect') collectCalls++;
     return DshHttpResponse(200, 'application/json', utf8.encode('{"v":1,"epoch":"e1","days":{}}'));
   }
 }

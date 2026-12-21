@@ -51,8 +51,8 @@ class PhoneCallerGuestTest {
 
     @Test fun diagnosticsPresetDeniesInheritedToolsAndOwnsCompletePersonaWithoutRuntimeContext() {
         val yaml = PhoneGuest.DIAGNOSTICS_PRESET_YAML
-        assertTrue(yaml.startsWith("    - id: preset-dsh-go-diagnostics\n"))
-        assertTrue(yaml.contains("        id: dsh-go-diagnostics\n"))
+        assertTrue(yaml.startsWith("    - id: preset-pua-diagnostics\n"))
+        assertTrue(yaml.contains("        id: pua-diagnostics\n"))
         assertTrue(yaml.contains("              complete: true\n"))
         assertTrue(yaml.contains("              includeRuntimeContext: false\n"))
         assertEquals(listOf("@deepseek-ai/dsh-agent-preset", "/opt/dsh-app/phone/diagnostics-policy.mjs",
@@ -82,7 +82,7 @@ class PhoneCallerGuestTest {
             assertEquals(PhoneGuest.PATCH_YAML + "        dshGoPhoneCaller: true\n" +
                 "    - id: dsh-app-phone-skills\n      name: '" + PhoneGuest.SKILLS + "'\n" +
                 PhoneGuest.DIAGNOSTICS_PRESET_YAML, overlay)
-            assertTrue(overlay.indexOf("dshGoPhoneCaller: true") < overlay.indexOf("    - id: preset-dsh-go-diagnostics"))
+            assertTrue(overlay.indexOf("dshGoPhoneCaller: true") < overlay.indexOf("    - id: preset-pua-diagnostics"))
             assertEquals(PhoneGuest.RELAY_JS, PhoneGuest.guestFile(root, PhoneGuest.RELAY).readText())
             assertEquals(PhoneGuest.DIAGNOSTICS_POLICY_JS, PhoneGuest.guestFile(root, PhoneGuest.DIAGNOSTICS_POLICY).readText())
             assertEquals("export const name = 'phone-skills-test';", PhoneGuest.guestFile(root, PhoneGuest.SKILLS).readText())

@@ -13,7 +13,7 @@ PiP does not approve tools, disable safe mode or resume a phone task you manuall
 ## Linux and Python on iPhone
 
 <!-- nav: commonSettings,hubSettingsEngine -->
-`Settings › Local engine` · [Open](dshgo://open/engine)
+`Settings › Local engine` · [Open](pua://open/engine)
 
 On iPhone, find the **Linux environment** section on that page.
 
@@ -41,7 +41,7 @@ You can add DSH to this phone anytime: tap **Install runtime** on the engine pag
 ## This phone's engine
 
 <!-- nav: commonSettings,hubSettingsEngine -->
-`Settings › Local engine` · [Open](dshgo://open/engine)
+`Settings › Local engine` · [Open](pua://open/engine)
 
 - **Start**, **Stop**, **Restart**: stopping asks first; both stopping and restarting interrupt active chats.
 - If the engine fails to start, the page shows the cause and ways to fix it, such as retrying, **Start in Safe mode** or viewing logs.
@@ -113,7 +113,7 @@ Open the chat list and tap the current host's name at the bottom to open **Switc
 Tap the icon to the left of the host name for details: remote hosts show their name, connection status and current network path, with an on-demand latency measurement where supported. For this phone, it opens **Local engine**. The host name and dropdown arrow still switch hosts.
 
 <!-- nav: remoteSwitchHost,remoteManageHosts -->
-`Switch host › Manage remote hosts` · [Open](dshgo://open/remote)
+`Switch host › Manage remote hosts` · [Open](pua://open/remote)
 
 It's in Settings too:
 
@@ -159,7 +159,7 @@ DSH Remote connects to one host at a time; switching disconnects the previous on
 ### Signed-in devices
 
 <!-- nav: commonSettings,commonRemoteHost -->
-`Settings › Remote host` · [Open](dshgo://open/remote)
+`Settings › Remote host` · [Open](pua://open/remote)
 
 On supported hosts, tap **Signed-in devices** to view phones, desktops, and browsers that have signed in to this host (including the current device, online status, and last sign-in time) and remotely **Sign out** any device you don't recognize.
 

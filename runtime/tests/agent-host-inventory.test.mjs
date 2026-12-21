@@ -7,11 +7,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
 import { createAgentCommands as hostCommands, runAgentCommand as hostRun } from '../agent-host/lib/agents/commands.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } from '../bridge/pua-bridge/lib/agents/commands.js';
 
 const hostVendor = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
-const bridgeVendor = await import('../bridge/dsh-go-bridge/lib/vendor/agent-backends/agent-backends.mjs');
+const bridgeVendor = await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs');
 
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 const listing = paths => ({ mcpServers: [{ name: 'fixture', status: 'pending', toolCount: 3, scope: null }],

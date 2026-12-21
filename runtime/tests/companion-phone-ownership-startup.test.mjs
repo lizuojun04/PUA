@@ -5,14 +5,14 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import * as bridge from '../bridge/dsh-go-bridge/lib/index.js';
+import * as bridge from '../bridge/pua-bridge/lib/index.js';
 import { createFixture, loadEngine } from './fixtures/companion-recall-engine.mjs';
 
 test('bridge phone ownership follows the actual projection service lifecycle', {
   skip: !process.env.DSH_PREFIX && 'DSH_PREFIX must name the patched runtime', timeout: 30000,
 }, async () => {
   const engine = await loadEngine();
-  const home = await mkdtemp(join(tmpdir(), 'dsh-go-phone-startup-'));
+  const home = await mkdtemp(join(tmpdir(), 'pua-phone-startup-'));
   const previousHome = process.env.DSH_HOME;
   process.env.DSH_HOME = home;
   const ctx = new engine.cordis.Context();
@@ -46,7 +46,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
       const detach = ctx.sessions.enter(session);
       ctx.effect(() => detach);
       ctx.sessions.announce(session);
-      session.append('agent-preset/selected', { agentPreset: 'dsh-go-companion-full' });
+      session.append('agent-preset/selected', { agentPreset: 'pua-companion-full' });
       const agent = { id: session.id, session,
         ctx: { get: name => name === 'llm' ? { dshGoPhoneMemory: true } : undefined } };
       agents.set(agent.id, agent);
@@ -55,7 +55,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     const agent = await addAgent('PHONE_STARTUP_SERVICE_ORDER');
     const session = agent.session;
     ctx.provide('agents', agents);
-    ctx.provide('agentPresets', { presetForSession: () => 'dsh-go-companion-full' });
+    ctx.provide('agentPresets', { presetForSession: () => 'pua-companion-full' });
     ctx.provide('sessionController', { resolveAgent: async id => ({ agent: agents.get(id) }) });
     const startBridge = () => ctx.plugin({ name: 'phone-startup-bridge', apply(host) {
       assert.equal(bridge.apply(host, { persist: false, guardRoutes: false }), undefined,
@@ -74,7 +74,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    const root = `http://127.0.0.1:${server.address().port}/dsh-go/v1`;
+    const root = `http://127.0.0.1:${server.address().port}/pua/v1`;
     const info = async (target = agent) => {
       const response = await fetch(`${root}/companion/prompt-context?sessionId=${target.id}`);
       assert.equal(response.status, 200);
@@ -101,7 +101,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.equal((await info()).phoneMemory, true);
     assert.deepEqual(await bind(), { status: 200, body: binding });
     assert.equal((await prepare('before-projection')).status, 200);
-    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 0);
+    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 0);
     // Older Hosts without an install anchor also retain the same RAM path.
     const profile = ctx.get('profileContext'), installAnchor = profile.installAnchor;
     delete profile.installAnchor;
@@ -111,7 +111,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.equal((await unsupportedReady).supported, false);
     assert.equal((await info()).phoneMemory, true);
     assert.equal((await prepare('unsupported-persistence')).status, 200);
-    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 0);
+    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 0);
     await projections.dispose(); projections = undefined;
     profile.installAnchor = installAnchor;
     const ready = ownershipReady();
@@ -120,9 +120,9 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.equal((await ready).supported, true);
     assert.equal((await info()).phoneMemory, true);
     assert.deepEqual(await bind(), { status: 200, body: binding });
-    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 1);
+    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1);
     assert.equal((await prepare('after-projection')).status, 200);
-    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 1,
+    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1,
       'the clean RAM owner is backfilled once, not written again by prepare');
     assert.equal(await ctx.sessions.flush(session), true);
 
@@ -130,7 +130,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     const lateBinding = { ...binding, sessionId: late.id };
     assert.deepEqual(await bind(lateBinding), { status: 200, body: lateBinding });
     assert.equal((await prepare('late-binding-ready', late, lateBinding)).status, 200);
-    assert.equal(late.session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 1);
+    assert.equal(late.session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1);
 
     // Removing the dependency removes its adapter, without disabling the
     // bridge. Restart it while absent, then restore the same recorded Session.
@@ -164,7 +164,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.equal(restored.memoryMode, 'phone');
     assert.equal(ctx.get('dshGoCompanionContext').captureMemory(agent).allowed, false);
     assert.deepEqual(await bind(), { status: 200, body: binding });
-    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 1);
+    assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1);
 
     // The binding created after late mount is durable across a new engine
     // Context, using the actual JSONL open/resume path rather than a seed.
@@ -180,7 +180,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     });
     const { agent: resumed } = await resumedFixture.ctx.agents.resume({ resumeSessionId: late.id,
       agentOptions: resumedFixture.route,
-      setup: async agentCtx => { await resumedFixture.ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); },
+      setup: async agentCtx => { await resumedFixture.ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); },
     });
     assert.notEqual(resumed.session, late.session);
     assert.equal(resumed.id, late.id);
@@ -188,7 +188,7 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.equal(restoredLate.phoneMemory, true);
     assert.equal(restoredLate.memoryMode, 'phone');
     assert.deepEqual(resumedFixture.promptContext.bindPhone(resumed, lateBinding), lateBinding);
-    assert.equal(resumed.session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership').length, 1);
+    assert.equal(resumed.session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1);
   } finally {
     if (server) {
       server.closeAllConnections();

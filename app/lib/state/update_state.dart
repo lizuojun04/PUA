@@ -979,7 +979,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// refuses a first install (a vendor block) and whose owner signs it with
   /// MT Manager or the like.
   ///
-  /// Returns where it landed (`Download/PUA/dsh-go-1.2.0-arm64.apk`), null
+  /// Returns where it landed (`Download/PUA/pua-1.2.0-arm64.apk`), null
   /// when there is nothing to copy or the copy failed. A package signed by hand
   /// is one no later update can cover: the signature check stays, so that phone
   /// goes on signing and installing every version itself.

@@ -26,7 +26,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         capabilities: {
           tools: { listChanged: false },
           ...(['supported', 'lifecycle'].includes(process.argv[2]) ? {
-            experimental: { 'dsh-go/phone-caller': { v: 1, taskIsolation: 0, ...(process.argv[2] === 'lifecycle' ? { runLifecycle: 1 } : {}) } },
+            experimental: { 'pua/phone-caller': { v: 1, taskIsolation: 0, ...(process.argv[2] === 'lifecycle' ? { runLifecycle: 1 } : {}) } },
           } : {}),
         },
         serverInfo: { name: 'synthetic-phone-caller', version: '1' },
@@ -39,14 +39,14 @@ for await (const line of createInterface({ input: process.stdin })) {
       break;
     case 'tools/call':
       if (acceptedCall !== undefined && request.params.name === 'task' && request.params.arguments?.goal === 'accepted-once') {
-        appendFileSync(acceptedCall, JSON.stringify({ pid: process.pid, callId: request.params._meta?.['dsh-go/phone-caller']?.callId }) + '\n');
+        appendFileSync(acceptedCall, JSON.stringify({ pid: process.pid, callId: request.params._meta?.['pua/phone-caller']?.callId }) + '\n');
         process.exit(0); // The effect was accepted before the transport lost its response.
       }
       if (button) {
         const { name, arguments: args, _meta } = request.params;
         const accepted = name === 'tap' && args?.screen === 'fixture' && args?.id === 1 && ++presses === 1;
         result = { isError: !accepted, content: [{ type: 'text', text: accepted
-          ? 'fixture-button-pressed-once ' + _meta?.['dsh-go/phone-caller']?.sessionId : 'unexpected button press' }] };
+          ? 'fixture-button-pressed-once ' + _meta?.['pua/phone-caller']?.sessionId : 'unexpected button press' }] };
         break;
       }
       result = { content: [{ type: 'text', text: JSON.stringify({
@@ -55,7 +55,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         refused,
         dropped,
         pid: process.pid,
-        caller: request.params._meta?.['dsh-go/phone-caller'] ?? null,
+        caller: request.params._meta?.['pua/phone-caller'] ?? null,
       }) }] };
       if (request.params.arguments?.exit === true) {
         // Reply, then retire this connection as a relay or bridge loss would.
@@ -63,7 +63,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         continue;
       }
       break;
-    case 'dsh-go/phone-run-end': {
+    case 'pua/phone-run-end': {
       const fault = claimFirstEnd();
       if (fault === 'exit') process.exit(0);
       if (fault === 'drop') {

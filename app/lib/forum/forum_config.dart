@@ -1,4 +1,4 @@
-// Where the dsh-go forum lives and how the app signs in to it (a self-hosted
+// Where the pua forum lives and how the app signs in to it (a self-hosted
 // Discourse, server kit in infra/forum/, deploy steps in docs/forum/deploy.md).
 
 /// The forum's address (docs/forum/deploy.md). An address set in 论坛设置
@@ -8,7 +8,7 @@ const forumDefaultBaseUrl = 'https://forum.chimneys.ai';
 /// Where Discourse sends the encrypted User API Key. Must be listed in the
 /// site setting `allowed_user_api_auth_redirects` (infra/forum/settings) and
 /// match exactly: Discourse compares path and query too.
-const forumAuthRedirect = 'dshgo://forum/auth';
+const forumAuthRedirect = 'pua://forum/auth';
 
 /// The [forumAuthRedirect] route as the link router keys it.
 const forumAuthRoute = 'forum/auth';

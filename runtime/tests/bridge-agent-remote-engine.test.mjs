@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { AGENT_REMOTE_METADATA, mountAgentHost } from '../bridge/dsh-go-bridge/lib/agents/remote.js';
+import { AGENT_REMOTE_METADATA, mountAgentHost } from '../bridge/pua-bridge/lib/agents/remote.js';
 import { hubSink, tick } from './agent-remote-fixture.mjs';
 
 const prefix = process.env.DSH_PREFIX;

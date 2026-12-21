@@ -12,7 +12,7 @@ import { callHost, findHost } from '../agent-host/lib/instance.js';
 import { startAgentHost } from '../agent-host/lib/server.js';
 
 const source = fileURLToPath(new URL('../agent-host/', import.meta.url));
-const SERVICE = '/dsh-go/v1/agent-host';
+const SERVICE = '/pua/v1/agent-host';
 
 async function directory(t) {
   const root = await mkdtemp(join(tmpdir(), 'agent-host-instance-'));

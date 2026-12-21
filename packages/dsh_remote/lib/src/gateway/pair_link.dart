@@ -1,4 +1,4 @@
-// The `dshgo://pair` link a computer shows to pair with (docs/design/desktop.md): the QR
+// The `pua://pair` link a computer shows to pair with (docs/design/desktop.md): the QR
 // code and the copyable link are the same text.
 
 import 'dart:convert';
@@ -24,7 +24,7 @@ class GatewayPairLink {
   /// Null for anything that is not a version 1 pair link.
   static GatewayPairLink? tryParse(String text) {
     final uri = Uri.tryParse(text.trim());
-    if (uri == null || uri.scheme.toLowerCase() != 'dshgo' || uri.host.toLowerCase() != 'pair') return null;
+    if (uri == null || uri.scheme.toLowerCase() != 'pua' || uri.host.toLowerCase() != 'pair') return null;
     final query = uri.queryParameters, key = query['k'], secret = query['s'];
     if (query['v'] != '1' || key == null || secret == null || secret.isEmpty) return null;
     if (!isCanonicalBase64Url(key) || fromBase64Url(key).length != 32 || !isCanonicalBase64Url(secret)) return null;
@@ -36,7 +36,7 @@ class GatewayPairLink {
   }
 
   Uri toUri() => Uri(
-    scheme: 'dshgo',
+    scheme: 'pua',
     host: 'pair',
     queryParameters: {'v': '1', 'k': key, 's': secret, if (name.isNotEmpty) 'n': name, 'a': addresses.join(',')},
   );
@@ -53,6 +53,6 @@ class GatewayPairLink {
 /// What a computer is called on the network search: the first 16 hex digits of SHA-256 of its key.
 String gatewayKeyHash(String publicKey) => hashes.sha256.convert(fromBase64Url(publicKey)).toString().substring(0, 16);
 
-/// `{"dshgo":1,"find":…}`, the question a lost computer is looked for with.
+/// `{"pua":1,"find":…}`, the question a lost computer is looked for with.
 List<int> gatewayFindRequest(String publicKey) =>
-    utf8.encode(jsonEncode({'dshgo': 1, 'find': gatewayKeyHash(publicKey)}));
+    utf8.encode(jsonEncode({'pua': 1, 'find': gatewayKeyHash(publicKey)}));

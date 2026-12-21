@@ -76,8 +76,8 @@ export function officialConnectors(ctx, registry) {
     if (!account) return;
     const view = account.entry();
     if (view.operation || view.display.phase !== 'connected') return;
-    return isCli ? registry[Symbol.for('dsh-go.official.cli')]?.get(key(id))
-      : registry[Symbol.for('dsh-go.official.mcp')]?.get(id);
+    return isCli ? registry[Symbol.for('pua.official.cli')]?.get(key(id))
+      : registry[Symbol.for('pua.official.mcp')]?.get(id);
   };
 
   async function revision(id, link, signal, refresh = false) {
@@ -99,7 +99,7 @@ export function officialConnectors(ctx, registry) {
           if (!account) return;
           const view = account.entry();
           const pending = ['checking', 'connecting'].includes(view.display.phase) ||
-            registry[Symbol.for('dsh-go.official.cli')]?.get(key(id))?.snapshot().account.state === 'unchecked';
+            registry[Symbol.for('pua.official.cli')]?.get(key(id))?.snapshot().account.state === 'unchecked';
           if (pending) return { name: 'official_' + id, source: 'official', dsh: false, pending, available: false };
           return;
         }
@@ -117,7 +117,7 @@ export function officialConnectors(ctx, registry) {
       if (!oauth.includes(id) && !groups.has(id)) throw unavailable();
       const cli = groups.has(id);
       const account = accountFor(id);
-      if (cli && registry[Symbol.for('dsh-go.official.cli')]?.get(key(id))?.snapshot().account.state === 'unchecked') {
+      if (cli && registry[Symbol.for('pua.official.cli')]?.get(key(id))?.snapshot().account.state === 'unchecked') {
         account?.refresh();
       }
       // A cold start may have published the web endpoint before OAuth finished.

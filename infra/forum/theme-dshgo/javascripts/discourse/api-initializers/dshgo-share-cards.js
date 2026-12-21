@@ -1,7 +1,7 @@
-// 把帖子里的 dsh-go 分享链接显示成安装卡片：名称、类型、「用 dsh-go 安装」「下载 dsh-go」。
+// 把帖子里的 pua 分享链接显示成安装卡片：名称、类型、「用 pua 安装」「下载 pua」。
 // 链接格式的解析与解码在 ../lib/dshgo-share-link.js。
 //
-// 前提：站点设置 allowed_href_schemes 包含 dshgo，否则 dshgo:// 链接在烹饪时会被去掉 href
+// 前提：站点设置 allowed_href_schemes 包含 dshgo，否则 pua:// 链接在烹饪时会被去掉 href
 // （infra/forum/settings/site_settings.yml 已经加上）。
 
 import { apiInitializer } from "discourse/lib/api";
@@ -44,11 +44,11 @@ function make(tag, className, text) {
   return node;
 }
 
-// 正文里没写成链接的 dshgo://share/… 文本 → <a>，之后与普通链接走同一条路。
+// 正文里没写成链接的 pua://share/… 文本 → <a>，之后与普通链接走同一条路。
 function linkifyPlainText(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.nodeValue || !node.nodeValue.includes("dshgo://share/")) {
+      if (!node.nodeValue || !node.nodeValue.includes("pua://share/")) {
         return NodeFilter.FILTER_REJECT;
       }
       return node.parentElement?.closest(SKIP_TEXT_IN) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;

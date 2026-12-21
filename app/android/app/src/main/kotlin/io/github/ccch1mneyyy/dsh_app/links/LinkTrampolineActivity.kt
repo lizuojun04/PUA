@@ -6,7 +6,7 @@ import android.os.Bundle
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 
 /**
- * Receives `dshgo://` links and opened `.dshgo` files (the manifest's intent filters sit here,
+ * Receives `pua://` links and opened `.dshgo` files (the manifest's intent filters sit here,
  * not on MainActivity; shared ones go through share/ShareActivity) and hands them to the app's
  * own task.
  *

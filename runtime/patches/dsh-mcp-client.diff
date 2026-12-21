@@ -13,7 +13,7 @@
  		const send = async (args, execution) => {
  			if (opts.signal.aborted) throw new McpToolError(`mcp-client(${opts.serverName}): server is disconnected`, "MCP_SERVER_UNAVAILABLE");
  			if (outputCheck !== void 0 && "compileError" in outputCheck) throw invalidResult(`its output schema cannot be compiled: ${outputCheck.compileError}`);
-+			const capability = client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"];
++			const capability = client.getServerCapabilities()?.experimental?.["pua/phone-caller"];
 +			const caller = opts.dshGoPhoneCaller && capability?.v === 1 ? execution.phoneCaller : void 0;
 +			// Let the generation start retained end requests before this metadata-bearing call.
 +			if (caller !== void 0) await opts.onPhoneCall?.(client, caller);
@@ -23,7 +23,7 @@
  					name: tool.name,
 -					arguments: args
 +					arguments: args,
-+					...caller !== void 0 ? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
++					...caller !== void 0 ? { _meta: { ["pua/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
 +						...capability.runLifecycle === 1 ? { runLifecycle: 1 } : {} } } } : {}
  				}, {
  					signal: AbortSignal.any([execution.signal, opts.signal]),
@@ -93,7 +93,7 @@
  			record.connectedAt = Date.now();
 +			phoneRuns?.flush();
 +			if (ctx.get("mobileLinks") && next.grant && oauth?.key === "mcp-client/" + config.serverName) {
-+				const live = ctx.get("mobileLinks")[Symbol.for("dsh-go.official.mcp")];
++				const live = ctx.get("mobileLinks")[Symbol.for("pua.official.mcp")];
 +				const link = { wire: record.wire, url: config.url, grant: next.grant.id };
 +				live.set(config.serverName, link);
 +				record.wire.lifetime.signal.addEventListener("abort", () => {
@@ -138,7 +138,7 @@
 +    this.ctx = ctx;
 +    this.config = config;
 +    this.current = current;
-+    this.removeEnd = ctx.on('dsh-go/phone-run-end', ({ sessionId, runId, completion }) => {
++    this.removeEnd = ctx.on('pua/phone-run-end', ({ sessionId, runId, completion }) => {
 +      const run = this.runs.get(keyOf({ sessionId, runId }));
 +      if (run === undefined || run.completion !== undefined) return;
 +      run.completion = completion;
@@ -147,7 +147,7 @@
 +  }
 +
 +  observe(client, caller) {
-+    if (client.getServerCapabilities()?.experimental?.['dsh-go/phone-caller']?.runLifecycle !== 1) return;
++    if (client.getServerCapabilities()?.experimental?.['pua/phone-caller']?.runLifecycle !== 1) return;
 +    this.flush();
 +    const key = keyOf(caller);
 +    if (!this.runs.has(key)) this.runs.set(key, {
@@ -172,12 +172,12 @@
 +
 +  flush() {
 +    const record = this.live();
-+    if (record?.wire.client.getServerCapabilities()?.experimental?.['dsh-go/phone-caller']?.runLifecycle !== 1) return;
++    if (record?.wire.client.getServerCapabilities()?.experimental?.['pua/phone-caller']?.runLifecycle !== 1) return;
 +    for (const [key, run] of this.runs) {
 +      if (run.completion === undefined || run.sending) continue;
 +      run.sending = true;
 +      // The generation owns cleanup; a cancelled caller must still retire its native work.
-+      record.wire.run(signal => record.wire.client.request({ method: 'dsh-go/phone-run-end',
++      record.wire.run(signal => record.wire.client.request({ method: 'pua/phone-run-end',
 +        params: { v: 1, sessionId: run.sessionId, runId: run.runId, completion: run.completion },
 +      }, specTypeSchemas.EmptyResult, { signal, timeout: this.config.toolCallTimeoutMs })).then(() => {
 +        if (this.runs.get(key) === run) this.runs.delete(key);
@@ -295,7 +295,7 @@
              if (outputCheck !== undefined && 'compileError' in outputCheck) {
                  throw invalidResult(`its output schema cannot be compiled: ${outputCheck.compileError}`);
              }
-+            const capability = client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"];
++            const capability = client.getServerCapabilities()?.experimental?.["pua/phone-caller"];
 +            const caller = opts.dshGoPhoneCaller && capability?.v === 1 ? execution.phoneCaller : undefined;
 +            // Let the generation start retained end requests before this metadata-bearing call.
 +            if (caller !== undefined) await opts.onPhoneCall?.(client, caller);
@@ -303,7 +303,7 @@
              try {
 -                result = await client.callTool({ name: tool.name, arguments: args }, { signal: AbortSignal.any([execution.signal, opts.signal]),
 +                result = await client.callTool({ name: tool.name, arguments: args,
-+                    ...caller !== undefined ? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
++                    ...caller !== undefined ? { _meta: { ["pua/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
 +                        ...capability.runLifecycle === 1 ? { runLifecycle: 1 } : {} } } } : {} }, { signal: AbortSignal.any([execution.signal, opts.signal]),
                      timeout: opts.toolCallTimeoutMs, toolDefinition: callDefinition });
              }

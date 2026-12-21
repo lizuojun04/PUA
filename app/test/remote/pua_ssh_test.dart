@@ -36,7 +36,7 @@ void main() {
       expect(first.port, next.port);
       expect(next.home, home.path);
       expect(File('${home.path}/.pua/bin/pua').existsSync(), isTrue);
-      expect(Directory('${home.path}/.dsh-go').existsSync(), isFalse);
+      expect(Directory('${home.path}/.pua').existsSync(), isFalse);
     },
     skip: missingForAgentHost(),
     timeout: const Timeout(Duration(minutes: 2)),

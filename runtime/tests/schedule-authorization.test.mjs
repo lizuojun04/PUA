@@ -372,7 +372,7 @@ test('Remote create is refused once the service is stopping', async () => {
 test('empty schedule import defers record rules until the first parse', async t => {
   // The other tests already imported this file; use a fresh module instance.
   const file = new URL(pathToFileURL(modulePath));
-  file.search = 'dsh-go-schedule-schema-on-demand';
+  file.search = 'pua-schedule-schema-on-demand';
   const counter = '__dshScheduleRecordBuildCount';
   globalThis[counter] = 0;
   let loadedCount = 0;

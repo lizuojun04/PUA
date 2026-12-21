@@ -53,7 +53,7 @@ function fixture({ start = () => Promise.resolve(), zone = () => 'Asia/Shanghai'
   });
   const engine = { getBinaryMessenger: () => ({}) };
   const ability = {
-    launchWant: view('dshgo://forum/auth?payload=cold-secret'),
+    launchWant: view('pua://forum/auth?payload=cold-secret'),
     context: {
       cacheDir,
       abilityInfo: { name: 'EntryAbility', bundleName: 'io.github.ccch1mneyyy.dsh_app' },
@@ -96,11 +96,11 @@ test('exact channel names, IANA timezone and missing methods', async () => {
 test('cold and warm links wait for ready, use the actual Dart map contract and keep arrival order', async () => {
   const f = fixture();
   f.plugin.onAttachedToAbility(f.binding);
-  f.plugin.onNewWant(view('dshgo://open/new'), {});
+  f.plugin.onNewWant(view('pua://open/new'), {});
   assert.deepEqual(f.sent, []);
   assert.deepEqual(await f.call('dsh/links', 'ready'), { value: true });
   assert.deepEqual(f.sent.map(v => v.args), [
-    { uri: 'dshgo://forum/auth?payload=cold-secret' }, { uri: 'dshgo://open/new' },
+    { uri: 'pua://forum/auth?payload=cold-secret' }, { uri: 'pua://open/new' },
   ]);
   assert(f.sent.every(v => v.channel === 'dsh/links' && v.method === 'link'));
   await f.call('dsh/links', 'ready');
@@ -127,7 +127,7 @@ test('engine replacement before ready preserves the unconsumed launch without re
   const replacement = f.make();
   replacement.onAttachedToAbility(f.binding);
   await f.call('dsh/links', 'ready');
-  assert.deepEqual(f.sent.map(v => v.args), [{ uri: 'dshgo://forum/auth?payload=cold-secret' }]);
+  assert.deepEqual(f.sent.map(v => v.args), [{ uri: 'pua://forum/auth?payload=cold-secret' }]);
   replacement.onDetachedFromEngine(f.engine);
   f.plugin.onAttachedToEngine(f.engine);
   f.plugin.onAttachedToAbility(f.binding);
@@ -140,7 +140,7 @@ test('detach unregisters listeners and method handlers; retired arrivals cannot 
   f.plugin.onAttachedToAbility(f.binding);
   await f.call('dsh/links', 'ready');
   f.plugin.onDetachedFromEngine(f.engine);
-  f.plugin.onNewWant(view('dshgo://ignored'), {});
+  f.plugin.onNewWant(view('pua://ignored'), {});
   assert.equal(f.sent.length, 1);
   assert.equal(f.listeners.size, 0);
   assert(f.channels.every(c => c.handler === null));
@@ -151,7 +151,7 @@ test('ignores non-view intents, unknown schemes, missing colon and oversize inpu
   f.ability.launchWant = {};
   f.plugin.onAttachedToAbility(f.binding);
   await f.call('dsh/links', 'ready');
-  for (const want of [{ uri: 'dshgo://x' }, view('javascript:alert(1)'), view('dshgoX'), view('httpsX'), view('dshgo:' + 'x'.repeat(65536))]) {
+  for (const want of [{ uri: 'pua://x' }, view('javascript:alert(1)'), view('dshgoX'), view('httpsX'), view('dshgo:' + 'x'.repeat(65536))]) {
     f.plugin.onNewWant(want, {});
   }
   assert.deepEqual(f.sent, []);
@@ -252,14 +252,14 @@ test('slow incoming file keeps link arrival order across engine replacement', { 
   const source = await f.source();
   f.ability.launchWant = source.want;
   f.plugin.onDetachedFromAbility(); f.plugin.onAttachedToAbility(f.binding);
-  f.plugin.onNewWant(view('dshgo://open/new'), {});
+  f.plugin.onNewWant(view('pua://open/new'), {});
   await f.call('dsh/links', 'ready'); await entered.promise;
   assert.deepEqual(f.sent, []);
   f.plugin.onDetachedFromEngine(f.engine);
   const replacement = f.make(); replacement.onAttachedToAbility(f.binding);
   await f.call('dsh/links', 'ready'); release.resolve(); await f.waitSent(2);
   assert.equal(await fsp.readFile(fileURLToPath(f.sent[0].args.uri), 'utf8'), '原始内容');
-  assert.deepEqual(f.sent[1].args, { uri: 'dshgo://open/new' });
+  assert.deepEqual(f.sent[1].args, { uri: 'pua://open/new' });
   assert.equal(f.sent.length, 2); assert.equal(f.fds.size, 0);
 });
 
@@ -298,12 +298,12 @@ test('at most four external file copies hold descriptors and later ordinary link
   const f = await fileFixture(t, { beforeRead: async () => { if (++started === 4) entered.resolve(); await release.promise; } });
   const source = await f.source(); await f.call('dsh/links', 'ready');
   for (let i = 0; i < 5; i++) f.plugin.onNewWant(source.want, {});
-  f.plugin.onNewWant(view('dshgo://open/last'), {});
+  f.plugin.onNewWant(view('pua://open/last'), {});
   await entered.promise; assert.equal(f.opens.filter(x => x.path.startsWith('file:')).length, 4);
   release.resolve(); await f.waitSent(6);
   assert(f.sent.slice(0, 4).every(x => x.args.uri.startsWith('file:///')));
   assert.equal(f.sent[4].args.error, 'unreadable');
-  assert.equal(f.sent[5].args.uri, 'dshgo://open/last'); assert.equal(f.fds.size, 0);
+  assert.equal(f.sent[5].args.uri, 'pua://open/last'); assert.equal(f.fds.size, 0);
 });
 
 test('empty files remain valid and a source growing during copying is rejected', async t => {

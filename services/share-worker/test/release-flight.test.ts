@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { resetBetaCache } from '../src/beta';
 import { makeCtx, makeEnv } from './fakes';
 
-const manifest = (version: string) => JSON.stringify({schema: 1, version: `${version}+123`, routes: ['global'], assets: {arm64: {name: `dsh-go-${version}-arm64.apk`, size: 10, sha256: 'ab'.repeat(32)}}});
+const manifest = (version: string) => JSON.stringify({schema: 1, version: `${version}+123`, routes: ['global'], assets: {arm64: {name: `pua-${version}-arm64.apk`, size: 10, sha256: 'ab'.repeat(32)}}});
 let now = 1800000000000;
 beforeEach(() => { now = 1800000000000; resetBetaCache(); vi.spyOn(Date, 'now').mockImplementation(() => now); });
 afterEach(() => {vi.restoreAllMocks(); resetBetaCache();});
@@ -89,7 +89,7 @@ it.each([
 
   const responses = await Promise.all(Array.from({length: 5}, () => f.request()));
   expect(responses.every(r => r.status === 200 && r.body === responses[0]!.body)).toBe(true);
-  expect(responses[0]!.body).not.toContain('dsh-go-1.0.1-arm64.apk');
+  expect(responses[0]!.body).not.toContain('pua-1.0.1-arm64.apk');
   expect(f.get).toHaveBeenCalledTimes(1);
   expect(log.mock.calls).toEqual([['release manifest failed', {stage, category}]]);
 
@@ -111,7 +111,7 @@ it.each(['missing', 'incomplete'])('does not report an exception for a %s manife
   else f.seed('{}');
   const response = await f.request();
   expect(response.status).toBe(200);
-  expect(response.body).not.toContain('dsh-go-1.0.1-arm64.apk');
+  expect(response.body).not.toContain('pua-1.0.1-arm64.apk');
   expect(log).not.toHaveBeenCalled();
   expect(f.get).toHaveBeenCalledTimes(1);
   await f.settle();

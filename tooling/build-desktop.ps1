@@ -90,7 +90,7 @@ try {
 
   $version = (Select-String -Path (Join-Path $app 'pubspec.yaml') -Pattern '^version:\s*([\d.]+)').Matches[0].Groups[1].Value
   New-Item -ItemType Directory -Force $Out | Out-Null
-  $target = Join-Path (Resolve-Path $Out).Path "dsh-go-windows-x64-$version$(if ($Entry) { '-entry' }).zip"
+  $target = Join-Path (Resolve-Path $Out).Path "pua-windows-x64-$version$(if ($Entry) { '-entry' }).zip"
   if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
   Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $target
   "built $target"

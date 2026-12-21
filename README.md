@@ -41,20 +41,20 @@ flowchart TD
     MCP --> Servers["本机工具包与远程 MCP 服务"]
 ```
 
-**所有本机对话都由 AgentHub 管理。** [注册表](runtime/bridge/dsh-go-bridge/lib/agents/harness-registry.js) 负责装配原生适配器和 ACP 命令，管理各引擎的检测、登录与安装差异。[会话库](runtime/bridge/dsh-go-bridge/lib/agents/session-library.js) 按主机、Agent 和会话标识保存标题、置顶、归档、分支与审查结果。[DSH 适配器](runtime/bridge/dsh-go-bridge/lib/mobile/dsh-backend.js) 只负责 DSH 的启动和协议转换，按需提供模型渠道和插件设置。其他 Agent 和官方连接器可以独立运行。
+**所有本机对话都由 AgentHub 管理。** [注册表](runtime/bridge/pua-bridge/lib/agents/harness-registry.js) 负责装配原生适配器和 ACP 命令，管理各引擎的检测、登录与安装差异。[会话库](runtime/bridge/pua-bridge/lib/agents/session-library.js) 按主机、Agent 和会话标识保存标题、置顶、归档、分支与审查结果。[DSH 适配器](runtime/bridge/pua-bridge/lib/mobile/dsh-backend.js) 只负责 DSH 的启动和协议转换，按需提供模型渠道和插件设置。其他 Agent 和官方连接器可以独立运行。
 
 点击会话侧栏的「工作区」即可浏览文件。AgentHub 根据后端和会话 ID 定位目录，DSH 也走这条路径。不同引擎可以共享同一目录，各自保留对话历史。
 
-**接入新 harness。** 支持 ACP 的命令行工具可以直接注册为自定义 Agent。需要原生协议时，在 [harnesses.js](runtime/bridge/dsh-go-bridge/lib/mobile/harnesses.js) 注册适配器，提供标识、描述、检测和打开会话的方法，再按引擎能力接入历史和设置。AgentHub 提供会话通道和已授权的 MCP 工具。
+**接入新 harness。** 支持 ACP 的命令行工具可以直接注册为自定义 Agent。需要原生协议时，在 [harnesses.js](runtime/bridge/pua-bridge/lib/mobile/harnesses.js) 注册适配器，提供标识、描述、检测和打开会话的方法，再按引擎能力接入历史和设置。AgentHub 提供会话通道和已授权的 MCP 工具。
 
 [会话适配层](app/lib/state/session_hub.dart) 统一处理普通消息发送、排队、停止和轨迹读取。点击回复下方的统计可查看该轮步骤，点击工作区图片链接可预览当前版本。待办条只显示本轮正在执行的清单，「进度」保留 Agent 最后上报的状态。扩展、后台任务和上下文信息取决于引擎实际提供的能力。
 
 | 模块 | 职责 |
 | --- | --- |
 | [Flutter 应用](app/lib) 和 [Dart 客户端](packages/dsh_client) | 管理会话、模型渠道与主代理选择。交接任务时，可将摘要或对话记录带到另一个 Agent 的新会话。 |
-| [本机应用服务](runtime/bridge/dsh-go-bridge/lib/mobile/host.js) | 在 Android 的 PRoot 环境中启动 AgentHub 和 MCP 管理服务。 |
-| [AgentHub](runtime/bridge/dsh-go-bridge/lib/agents/hub.js) | 通过原生适配器或 Agent Client Protocol（ACP）接入不同引擎，管理各自的会话。跨 Agent 委托和手机操控分别授权。 |
-| [MCP 管理服务](runtime/bridge/dsh-go-bridge/lib/mobile/mcp-manager.js) | 统一处理界面和会话中的工具安装请求，按包名和版本复用安装文件，按 Agent 和账号检查调用权限。 |
+| [本机应用服务](runtime/bridge/pua-bridge/lib/mobile/host.js) | 在 Android 的 PRoot 环境中启动 AgentHub 和 MCP 管理服务。 |
+| [AgentHub](runtime/bridge/pua-bridge/lib/agents/hub.js) | 通过原生适配器或 Agent Client Protocol（ACP）接入不同引擎，管理各自的会话。跨 Agent 委托和手机操控分别授权。 |
+| [MCP 管理服务](runtime/bridge/pua-bridge/lib/mobile/mcp-manager.js) | 统一处理界面和会话中的工具安装请求，按包名和版本复用安装文件，按 Agent 和账号检查调用权限。 |
 | [远程主机](runtime/agent-host) | 可选。电脑端单独运行 AgentHub，手机通过 [SSH 连接模块](app/lib/remote/ssh/agent_host_link.dart) 接入。 |
 
 ### 工具共享与权限边界
@@ -100,6 +100,6 @@ ARM64 安装包位于 `app/build/app/outputs/flutter-apk/app-arm64-release.apk`�
 
 ## 授权与致谢
 
-感谢 [DSH-Go](https://github.com/ccch1mneyyy/dsh-Go)、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)、[DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI) 和 [ds-harness-remote](https://github.com/liguobao/ds-harness-remote) 的贡献者。PUA 是独立维护的社区项目，与 DeepSeek 无隶属关系。
+感谢 [PUA](https://github.com/lizuojun04/PUA)、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)、[DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI) 和 [ds-harness-remote](https://github.com/liguobao/ds-harness-remote) 的贡献者。PUA 是独立维护的社区项目，与 DeepSeek 无隶属关系。
 
-核心代码采用 [AGPL-3.0](LICENSE)，`sdk/` 和 `examples/` 采用 MIT。第三方依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。DSH Go 名称、标识和吉祥物另有[素材授权说明](ASSETS.md)。发布衍生版本时请使用自己的名称和素材，注明上游来源，并按原作者的请求提前[联系上游](https://github.com/ccch1mneyyy/dsh-Go/issues)。
+核心代码采用 [AGPL-3.0](LICENSE)，`sdk/` 和 `examples/` 采用 MIT。第三方依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。PUA 名称、标识和吉祥物另有[素材授权说明](ASSETS.md)。发布衍生版本时请使用自己的名称和素材，注明上游来源，并按原作者的请求提前[联系上游](https://github.com/lizuojun04/PUA/issues)。

@@ -14,7 +14,7 @@ class FakeRemoteHost implements UiRemoteHost {
 
   Set<String> endpoints;
   String? session = 's1';
-  String? skillPath = '/home/u/.dsh-custom/skills/dsh-go-ui/SKILL.md';
+  String? skillPath = '/home/u/.dsh-custom/skills/pua-ui/SKILL.md';
   @override
   String? userHome = '/home/u';
 
@@ -99,8 +99,8 @@ class FakeRemoteHost implements UiRemoteHost {
 }
 
 void main() {
-  const customPath = '/home/u/.dsh-custom/dsh-go/ui.json';
-  const guessedPath = '/home/u/.dsh/dsh-go/ui.json';
+  const customPath = '/home/u/.dsh-custom/pua/ui.json';
+  const guessedPath = '/home/u/.dsh/pua/ui.json';
 
   late FakeRemoteHost host;
   late List<UiConfigRead> reads;
@@ -139,10 +139,10 @@ void main() {
   });
 
   test('DSH home from the skill path', () {
-    expect(dshHomeFromSkillPath('/srv/dsh/skills/dsh-go-ui/SKILL.md'), '/srv/dsh');
-    expect(dshHomeFromSkillPath('/srv/dsh/skills/dsh-go-ui/'), '/srv/dsh');
+    expect(dshHomeFromSkillPath('/srv/dsh/skills/pua-ui/SKILL.md'), '/srv/dsh');
+    expect(dshHomeFromSkillPath('/srv/dsh/skills/pua-ui/'), '/srv/dsh');
     expect(dshHomeFromSkillPath('/srv/dsh/skills/other/SKILL.md'), isNull);
-    expect(dshHomeFromSkillPath('skills/dsh-go-ui/SKILL.md'), isNull);
+    expect(dshHomeFromSkillPath('skills/pua-ui/SKILL.md'), isNull);
   });
 
   test('reads the file under the skill\'s DSH home and follows its changes', () async {
@@ -280,13 +280,13 @@ void main() {
       return {
         'skills': [
           {'name': 'other', 'description': '', 'path': '/x/skills/other/SKILL.md'},
-          {'name': 'dsh-go-ui', 'description': '', 'path': '/srv/dsh/skills/dsh-go-ui/SKILL.md'},
+          {'name': 'pua-ui', 'description': '', 'path': '/srv/dsh/skills/pua-ui/SKILL.md'},
         ],
       };
     };
     carrier.handlers['workspaceFiles/read'] = (args) {
       expect(args['workspaceFileScopeId'], 'new');
-      expect(args['path'], '/srv/dsh/dsh-go/ui.json');
+      expect(args['path'], '/srv/dsh/pua/ui.json');
       return {'text': '{"version": 1}', 'lines': 1, 'eof': true, 'offset': 1, 'version': 'v1', 'bytes': 14};
     };
     final client = DshClient.withCarrier(carrier);
@@ -296,9 +296,9 @@ void main() {
     expect(remote.supports('workspaceFiles/changes'), isFalse);
     expect(await remote.recentSessionId(), 'new');
     final skill = await remote.skillFile('new');
-    expect(skill, '/srv/dsh/skills/dsh-go-ui/SKILL.md');
+    expect(skill, '/srv/dsh/skills/pua-ui/SKILL.md');
     expect(dshHomeFromSkillPath(skill!), '/srv/dsh');
-    final page = await remote.read('new', '/srv/dsh/dsh-go/ui.json');
+    final page = await remote.read('new', '/srv/dsh/pua/ui.json');
     expect(page.text, '{"version": 1}');
     expect(page.version, 'v1');
     await client.mux.ready();

@@ -13,6 +13,7 @@ import 'binary_response.dart';
 import 'engine_settings_api.dart';
 import 'errors.dart';
 import 'features_api.dart';
+import 'host_http.dart';
 import 'json.dart';
 import 'models.dart';
 import 'plugins_api.dart';
@@ -389,7 +390,7 @@ Future<void> _sessionReadWorker(_WorkerInput input) async {
   input.reply.send(_WorkerControl(command.sendPort));
   final request = input.request;
   final endpoint = request.kind.endpoint;
-  final http = HttpClient()
+  final http = hostHttpClient(request.uri)
     ..connectionTimeout = request.connectTimeout
     ..autoUncompress = true;
   Object outcome;

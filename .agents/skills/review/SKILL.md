@@ -1,9 +1,9 @@
 ---
 name: review
-description: "Review or de-slop concrete changes in ccch1mneyyy/dsh-Go at maintainer level: branches, commit ranges, patch files, staged or unstaged worktrees, and scoped repository-hygiene requests. Use for evidence-first correctness, contract, repository-rule, process, and behavior-preserving cleanup review, including debug residue, dead or duplicate code, speculative abstractions, stale comments or tests, and unrelated diff churn. Do not use for abstract designs with no concrete repository artifact; use audit for repository-wide assessments and vuln-check for security-only checks."
+description: "Review or de-slop concrete changes in lizuojun04/PUA at maintainer level: branches, commit ranges, patch files, staged or unstaged worktrees, and scoped repository-hygiene requests. Use for evidence-first correctness, contract, repository-rule, process, and behavior-preserving cleanup review, including debug residue, dead or duplicate code, speculative abstractions, stale comments or tests, and unrelated diff churn. Do not use for abstract designs with no concrete repository artifact; use audit for repository-wide assessments and vuln-check for security-only checks."
 ---
 
-# dsh-Go Deslop 与维护者审查
+# PUA Deslop 与维护者审查
 按规则 → 独立取证 → 叙事对账 → 验证 → 裁决工作，以**不引入新 Bug、最小必要改动、防止回归、避免过度设计、严格控制范围、审查有据**为核心。文件引用一律仓库根相对；不得跳过脚本或伪称运行。
 
 ## 全局不变量与模式

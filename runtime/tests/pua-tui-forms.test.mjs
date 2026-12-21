@@ -48,6 +48,7 @@ test('install pushes go to the requesting window, independently of the foregroun
     }
     send(text) {
       const message = JSON.parse(text);
+      assert.equal(message.lang, 'en');
       if (message.op === 'info') return frame({ id: message.id, ok: true, result: {} });
       requests.push(message);
     }
@@ -164,6 +165,32 @@ test('channel preset, multiple protocols, masked input, discovery, test and save
   assert.equal(current().value, 'add');
   app.ui.answer({ id: current().id, cancel: true });
   await assert.rejects(run, (e) => e === cancel);
+});
+
+test('a saved channel without a key prompts for a replacement before model discovery or save', async () => {
+  const channel = { id: 'demo', name: 'demo', models: [], fits: [], uses: [], endpoints: { responses: 'https://example.org' }, hasKey: false };
+  const calls = [];
+  const { app, current, choose, change } = fixture(async ({ op }) => {
+    calls.push(op);
+    return { channels: [channel], targets: [] };
+  });
+  const run = channels(app);
+  await tick();
+  assert.equal(current().rows.find((row) => row.label === 'demo').detail, 'API key required');
+  await choose('demo');
+  await choose('Edit');
+  assert.match(current().form.fields.find((row) => row.name === 'key').placeholder, /Required/);
+  for (const action of ['fetch', ':save']) {
+    await change(action);
+    assert.match(current().form.error, /Enter an API key/);
+  }
+  assert.deepEqual(calls, ['channels']);
+  const ended = assert.rejects(run, (e) => e === cancel);
+  while (app.ui.active) {
+    app.ui.answer({ id: app.ui.active.id, cancel: true });
+    await tick();
+  }
+  await ended;
 });
 
 test('MCP transport changes keep the draft and do not submit hidden transport fields', async () => {
@@ -335,6 +362,41 @@ test('uninstall waits for the host and rescan, and reports rejection', async () 
     app.ui.answer({ id: current().id, cancel: true });
     await assert.rejects(run, (e) => e === cancel);
   }
+});
+
+test('a shared Codex chat keeps its no-sandbox warning in the English permissions menu', async () => {
+  const { app, current, back } = fixture(async () => ({
+    modes: { options: [{ id: 'auto', label: '审批（无沙箱）', description: '无系统隔离' }] },
+  }));
+  app.key = 'codex/t';
+  const run = app.input({ text: '/permissions', ticket: 1 });
+  await tick();
+  assert.equal(current().rows[0].label, 'Approval (no sandbox)');
+  assert.match(current().rows[0].detail, /No system sandbox/);
+  await back();
+  await run;
+});
+
+test('effort picker shows English labels for shared sessions and sends the original level id', async () => {
+  const levels = [
+    ['low', '低'], ['medium', '中'], ['high', '高'], ['xhigh', '极高'],
+    ['max', 'max'], ['ultra', '超高'], ['persistent', 'persistent'], ['special', 'Custom level'],
+  ].map(([id, label]) => ({ id, label }));
+  let selected = 'high';
+  const { app, choose, current } = fixture(async (m) => {
+    if (m.op === 'effort') selected = m.effort;
+    return { effort: { current: selected, levels } };
+  });
+  app.key = 'codex/t';
+  const run = app.input({ text: '/effort', ticket: 1 });
+  await tick();
+  assert.deepEqual(current().rows.map(r => r.label), [
+    'Low', 'Medium', 'High', 'Extra high', 'Max', 'Ultra', 'Persistent', 'Custom level',
+  ]);
+  assert.match(current().rows[2].detail, /✓/);
+  await choose('Extra high');
+  await run;
+  assert.equal(selected, 'xhigh');
 });
 
 test('effort control uses Host ids, preserves provider default and updates the footer', async () => {

@@ -80,7 +80,7 @@ class _QuestionCardState extends State<QuestionCard> {
 
   bool _isScheduleAuthorization(int i) =>
       widget.request.raw['purpose'] == 'schedule-authorization' &&
-      widget.request.questions[i].id.startsWith('dsh-go-schedule-authorization-');
+      widget.request.questions[i].id.startsWith('pua-schedule-authorization-');
 
   // 计划授权只接受明确选择;即使草稿里有自填内容,也不能让它启用提交或随选择发出。
   bool _customActive(int i) => _customOpen[i] && !_isScheduleAuthorization(i);

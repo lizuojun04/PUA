@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 #
-# 安装或更新 dsh-go 分享码卡片主题组件，并挂到默认主题上。可重复执行。
+# 安装或更新 pua 分享码卡片主题组件，并挂到默认主题上。可重复执行。
 #   rails runner /shared/dshgo/install_theme.rb /shared/dshgo/theme-dshgo.tar.gz
 
 require "shellwords"

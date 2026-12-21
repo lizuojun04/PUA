@@ -13,7 +13,7 @@ const agent = (t, id) => {
   const ctx = new Context(), emitted = [];
   let seq = 0;
   t.after(() => ctx.fiber.dispose());
-  ctx.on('dsh-go/phone-run-end', payload => emitted.push(payload));
+  ctx.on('pua/phone-run-end', payload => emitted.push(payload));
   return { session: { id, append() { return seq++; } }, ctx, emitted };
 };
 const publish = (owner, subject, type, data) => owner.ctx.emit('session/event', subject, { type, data });

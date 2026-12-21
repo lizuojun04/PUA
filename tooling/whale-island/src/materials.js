@@ -1391,7 +1391,7 @@ export function createTerminalScreen({ serialNo = 42, githubId = null, handle = 
 
   const lines = [
     { col: '#7ec8e3', txt: '  ╭──────────────────────────────────────────────╮' },
-    { col: '#9ee8ff', txt: '  │  DSH-Go  ·  Whale Island Engine v1.0         │' },
+    { col: '#9ee8ff', txt: '  │  PUA  ·  Whale Island Engine v1.0         │' },
     { col: '#7ec8e3', txt: '  ╰──────────────────────────────────────────────╯' },
     { col: '#697896', txt: '' },
     { col: '#7aa7ff', txt: `       .---.         island_id : ${idLabel}${ghIdSuffix}` },
@@ -1405,7 +1405,7 @@ export function createTerminalScreen({ serialNo = 42, githubId = null, handle = 
     { col: '#ffcb6b', txt: `    return { stars: "${starLit ? 'verified' : 'preview'}", mood };` },
     { col: '#c792ea', txt: '  }' },
     { col: '#697896', txt: '' },
-    { col: '#89ddff', txt: `  $ dsh-go status --island ${starLit && serialNo ? String(serialNo).padStart(5, '0') : 'preview'}` },
+    { col: '#89ddff', txt: `  $ pua status --island ${starLit && serialNo ? String(serialNo).padStart(5, '0') : 'preview'}` },
     { col: '#c3e88d', txt: '  ● LOCAL ENGINE READY · LATTE 68°C · 100% OFFLINE' },
   ];
 
@@ -1426,7 +1426,7 @@ export function createTerminalScreen({ serialNo = 42, githubId = null, handle = 
     ctx.fillStyle = '#9db4d9';
     ctx.font = '600 18px Consolas, monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(`whale_island_${starLit && serialNo ? String(serialNo).padStart(5, '0') : 'preview'}.dart  —  DSH-Go Studio`, 108, 27);
+    ctx.fillText(`whale_island_${starLit && serialNo ? String(serialNo).padStart(5, '0') : 'preview'}.dart  —  PUA Studio`, 108, 27);
 
     ctx.font = '500 22px Consolas, "Microsoft YaHei", monospace';
     lines.forEach((ln, i) => {

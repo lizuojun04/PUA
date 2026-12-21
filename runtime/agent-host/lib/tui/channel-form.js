@@ -18,8 +18,8 @@ const presets = {
     'kimi-k3[1m]',
     'moonshotai-cn',
   ],
-  '智谱 GLM': [{ anthropic: 'https://open.bigmodel.cn/api/anthropic' }, 'glm-5.4[1m]', 'zai-coding-cn'],
-  硅基流动: [{ openai: 'https://api.siliconflow.cn/v1' }],
+  'Zhipu GLM': [{ anthropic: 'https://open.bigmodel.cn/api/anthropic' }, 'glm-5.4[1m]', 'zai-coding-cn'],
+  SiliconFlow: [{ openai: 'https://api.siliconflow.cn/v1' }],
 };
 const protocols = { anthropic: 'Anthropic', openai: 'OpenAI', responses: 'OpenAI Responses', gemini: 'Gemini' };
 const slots = ['default', 'opus', 'sonnet', 'haiku', 'fast', 'subagent'];
@@ -31,6 +31,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
   const saved = c.endpoints || {};
   const previous = new Set(c.uses);
   let channelId = c.id;
+  let needsKey = !channelId || c.hasKey === false;
   let preset = Object.keys(presets).find((name) => matches(saved, presets[name][0])) || 'Custom';
   let available = c.models || [];
   const values = {
@@ -87,7 +88,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
       section('Endpoints · fill one or more'),
       ...Object.entries(protocols).map(([p, label]) => field(p, label, 'Base URL')),
       toggle('google', 'Use Google default for an empty Gemini URL'),
-      secret('key', 'API key', channelId ? 'Empty keeps the saved key' : 'Required · stored on Host'),
+      secret('key', 'API key', needsKey ? 'Required · stored on Host' : 'Empty keeps the saved key'),
       section('Models'),
       field('models', 'Model IDs', 'Comma-separated · default first', { multiline: true }),
       button('fetch', 'Fetch models'),
@@ -125,7 +126,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
     }
     if (!Object.keys(endpoints).length) throw Error('Enter an endpoint first');
     const key = v.key?.trim() || undefined;
-    if (!channelId && !key) throw Error('Enter an API key');
+    if (needsKey && !key) throw Error('Enter an API key');
     return { channelId, endpoints, key, authHeader: v.auth, headers: jsonField(v.headers || '{}', 'Headers') };
   }
   async function action(name, v) {
@@ -191,6 +192,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
         fallbackIds: order.filter((id) => v['fallback:' + id]),
       });
       channelId = channel.id;
+      needsKey = false;
       v.key = '';
       for (const { backend } of agents) {
         const on = !!v['use:' + backend];

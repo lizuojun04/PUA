@@ -1165,7 +1165,7 @@ void main() {
       final connection = DshConnection(Uri.parse('http://127.0.0.1:${host.port}'), httpClient: _PreviewLoopback().createHttpClient(null));
       addTearDown(() => connection.close(force: true));
       addTearDown(host.close);
-      const path = '/dsh-go/v1/speech/tts';
+      const path = '/pua/v1/speech/tts';
       final socket = await Socket.connect(InternetAddress.loopbackIPv4, host.port);
       addTearDown(socket.destroy);
       socket.write('POST $path HTTP/1.1\r\nHost: localhost\r\nContent-Length: 42\r\n\r\n{');

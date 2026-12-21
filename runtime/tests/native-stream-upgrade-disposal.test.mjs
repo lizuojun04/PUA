@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const prefix = process.env.DSH_PREFIX;
 const entry = process.env.DSH_BRIDGE_ENTRY
-  ?? fileURLToPath(new URL('../bridge/dsh-go-bridge/lib/index.js', import.meta.url));
+  ?? fileURLToPath(new URL('../bridge/pua-bridge/lib/index.js', import.meta.url));
 let modules, runtime, priorHome;
 after(async () => {
   if (runtime === undefined) return;
@@ -55,7 +55,7 @@ async function fixture(t) {
   } });
   let paused = false;
   ctx.on('webserver/upgrade', async (req, _socket, _head, peer, next) => {
-    assert.equal(req.url, '/dsh-go/v1/stream');
+    assert.equal(req.url, '/pua/v1/stream');
     assert.equal(peer.principal.kind, 'owner');
     if (!paused) {
       paused = true;
@@ -67,7 +67,7 @@ async function fixture(t) {
   const mount = () => ctx.plugin(Bridge, { persist: false });
   const bridge = await mount();
   function connect() {
-    const ws = new WebSocket(ctx.webServer.getOrigin().replace('http:', 'ws:') + '/dsh-go/v1/stream', {
+    const ws = new WebSocket(ctx.webServer.getOrigin().replace('http:', 'ws:') + '/pua/v1/stream', {
       headers: { authorization: 'Bearer local-upgrade-fixture' },
     });
     clients.push(ws);
@@ -97,7 +97,7 @@ for (const stage of ['live', 'retired', 'replaced']) {
     assert.equal(f.owner.signal.aborted, false);
     if (stage !== 'live') {
       await f.bridge.dispose();
-      assert.equal(f.ctx.webServer.upgrades.has('/dsh-go/v1/stream'), false);
+      assert.equal(f.ctx.webServer.upgrades.has('/pua/v1/stream'), false);
     }
     if (stage === 'replaced') await f.mount();
     f.release();

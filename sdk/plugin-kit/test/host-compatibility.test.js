@@ -9,7 +9,7 @@ import test from 'node:test'
 const prefix = process.env.DSH_PREFIX
 const examples = fileURLToPath(new URL('../../../examples/plugins/', import.meta.url))
 const manifests = (await readdir(examples, { withFileTypes: true }))
-  .filter(entry => entry.isDirectory() && entry.name.startsWith('dsh-go-example-'))
+  .filter(entry => entry.isDirectory() && entry.name.startsWith('pua-example-'))
   .map(entry => join(examples, entry.name, 'package.json'))
 manifests.push(fileURLToPath(new URL('../skill/template/package.json', import.meta.url)))
 const checker = prefix && await import(pathToFileURL(join(resolve(prefix),
@@ -20,7 +20,7 @@ for (const path of manifests) {
   test(`${manifest.name} admits old and 0.3 hosts through the real host checker`, {
     skip: !prefix && 'Set DSH_PREFIX to a verified runtime prefix',
   }, () => {
-    const oldest = manifest.name === 'dsh-go-example-overlay' ? '0.2.2-rc.1' : '0.2.1-rc.2'
+    const oldest = manifest.name === 'pua-example-overlay' ? '0.2.2-rc.1' : '0.2.1-rc.2'
     for (const version of [oldest, '0.2.2-rc.1', '0.3.0-alpha.1', '0.3.0-rc.2', '0.3.0']) {
       assert.equal(checker.evaluatePluginCompatibility(manifest, {}, version), undefined, version)
     }

@@ -28,7 +28,7 @@ A subagent conversation is titled with its assigned task; the top-left back butt
 A team lets multiple agents in one lead chat divide work on a shared task board.
 
 <!-- nav: chatChats,catalogAllFeatures,catalogAgentTeam -->
-`Chats › All features › Agent team` · [Open](dshgo://open/agent-team)
+`Chats › All features › Agent team` · [Open](pua://open/agent-team)
 
 The page has three tabs — **Members**, **Tasks** and **Messages**:
 
@@ -45,7 +45,7 @@ Ask the AI in a chat to form a team and assign work on the task board.
 ## Subagent settings
 
 <!-- nav: commonSettings,engineSettingsTitle,engineSubagentTitle -->
-`Settings › Engine parameters › Subagent` · [Open](dshgo://open/subagent-settings)
+`Settings › Engine parameters › Subagent` · [Open](pua://open/subagent-settings)
 
 - **Limits**: set maximum delegation depth and concurrent subagent count.
 - **Model selection**: restrict which models subagents may use (**Keep at least one model**; **Add provider** first if none exist).

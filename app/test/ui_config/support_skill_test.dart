@@ -1,4 +1,4 @@
-// The dsh-go-support skill: troubleshooting playbook + issue draft, reading the
+// The pua-support skill: troubleshooting playbook + issue draft, reading the
 // diagnostics snapshot the app writes into the engine.
 
 import 'package:dsh_app/ui_config/ui_config.dart';
@@ -11,11 +11,11 @@ void main() {
 
   test('the bundle ships SKILL.md only, managed and parseable', () async {
     final bundle = await loadUiSkillBundle(readAssetFromDisk, supportSkillName);
-    expect(bundle.name, 'dsh-go-support');
+    expect(bundle.name, 'pua-support');
     expect(bundle.files.keys, ['SKILL.md']);
     expect(bundle.skillMd.startsWith('---'), isTrue);
-    expect(bundle.skillMd, contains('# dsh-go:managed'));
-    expect(bundle.skillMd, contains('name: dsh-go-support'));
+    expect(bundle.skillMd, contains('# pua:managed'));
+    expect(bundle.skillMd, contains('name: pua-support'));
   });
 
   test('it points at the diagnostics file and covers the playbook', () async {
@@ -32,6 +32,6 @@ void main() {
     expect(skill, contains('复现步骤'));
     expect(skill, contains('隐私'));
     expect(skill, contains('description: PUA'));
-    expect(skill, isNot(contains('DSH Go')));
+    expect(skill, contains('whenToUse: The person reports a problem with PUA'));
   });
 }

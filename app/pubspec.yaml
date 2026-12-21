@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 #
-# dsh-go: only the version name is kept here. `+1` is a placeholder: the
+# pua: only the version name is kept here. `+1` is a placeholder: the
 # versionCode is the build minute, stamped by tooling/build-apk.sh (see
 # docs/release.md「构建号」). Don't bump it by hand.
 version: 2.1.0+1
@@ -203,12 +203,12 @@ flutter:
     - assets/agents/
     # 声音与触感 (lib/feel/feel.dart), made by tool/make_feel_sounds.py.
     - assets/sounds/
-    - assets/skills/dsh-go-ui/
-    - assets/skills/dsh-go-plugin/
-    - assets/skills/dsh-go-guide/
-    - assets/skills/dsh-go-support/
+    - assets/skills/pua-ui/
+    - assets/skills/pua-plugin/
+    - assets/skills/pua-guide/
+    - assets/skills/pua-support/
     - assets/skills/pet-theme/
-    - assets/skills/dsh-go-visual/
+    - assets/skills/pua-visual/
 
 
   # To add assets to your application, add an assets section, like this:

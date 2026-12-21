@@ -212,7 +212,7 @@ List<String> get writingPhrases => [
   appL10n.activityWritingFormat,
 ];
 
-/// 全平台通用的 dsh-Go 功能与操作技巧(单行短句,不截断)。
+/// 全平台通用的 PUA 功能与操作技巧(单行短句,不截断)。
 List<String> get universalTipPhrases => [
   appL10n.activityTipTapTrace,
   appL10n.activityTipHoldSpeed,
@@ -673,7 +673,7 @@ ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSy
 
   // What window k draws from. The first window may open with an egg; a rare
   // turn rotates through the rare lines; tip slots (1, 4, 7, …) interleave
-  // practical dsh-Go tips; otherwise the phase's own copy, and for thinking
+  // practical PUA tips; otherwise the phase's own copy, and for thinking
   // the longer-thinking tiers, both judged at the window's start so crossing
   // 30 s or 06:00 halfway through a window doesn't swap the line under the
   // reader. The neighbours' pools are what [_rotateAt] compares with.

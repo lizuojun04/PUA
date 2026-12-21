@@ -8,7 +8,7 @@ import { FakeCache, makeCtx, makeEnv } from './fakes';
 
 const ORIGIN = 'https://go.dshtui.com';
 const VERSION = '1.0.10';
-const NAME = `dsh-go-${VERSION}-arm64.apk`;
+const NAME = `pua-${VERSION}-arm64.apk`;
 const KEY = `beta/${VERSION}/${NAME}`;
 const BYTES = Uint8Array.from({ length: 32 }, (_, i) => i);
 const TOKEN = 'dshc_' + 'A'.repeat(43);

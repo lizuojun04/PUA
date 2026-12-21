@@ -1,7 +1,7 @@
 # Builds an unsigned OpenHarmony sideload HAP on public GitHub-hosted runners
 # (macOS for Dart AOT via ohos-compile.yml, Linux for ArkTS + native packaging).
 #
-# Output: dsh-go-ohos-<sha>-unsigned-nopack.hap (no licensed companion pack;
+# Output: pua-ohos-<sha>-unsigned-nopack.hap (no licensed companion pack;
 # release maintainers inject whale-girl.zip locally before publishing).
 name: OHOS HAP (public)
 
@@ -35,7 +35,7 @@ env:
   NODE_SRC_SHA256: 4f5379796280cdaeb0c2f358fd04b6a16cc4fb7dfa83b5a8c91a9d963b435231
   # Verified public v1.7.0 unsigned HAP supplying prebuilt arm64-v8a OHOS native libs.
   NATIVE_BOOTSTRAP_TAG: v1.7.0
-  NATIVE_BOOTSTRAP_ASSET: dsh-go-1.7.0-ohos-unsigned.hap
+  NATIVE_BOOTSTRAP_ASSET: pua-1.7.0-ohos-unsigned.hap
   NATIVE_BOOTSTRAP_SHA256: 7bd2a5d29d195532e909d75538d337011c49fe59cfbdbf06417964076648bc03
 
 jobs:
@@ -219,8 +219,8 @@ jobs:
           export OHOS_SDK="$HOME/.cache/dsh-ohos-sdk-api26"
           export DSH_OHOS_NATIVE_LIBS="$HOME/.cache/dsh-ohos-native-libs"
           export DSH_NODE_HEADERS="$HOME/.cache/dsh-ohos-node-headers"
-          hap="${RUNNER_TEMP}/dsh-go-ohos-${TARGET_SHA}-unsigned-nopack.hap"
-          offline_bin="$(mktemp -d "${RUNNER_TEMP}/dsh-go-offline.XXXXXXXX")"
+          hap="${RUNNER_TEMP}/pua-ohos-${TARGET_SHA}-unsigned-nopack.hap"
+          offline_bin="$(mktemp -d "${RUNNER_TEMP}/pua-offline.XXXXXXXX")"
           printf '#!/bin/sh\nexit 127\n' > "$offline_bin/ohpm"
           chmod +x "$offline_bin/ohpm"
           env -u ohpmBin PATH="$offline_bin:$PATH" bash tooling/ohos/ci/package-hap.sh "$AOT_PATH" "$hap"
@@ -230,7 +230,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dsh-go-ohos-${{ needs.resolve.outputs.sha }}-unsigned-nopack-hap
+          name: pua-ohos-${{ needs.resolve.outputs.sha }}-unsigned-nopack-hap
           path: ${{ steps.build.outputs.hap }}
           if-no-files-found: error
           compression-level: 0

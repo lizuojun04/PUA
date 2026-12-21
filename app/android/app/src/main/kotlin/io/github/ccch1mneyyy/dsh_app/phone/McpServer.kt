@@ -26,7 +26,7 @@ class ToolOutput(
 /** Host attribution, separate from tool arguments. It is not an approval or a task lease. */
 data class PhoneCaller(val sessionId: String, val runId: String, val callId: String, val runLifecycle: Int = 0) {
     companion object {
-        const val META_KEY = "dsh-go/phone-caller"
+        const val META_KEY = "pua/phone-caller"
 
         fun identifier(value: Any?): String? = (value as? String)?.takeIf {
             it.length in 1..256 && it.none { c -> c < ' ' || c == '\u007f' }
@@ -121,8 +121,8 @@ class McpServer(
                 }
                 Dispatch.Reply(result(id, mapOf("tools" to listed)))
             }
-            "dsh-go/phone-skills" -> Dispatch.Skills(id, params)
-            "dsh-go/phone-run-end" -> {
+            "pua/phone-skills" -> Dispatch.Skills(id, params)
+            "pua/phone-run-end" -> {
                 val session = PhoneCaller.identifier(params["sessionId"])
                 val run = PhoneCaller.identifier(params["runId"])
                 val completion = if (params.containsKey("completion")) params["completion"] else "unknown"

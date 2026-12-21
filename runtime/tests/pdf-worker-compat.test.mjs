@@ -54,7 +54,7 @@ function workerSource() {
   assert.equal(hash(raw), '8ab0e5e30031b4a06ecfddd5ae9562f0227f830ee7ec9ed1a968b134243d2386');
   // Execute the actual factory-tail reassignment as well as the original raw
   // declaration. Extracting only the literal would silently miss the patch.
-  const marker = '\n// dsh-go: keep PDF compatibility inside this worker realm.\n';
+  const marker = '\n// pua: keep PDF compatibility inside this worker realm.\n';
   const added = source.indexOf(marker);
   let tail = '';
   if (added >= 0) {

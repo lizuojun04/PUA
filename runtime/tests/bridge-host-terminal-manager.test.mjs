@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test as nodeTest } from 'node:test';
-import { loadTerminalEngine } from '../bridge/dsh-go-bridge/lib/terminals/engine.js';
-import { createHostTerminalManager } from '../bridge/dsh-go-bridge/lib/terminals/host-manager.js';
+import { loadTerminalEngine } from '../bridge/pua-bridge/lib/terminals/engine.js';
+import { createHostTerminalManager } from '../bridge/pua-bridge/lib/terminals/host-manager.js';
 
 const prefix = process.env.DSH_PREFIX;
 const engine = prefix && await loadTerminalEngine(join(prefix, 'node_modules/@deepseek-ai/dsh/package.json'));

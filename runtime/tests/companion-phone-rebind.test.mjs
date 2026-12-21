@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { createCompanionPromptContext, FULL_PRESET } from '../bridge/dsh-go-bridge/lib/companion/prompt-context.js';
-import { modelRestorationEvents } from '../bridge/dsh-go-bridge/lib/companion/phone-ownership.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
+import { createCompanionPromptContext, FULL_PRESET } from '../bridge/pua-bridge/lib/companion/prompt-context.js';
+import { modelRestorationEvents } from '../bridge/pua-bridge/lib/companion/phone-ownership.js';
 
-const ROOT = '/dsh-go/v1/companion';
+const ROOT = '/pua/v1/companion';
 const emptyBlock = JSON.stringify({ type: 'companion_memory', version: 3, scope: 'real', items: [] });
 
 function makeSession(id, { events = [], isSeeded = false, parentSession = undefined, inheritedEventCount = 0 } = {}) {
@@ -393,7 +393,7 @@ test('modelRestorationEvents still rejects v2 adopted ownership records', () => 
     events: [
       { type: 'agent-preset/selected', data: { agentPreset: FULL_PRESET } },
       {
-        type: 'plugin:dsh-go/companion-phone-ownership',
+        type: 'plugin:pua/companion-phone-ownership',
         ignorable: true,
         data: { v: 2, sessionId: 'adopted-clean', archiveId: 'arc', controlRevision: 1, historyAfterSeq: 0 },
       },

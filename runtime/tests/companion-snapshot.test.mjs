@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCompanionStore } from '../bridge/dsh-go-bridge/lib/companion/store.js';
+import { createCompanionStore } from '../bridge/pua-bridge/lib/companion/store.js';
 
 const NOW = 1_700_000_000_000;
 const version = (value) => ({ storeId: value.storeId, expectedRevision: value.revision });
 
 async function fixture(t) {
-  const root = await fs.mkdtemp(join(process.env.DSH_GO_TEST_TMP || tmpdir(), 'dsh-go-snapshot-'));
+  const root = await fs.mkdtemp(join(process.env.DSH_GO_TEST_TMP || tmpdir(), 'pua-snapshot-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const filePath = join(root, 'state.json');
   const store = createCompanionStore({ filePath, now: () => NOW });

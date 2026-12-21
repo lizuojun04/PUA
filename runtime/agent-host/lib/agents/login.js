@@ -1,4 +1,4 @@
-// Signing an agent CLI in from DSH Go before any session exists. Codex has a
+// Signing an agent CLI in from PUA before any session exists. Codex has a
 // device-code flow: the hub runs `codex login --device-auth` and hands the App
 // the link and one-time code it prints; the code never enters a session log.
 // agy (`agy acp --login`) and Claude Code (`claude auth login`) print a
@@ -29,7 +29,7 @@ const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', l
 const VIEWS = { codex: CODEX, claude: CLAUDE, 'acp:agy': AGY, 'acp:pi': PI };
 const PI_HELPER = fileURLToPath(new URL('./pi-auth.js', import.meta.url));
 // Compatible endpoints api-keys.js keeps in pi's models.json; listed there, not here.
-const PI_OWNED = 'dsh-go-';
+const PI_OWNED = 'pua-';
 const PI_LIST_TIMEOUT_MS = 30_000;
 const PI_LINE_MAX = 1 << 20;
 // Where a paste-code CLI may send the user: its vendor's own sign-in pages.

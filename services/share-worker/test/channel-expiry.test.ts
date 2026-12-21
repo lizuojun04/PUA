@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-11-04T11:00:00Z');
 const ORIGIN = 'https://go.dshtui.com';
 const SECRET = 'synthetic-channel-expiry-secret-0123456789abcdef';
 const TOKEN = 'dshc_' + 'A'.repeat(43);
-const APK_PATH = '/beta/1.0.10/dsh-go-1.0.10-arm64.apk';
+const APK_PATH = '/beta/1.0.10/pua-1.0.10-arm64.apk';
 const request = (token = TOKEN, path = '/beta/update.json', method = 'GET', range?: string) =>
   new Request(ORIGIN + path, {
     method,

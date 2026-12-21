@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { serve } from '../agent-host/lib/agents/routes.js';
-import { AgentHub as BridgeAgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { AgentHub as BridgeAgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 
 class Socket extends EventEmitter {
   pending = new Map();

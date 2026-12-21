@@ -72,7 +72,7 @@ async function fixture(t) {
   // block summarization even when its freshly rebuilt Messages have no tags.
   const input = { messages: [user('detached replay prefix')] };
   const summarize = () => ctx.compaction.summarize(input, agent, signal);
-  const history = () => store.appendPluginRecord(session, 'plugin:dsh-go/companion-recall', { v: 1 });
+  const history = () => store.appendPluginRecord(session, 'plugin:pua/companion-recall', { v: 1 });
   async function marker() {
     const directory = join(home, 'companion/recall-sessions'); await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(join(directory, `${createHash('sha256').update(session.id).digest('hex')}.json`), '{}');

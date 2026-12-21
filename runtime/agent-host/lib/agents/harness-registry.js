@@ -1,6 +1,6 @@
 import { AgentError } from './errors.js';
 import { bundledClaude, claudeSdkInstalledVersion, useInstalledClaudeSdk } from './claude-sdk.js';
-import { agyApiKeyEnv, prepareChannelCredentials } from './api-keys.js';
+import { agyApiKeyEnv } from './api-keys.js';
 import { attachPresetAcpChannel, resolveAcpChannelEnv, resolveDshArgs, resolveQwenArgs } from './acp-env.js';
 
 const policies = new Map([
@@ -55,7 +55,6 @@ export function presetCommand(spec, { inbox, env, channelEnv, channels, gateway,
     const endpoint = channel?.transport === 'gateway' ? gateway() : undefined;
     if (channel?.transport === 'gateway' && !endpoint) return [...args];
     if (spec.key === 'dsh') {
-      prepareChannelCredentials({ create: false });
       return resolveDshArgs(args, root, channel, endpoint, inbox?.());
     }
     return resolveQwenArgs(args, channel);

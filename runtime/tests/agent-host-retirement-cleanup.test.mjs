@@ -36,7 +36,7 @@ const exists = path => stat(path).then(() => true, error => {
 
 for (const [name, path] of [
   ['host', '../agent-host/lib/agents/hub.js'],
-  ['bridge', '../bridge/dsh-go-bridge/lib/agents/hub.js'],
+  ['bridge', '../bridge/pua-bridge/lib/agents/hub.js'],
 ]) {
   test(`${name}: images whose cleanup failed are removed by a later dispose`, {
     skip: process.platform !== 'win32' && process.getuid() === 0 ? 'root ignores directory permissions' : false,

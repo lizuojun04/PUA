@@ -5,14 +5,14 @@ Let DSH read the screen, tap and type to get things done on your phone. Pause or
 ## iPhone / iOS
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`Settings › Phone control` · [Open](dshgo://open/phone)
+`Settings › Phone control` · [Open](pua://open/phone)
 
 iPhone uses its local developer connection (CoreDevice by default) — it does not use Android accessibility, Shizuku, ADB or Android's background display.
 
 Setup:
 
 1. Enable Developer Mode and keep the iPhone unlocked; confirm the local developer VPN (called LocalDevVPN here) shows **Connected**.
-2. Import a Remote Pairing file under local connection settings (migrate an older file if present, then choose whether to keep it on this phone or use it once). Without one, generate it over USB with a computer first — a normal USB trust record or Apple ID cannot replace it; see the [pairing guide](https://github.com/ccch1mneyyy/dsh-Go/blob/main/tooling/ios/phone-control/PAIRING-WINDOWS.md).
+2. Import a Remote Pairing file under local connection settings (migrate an older file if present, then choose whether to keep it on this phone or use it once). Without one, generate it over USB with a computer first — a normal USB trust record or Apple ID cannot replace it; see the [pairing guide](https://github.com/lizuojun04/PUA/blob/main/tooling/ios/phone-control/PAIRING-WINDOWS.md).
 3. Turn on the developer connection and run a check (saving credentials does not prove a connection). If **Working…** hangs, tap **Cancel** and check LocalDevVPN before trying again; prepare a developer image only when one is actually missing.
 4. Pet PiP is optional and off by default; phone tasks request system continued execution when leaving the foreground, with background time managed by iOS.
 
@@ -27,7 +27,7 @@ The accessibility, floating bar, non-disruptive mode, phone skills and lifted-li
 ## Turn it on
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`Settings › Phone control` · [Open](dshgo://open/phone)
+`Settings › Phone control` · [Open](pua://open/phone)
 
 1. Turn on the switch at the top. The first time, you'll see what's read and where it goes; tap **Agree**. Turning it on or off restarts a running engine, interrupting any reply in progress.
 2. Under **Setup**, tap **Turn on** next to **Accessibility service**, and turn on "DSH Phone Control" in Android's accessibility settings. If the switch won't turn on for a sideloaded app, tap **Accessibility switch disabled?** for brand-specific steps to allow restricted settings.
@@ -106,7 +106,7 @@ A stop affects this turn only: the rest of this turn's phone actions don't run, 
 ## Confirmation
 
 <!-- nav: commonSettings,hubSettingsPhoneControl,phoneConfirmTitle -->
-`Settings › Phone control › Confirmation` · [Open](dshgo://open/phone-confirm)
+`Settings › Phone control › Confirmation` · [Open](pua://open/phone-confirm)
 
 - **Always ask** (default): asks before entering a new app or performing real outgoing sends, deletions or payments (ordinary search submissions don't prompt repeatedly).
 - **This task**: asks once this turn. Choose **Allow this turn** on the card to let the rest of the turn proceed; task approval expires after 30 idle minutes.
@@ -152,7 +152,7 @@ Set each app to **Hands off**, **Every step** or **As usual**. Payment, banking 
 ## Lift limits
 
 <!-- nav: commonSettings,hubSettingsPhoneControl,phoneUnlockTitle -->
-`Settings › Phone control › Lift limits` · [Open](dshgo://open/phone-unlocks)
+`Settings › Phone control › Lift limits` · [Open](pua://open/phone-unlocks)
 
 All three are off by default, and each turns on separately:
 

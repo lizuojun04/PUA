@@ -7,8 +7,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { adoptAgents } from '../agents/pua-home.js';
-import { callHost, claimInstall, DEFAULT_DATA_ROOT, findHost } from '../instance.js';
+import { callHost, claimInstall, findHost } from '../instance.js';
 import { readAutostart, refreshAutostart, setAutostart } from './autostart.js';
 
 const PACKAGE = fileURLToPath(new URL('../../', import.meta.url));
@@ -44,7 +43,8 @@ export async function contentHash(root = PACKAGE) {
   return hash.digest('hex').slice(0, 16);
 }
 
-const ask = (running, action) => callHost(running, '/dsh-go/v1/agent-host', { method: 'POST', body: JSON.stringify({ action }) });
+export const SERVICE_PATH = '/pua/v1/agent-host';
+const ask = (running, action) => callHost(running, SERVICE_PATH, { method: 'POST', body: JSON.stringify({ action }) });
 
 /** Puts [text] at [file] in one step, for whoever reads it meanwhile. */
 async function replace(file, text) {
@@ -77,7 +77,6 @@ async function publish(id, dataRoot) {
       await rename(copy, target);
     } finally { await rm(copy, { recursive: true, force: true }); }
   }
-  if (!dataRoot && !process.env.PUA_HOST_HOME && !state) adoptAgents(DEFAULT_DATA_ROOT, join(homedir(), '.dsh-go', 'agents'));
   const previous = state?.current.hash === hash ? state.previous : state?.current;
   const runner = await readFile(new URL('./run.mjs', import.meta.url), 'utf8');
   if (await readFile(RUNNER, 'utf8').catch(absent) !== runner) await replace(RUNNER, runner);

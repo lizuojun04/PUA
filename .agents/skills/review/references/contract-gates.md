@@ -1,8 +1,8 @@
-# dsh-Go 契约门禁
-真源：`runtime/bridge/dsh-go-bridge/`（HTTP 路由）、`packages/dsh_client` 的公开 API、`app/lib/state` 的能力状态、`runtime/patches/pins.json`、`app/lib/l10n/parts/*_{zh,en}.arb`、`sdk/plugin-kit`、`tooling/ios/CHANNEL_COVERAGE.md`、`CONTRIBUTING.md`。本文件仅检查顺序，不存日期化常量；契约变更缺兼容策略/迁移/验证默认阻断。
+# PUA 契约门禁
+真源：`runtime/bridge/pua-bridge/`（HTTP 路由）、`packages/dsh_client` 的公开 API、`app/lib/state` 的能力状态、`runtime/patches/pins.json`、`app/lib/l10n/parts/*_{zh,en}.arb`、`sdk/plugin-kit`、`tooling/ios/CHANNEL_COVERAGE.md`、`CONTRIBUTING.md`。本文件仅检查顺序，不存日期化常量；契约变更缺兼容策略/迁移/验证默认阻断。
 
 ## 门 1｜桥接 HTTP 契约
-`/dsh-go/v1/*` 路由：路径、方法、鉴权（`connection.requestRejection` 之类的请求拒绝）、状态码、JSON 形状与版本字段、错误码（如 `unavailable`）。
+`/pua/v1/*` 路由：路径、方法、鉴权（`connection.requestRejection` 之类的请求拒绝）、状态码、JSON 形状与版本字段、错误码（如 `unavailable`）。
 阻断：单端改路由/形状/错误码而另一端未同步；无版本迁移；测试未覆盖拒绝、未连接与主机拒绝路径。
 
 ## 门 2｜客户端公开 API

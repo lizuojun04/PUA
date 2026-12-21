@@ -15,9 +15,9 @@
  import { HarnessError } from "@deepseek-ai/dsh-error";
  import z from "@deepseek-ai/schemastery";
  import { MAX_TIMER_DELAY_MS } from "@deepseek-ai/dsh-timeout";
-+//#region dsh-go companion recall admission
++//#region pua companion recall admission
 +// Process-local identities never travel in model-visible request fields.
-+const RECALL_HISTORY_TYPE = "plugin:dsh-go/companion-recall";
++const RECALL_HISTORY_TYPE = "plugin:pua/companion-recall";
 +const recallDrivers = new WeakMap();
 +const recallRequests = new WeakMap();
 +const phoneMemoryRequests = new WeakMap();
@@ -125,13 +125,13 @@
 +		const prepared = recallAssemblies.get(context);
 +		const section = prepared?.value.section;
 +		if (section === void 0) return void 0;
-+		if (context.agent !== prepared.agent || context.scope !== prepared.agent || section.name !== "dsh-go:confirmed-memory" || section.interpolate !== false || typeof section.text !== "string") throw recallFailure();
++		if (context.agent !== prepared.agent || context.scope !== prepared.agent || section.name !== "pua:confirmed-memory" || section.interpolate !== false || typeof section.text !== "string") throw recallFailure();
 +		return { name: section.name, text: section.text, interpolate: false, order: 100 };
 +	},
 +	verifyAssembly(prepared, assembly) {
 +		if (prepared === void 0) return;
 +		const expected = prepared.value.section;
-+		const sections = assembly.sections.filter((section) => section.name === "dsh-go:confirmed-memory");
++		const sections = assembly.sections.filter((section) => section.name === "pua:confirmed-memory");
 +		if (expected === void 0 ? sections.length !== 0 : sections.length !== 1 || sections[0].text !== expected.text || sections[0].interpolate !== false) {
 +			prepared.coordinator.retireAgent(prepared.agent, "adapter-unavailable");
 +			throw recallFailure("COMPANION_RECALL_ASSEMBLY_UNAVAILABLE");

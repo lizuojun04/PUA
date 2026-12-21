@@ -149,7 +149,7 @@ async function browserCode({ hostId, selected, state, nonce, verifier, notify, s
       code_challenge_method: 'S256',
       code_challenge: sha256(verifier).toString('base64url'),
     }).toString()
-    if (!selected) url.searchParams.set('agent_name_hint', 'dsh-Go')
+    if (!selected) url.searchParams.set('agent_name_hint', 'PUA')
     if (reconsent) url.searchParams.set('prompt', 'consent')
     // Keep tokens out of the browser URL; returning users select their account.
     const notified = (async () => {

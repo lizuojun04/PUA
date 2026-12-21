@@ -3,7 +3,7 @@
 Send an instruction to a conversation automatically on a schedule — once, daily, or on a recurring rule. Automations run on the host and follow the host's time zone.
 
 <!-- nav: catalogAllFeatures,catalogSchedules -->
-`All features › Automations` · [Open](dshgo://open/schedules)
+`All features › Automations` · [Open](pua://open/schedules)
 
 Filter the list by **Active** or **Ended**, or search by name, instruction or rule. Each row shows its rule and next run (or last run once ended).
 

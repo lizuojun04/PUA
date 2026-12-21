@@ -14,7 +14,7 @@ const integration = (name, run) => test(name, {
   skip: !prefix && 'Set DSH_COMPANION_HISTORY_PREFIX to the verified 0.3 companion prefix',
   concurrency: false, timeout: 15000,
 }, run);
-const recordType = 'plugin:dsh-go/companion-recall';
+const recordType = 'plugin:pua/companion-recall';
 
 async function fixture(t) {
   const base = join(resolve(prefix), 'node_modules', '@deepseek-ai');

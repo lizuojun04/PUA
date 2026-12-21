@@ -11,8 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const prefix = process.env.DSH_PREFIX;
 const entry = process.env.DSH_BRIDGE_ENTRY
-  ?? fileURLToPath(new URL('../bridge/dsh-go-bridge/lib/index.js', import.meta.url));
-const root = '/dsh-go/v1/exec-hosts';
+  ?? fileURLToPath(new URL('../bridge/pua-bridge/lib/index.js', import.meta.url));
+const root = '/pua/v1/exec-hosts';
 const saved = {id: 'desk', name: 'Saved computer', host: '192.0.2.1', port: 22,
   user: 'owner', hostKeyType: 'ssh-ed25519', hostKeyFingerprint: 'SHA256:fixture'};
 const options = {skip: !prefix && 'Set DSH_PREFIX to the rc.1 packages', concurrency: false, timeout: 5000};
@@ -107,7 +107,7 @@ test('execution host metadata is an owner-only implemented route', options, asyn
   assert.equal((await f.request(root, 'route-guest')).status, 403);
   assert.equal((await f.request(root, 'route-owner', 'HEAD')).status, 200);
   assert.equal((await f.request(root, 'route-owner', 'POST')).status, 405);
-  assert.ok((await (await f.request('/dsh-go/v1/capabilities')).json()).capabilities.includes('exec-hosts'));
+  assert.ok((await (await f.request('/pua/v1/capabilities')).json()).capabilities.includes('exec-hosts'));
 });
 
 test('saved-host wire data exposes metadata and owner revocation settles active channels', options, async t => {

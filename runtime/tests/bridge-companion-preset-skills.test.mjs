@@ -14,9 +14,9 @@ for (const layout of ['npm', 'mapped-profile', 'without-registry']) {
   }, async t => {
     const { boot, PluginPackages, createRuntimeResolution } = await load('dsh-app-boot');
     const { parseEntryYaml } = await load('cordis-plugin-include');
-    const source = await readFile(new URL('../bridge/dsh-go-bridge/cordis.patch.yml', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../bridge/pua-bridge/cordis.patch.yml', import.meta.url), 'utf8');
     const rows = parseEntryYaml(source)[0].insert;
-    const full = rows.find(row => row.config?.id === 'dsh-go-companion-full');
+    const full = rows.find(row => row.config?.id === 'pua-companion-full');
     const provider = full.config.plugins.find(row => row.id === 'skill-filesystem');
     assert(provider);
     const root = await mkdtemp(join(tmpdir(), 'companion-preset-skills-'));
@@ -48,7 +48,7 @@ for (const layout of ['npm', 'mapped-profile', 'without-registry']) {
       assert.equal(resolve(docs.path), join(resolve(prefix), 'node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-doc/SKILL.md'));
     }
 
-    const light = rows.find(row => row.config?.id === 'dsh-go-companion');
+    const light = rows.find(row => row.config?.id === 'pua-companion');
     assert(!light.config.plugins.some(row => row.id === 'skill-filesystem' || row.id === 'tool-skill'));
   });
 }

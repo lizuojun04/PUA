@@ -3,7 +3,7 @@ import { COMMON, type Ctx } from './files';
 import { escapeHtml as esc, pickLang, PAGE_HEADERS } from './download-page';
 import { loadCachedMarketStats } from './market-stats';
 
-const DEFAULT_SOURCE = 'https://ccch1mneyyy.github.io/dsh-go-market/';
+const DEFAULT_SOURCE = 'https://lizuojun04.github.io/PUA-market/';
 const TTL = 600_000;
 const MAX = 2 * 1024 * 1024;
 const PACKAGE = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
@@ -179,7 +179,7 @@ function logFailure(what: string, e: unknown): void {
 /** Both files from [base], validated together. */
 async function fetchCatalog(base: string): Promise<Snapshot> {
   const [index, sidecar] = await Promise.all(
-    ['index.json', 'dsh-go.json'].map(async (file) =>
+    ['index.json', 'pua.json'].map(async (file) =>
       body(await fetch(base + file, {
         headers: { Accept: 'application/json', 'User-Agent': 'dshgo-share (+https://go.chimneys.ai)' },
         // workerd rejects 'error'; manual + body() rejects every 3xx without following it.
@@ -247,7 +247,7 @@ async function catalog(env: Env, ctx: Ctx): Promise<{ value: Snapshot; stale: bo
   }
 }
 /** The cron (wrangler.jsonc, every 10 minutes): a fresh valid catalog onto
- *  the public bucket, market/index.json and market/dsh-go.json, where apps
+ *  the public bucket, market/index.json and market/pua.json, where apps
  *  read it without the Worker (DL_BASE_URL, docs/design/plugin-seams.md),
  *  and into the snapshot the /market/ routes serve. Fetch or validation failure
  *  returns before publishing; bucket and snapshot writes are independent. */
@@ -263,7 +263,7 @@ export async function publishMarket(env: Env): Promise<void> {
   const httpMetadata = { contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300' };
   await Promise.all([
     env.DL.put('market/index.json', value.index, { httpMetadata }),
-    env.DL.put('market/dsh-go.json', value.sidecar, { httpMetadata }),
+    env.DL.put('market/pua.json', value.sidecar, { httpMetadata }),
     remember(env, 'market:v1:' + base, value),
   ]);
 }
@@ -286,7 +286,7 @@ export async function market(request: Request, env: Env, ctx: Ctx): Promise<Resp
     head = request.method === 'HEAD';
   if (!['GET', 'HEAD'].includes(request.method))
     return new Response(null, { status: 405, headers: { ...COMMON, Allow: 'GET, HEAD' } });
-  const file = path === '/market/index.json' ? 'index' : path === '/market/dsh-go.json' ? 'sidecar' : null;
+  const file = path === '/market/index.json' ? 'index' : path === '/market/pua.json' ? 'sidecar' : null;
   const name = packageFromPath(path);
   if (!file && !name) return new Response(null, { status: 404, headers: COMMON });
   let result: Awaited<ReturnType<typeof catalog>>;
@@ -295,7 +295,7 @@ export async function market(request: Request, env: Env, ctx: Ctx): Promise<Resp
   } catch {
     return html(
       503,
-      '<!doctype html><title>DSH Go</title><p>插件市场暂不可用 / Plugin market unavailable</p><a href="/download">下载 DSH Go / Download</a>',
+      '<!doctype html><title>PUA</title><p>插件市场暂不可用 / Plugin market unavailable</p><a href="/download">下载 PUA / Download</a>',
       head,
       { 'Cache-Control': 'no-store', 'Retry-After': '60' },
     );
@@ -321,7 +321,7 @@ export async function market(request: Request, env: Env, ctx: Ctx): Promise<Resp
   if (!p)
     return html(
       404,
-      '<!doctype html><title>DSH Go</title><p>未收录此插件 / Plugin not listed</p><a href="/download">DSH Go</a>',
+      '<!doctype html><title>PUA</title><p>未收录此插件 / Plugin not listed</p><a href="/download">PUA</a>',
       head,
       { 'Cache-Control': 'no-store' },
     );
@@ -343,7 +343,7 @@ export async function market(request: Request, env: Env, ctx: Ctx): Promise<Resp
     : '';
   // Custom-scheme link never resolves DNS; keep legacy host so shipped v1.6.1 clients
   // (which only match go.dshtui.com) and v1.6.2+ clients (which accept both) all open it.
-  const deep = 'dshgo://go.dshtui.com/p/' + encodeURIComponent(name!);
+  const deep = 'pua://go.dshtui.com/p/' + encodeURIComponent(name!);
   const labels: Record<string, string> = zh
     ? {
         'install-scripts': '安装脚本',
@@ -355,6 +355,6 @@ export async function market(request: Request, env: Env, ctx: Ctx): Promise<Resp
         'not-adapted': '未适配原生界面',
       }
     : {};
-  const page = `<!doctype html><html lang="${zh ? 'zh-CN' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title!)} · DSH Go</title><meta name="description" content="${esc(summary!)}"><style>:root{color-scheme:light dark;font-family:system-ui,sans-serif;background:#f5f6f8;color:#20252c}body{margin:0;padding:32px 20px}main{max-width:560px;margin:6vh auto;padding:28px;border-radius:24px;background:#fff;box-shadow:0 8px 40px #1018200c}h1{font-size:28px;overflow-wrap:anywhere}p{line-height:1.65;overflow-wrap:anywhere}.brand{color:#697480}code{overflow-wrap:anywhere}.badge{display:inline-block;border-radius:16px;padding:5px 11px;background:#e9edf4;margin:4px 4px 4px 0}.medium{background:#fff0c7;color:#755300}.high{background:#ffe1df;color:#a1231c}a.btn{display:block;text-align:center;border-radius:14px;background:#2c68e8;color:white;padding:14px;text-decoration:none;margin:18px 0 10px}a{color:#2866d6}small{display:block;color:#697480;line-height:1.6}@media(prefers-color-scheme:dark){:root{background:#14171c;color:#eef1f5}main{background:#20252c}.brand,small{color:#b0bac7}.badge{background:#343e4d}.medium{background:#594716;color:#ffe39b}.high{background:#622b2b;color:#ffc7c3}a{color:#9abaff}}</style><main><a class="brand" href="/">DSH Go</a><h1>${esc(title!)}</h1><code>${esc(name!)}@${esc(p.version)}</code><p>${esc(summary!)}</p><span class="badge">${p.tier === 'official' ? (zh ? '官方' : 'Official') : zh ? '社区' : 'Community'}</span>${p.risk.flags.map((f) => `<span class="badge ${esc(p.risk.level)}">${esc(labels[f] || f)}</span>`).join('')}${statsHtml}<p>${zh ? '自动检查发现的特征，不代表插件有恶意。' : 'Automated checks identify features; they do not imply malicious intent.'}</p>${result.stale ? `<p>${zh ? '当前展示最近成功缓存，审核信息可能已过期。' : 'Showing the last successful snapshot; audit data may be outdated.'}</p>` : ''}<a class="btn" href="${esc(deep)}">${zh ? '在 DSH Go 中打开' : 'Open in DSH Go'}</a><a href="/download">${zh ? '还没安装？下载 DSH Go' : 'Get DSH Go'}</a><p><small>${zh ? '安装前请在 App 内确认版本和风险。' : 'Review the version and risks in the app before installing.'}</small></p></main></html>`;
+  const page = `<!doctype html><html lang="${zh ? 'zh-CN' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title!)} · PUA</title><meta name="description" content="${esc(summary!)}"><style>:root{color-scheme:light dark;font-family:system-ui,sans-serif;background:#f5f6f8;color:#20252c}body{margin:0;padding:32px 20px}main{max-width:560px;margin:6vh auto;padding:28px;border-radius:24px;background:#fff;box-shadow:0 8px 40px #1018200c}h1{font-size:28px;overflow-wrap:anywhere}p{line-height:1.65;overflow-wrap:anywhere}.brand{color:#697480}code{overflow-wrap:anywhere}.badge{display:inline-block;border-radius:16px;padding:5px 11px;background:#e9edf4;margin:4px 4px 4px 0}.medium{background:#fff0c7;color:#755300}.high{background:#ffe1df;color:#a1231c}a.btn{display:block;text-align:center;border-radius:14px;background:#2c68e8;color:white;padding:14px;text-decoration:none;margin:18px 0 10px}a{color:#2866d6}small{display:block;color:#697480;line-height:1.6}@media(prefers-color-scheme:dark){:root{background:#14171c;color:#eef1f5}main{background:#20252c}.brand,small{color:#b0bac7}.badge{background:#343e4d}.medium{background:#594716;color:#ffe39b}.high{background:#622b2b;color:#ffc7c3}a{color:#9abaff}}</style><main><a class="brand" href="/">PUA</a><h1>${esc(title!)}</h1><code>${esc(name!)}@${esc(p.version)}</code><p>${esc(summary!)}</p><span class="badge">${p.tier === 'official' ? (zh ? '官方' : 'Official') : zh ? '社区' : 'Community'}</span>${p.risk.flags.map((f) => `<span class="badge ${esc(p.risk.level)}">${esc(labels[f] || f)}</span>`).join('')}${statsHtml}<p>${zh ? '自动检查发现的特征，不代表插件有恶意。' : 'Automated checks identify features; they do not imply malicious intent.'}</p>${result.stale ? `<p>${zh ? '当前展示最近成功缓存，审核信息可能已过期。' : 'Showing the last successful snapshot; audit data may be outdated.'}</p>` : ''}<a class="btn" href="${esc(deep)}">${zh ? '在 PUA 中打开' : 'Open in PUA'}</a><a href="/download">${zh ? '还没安装？下载 PUA' : 'Get PUA'}</a><p><small>${zh ? '安装前请在 App 内确认版本和风险。' : 'Review the version and risks in the app before installing.'}</small></p></main></html>`;
   return html(200, page, head, { ...headers, Vary: 'Accept-Language' });
 }

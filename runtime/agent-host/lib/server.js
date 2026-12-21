@@ -10,7 +10,7 @@ import { jobs } from './service/jobs.js';
 import { Gateway, linkHive } from './gateway/gateway.js';
 import { claimHost, DEFAULT_DATA_ROOT, lastHost } from './instance.js';
 import { readAutostart, setAutostart } from './service/autostart.js';
-import { readInstalled, RUNNER } from './service/install.js';
+import { readInstalled, RUNNER, SERVICE_PATH } from './service/install.js';
 import { AgentHub } from './agents/hub.js';
 import { applicationTools } from './managed/application-tools.js';
 import { managedPrefix } from './agents/managed-prefix.js';
@@ -24,9 +24,8 @@ import { multiplex } from './service/multiplex.js';
 import { ownerActions, runtimeError } from './service/owner-actions.js';
 
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
-const SERVICE_PATH = '/dsh-go/v1/agent-host';
-const GATEWAY_PATH = '/dsh-go/v1/gateway';
-const DSH_PATH = '/dsh-go/v1/dsh';
+const GATEWAY_PATH = '/pua/v1/gateway';
+const DSH_PATH = '/pua/v1/dsh';
 const COOKIE = 'pua-auth';
 
 function send(res, status, body) {

@@ -343,10 +343,10 @@ it('cron keeps publishing plugins while independently publishing the pet partiti
   f.mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith('/index.json')) return Response.json({ format: 1, title: 'Fixture plugins', plugins: [] });
-    if (url.endsWith('/dsh-go.json')) return Response.json({ schema: 1, generatedAt: docs.pets.generatedAt, plugins: {} });
+    if (url.endsWith('/pua.json')) return Response.json({ schema: 1, generatedAt: docs.pets.generatedAt, plugins: {} });
     return normal(input, init);
   });
   await worker.scheduled({} as ScheduledController, c.env, c.ctx);
-  for (const path of ['market/index.json', 'market/dsh-go.json', publicationKey('pets'), publicationKey('adapters')])
+  for (const path of ['market/index.json', 'market/pua.json', publicationKey('pets'), publicationKey('adapters')])
     expect(c.dl.objects.has(path)).toBe(true);
 });

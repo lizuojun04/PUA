@@ -20,7 +20,7 @@ async function seeded() {
   ctx.kv.values.set(KEY_PREFIX + await keyId(SECRET, KEY), JSON.stringify({ label: 'body-test' }));
   ctx.bucket.objects.set('beta/update.json', {
     bytes: encode(JSON.stringify({ version: '1.0.10', assets: { arm64: {
-      name: 'dsh-go-1.0.10-arm64.apk', size: 42, sha256: 'ab'.repeat(32),
+      name: 'pua-1.0.10-arm64.apk', size: 42, sha256: 'ab'.repeat(32),
     } } })), uploaded: new Date(), customMetadata: {},
   });
   return ctx;

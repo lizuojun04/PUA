@@ -5,11 +5,11 @@ import { writeFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { createCompanionScreenLines } from '../bridge/dsh-go-bridge/lib/companion/screen-lines.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
+import { createCompanionScreenLines } from '../bridge/pua-bridge/lib/companion/screen-lines.js';
 import { createFixture, assertNoRealNetwork } from './fixtures/companion-recall-engine.mjs';
 
-const fullPreset = 'dsh-go-companion-full';
+const fullPreset = 'pua-companion-full';
 const screenEvents = session => session.snapshotEvents().filter(event =>
   event.type === 'assistant/message' && event.data.message.id.startsWith('screen:'));
 
@@ -36,7 +36,7 @@ async function phoneHttp(f, httpFetch) {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const root = `http://127.0.0.1:${server.address().port}/dsh-go/v1/companion`;
+  const root = `http://127.0.0.1:${server.address().port}/pua/v1/companion`;
   let closed = false;
   return {
     async post(endpoint, body) {
@@ -263,7 +263,7 @@ test('model restoration retries on the same empty phone-bound Session after its 
   // its original model. The provider really is absent until registered here.
   const binding = { sessionId: agent.id, archiveId: 'S24C_PHONE', controlRevision: 0, historyAfterSeq: 0 };
   assert.deepEqual(await http.post('phone-memory/bind', binding), { status: 200, body: binding });
-  const ownership = session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership');
+  const ownership = session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership');
   assert.equal(ownership.length, 1);
   assert.deepEqual(f.engine.session.pluginRecordOf(ownership[0]).data, { v: 1, ...binding });
   assert.equal(f.requests.length, 0);
@@ -304,7 +304,7 @@ test('explicit phone bind reports an append failure while ordinary preparation k
       v: 1, instanceId: f.promptContext.info(target).instanceId, sessionId: target.id, requestId, events: [],
       phoneMemory: { ...phone, block: '{"type":"companion_memory","version":3,"scope":"real","items":[]}' },
     });
-    const proofs = target => target.session.snapshotEvents().filter(event => event.type === 'plugin:dsh-go/companion-phone-ownership');
+    const proofs = target => target.session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership');
     // Only the adapter append boundary fails, before writing a record; the
     // actual Session, projection, HTTP route and successful flush stay real.
     f.phoneOwnership.bind = () => { throw new Error('S24C_APPEND_REJECTED'); };

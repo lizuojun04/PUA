@@ -63,7 +63,7 @@ const bytes = start => Buffer.from(Array.from({ length: 32 }, (_, i) => (start +
 const u = value => value.toString('base64url');
 
 function vectors() {
-  const prologue = Buffer.from('dsh-go-gateway/1');
+  const prologue = Buffer.from('pua-gateway/1');
   const keys = { initiator: bytes(0x10), responder: bytes(0x50) }, ephemeral = { initiator: bytes(0x90), responder: bytes(0xd0) };
   const publicOf = side => new NoiseSession({ initiator: true, privateKey: keys[side], remotePublicKey: bytes(1), prologue }).s.publicKey;
   const run = (hello, reply) => {
@@ -85,7 +85,7 @@ function vectors() {
   const credit = Buffer.alloc(4); credit.writeUInt32BE(65536);
   const steps = [
     ['initiator', 'open agents', header(OPEN, 1, Buffer.from('{"service":"agents"}'))],
-    ['initiator', 'data', header(DATA, 1, Buffer.from('GET /dsh-go/v1/gateway HTTP/1.1\r\n\r\n'))],
+    ['initiator', 'data', header(DATA, 1, Buffer.from('GET /pua/v1/gateway HTTP/1.1\r\n\r\n'))],
     ['responder', 'credit', header(CREDIT, 1, credit)],
     ['responder', 'open hive', header(OPEN, 2, Buffer.from('{"service":"hive"}'))],
     ['initiator', 'end', header(END, 1)],
@@ -100,9 +100,9 @@ function vectors() {
     return { sender, name, plaintext: u(plain), ciphertext: u(sealed), framed: frame(sealed).toString('hex') };
   });
   return {
-    fixtureFormat: 'dsh-go.gateway-vectors', fixtureFormatVersion: 1, suite: 'Noise_IK_25519_ChaChaPoly_SHA256', encoding: 'base64url-no-padding',
+    fixtureFormat: 'pua.gateway-vectors', fixtureFormatVersion: 1, suite: 'Noise_IK_25519_ChaChaPoly_SHA256', encoding: 'base64url-no-padding',
     note: 'Synthetic keys. The handshake payloads are the exact UTF-8 bytes of the JSON given. A message on the pipe is u16 big endian length + Noise message (framed, hex).',
-    prologue: { text: 'dsh-go-gateway/1', bytes: u(prologue) },
+    prologue: { text: 'pua-gateway/1', bytes: u(prologue) },
     staticKeys: { initiator: { privateKey: u(keys.initiator), publicKey: u(publicOf('initiator')) }, responder: { privateKey: u(keys.responder), publicKey: u(publicOf('responder')) } },
     ephemeralPrivateKeys: { initiator: u(ephemeral.initiator), responder: u(ephemeral.responder) },
     ids: { note: 'id = first 16 hex digits of sha256(public key); the UDP discovery "find" is the same', initiator: fingerprint(publicOf('initiator')), responder: fingerprint(publicOf('responder')) },
@@ -113,10 +113,10 @@ function vectors() {
     transportNote: 'continues the first handshake; plaintext is u8 type, u32 big endian stream, content (types: 0 open, 1 data, 2 end, 3 reset, 4 credit, 5 ping, 6 pong)',
     transport,
     link: {
-      text: `dshgo://pair?v=1&k=${u(publicOf('responder'))}&s=cGFpci1zZWNyZXQtMTIzNA&n=Desk&a=192.168.1.20:47200,10.0.0.5:47200`,
+      text: `pua://pair?v=1&k=${u(publicOf('responder'))}&s=cGFpci1zZWNyZXQtMTIzNA&n=Desk&a=192.168.1.20:47200,10.0.0.5:47200`,
       parsed: { v: 1, k: u(publicOf('responder')), s: 'cGFpci1zZWNyZXQtMTIzNA', n: 'Desk', a: ['192.168.1.20:47200', '10.0.0.5:47200'] },
     },
-    discovery: { find: JSON.stringify({ dshgo: 1, find: fingerprint(publicOf('responder')) }), here: JSON.stringify({ dshgo: 1, here: fingerprint(publicOf('responder')), port: 47200 }) },
+    discovery: { find: JSON.stringify({ pua: 1, find: fingerprint(publicOf('responder')) }), here: JSON.stringify({ pua: 1, here: fingerprint(publicOf('responder')), port: 47200 }) },
   };
 }
 

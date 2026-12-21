@@ -14,14 +14,14 @@ import { FakeCache, makeCtx, makeEnv } from './fakes';
 const ORIGIN = 'https://go.dshtui.com';
 const SECRET = 'test-beta-secret-0123456789abcdef0123456789abcdef';
 const VERSION = '0.9.8';
-const APK = `dsh-go-${VERSION}-arm64.apk`;
+const APK = `pua-${VERSION}-arm64.apk`;
 const apkBytes = Uint8Array.from({ length: 6000 }, (_, i) => (i * 13 + 5) & 0xff);
 const SHA = 'cd'.repeat(32);
 const KEY = 'dsh-k7m3x9qp';
 const TOKEN = 'dshc_' + 'A'.repeat(43);
 const CN = 'https://dshgo-cn.oss-cn-hongkong.aliyuncs.com/';
 const CN_URL = `${CN}${VERSION}/${APK}`;
-const GITHUB_URL = `https://github.com/ccch1mneyyy/dsh-go/releases/download/v${VERSION}/${APK}`;
+const GITHUB_URL = `https://github.com/lizuojun04/PUA/releases/download/v${VERSION}/${APK}`;
 const DL = 'https://dl.dshtui.com/';
 const DL_URL = `${DL}download/${VERSION}/${APK}`;
 
@@ -129,7 +129,7 @@ describe('routes', () => {
     expect(base('https://dl.example.com/x?y=1')).toBeNull();
     expect(base('not a url')).toBeNull();
     expect(base('https://dl.example.com')).toBe('https://dl.example.com/');
-    expect(base('https://dl.example.com/dsh-go//')).toBe('https://dl.example.com/dsh-go/');
+    expect(base('https://dl.example.com/pua//')).toBe('https://dl.example.com/pua/');
     expect(base('http://127.0.0.1:8080/hk')).toBe('http://127.0.0.1:8080/hk/');
   });
 
@@ -251,7 +251,7 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
       expect(new URL(oldButton.url, ORIGIN).searchParams.get('v')).toBe(VERSION);
 
       const nextVersion = '0.9.9';
-      const nextName = `dsh-go-${nextVersion}-arm64.apk`;
+      const nextName = `pua-${nextVersion}-arm64.apk`;
       const nextRelease = manifest();
       nextRelease.version = `${nextVersion}+10301001`;
       nextRelease.tag = `v${nextVersion}`;
@@ -275,7 +275,7 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
       expect(new URL(freshButton.url, ORIGIN).searchParams.get('v')).toBe(nextVersion);
       const download = await run(freshButton.url);
       expect(download.status).toBe(302);
-      expect(download.headers.get('Location')).toBe(`https://github.com/ccch1mneyyy/dsh-go/releases/download/v${nextVersion}/${nextName}`);
+      expect(download.headers.get('Location')).toBe(`https://github.com/lizuojun04/PUA/releases/download/v${nextVersion}/${nextName}`);
       expect(downloads.points.map((p) => p.blobs.slice(1, 3))).toEqual([['github', nextVersion]]);
     }
   });

@@ -40,13 +40,13 @@ it('serves the invitation before static assets, including HEAD', async () => {
       update = callback;
     } },
   });
-  expect(link.href).toBe('dshgo://go.chimneys.ai/f' + fragment);
+  expect(link.href).toBe('pua://go.chimneys.ai/f' + fragment);
   const next = fragment.replace('f'.repeat(20), '1'.repeat(20));
   for (const hash of [next, '', '#v0.invalid', fragment + '.extra', fragment]) {
     location.hash = hash;
     update!();
     const valid = hash === next || hash === fragment;
-    expect(link.href).toBe(valid ? 'dshgo://go.chimneys.ai/f' + hash : '');
+    expect(link.href).toBe(valid ? 'pua://go.chimneys.ai/f' + hash : '');
     expect(link.hidden).toBe(!valid);
     expect(missing.hidden).toBe(valid);
   }

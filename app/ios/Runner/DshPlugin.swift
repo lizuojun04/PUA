@@ -189,7 +189,7 @@ private final class AppChannel {
 
 // MARK: - dsh/links
 
-/// Incoming `dshgo://` links and files opened with the app. Files are copied into
+/// Incoming `pua://` links and files opened with the app. Files are copied into
 /// the cache on one serial queue, so links reach Dart in the order they arrived even
 /// when a large file comes before a small one.
 private final class LinksChannel {
@@ -477,7 +477,7 @@ private struct LocalEngineFiles {
       }
     }
     // Earlier conversations still reference the original output paths.
-    for name in ["PUA", "DSH-Go"] {
+    for name in ["PUA", "PUA"] {
       let expected = root + "/root/workspace/" + name
       guard canonical(expected) == expected else { continue }
       walk(URL(fileURLWithPath: expected, isDirectory: true), level: 1, expected: expected)
@@ -602,7 +602,7 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
         let wanted = name?.isEmpty == false ? name! : URL(fileURLWithPath: path).lastPathComponent
         let target = Self.free(in: documents, name: (wanted as NSString).lastPathComponent)
         try manager.copyItem(at: URL(fileURLWithPath: path), to: target)
-        onMain { result("DSH Go/\(target.lastPathComponent)") }
+        onMain { result("PUA/\(target.lastPathComponent)") }
       } catch {
         onMain { result(FlutterError(code: "failed", message: error.localizedDescription, details: nil)) }
       }

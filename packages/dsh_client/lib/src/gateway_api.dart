@@ -6,7 +6,7 @@ import 'json.dart';
 class GatewayPairing {
   const GatewayPairing({required this.link, required this.expires});
 
-  /// `dshgo://pair?…`, what the QR code holds.
+  /// `pua://pair?…`, what the QR code holds.
   final String link;
   final DateTime expires;
 

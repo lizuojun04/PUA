@@ -5,14 +5,14 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { DshBackend } from '../bridge/dsh-go-bridge/lib/mobile/dsh-backend.js';
-import { DshEngine } from '../bridge/dsh-go-bridge/lib/mobile/dsh.js';
-import { createMobileHost } from '../bridge/dsh-go-bridge/lib/mobile/host.js';
-import { mobileCatalog } from '../bridge/dsh-go-bridge/lib/mobile/catalog.js';
-import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { DshBackend } from '../bridge/pua-bridge/lib/mobile/dsh-backend.js';
+import { DshEngine } from '../bridge/pua-bridge/lib/mobile/dsh.js';
+import { createMobileHost } from '../bridge/pua-bridge/lib/mobile/host.js';
+import { mobileCatalog } from '../bridge/pua-bridge/lib/mobile/catalog.js';
+import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 
 const fixture = `
-import { mountMobileChild } from '${new URL('../bridge/dsh-go-bridge/lib/mobile/child.js', import.meta.url)}';
+import { mountMobileChild } from '${new URL('../bridge/pua-bridge/lib/mobile/child.js', import.meta.url)}';
 const registered = new Set();
 const manager = {
   config: { servers: { get: () => ({ old: { transport: 'stdio', command: 'node' } }) } },
@@ -55,7 +55,7 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
     assert.equal((await fetch(url + '/runtime', { headers: { ...headers, origin: 'https://example.org' } })).status, 401);
     const initial = await post({ action: 'init', agent: 'codex' });
     assert.deepEqual(initial.extensions, {});
-    const path = '/dsh-go/v1/agent-backends/channel';
+    const path = '/pua/v1/agent-backends/channel';
     const ws = new WebSocket(url.replace('http:', 'ws:') + path, { headers });
     await once(ws, 'open');
     const catalog = async () => {
@@ -165,7 +165,7 @@ test('local migration rechecks the preview and grants only the original agent', 
     });
     await access.shutdown();
   });
-  const { importServers } = await import('../bridge/dsh-go-bridge/lib/mobile/import-servers.js');
+  const { importServers } = await import('../bridge/pua-bridge/lib/mobile/import-servers.js');
   const file = join(dir,'config.toml');
   await writeFile(file, '[mcp_servers.first]\ncommand = "first"\n');
   await writeFile(join(dir,'.claude.json'), JSON.stringify({ mcpServers: { second: { command: 'second' } } }));

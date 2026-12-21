@@ -372,11 +372,11 @@ def deletion_variants(repo: Path, prefix: Path, output: Path):
     """Generate only the two OH deletion variants; never rewrite shared Android inputs."""
     rows = [
         ('runtime/session-deletion/core.mjs',
-         'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/dsh-go-deletion.mjs', 'core.mjs',
+         'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/pua-deletion.mjs', 'core.mjs',
          'ec16ee9056f6f0cfedd548081a7a1b9c19a25c82eed296198fc2fb3a2a8f294e',
          '8e90566125c80feafc17342b2bc060f7d1f60199339284fe1b15dd9dd7a7db44'),
-        ('runtime/bridge/dsh-go-bridge/lib/session-deletion.js',
-         'runtime/bridge/dsh-go-bridge/lib/session-deletion.js', 'session-deletion.js',
+        ('runtime/bridge/pua-bridge/lib/session-deletion.js',
+         'runtime/bridge/pua-bridge/lib/session-deletion.js', 'session-deletion.js',
          '7966b06969266a2afefb09e3d630f82a6e436722f55a16bc296ef11682abe637',
          '576710b6826b07a97d6c5e32621c54ffc8481e1fc3a167a245cf019a74e312a1'),
     ]
@@ -445,7 +445,7 @@ def assemble(args):
     packages = {'dsh': checked_lock(dsh, config['dshLockSha256']),
                 'process': checked_lock(process, config['processLockSha256']),
                 'bridge': checked_lock(bridge_prefix, digest(
-                    (repo / 'runtime/bridge/dsh-go-bridge/package-lock.json').read_bytes()))}
+                    (repo / 'runtime/bridge/pua-bridge/package-lock.json').read_bytes()))}
     input_spec = importlib.util.spec_from_file_location('ohos_prepared_inputs', Path(__file__).with_name('prepare-inputs.py'))
     input_module = importlib.util.module_from_spec(input_spec)
     input_spec.loader.exec_module(input_module)
@@ -486,9 +486,9 @@ def assemble(args):
                      'runtime/ohos/licenses/tinyemu-2019-12-21-NOTICES.txt')
         helper = source_runtime / 'native/hap-loader'
         for name in ('index.cjs', 'package.json'):
-            composer.add(helper / name, repo, 'repository', 'node_modules/@dsh-go/ohos-native/' + name)
-        composer.add(repo / 'LICENSE', repo, 'repository', 'node_modules/@dsh-go/ohos-native/LICENSE')
-        bridge = repo / 'runtime/bridge/dsh-go-bridge'
+            composer.add(helper / name, repo, 'repository', 'node_modules/@pua/ohos-native/' + name)
+        composer.add(repo / 'LICENSE', repo, 'repository', 'node_modules/@pua/ohos-native/LICENSE')
+        bridge = repo / 'runtime/bridge/pua-bridge'
         for source in records(bridge / 'lib'):
             destination = source.relative_to(repo).as_posix()
             composer.add(source, repo, 'repository', destination,
@@ -499,7 +499,7 @@ def assemble(args):
         dependency_spec.loader.exec_module(dependency_module)
         pdf, pdf_files = dependency_module.pdf_files(bridge_prefix)
         for source in pdf_files:
-            destination = 'runtime/bridge/dsh-go-bridge/node_modules/pdfjs-dist/' + source.relative_to(pdf).as_posix()
+            destination = 'runtime/bridge/pua-bridge/node_modules/pdfjs-dist/' + source.relative_to(pdf).as_posix()
             composer.add(source, bridge_prefix, 'bridge-dependencies', destination)
         for name in ('package.json', 'cordis.patch.yml', 'PDF-DEPENDENCY.md'):
             composer.add(bridge / name, repo, 'repository', (bridge / name).relative_to(repo).as_posix())

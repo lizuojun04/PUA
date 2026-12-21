@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { createCompanionScreenLines } from '../bridge/dsh-go-bridge/lib/companion/screen-lines.js';
-import { createCompanionPhoneOwnership } from '../bridge/dsh-go-bridge/lib/companion/phone-ownership.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
+import { createCompanionScreenLines } from '../bridge/pua-bridge/lib/companion/screen-lines.js';
+import { createCompanionPhoneOwnership } from '../bridge/pua-bridge/lib/companion/phone-ownership.js';
 import { createFixture, loadEngine, textResponse } from './fixtures/companion-recall-engine.mjs';
 
 const options = { skip: !process.env.DSH_PREFIX && 'DSH_PREFIX must name the patched runtime', timeout: 10000 };
@@ -196,7 +196,7 @@ test('a phone-bound clean room keeps screen speech before its first real user pr
     await routes.dispose(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
   });
   const post = async (endpoint, body) => {
-    const response = await httpFetch(`http://127.0.0.1:${server.address().port}/dsh-go/v1/companion/${endpoint}`, {
+    const response = await httpFetch(`http://127.0.0.1:${server.address().port}/pua/v1/companion/${endpoint}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     });
     return { status: response.status, body: await response.json() };
@@ -207,7 +207,7 @@ test('a phone-bound clean room keeps screen speech before its first real user pr
   assert.deepEqual(await post('phone-memory/bind', binding), { status: 200, body: binding });
   assert.equal(preparations, 0); assert.equal(queries, 0);
   assert.equal(session.seq, before + 1); assert.equal(f.requests.length, 0);
-  assert.equal(session.eventAt(before).type, 'plugin:dsh-go/companion-phone-ownership');
+  assert.equal(session.eventAt(before).type, 'plugin:pua/companion-phone-ownership');
   assert.equal(session.eventAt(before).ignorable, true);
   assert.equal(f.promptContext.captureMemory(agent).allowed, false, 'a bound room never queries Host memory');
   const capability = f.promptContext.info(agent);
@@ -260,7 +260,7 @@ test('forking a phone-owned Session does not inherit its phone ownership', optio
   const fork = f.engine.session.Session.fromData(forkData, { mode: 'create' });
   assert.equal(fork.header.isSeeded, true);
   assert.equal(fork.inheritedEventCount, f.agent.session.seq);
-  const inherited = fork.snapshotEvents().find(event => event.type === 'plugin:dsh-go/companion-phone-ownership');
+  const inherited = fork.snapshotEvents().find(event => event.type === 'plugin:pua/companion-phone-ownership');
   assert.equal(inherited.data.sessionId, f.agent.id, 'the real fork copies the parent record');
   const ownership = await createCompanionPhoneOwnership(f.ctx);
   assert.deepEqual(ownership.read(f.agent.session), phone);
@@ -284,7 +284,7 @@ for (const selected of [false, true]) {
       await routes.dispose(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
     });
     const post = async (endpoint, body) => {
-      const response = await httpFetch(`http://127.0.0.1:${server.address().port}/dsh-go/v1/companion/${endpoint}`, {
+      const response = await httpFetch(`http://127.0.0.1:${server.address().port}/pua/v1/companion/${endpoint}`, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
       });
       return { status: response.status, body: await response.json() };
@@ -403,7 +403,7 @@ test('a connected peer can replay a screen line after its resolved Agent was rep
   await reached.promise;
   await f.disposeAgent();
   const resumed = await f.ctx.agents.resume({ resumeSessionId: f.agent.id, agentOptions: f.route,
-    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); } });
+    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); } });
   assert.notEqual(resumed.agent, f.agent);
   assert.equal(f.ctx.agents.get(pending.sessionId), resumed.agent);
   assert.equal(f.owner.signal.aborted, false);
@@ -451,7 +451,7 @@ test('screen line is ordinary durable assistant history without a new model call
   } finally { await afterTurn.close(); }
   await f.disposeAgent();
   const resumed = await f.ctx.agents.resume({ resumeSessionId: f.agent.id, agentOptions: f.route,
-    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); } });
+    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); } });
   assert.notEqual(resumed.agent, f.agent);
   assert.equal((await replacement.append(item)).status, 'duplicate', 'cold Agent reconstructs dedup from stored history');
   assert.equal(screenEvents(resumed.agent.session).length, 1);
@@ -515,7 +515,7 @@ test('screen detail survives JSONL and cold replay without changing the spoken w
   assert.deepEqual(f.prompts, [], 'the screen RPC itself never entered ordinary prompt admission');
   await f.disposeAgent();
   const resumed = await f.ctx.agents.resume({ resumeSessionId: f.agent.id, agentOptions: f.route,
-    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); } });
+    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); } });
   const replacement = createCompanionScreenLines({ ctx: f.ctx });
   t.after(() => replacement.dispose());
   assert.equal((await replacement.append(item)).status, 'duplicate');
@@ -569,7 +569,7 @@ test('legacy expression marks leave the screen id available after a Host restart
   assert.deepEqual(screenEvents(f.agent.session).map(event => event.data.message.id), [earlier.id]);
   await f.disposeAgent();
   const { agent } = await f.ctx.agents.resume({ resumeSessionId: f.agent.id, agentOptions: f.route,
-    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); } });
+    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); } });
   for (const { item, words } of pairs) {
     assert.equal((await f.screen.append({ ...item, text: words })).status, 'appended');
     assert.equal((await f.screen.append({ ...item, text: '另一句。' })).status, 'duplicate');
@@ -692,7 +692,7 @@ test('a failed input restore keeps the real user claim through a fresh-process c
     root: join(home, 'sessions'), compression: 'none', listConcurrency: 1,
   }).await();
   const { agent } = await f.ctx.agents.resume({ resumeSessionId: before.sessionId, agentOptions: f.route,
-    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); } });
+    setup: async agentCtx => { await f.ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); } });
   assert.deepEqual(agent.inbox.nextTurn.map(message => message.id), [before.inputId]);
   assert.deepEqual(nativeClaim(agent), [], 'the core owner settles the successfully returned claim');
   const screen = createCompanionScreenLines({ ctx: f.ctx });
@@ -721,7 +721,7 @@ test('HTTP screen route uses owner admission and validates target before append'
     await routes.dispose(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
   });
   const post = (body, authorization = 'owner') => httpFetch(
-    `http://127.0.0.1:${server.address().port}/dsh-go/v1/companion/screen-lines`, {
+    `http://127.0.0.1:${server.address().port}/pua/v1/companion/screen-lines`, {
       method: 'POST', headers: { authorization, 'content-type': 'application/json' }, body: JSON.stringify(body),
     });
   const item = line(f.agent.id);
@@ -745,7 +745,7 @@ test('a restored legacy direction accepts only its first visible words and keeps
   assert.equal((await f.screen.append(seen)).status, 'appended');
   await f.disposeAgent();
   const { agent } = await f.ctx.agents.resume({ resumeSessionId: marker.sessionId, agentOptions: f.route,
-    setup: async ac => { await f.ctx.agentPresets.mount(ac, 'dsh-go-companion-full'); } });
+    setup: async ac => { await f.ctx.agentPresets.mount(ac, 'pua-companion-full'); } });
   const words = '栈桥的灯变蓝了。', changed = '后来另外收到的字。';
   const corrected = { ...marker, text: words };
   assert.equal((await f.screen.append({ ...seen, text: changed })).status, 'duplicate');
@@ -766,7 +766,7 @@ test('a queued legacy correction cannot restore a direction removed while it wai
   assert.equal((await f.agent.dshGoAppendScreenLine(marker)).status, 'appended');
   await f.disposeAgent();
   const { agent } = await f.ctx.agents.resume({ resumeSessionId: marker.sessionId, agentOptions: f.route,
-    setup: async ac => { await f.ctx.agentPresets.mount(ac, 'dsh-go-companion-full'); } });
+    setup: async ac => { await f.ctx.agentPresets.mount(ac, 'pua-companion-full'); } });
   const old = screenEvents(agent.session)[0], held = Promise.withResolvers(), release = Promise.withResolvers();
   const busy = agent.runMaintenance(async () => {
     held.resolve();
@@ -794,7 +794,7 @@ test('a legacy direction removed from the active Host history stays removed', op
   await f.ctx.sessions.flush(f.agent.session);
   await f.disposeAgent();
   const { agent } = await f.ctx.agents.resume({ resumeSessionId: marker.sessionId, agentOptions: f.route,
-    setup: async ac => { await f.ctx.agentPresets.mount(ac, 'dsh-go-companion-full'); } });
+    setup: async ac => { await f.ctx.agentPresets.mount(ac, 'pua-companion-full'); } });
   const words = '不要重新放入旧上下文。';
   assert.equal((await f.screen.append({ ...marker, text: words })).status, 'duplicate');
   assert.deepEqual(screenEvents(agent.session).map(event => event.data.message.content[0].text), [marker.text]);
@@ -808,7 +808,7 @@ for (const latestDetail of [true, false]) {
     assert.equal((await f.agent.dshGoAppendScreenLine(old)).status, 'appended');
     await f.disposeAgent();
     const { agent } = await f.ctx.agents.resume({ resumeSessionId: old.sessionId, agentOptions: f.route,
-      setup: async ac => { await f.ctx.agentPresets.mount(ac, 'dsh-go-companion-full'); } });
+      setup: async ac => { await f.ctx.agentPresets.mount(ac, 'pua-companion-full'); } });
     const correction = { ...old, text: '港口的灯亮了。', saidAtUtc: old.saidAtUtc + 321 };
     if (latestDetail) correction.saw = '新港口的蓝灯。';
     else delete correction.saw;
@@ -852,7 +852,7 @@ for (const cold of [false, true]) {
     if (cold) {
       await f.disposeAgent();
       ({ agent } = await f.ctx.agents.resume({ resumeSessionId: first.sessionId, agentOptions: f.route,
-        setup: async ctx => { await f.ctx.agentPresets.mount(ctx, 'dsh-go-companion-full'); } }));
+        setup: async ctx => { await f.ctx.agentPresets.mount(ctx, 'pua-companion-full'); } }));
     }
     const human = '我输入的【动作：挥手】是什么意思？';
     await f.send(agent, human);

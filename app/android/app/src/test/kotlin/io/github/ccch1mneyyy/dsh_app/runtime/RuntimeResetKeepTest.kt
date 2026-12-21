@@ -35,7 +35,7 @@ class RuntimeResetKeepTest {
         write(
             base,
             "rootfs/bin/sh",
-            "rootfs/root/.dsh/dsh-go/ui.json",
+            "rootfs/root/.dsh/pua/ui.json",
             "rootfs/root/.dsh/skills/mine/SKILL.md",
             "rootfs/root/.agents/skills/shared/SKILL.md",
             "rootfs/root/.dsh/profiles/web/package.json",
@@ -121,12 +121,12 @@ class RuntimeResetKeepTest {
         retireRuntime(base, retired, keep, ui)
         assertFalse(base.exists())
         assertFalse(retired.exists())
-        assertEquals("ui.json", File(keep, "root/.dsh/dsh-go/ui.json").readText())
+        assertEquals("ui.json", File(keep, "root/.dsh/pua/ui.json").readText())
         assertFalse(File(keep, "root/.dsh/profiles").exists())
 
         install()
         assertSettled()
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", text("root/.dsh/skills/mine/SKILL.md"))
         assertEquals("SKILL.md", text("root/.agents/skills/shared/SKILL.md"))
         for (gone in listOf("root/.dsh/profiles/web/package.json", "root/.dsh/cordis.patch.yml", "root/.dsh/.env")) {
@@ -141,7 +141,7 @@ class RuntimeResetKeepTest {
         retireRuntime(base, retired, keep, ui + plugins)
         install()
         assertSettled()
-        for (path in listOf("root/.dsh/dsh-go/ui.json", "root/.dsh/profiles/web/package.json", "root/.dsh/cordis.patch.yml", "root/.dsh/.env")) {
+        for (path in listOf("root/.dsh/pua/ui.json", "root/.dsh/profiles/web/package.json", "root/.dsh/cordis.patch.yml", "root/.dsh/.env")) {
             assertNotNull(path, text(path))
         }
         assertUserDataGone()
@@ -248,7 +248,7 @@ class RuntimeResetKeepTest {
         assertTrue(Files.isSymbolicLink(File(base, "rootfs/root/.dsh/skills/mine/SKILL.md").toPath()))
         assertNull(text("root/.dsh/skills/mine/SKILL.md"))
         assertEquals("SKILL.md", text("root/.agents/skills/shared/SKILL.md"))
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
     }
 
     @Test fun anAlreadyMissingProotFirstHopDoesNotBlockAnotherKeepReset() {
@@ -332,7 +332,7 @@ class RuntimeResetKeepTest {
         assertTrue(base.renameTo(retired)) // killed right here
         install()
         assertSettled()
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertNull(text("root/.dsh/profiles/web/package.json"))
     }
 
@@ -341,12 +341,12 @@ class RuntimeResetKeepTest {
         File(base, "reset.keep").writeText(ui.joinToString("\n"))
         assertTrue(base.renameTo(retired))
         File(keep, "root/.dsh").mkdirs()
-        assertTrue(File(retired, "rootfs/root/.dsh/dsh-go").renameTo(File(keep, "root/.dsh/dsh-go"))) // killed here
+        assertTrue(File(retired, "rootfs/root/.dsh/pua").renameTo(File(keep, "root/.dsh/pua"))) // killed here
         retireRuntime(base, retired, keep, ui) // the next reset (no runtime left) finishes it
         assertFalse(retired.exists())
         install()
         assertSettled()
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", text("root/.dsh/skills/mine/SKILL.md"))
     }
 
@@ -356,7 +356,7 @@ class RuntimeResetKeepTest {
         assertKeepFailed { retireRuntime(base, retired, keep, ui) }
         assertFalse(base.exists()) // runtime reads as not installed
         assertEquals("SKILL.md", File(retired, "rootfs/root/.agents/skills/shared/SKILL.md").readText())
-        assertEquals("ui.json", File(keep, "root/.dsh/dsh-go/ui.json").readText())
+        assertEquals("ui.json", File(keep, "root/.dsh/pua/ui.json").readText())
 
         // Still failing: the install stops before touching anything.
         assertKeepFailed { install() }
@@ -367,7 +367,7 @@ class RuntimeResetKeepTest {
         install()
         assertSettled()
         assertEquals("SKILL.md", text("root/.agents/skills/shared/SKILL.md"))
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
     }
 
     @Test fun aFailedRestorePutsTheFreshCopyBackAndKeepsTheRest() {
@@ -378,7 +378,7 @@ class RuntimeResetKeepTest {
         assertKeepFailed { activateRootfs(base, "r1", keep, sync = {}) }
         // Not installed, nothing lost: what moved is in place, the rest still kept, the fresh copy back.
         assertFalse(File(base, "rootfs.version").exists())
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", File(keep, "root/.agents/skills/shared/SKILL.md").readText())
         assertEquals("SKILL.md", text("root/.agents/skills/shipped/SKILL.md"))
 
@@ -386,7 +386,7 @@ class RuntimeResetKeepTest {
         File(keep, "root/.agents").setWritable(true)
         install()
         assertSettled()
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", text("root/.agents/skills/shared/SKILL.md"))
         assertNull(text("root/.agents/skills/shipped/SKILL.md"))
     }
@@ -403,7 +403,7 @@ class RuntimeResetKeepTest {
         install(dropKept = true)
         assertSettled()
         assertFalse(File(files, "runtime-keep.dropped").exists())
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", text("root/.dsh/skills/mine/SKILL.md"))
         assertNull(text("root/.agents/skills/shared/SKILL.md"))
         assertEquals("SKILL.md", text("root/.agents/skills/shipped/SKILL.md"))
@@ -417,7 +417,7 @@ class RuntimeResetKeepTest {
 
         install(dropKept = true)
         assertSettled()
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", text("root/.dsh/skills/mine/SKILL.md"))
         assertNull(text("root/.agents/skills/shared/SKILL.md"))
     }
@@ -427,7 +427,7 @@ class RuntimeResetKeepTest {
         retireRuntime(base, retired, keep, ui + plugins)
         install(dropKept = true)
         assertSettled()
-        for (path in listOf("root/.dsh/dsh-go/ui.json", "root/.agents/skills/shared/SKILL.md", "root/.dsh/.env")) {
+        for (path in listOf("root/.dsh/pua/ui.json", "root/.agents/skills/shared/SKILL.md", "root/.dsh/.env")) {
             assertNotNull(path, text(path))
         }
     }
@@ -437,7 +437,7 @@ class RuntimeResetKeepTest {
         retireRuntime(base, retired, keep, ui)
         install()
         // A settle that moved everything and lost its list, then was killed mid-delete.
-        write(retired, "rootfs/root/.dsh/dsh-go/ui.json")
+        write(retired, "rootfs/root/.dsh/pua/ui.json")
         settleReset(base, retired, keep)
         assertFalse(retired.exists())
         assertFalse(keep.exists())
@@ -450,14 +450,14 @@ class RuntimeResetKeepTest {
         File(base, "staging/root/.dsh").mkdirs()
         assertTrue(File(base, "staging").renameTo(File(base, "rootfs")))
         // Killed after two paths were back and one fresh copy was set aside.
-        assertTrue(File(keep, "root/.dsh/dsh-go").renameTo(File(base, "rootfs/root/.dsh/dsh-go")))
+        assertTrue(File(keep, "root/.dsh/pua").renameTo(File(base, "rootfs/root/.dsh/pua")))
         assertTrue(File(keep, "root/.dsh/skills").renameTo(File(base, "rootfs/root/.dsh/skills")))
         write(base, "keep.trash/root/.agents/skills/shipped/SKILL.md")
 
         install()
         assertSettled()
         for (path in listOf(
-            "root/.dsh/dsh-go/ui.json", "root/.dsh/skills/mine/SKILL.md", "root/.agents/skills/shared/SKILL.md",
+            "root/.dsh/pua/ui.json", "root/.dsh/skills/mine/SKILL.md", "root/.agents/skills/shared/SKILL.md",
             "root/.dsh/profiles/web/package.json", "root/.dsh/cordis.patch.yml", "root/.dsh/.env",
         )) assertNotNull(path, text(path))
     }
@@ -466,10 +466,10 @@ class RuntimeResetKeepTest {
         installed()
         retireRuntime(base, retired, keep, ui + plugins)
         // The install never ran; a fresh runtime got there some other way and is reset again.
-        write(base, "rootfs/root/.dsh/dsh-go/ui.json")
-        File(base, "rootfs/root/.dsh/dsh-go/ui.json").writeText("fresh")
+        write(base, "rootfs/root/.dsh/pua/ui.json")
+        File(base, "rootfs/root/.dsh/pua/ui.json").writeText("fresh")
         retireRuntime(base, retired, keep, ui)
-        assertEquals("ui.json", File(keep, "root/.dsh/dsh-go/ui.json").readText())
+        assertEquals("ui.json", File(keep, "root/.dsh/pua/ui.json").readText())
         assertFalse(File(keep, "root/.dsh/profiles").exists())
         assertFalse(File(keep, "root/.dsh/.env").exists())
 
@@ -480,11 +480,11 @@ class RuntimeResetKeepTest {
     @Test fun aKeepListOnlyNamesKnownPaths() {
         installed()
         write(base, "rootfs/etc/passwd")
-        File(base, "reset.keep").writeText("../../outside\nroot\netc/passwd\n root/.dsh/dsh-go \n")
+        File(base, "reset.keep").writeText("../../outside\nroot\netc/passwd\n root/.dsh/pua \n")
         assertTrue(base.renameTo(retired))
         settleReset(base, retired, keep)
         assertFalse(retired.exists())
-        assertEquals(listOf("dsh-go"), File(keep, "root/.dsh").list()!!.toList())
+        assertEquals(listOf("pua"), File(keep, "root/.dsh").list()!!.toList())
     }
 
     @Test fun anUnreadableKeepListTakesNothingAndDropsNothing() {
@@ -494,7 +494,7 @@ class RuntimeResetKeepTest {
         assertTrue(base.renameTo(retired)) // no list, as from an older build
         settleReset(base, retired, keep)
         assertFalse(retired.exists())
-        assertEquals("ui.json", File(keep, "root/.dsh/dsh-go/ui.json").readText())
+        assertEquals("ui.json", File(keep, "root/.dsh/pua/ui.json").readText())
         assertFalse(File(keep, "root/.dsh/profiles").exists())
     }
 
@@ -502,7 +502,7 @@ class RuntimeResetKeepTest {
         installed()
         write(base, "staging/bin/sh")
         activateRootfs(base, "r2", keep, sync = {})
-        assertEquals("ui.json", text("root/.dsh/dsh-go/ui.json"))
+        assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("notes", text("root/workspace/notes"))
         assertEquals("r2", File(base, "rootfs.version").readText())
     }

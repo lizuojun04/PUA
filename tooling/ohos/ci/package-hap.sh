@@ -19,7 +19,7 @@ if [[ ! -f "$IMAGE_CODEC" || ! -s "$IMAGE_CODEC" || ! -r "$IMAGE_CODEC" ]]; then
   exit 1
 fi
 
-WORK="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dsh-go-ohos.XXXXXXXX")"
+WORK="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/pua-ohos.XXXXXXXX")"
 trap 'rm -rf -- "$WORK"' EXIT
 
 COMPOSITION=runtime/ohos/package/composition.json

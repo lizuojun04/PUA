@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { test } from 'node:test';
-import { AppExecHostBroker, EXEC_HOST_CHUNK_BYTES } from '../bridge/dsh-go-bridge/lib/exec-hosts/channel.js';
+import { AppExecHostBroker, EXEC_HOST_CHUNK_BYTES } from '../bridge/pua-bridge/lib/exec-hosts/channel.js';
 
 const host = { id: 'ssh-test', name: 'Computer', host: 'example.invalid', port: 2222, user: 'test', hostKeyType: 'ssh-ed25519', hostKeyFingerprint: 'SHA256:test' };
 class AppSocket extends EventEmitter {

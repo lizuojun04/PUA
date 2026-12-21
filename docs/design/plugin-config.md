@@ -14,18 +14,18 @@
 
 DSH 内核 `settings/describe` 与 `settings/mutate` 仅投影/写入 `.volatile()` 字段。App 自动在两套数据源间选择：
 
-- **Bridge 模式（`BridgePluginConfigApi`）**：主机提供 `/dsh-go/v1/plugin-config` 时使用，背后经引擎 `ConfigEditor` 写 `cordis.patch.yml` 并由 Loader 协调生效（支持普通与 volatile 字段）。
+- **Bridge 模式（`BridgePluginConfigApi`）**：主机提供 `/pua/v1/plugin-config` 时使用，背后经引擎 `ConfigEditor` 写 `cordis.patch.yml` 并由 Loader 协调生效（支持普通与 volatile 字段）。
 - **Volatile 回落（`EngineSettingsPluginConfigApi`）**：首次探测返回无 code 的 404（旧桥/无桥）或经 Relay 中转（无 HTTP 通道）时使用，直走 `settings/describe` + `settings/mutate`。仅在主机重启（`HostReady`）后重新探测；非 404 错误（如 503）显式报错不静默降级。
 
 ## 2. Bridge HTTP 路由与错误码
 
-基路径 `/dsh-go/v1/plugin-config`（强制经 Bridge 鉴权与路由守卫，不进 `openRoutes`）：
+基路径 `/pua/v1/plugin-config`（强制经 Bridge 鉴权与路由守卫，不进 `openRoutes`）：
 
 | 路由 | 语义 |
 |---|---|
-| `GET /dsh-go/v1/plugin-config` | 目录与能力探测：返回 `entryId`, `package`, `label`, `state`, `configurable`, `reason`, `owner`, `bundle`, `kind`, `source`, `writable`。 |
-| `GET /dsh-go/v1/plugin-config/<entryId>` | 按条目延迟加载 schema（`uid/refs` 图，live 节点带 `meta.volatile`）与不透明字符串 `revision`。 |
-| `POST /dsh-go/v1/plugin-config/<entryId>` | `{revision, ops}`（set/unset）；live 字段即改即发，普通字段攒到「保存」一次提交；以响应新条目与新 `revision` 为准。 |
+| `GET /pua/v1/plugin-config` | 目录与能力探测：返回 `entryId`, `package`, `label`, `state`, `configurable`, `reason`, `owner`, `bundle`, `kind`, `source`, `writable`。 |
+| `GET /pua/v1/plugin-config/<entryId>` | 按条目延迟加载 schema（`uid/refs` 图，live 节点带 `meta.volatile`）与不透明字符串 `revision`。 |
+| `POST /pua/v1/plugin-config/<entryId>` | `{revision, ops}`（set/unset）；live 字段即改即发，普通字段攒到「保存」一次提交；以响应新条目与新 `revision` 为准。 |
 | `credentials/describe` · `set` · `unset` | 与 `credentialRef` 绑定的密钥独立事务写入，值从不回显；**裸 `role('secret')` 字段拒绝落入 profile YAML**。 |
 
 - **错误码约定**：`400 invalid-operation`、`404 entry-unavailable`、`409 conflict`（重读刷新 revision）、`409 overridden`（配置文件固定）、`409 apply-failed`（已恢复旧配置）、`422 invalid-config`（按 `path` 标错）、`500 recovery-failed`（需重读并支持恢复原设置）、`503 host-unavailable`；超时/断线先重读再决定是否重试，绝不自动重放，且 UI 仅使用 App 自身文案不直显主机原文错误。

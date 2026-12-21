@@ -11,7 +11,7 @@ import 'errors.dart';
 import 'mux.dart';
 import 'session_api.dart';
 
-const _path = '/dsh-go/v1/companion/signals';
+const _path = '/pua/v1/companion/signals';
 
 final class CompanionSignalCapabilities {
   const CompanionSignalCapabilities._(this._owner, this.generation, this.available, this.reason);
@@ -202,7 +202,7 @@ final class _RunWatch {
         if (!_local()) _close();
       });
       final connection = (client.carrier as DshHttpCarrier).connection;
-      final http = _http = HttpClient()
+      final http = _http = connection.newHttpClient()
         ..connectionTimeout = const Duration(seconds: 8)
         ..autoUncompress = true;
       _touch();

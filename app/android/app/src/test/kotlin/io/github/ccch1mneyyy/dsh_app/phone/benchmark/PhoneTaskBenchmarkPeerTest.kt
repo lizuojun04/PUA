@@ -147,7 +147,7 @@ class PhoneTaskBenchmarkPeerTest {
         tool: String, arguments: Map<String, Any?>): CompletableFuture<Any?> {
         val message = mapOf("jsonrpc" to "2.0", "id" to sequence, "method" to "tools/call",
             "params" to mapOf("name" to tool, "arguments" to arguments, "_meta" to mapOf(
-                "dsh-go/phone-caller" to mapOf("v" to 1, "sessionId" to "benchmark/$scenario",
+                "pua/phone-caller" to mapOf("v" to 1, "sessionId" to "benchmark/$scenario",
                     "runId" to "task-route", "callId" to "main/$sequence", "runLifecycle" to 1))))
         return request(device, "mcp", mapOf("line" to Json.write(message), "think_ms" to 200L))
     }

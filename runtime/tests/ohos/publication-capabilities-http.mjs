@@ -23,7 +23,7 @@ await mkdir(out, { recursive: false });
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rows = [];
-const route = '/dsh-go/v1/runtime-capabilities';
+const route = '/pua/v1/runtime-capabilities';
 const { capabilities: subprocessCapabilities } = await import(pathToFileURL(join(tree, 'runtime/ohos/process/commands.mjs')));
 
 function exchange(base, { path = route, method = 'GET', cookie, headers = {} } = {}) {

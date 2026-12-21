@@ -34,9 +34,10 @@ function relay(t) {
 }
 
 function feed(child, text) {
-  // ASCII makes byte length and the existing UTF-16 string limit equal here.
-  for (let at = 0; at < text.length; at += CHUNK)
-    child.stdout.write(Buffer.from(text.slice(at, at + CHUNK)));
+  // Chunk the wire bytes without splitting a surrogate pair during encoding.
+  const bytes = Buffer.from(text);
+  for (let at = 0; at < bytes.length; at += CHUNK)
+    child.stdout.write(bytes.subarray(at, at + CHUNK));
 }
 
 function catalogReply(id, length) {
@@ -116,7 +117,7 @@ test('a full unterminated reply remains pending until its newline exceeds the li
 });
 
 const catalogPart = (id, index, units, text) => JSON.stringify({ jsonrpc: '2.0',
-  method: 'dsh-go/phone-skills/catalog-part', params: { id, index, units, text } }) + '\n';
+  method: 'pua/phone-skills/catalog-part', params: { id, index, units, text } }) + '\n';
 
 test('catalog parts stay with their request while other catalogs and ordinary replies complete', async t => {
   const { bridge, connections } = relay(t);

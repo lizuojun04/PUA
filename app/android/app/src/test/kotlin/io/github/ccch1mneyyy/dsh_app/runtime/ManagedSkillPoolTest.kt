@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ManagedSkillPoolTest {
-    private val managed = "---\n# dsh-go:managed\nname: dsh-go-ui\n---\nManaged instructions.\n"
+    private val managed = "---\n# pua:managed\nname: pua-ui\n---\nManaged instructions.\n"
 
     private fun request(root: File, text: String) = ManagedSkillRequest.parse(
         mapOf(
@@ -15,7 +15,7 @@ class ManagedSkillPoolTest {
             "expectedRoot" to root.path,
             "expectedToken" to "fixture-only",
             "expectedGeneration" to 1,
-            "name" to "dsh-go-ui",
+            "name" to "pua-ui",
             "files" to mapOf("SKILL.md" to text),
         ),
     )!!
@@ -26,7 +26,7 @@ class ManagedSkillPoolTest {
         try {
             assertTrue(File(root, "root/.dsh").mkdirs())
             assertEquals("installed", ManagedSkillInstaller.install(root, request(root, managed)) { true }.result)
-            val skill = File(root, "root/.dsh/skills/dsh-go-ui/SKILL.md")
+            val skill = File(root, "root/.dsh/skills/pua-ui/SKILL.md")
             val original = skill.readBytes()
             assertArrayEquals(managed.toByteArray(), original)
             val backup = File(root, "root/skill-backup.md")
@@ -52,7 +52,7 @@ class ManagedSkillPoolTest {
                 assertArrayEquals(original, backing.readBytes())
                 assertEquals(modified, backing.lastModified())
                 assertEquals(poolEntries, pool.list()!!.toSet())
-                assertFalse(root.walkTopDown().any { it.name.endsWith(".dsh-go-tmp") })
+                assertFalse(root.walkTopDown().any { it.name.endsWith(".pua-tmp") })
             }
             assertPoolUnchanged()
 
@@ -73,7 +73,7 @@ class ManagedSkillPoolTest {
 
     @Test fun aPoolBackedUserOwnedSkillRemainsUntouched() = withRoot { base, root ->
         val skill = installed(root)
-        val userText = managed.replace("# dsh-go:managed", "# user-owned")
+        val userText = managed.replace("# pua:managed", "# user-owned")
         val pool = pool(root, "SKILL.md", userText)
         Files.delete(skill.toPath())
         pool.link(skill)
@@ -121,7 +121,7 @@ class ManagedSkillPoolTest {
                 "expectedRoot" to root.path,
                 "expectedToken" to "fixture-only",
                 "expectedGeneration" to 1,
-                "name" to "dsh-go-ui",
+                "name" to "pua-ui",
                 "files" to linkedMapOf("SKILL.md" to managed, "nested/data.txt" to "New data.\n"),
             ),
         )!!
@@ -140,7 +140,7 @@ class ManagedSkillPoolTest {
     @Test fun aPreexistingStagingLinkToThePoolIsRejectedWithoutWritingThroughIt() = withRoot { base, root ->
         val skill = installed(root)
         val pool = pool(root, "staging", "Keep this pooled staging content.\n")
-        val staging = File(skill.path + ".dsh-go-tmp")
+        val staging = File(skill.path + ".pua-tmp")
         val target = pool.backing.toPath().toAbsolutePath()
         Files.createSymbolicLink(staging.toPath(), target)
         assertEquals("Keep this pooled staging content.\n", staging.readText())
@@ -167,7 +167,7 @@ class ManagedSkillPoolTest {
 
     private fun installed(root: File): File {
         assertEquals("installed", ManagedSkillInstaller.install(root, request(root, managed)) { true }.result)
-        return File(root, "root/.dsh/skills/dsh-go-ui/SKILL.md").also { assertEquals(managed, it.readText()) }
+        return File(root, "root/.dsh/skills/pua-ui/SKILL.md").also { assertEquals(managed, it.readText()) }
     }
 
     private fun pool(root: File, stem: String, text: String): PoolFixture {
@@ -206,7 +206,7 @@ class ManagedSkillPoolTest {
     }
 
     private fun temporaryPaths(base: File): Set<String> = Files.walk(base.toPath()).use { entries ->
-        entries.iterator().asSequence().filter { it.fileName.toString().endsWith(".dsh-go-tmp") }
+        entries.iterator().asSequence().filter { it.fileName.toString().endsWith(".pua-tmp") }
             .map { it.toString() }.toSet()
     }
 }

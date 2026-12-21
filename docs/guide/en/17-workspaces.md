@@ -3,7 +3,7 @@
 A workspace is a folder on the host where conversations read and write files — on this phone for the local engine, or on your computer or server for a remote host.
 
 <!-- nav: catalogAllFeatures,catalogWorkspaces -->
-`All features › Workspaces` · [Open](dshgo://open/workspaces)
+`All features › Workspaces` · [Open](pua://open/workspaces)
 
 Pinned workspaces appear first, followed by groups and then the rest, each showing its folder path and conversation count.
 

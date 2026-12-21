@@ -5,7 +5,7 @@
  *   closers outside the inherited prefix counted by `inheritedEventCount`.
  */
  function buildForkSeed(events, boundary) {
-+	if (Array.isArray(events) && events.some((event) => event?.type === "plugin:dsh-go/companion-recall")) throw new SessionForkError("Automatic recall history cannot be forked", "COMPANION_RECALL_HISTORY_PROTECTED");
++	if (Array.isArray(events) && events.some((event) => event?.type === "plugin:pua/companion-recall")) throw new SessionForkError("Automatic recall history cannot be forked", "COMPANION_RECALL_HISTORY_PROTECTED");
  	const prefix = events.slice(0, boundary + 1);
  	prefix.push({
  		type: "session/end-seed",

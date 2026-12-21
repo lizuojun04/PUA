@@ -11,7 +11,7 @@
 | 原生插件宿主与视图 | `app/lib/plugins/native/`、`app/lib/ui/plugins/native/`、`app/lib/ui/chat/dsh_ui/` |
 | 声明式自定义 `ui.json` | `app/lib/ui_config/` |
 | 插件市场客户端与 Worker | `app/lib/state/plugins/plugin_market.dart`、`app/lib/ui/plugins/market_tab.dart`、`services/share-worker/src/market.ts` |
-| Bridge 与路由守卫 | `runtime/bridge/dsh-go-bridge/lib/client.js`、`packages/dsh_client/lib/src/client_inventory_api.dart`、WebServer 原生准入（`runtime/patches/dsh-host-webserver.diff`）与桥接守卫兜底（`runtime/bridge/dsh-go-bridge/lib/index.js`） |
+| Bridge 与路由守卫 | `runtime/bridge/pua-bridge/lib/client.js`、`packages/dsh_client/lib/src/client_inventory_api.dart`、WebServer 原生准入（`runtime/patches/dsh-host-webserver.diff`）与桥接守卫兜底（`runtime/bridge/pua-bridge/lib/index.js`） |
 
 ## 1. 三条集成路径与座位规划
 
@@ -24,18 +24,18 @@
    - **安全前置**：启用网页岛前，inventory 的 `routeGuard` 必须测得为 true；新版宿主使用 WebServer 原生路由认证，旧宿主使用补丁或桥的路由守卫，阻断本机其他 App 无鉴权调用插件路由；Relay 中转主机无 HTTP 通道，不启网页岛。
    - **审美边界**：插件只提供意图（结构、语义色调、`accent: "app"` 与白名单图标名），几何尺寸、边距与动效归 App 统一控制。
 
-插槽目录按 DSH `0.3.0-rc.2` 官方 client runner 的 151 项声明记录 kind、scope 与替换风险，另加 App 自有的 `dsh-go.panel`。相较 `0.2.2-rc.1` 新增 43 项（含 `0.3.0-rc.2` 新增的 `plugins.item.control`）、删除 `settings.plugins.tab`，无已确认的重命名；删除项仍由兼容查询保留，供旧远程主机实际报告占用时使用，不计入当前官方目录。目录只描述声明，不能替代宿主当前的注册状态或 bridge 的占用报告。
+插槽目录按 DSH `0.3.0-rc.2` 官方 client runner 的 151 项声明记录 kind、scope 与替换风险，另加 App 自有的 `pua.panel`。相较 `0.2.2-rc.1` 新增 43 项（含 `0.3.0-rc.2` 新增的 `plugins.item.control`）、删除 `settings.plugins.tab`，无已确认的重命名；删除项仍由兼容查询保留，供旧远程主机实际报告占用时使用，不计入当前官方目录。目录只描述声明，不能替代宿主当前的注册状态或 bridge 的占用报告。
 
 `hoc` 表示可包裹宿主内容的组件；`conversation.chat.markdown.fence`、`conversation.hero.frame`、`sidebar.session.action` 的 `wraps-owner-content` 风险单独记录，不混成普通 list 或无风险项。新增插槽沿用未接线项的网页版入口策略，不增加原生座位或网页岛。`plugins.row.config` 与 `conversation.chat.commandview` 的官方风险变为 `shadows-shipped-ui`；前者保留既有插件行配置座位，风险标记不封闭其开放 key 域。
 
-## 2. 声明式自定义（`$DSH_HOME/dsh-go/ui.json`）
+## 2. 声明式自定义（`$DSH_HOME/pua/ui.json`）
 
-- 只允许声明（显隐、排序、快捷项等），**不可执行任意代码**；配合内置技能 `dsh-go-ui` 供用户通过自然语言微调原生界面。
+- 只允许声明（显隐、排序、快捷项等），**不可执行任意代码**；配合内置技能 `pua-ui` 供用户通过自然语言微调原生界面。
 
 ## 3. 插件市场（解耦双视图、分类/标签与互动统计）
 
-- **解耦双视图**：**DSH Go 市场**（默认，`officialMarketProvider`，支持全部 / 官方 / 适配 DSH Go 筛选）与 **社区目录**（默认 **DSH Market Pro** `https://dsh-market-pro.com/index.json` + jsDelivr 镜像回退，页内一键切 **dshfind** `https://api.dshfind.com/market/dsh-index.json`）；两视图独立加载、互不阻塞，同名包命中官方索引时沿用官方标记、锁定版本与风险标志。
-- **官方索引地址与同步**：GitHub Pages 生成 `index.json`（format-1）、`dsh-go.json`（sidecar schema 1）与 `audit.json`；Worker Cron 每 10 分钟校验同步至公开桶 `dl.chimneys.ai/market/`（Worker 后备 `go.chimneys.ai/market/`）。
+- **解耦双视图**：**PUA 市场**（默认，`officialMarketProvider`，支持全部 / 官方 / 适配 PUA 筛选）与 **社区目录**（默认 **DSH Market Pro** `https://dsh-market-pro.com/index.json` + jsDelivr 镜像回退，页内一键切 **dshfind** `https://api.dshfind.com/market/dsh-index.json`）；两视图独立加载、互不阻塞，同名包命中官方索引时沿用官方标记、锁定版本与风险标志。
+- **官方索引地址与同步**：GitHub Pages 生成 `index.json`（format-1）、`pua.json`（sidecar schema 1）与 `audit.json`；Worker Cron 每 10 分钟校验同步至公开桶 `dl.chimneys.ai/market/`（Worker 后备 `go.chimneys.ai/market/`）。
 - **分类/标签与互动统计**：10 个受控分类 + 18 个推荐标签规范；`MarketStats` SQLite DO（`app/lib/state/market_stats.dart`、`app/lib/ui/plugins/engagement_widgets.dart`）提供免登录点赞、口碑短签、匿名去重安装计数与 4 种排序（默认/热门/最多安装/最多赞）。
 - **风控与平台限制**：自动检查产生的风险标志（`flag`）在卡片与详情中显式展示；社区目录非官方审查源。鸿蒙本机拒绝 pnpm 安装/更新/卸载（见 `docs/design/harmonyos/runtime-architecture.md`）。
 

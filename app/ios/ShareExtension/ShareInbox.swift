@@ -6,7 +6,7 @@ enum ShareInbox {
   static let group = "group.io.github.ccch1mneyyy.dshgo"
 
   /// Brings the app forward; what it opens with is the folder, not this address.
-  static let wakeUp = URL(string: "dshgo://ios-share-inbox")!
+  static let wakeUp = URL(string: "pua://ios-share-inbox")!
 
   static let manifestName = "manifest.json"
 

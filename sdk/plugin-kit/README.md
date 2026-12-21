@@ -1,8 +1,8 @@
-# @dsh-go/plugin-kit
+# @pua/plugin-kit
 
 [English](README.en.md) | 中文
 
-给 dsh-go 原生插件作者的工具包。零运行时依赖，Node 22.19+。不发布到 npm：在仓库里引用，或把需要的文件拷进你的插件。
+给 pua 原生插件作者的工具包。零运行时依赖，Node 22.19+。不发布到 npm：在仓库里引用，或把需要的文件拷进你的插件。
 
 | 件 | 入口 | 用途 |
 |---|---|---|
@@ -11,8 +11,8 @@
 | 工具卡 | `toolCard(build)` | 包住 `presentationMeta`：不抛错、无损 JSON、≤ 8 KiB |
 | 能力判断 | `hasComponent` `hasSurface` `appAtLeast` `localize` `adaptView` | 按 App 能力和语言降级 |
 | 效果 | `effects.insert()` … `effects.deferred()`；`checkEffects` `checkPending` | 构造效果；用桥接自己的代码检查 handler 返回值 |
-| 测试宿主 | `@dsh-go/plugin-kit/testing` → `createTestHost()` | 不起 DSH 跑你的 `apply(ctx)`：清单解析、invoke、视图、数据推送、延后效果，结果和桥接一致 |
-| 检查 | `bin/check.mjs`；`@dsh-go/plugin-kit/check` | 清单（桥接的解析器）+ 视图（App 解析器的逐行孪生，措辞同 App）+ `--load` 加载宿主半侧 |
+| 测试宿主 | `@pua/plugin-kit/testing` → `createTestHost()` | 不起 DSH 跑你的 `apply(ctx)`：清单解析、invoke、视图、数据推送、延后效果，结果和桥接一致 |
+| 检查 | `bin/check.mjs`；`@pua/plugin-kit/check` | 清单（桥接的解析器）+ 视图（App 解析器的逐行孪生，措辞同 App）+ `--load` 加载宿主半侧 |
 | Schema | `schema/*.schema.json` | 协议与视图的机器可读定义，`lib/json-schema.js` 可直接校验 |
 
 ## 宿主 0.3 与原生协议
@@ -28,7 +28,7 @@ node sdk/plugin-kit/bin/check.mjs <插件目录 | package.json | 视图.json | -
 ```
 
 ```
-dsh-go-example-quick 0.1.0
+pua-example-quick 0.1.0
   原生界面能显示（胶囊 2 · 菜单 2）
   已加载宿主半侧：4 项可用
 ```
@@ -68,7 +68,7 @@ broken-demo 0.0.1
 ## 测试宿主
 
 ```js
-import { createTestHost } from '@dsh-go/plugin-kit/testing'
+import { createTestHost } from '@pua/plugin-kit/testing'
 import { apply } from '../lib/index.js'
 
 const host = createTestHost({ dir: pluginDir, services: { sessions } })
@@ -85,10 +85,10 @@ host.emitEvent('session/event', session, event)
 | 脚本 | 什么时候跑 |
 |---|---|
 | `node scripts/gen-types.mjs` | schema 改了 |
-| `node scripts/sync-bridge.mjs` | 桥接 `runtime/bridge/dsh-go-bridge/lib/native/{limits,util,effects,manifest,capabilities}.js` 改了 |
+| `node scripts/sync-bridge.mjs` | 桥接 `runtime/bridge/pua-bridge/lib/native/{limits,util,effects,manifest,capabilities}.js` 改了 |
 | `node scripts/sync-messages.mjs` | App 的 `view` / `plugview` ARB 改了 |
 | `node scripts/gen-parity.mjs` | 改了 `lib/view-check.js`（App 解析器改了之后）；审过差异再提交 |
-| `node scripts/sync-skill.mjs` | 以上任何一项，或 `skill/` 改了：重建 App 自带的 `dsh-go-plugin` 技能 |
+| `node scripts/sync-skill.mjs` | 以上任何一项，或 `skill/` 改了：重建 App 自带的 `pua-plugin` 技能 |
 | `scripts/wire-check.sh` | 想用真实桥接报文验 schema：协议集成测试和示例端到端都走录制代理，逐条校验 |
 
 `npm test`（`node --test`）会检查以上产物是否过期。类型检查需要 `npm install`（只装 devDependency `typescript`）。

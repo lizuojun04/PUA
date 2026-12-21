@@ -6,8 +6,8 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createTaskEngine as fixture } from './fixtures/companion-task-engine.mjs';
-import { openCompanionTaskStore } from '../bridge/dsh-go-bridge/lib/companion/task-store.js';
-import { createNotesExecutionOwner } from '../bridge/dsh-go-bridge/lib/companion/task-execution.js';
+import { openCompanionTaskStore } from '../bridge/pua-bridge/lib/companion/task-store.js';
+import { createNotesExecutionOwner } from '../bridge/pua-bridge/lib/companion/task-execution.js';
 
 const prefix = process.env.DSH_PREFIX;
 const integration = (name, run) => test(name, { skip: !prefix, timeout: 15000, concurrency: false }, run);
@@ -348,7 +348,7 @@ integration('real full-origin public context, model selection and policy overrid
   const handle = await f.createAgent('real-full-notes-origin');
   f.cleanup(() => handle.dispose());
   const origin = handle.agent;
-  assert.equal(f.ctx.agentPresets.presetForSession(origin.session), 'dsh-go-companion-full');
+  assert.equal(f.ctx.agentPresets.presetForSession(origin.session), 'pua-companion-full');
   const { setApprovalPolicy } = await f.engine.load('dsh-user-approval');
   const { setSandboxMode } = await f.engine.load('dsh-sandbox-policy');
   const originApproval = origin.ctx.get('approval');

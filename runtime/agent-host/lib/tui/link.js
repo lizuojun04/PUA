@@ -78,7 +78,7 @@ export async function connect(alias = '', host = findHost()) {
     const op = { watch: 'attach', attach: 'snapshot' }[message.op] || message.op;
     const pending = Promise.withResolvers();
     requests.set(++next, { ...pending, onFrame, onProgress, key: message.key });
-    ws.send(JSON.stringify({ ...message, op, id: next }));
+    ws.send(JSON.stringify({ ...message, op, id: next, lang: 'en' }));
     return pending.promise;
   }
   await ready.promise;

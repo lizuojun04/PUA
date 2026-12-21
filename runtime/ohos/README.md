@@ -20,7 +20,7 @@ HarmonyOS 同进程 Node 24.22.1（`--jitless`）引擎运行时组件。整体�
 | `node/` | 鸿蒙专用 `libnode.so` 交叉构建（见 [node/BUILD.md](node/BUILD.md)）与内置 Undici 7.30.1 `FormData` 307/308 重定向重放补丁（`patch-undici.mjs`，构建时用 `Blob` 保留已选 boundary） |
 | `net/` | 无 WASM 依赖的 HTTP/HTTPS 传输与代理策略（见 [net/README.md](net/README.md)） |
 | `process/` | 虚拟 shell（just-bash）、rg（re2js）、受限 Git（isomorphic-git）、Node 脚本 Worker、命令路由与授权目录（见 [process/README.md](process/README.md)） |
-| `linux/` | 可选 App 内 TinyEMU RISC-V Linux 客体与 `/dsh-go/v1/linux` 控制合同（见 [linux/README.md](linux/README.md) 与 [linux/native/README.md](linux/native/README.md)） |
+| `linux/` | 可选 App 内 TinyEMU RISC-V Linux 客体与 `/pua/v1/linux` 控制合同（见 [linux/README.md](linux/README.md) 与 [linux/native/README.md](linux/native/README.md)） |
 | `python/` | 原生 CPython 3.14.7 子解释器接线与构建（见 [python/README.md](python/README.md)） |
 | `image/` | SDK 26 图片编解码 Node 插件构建配方（见 [image/BUILD.zh.md](image/BUILD.zh.md) 与 [image/SOURCES.md](image/SOURCES.md)） |
 | `package/` | 运行时输入准备（`prepare-inputs.py`）与受校验运行时包组装（`compose-runtime.py`） |
@@ -34,7 +34,7 @@ HarmonyOS 同进程 Node 24.22.1（`--jitless`）引擎运行时组件。整体�
 - `publication/` 维护持久账本：临时路径在 `open('wx')` 前登记，文件身份与随机标记在首字节写入前确认，收尾后注销；异常崩溃触发熔断标记（`disabled-after-crash`），避免重放污染已有文件。
 
 ### 2. 运行时能力查询（`capabilities/`）
-- Cordis 插件提供鉴权接口 `GET /dsh-go/v1/runtime-capabilities`（复用 `connection.requestRejection(req)`，无匿名读取，返回 `Cache-Control: no-store`，非 GET 返回 405）。
+- Cordis 插件提供鉴权接口 `GET /pua/v1/runtime-capabilities`（复用 `connection.requestRejection(req)`，无匿名读取，返回 `Cache-Control: no-store`，非 GET 返回 405）。
 - 每次实时读取各服务状态（不缓存、不触发探测或安装），返回 `v: 1`、`bootId`、`platform`/`arch`/`nodeVersion`、`publication.atomic`、`shell`/`processSpawn`/`nodeScripts`/`python`、`wasm`、`plugins.marketInstall`、`storage.sessionLock`、`background` 等字段。
 
 ### 3. 工具边界、逻辑暂停与恢复（`lifecycle/`）

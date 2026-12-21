@@ -27,7 +27,7 @@ it.each(['cold', 'expired'])('20 overlapping %s routes share one validated upstr
     await c.kv.put('market:v1:' + c.env.MARKET_SOURCE_URL,
       JSON.stringify({ at: Date.now() - 600_001, index, sidecar }));
   }
-  const reads = Array.from({ length: 20 }, (_, i) => read(c, i % 2 ? 'dsh-go.json' : 'index.json'));
+  const reads = Array.from({ length: 20 }, (_, i) => read(c, i % 2 ? 'pua.json' : 'index.json'));
   await vi.waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(2));
   // All request KV reads have completed, but neither upstream body is released.
   await new Promise(resolve => setTimeout(resolve, 0));

@@ -32,7 +32,7 @@ final class ToolImageRef {
 }
 
 /// Collects authoritative images from succeeded tools in call order, skipping
-/// generated-media calls (`dsh-go/media`, already surfaced as `MediaCard`) and
+/// generated-media calls (`pua/media`, already surfaced as `MediaCard`) and
 /// deduplicating repeated attachment ids or paths.
 ///
 /// Inspects `resultParts` directly without parsing tool arguments except for

@@ -200,7 +200,7 @@ async function unlock(request: Request, env: Env, ctx: Ctx): Promise<Response> {
 }
 
 function unauthorized(): Response {
-  return plain(401, 'Unauthorized', { 'WWW-Authenticate': 'Bearer realm="dsh-go beta"' });
+  return plain(401, 'Unauthorized', { 'WWW-Authenticate': 'Bearer realm="pua beta"' });
 }
 
 export async function beta(request: Request, env: Env, ctx: Ctx): Promise<Response> {

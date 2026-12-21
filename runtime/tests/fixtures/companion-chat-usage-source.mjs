@@ -10,7 +10,7 @@ import { isPromise } from 'node:util/types';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { createCompanionPromptContext } from '../../bridge/dsh-go-bridge/lib/companion/prompt-context.js';
+import { createCompanionPromptContext } from '../../bridge/pua-bridge/lib/companion/prompt-context.js';
 import { auxiliarySse, piAiSourceFixture } from './companion-auxiliary-source.mjs';
 import { legacyLlmSourcePins } from './companion-legacy-llm-pins.mjs';
 import { legacyDeepseekSourcePins } from './companion-legacy-deepseek-pins.mjs';
@@ -55,7 +55,7 @@ export async function loadChatSource(root, fetch, lookupWindow = false) {
     LlmAdapter: class {}, isAttachmentError: () => false,
   };
   const source = [
-    between(llm, '//#region dsh-go companion recall admission', '//#endregion'),
+    between(llm, '//#region pua companion recall admission', '//#endregion'),
     ...['message', 'error', 'content', 'attribution', 'call-config', 'adapter-failure'].map(name => region(llm, name)),
     between(llm, 'const DEFAULT_MAX_RETRIES =', 'const backoffSchema ='),
     between(llm, 'const NORMAL_POLICY_KEYS =', '//#endregion'),

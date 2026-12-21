@@ -228,8 +228,8 @@ export function scan(files, pkg) {
       (source.split('\n').some((line) => line.length > 2000) || /\b_0x[0-9a-f]+\b|eval\s*\(/i.test(source))
     )
       add('obfuscated', path);
-    media ||= source.includes('dsh-go/media');
-    card ||= source.includes('dsh-go/view');
+    media ||= source.includes('pua/media');
+    card ||= source.includes('pua/view');
     settings ||= /dsh-settings|settings\.register|settings\.define/.test(source);
   }
   const manifest = pkg.dshGo;
@@ -280,7 +280,7 @@ export function makeIndex(rows) {
   }
   const index = {
     format: 1,
-    title: { zh: 'DSH Go 插件市场', en: 'DSH Go plugins' },
+    title: { zh: 'PUA 插件市场', en: 'PUA plugins' },
     metadata: { categories, ...(Object.keys(labels).length ? { labels } : {}) },
     plugins: rows.map(({ entry, report }) => ({
       name: entry.name,

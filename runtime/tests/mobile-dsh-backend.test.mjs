@@ -6,14 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { DshBackend } from '../bridge/dsh-go-bridge/lib/mobile/dsh-backend.js';
-import { DshEngine } from '../bridge/dsh-go-bridge/lib/mobile/dsh.js';
-import { mobileCatalog } from '../bridge/dsh-go-bridge/lib/mobile/catalog.js';
-import { mcpManager } from '../bridge/dsh-go-bridge/lib/mobile/mcp-manager.js';
+import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { DshBackend } from '../bridge/pua-bridge/lib/mobile/dsh-backend.js';
+import { DshEngine } from '../bridge/pua-bridge/lib/mobile/dsh.js';
+import { mobileCatalog } from '../bridge/pua-bridge/lib/mobile/catalog.js';
+import { mcpManager } from '../bridge/pua-bridge/lib/mobile/mcp-manager.js';
 
 const prefix = process.env.DSH_PREFIX;
-const bridge = fileURLToPath(new URL('../bridge/dsh-go-bridge/lib/index.js', import.meta.url));
+const bridge = fileURLToPath(new URL('../bridge/pua-bridge/lib/index.js', import.meta.url));
 
 // Drive the packaged DSH agent, persistence, MCP clients and IPC. Only the
 // model is a fixture. Never use a personal profile or a provider connection.
@@ -61,7 +61,7 @@ test('native DSH opens, streams, cancels, previews, resumes, forks and deletes t
   const dir = await mkdtemp(join(tmpdir(), 'hub-dsh-'));
   const preload = join(dir, 'offline.mjs'), patch = join(dir, 'bridge.patch.yml');
   await writeFile(preload, offline);
-  await writeFile(patch, '- insert:\n    - id: dsh-go-bridge\n      name: ' + JSON.stringify(bridge) + '\n');
+  await writeFile(patch, '- insert:\n    - id: pua-bridge\n      name: ' + JSON.stringify(bridge) + '\n');
   const engine = new DshEngine(['--import='+preload, join(prefix,'node_modules/@deepseek-ai/dsh/lib/bin.js'),
     'web','--patch',patch,'--host','127.0.0.1','--port','0','--no-open']);
   const access = await mobileCatalog({dir,web:{},anchor:join(prefix,'package.json')});
@@ -161,7 +161,7 @@ test('native DSH uses the selected channel before first launch and after a gatew
   const dir = await mkdtemp(join(tmpdir(), 'pua-dsh-'));
   const preload = join(dir, 'offline.mjs'), patch = join(dir, 'bridge.patch.yml');
   await writeFile(preload, offline);
-  await writeFile(patch, '- insert:\n    - id: dsh-go-bridge\n      name: ' + JSON.stringify(bridge) + '\n');
+  await writeFile(patch, '- insert:\n    - id: pua-bridge\n      name: ' + JSON.stringify(bridge) + '\n');
   const oldHome = process.env.DSH_HOME;
   process.env.DSH_HOME = join(dir, '.dsh');
   const engine = new DshEngine(['--import='+preload, join(prefix,'node_modules/@deepseek-ai/dsh/lib/bin.js'),

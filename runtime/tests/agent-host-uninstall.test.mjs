@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { uninstallPlan } from '../agent-host/lib/agents/agent-uninstall.js';
-import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { createAgentCommands, runAgentCommand } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { createAgentCommands, runAgentCommand } from '../bridge/pua-bridge/lib/agents/commands.js';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'agent-remove-'));

@@ -76,7 +76,7 @@ object PhoneGuest {
         failOnStartupError: false
 """
 
-    const val DIAGNOSTICS_POLICY_JS = """export const name = 'dsh-go-diagnostics-policy';
+    const val DIAGNOSTICS_POLICY_JS = """export const name = 'pua-diagnostics-policy';
 export const inject = ['tools'];
 export function apply(ctx) {
   ctx.tools.restrict({ allow: [] });
@@ -85,10 +85,10 @@ export function apply(ctx) {
 
     // The scoped policy denies inherited and future global tools; native registration hides root PTC.
     // l10n:keep agent diagnostic persona
-    const val DIAGNOSTICS_PRESET_YAML = """    - id: preset-dsh-go-diagnostics
+    const val DIAGNOSTICS_PRESET_YAML = """    - id: preset-pua-diagnostics
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: dsh-go-diagnostics
+        id: pua-diagnostics
         name: Diagnostics
         description: Analyze supplied diagnostic evidence without tools or runtime context.
         plugins:

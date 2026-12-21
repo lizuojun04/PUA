@@ -10,8 +10,8 @@ import { AgentLogin } from '../agent-host/lib/agents/login.js';
 import { bundledClaude } from '../agent-host/lib/agents/claude-sdk.js';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
 import { createAgentCommands as hostCommands } from '../agent-host/lib/agents/commands.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { createAgentCommands as bridgeCommands } from '../bridge/dsh-go-bridge/lib/agents/commands.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { createAgentCommands as bridgeCommands } from '../bridge/pua-bridge/lib/agents/commands.js';
 
 // `login status` reads `signed-in`; `login --device-auth` prints the device prompt
 // (with colour codes, as Codex does), waits for `finish`, then signs in.

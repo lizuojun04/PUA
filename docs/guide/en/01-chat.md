@@ -37,7 +37,7 @@ When signed in to DeepSeek or using an API key, DeepSeek's recognizer is used by
 Under each reply there is a **Read aloud** key: tap to hear the reply, tap again to stop. It's also in the reply's long-press menu. Code blocks, tables and raw URLs are skipped. DeepSeek's voice is used by default (billed to your signed-in DeepSeek account, or the API key in Settings when signed out). To switch to the phone's own voice or another service:
 
 <!-- nav: commonSettings,voiceSettingsTitle,speechVoiceTitle -->
-`Settings › Voice › Reading voice` · [Open](dshgo://open/voice-reading)
+`Settings › Voice › Reading voice` · [Open](pua://open/voice-reading)
 
 **Voice call** in the plus panel opens a call: speak and pause to send, and answers are read as they stream. Speaking while the AI talks interrupts it to listen (turn off **Interrupt by speaking** in Settings); tap the center orb to skip a reply. Controls at the bottom are **Mute**, **Hang up** and **Speaker** / **Earpiece**, and approval or question cards appear right on the call screen. The top-right button changes **Call background** (**Deep sea**, **My picture**). **Keep call in background** is on by default so calls stay live when switching apps or locking the screen (Android shows an ongoing call notification with mute and hang-up); turn it off in Settings or Call settings to end calls in the background.
 
@@ -54,7 +54,7 @@ Add reference images from the plus panel as usual; for video, the first image is
 If the host lacks the plugin, **Create** offers **Install on this host**. Configure providers and API keys in [Settings](10-settings.md):
 
 <!-- nav: commonSettings,mediaSettingsTitle -->
-`Settings › Images and video` · [Open](dshgo://open/media)
+`Settings › Images and video` · [Open](pua://open/media)
 
 ## Commands
 

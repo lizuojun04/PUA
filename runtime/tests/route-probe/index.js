@@ -33,7 +33,7 @@ export function apply(ctx) {
         const native = typeof connection?.admit === "function" && typeof connection.requestRejection !== "function";
         res.end(JSON.stringify({
           guard: native ? "native" : typeof raw.dshGoRouteRejection === "function" ? "patched"
-            : raw[Symbol.for("dsh-go.guarded")] ? "bridge" : "none",
+            : raw[Symbol.for("pua.guarded")] ? "bridge" : "none",
           exact: [...raw.exact.keys()].sort(),
           prefix: [...raw.prefixes.keys()].sort(),
           upgrade: [...raw.upgrades.keys()].sort(),

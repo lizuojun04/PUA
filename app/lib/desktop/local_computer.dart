@@ -241,10 +241,10 @@ Future<void> watchGateway(
   void Function(void Function() cancel)? onCancel,
 }) async {
   // Disable gzip on SSE so servers/proxies flush each event immediately instead of buffering inside a compressor.
-  final client = HttpClient()..autoUncompress = false;
+  final client = connection.newHttpClient()..autoUncompress = false;
   onCancel?.call(() => client.close(force: true));
   try {
-    final request = await client.getUrl(connection.resolve('/dsh-go/v1/gateway', const {'watch': '1'}));
+    final request = await client.getUrl(connection.resolve('/pua/v1/gateway', const {'watch': '1'}));
     request.headers.set('Cookie', connection.cookie!.header);
     request.headers.set('Accept', 'text/event-stream');
     request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
@@ -284,7 +284,7 @@ class LocalComputerController extends ThisComputerController {
   DshConnection? _connection;
   void Function()? _cancelWatch;
   AgentHostPlace? _place;
-  Completer<AgentHostPlace> _placed = Completer<AgentHostPlace>();
+  Completer<AgentHostPlace>? _placed;
 
   @override
   ThisComputer build() {
@@ -305,7 +305,11 @@ class LocalComputerController extends ThisComputerController {
   String? get hostKey => _place == null ? null : '$_round/$_ups';
 
   /// Where the host is, once it is up: for the link of this computer.
-  Future<AgentHostPlace> place() => _place != null ? Future.value(_place) : _placed.future;
+  Future<AgentHostPlace> place() {
+    if (_place != null) return Future.value(_place);
+    if (state.phase == ThisComputerPhase.failed) unawaited(retry());
+    return (_placed ??= Completer<AgentHostPlace>()).future;
+  }
 
   bool _current(int round) => ref.mounted && round == _round;
 
@@ -329,7 +333,8 @@ class LocalComputerController extends ThisComputerController {
         final connection = _connection = found.connection(Uri(scheme: 'http', host: '127.0.0.1', port: found.port));
         _place = found;
         _ups++;
-        if (!_placed.isCompleted) _placed.complete(found);
+        _placed?.complete(found);
+        _placed = null;
         // The SSE watch sends the current gateway state immediately as its first event.
         final epoch = _ups;
         await watchGateway(
@@ -352,6 +357,9 @@ class LocalComputerController extends ThisComputerController {
         if (!_current(round)) return;
         // Before the first answer the person is told; after it the host may only be restarting.
         if (!announced) {
+          // Release the chat's pending open so ComputerLink can run its normal backoff.
+          _placed?.completeError(const DshTransportException('Local Host startup failed'));
+          _placed = null;
           state = ThisComputer(phase: ThisComputerPhase.failed, error: error);
           return;
         }
@@ -361,7 +369,6 @@ class LocalComputerController extends ThisComputerController {
       _place = null;
       _connection?.close();
       _connection = null;
-      if (_placed.isCompleted) _placed = Completer<AgentHostPlace>();
       state = const ThisComputer();
       await Future<void>.delayed(ref.read(localComputerRetryProvider));
     }

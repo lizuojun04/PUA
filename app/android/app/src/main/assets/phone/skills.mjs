@@ -7,10 +7,10 @@ import { readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-export const name = 'dsh-go-phone-skills';
+export const name = 'pua-phone-skills';
 export const inject = ['skills', 'systemPrompt', 'tools', 'llm', 'agents'];
-const PROVIDER = 'dsh-go-phone';
-const CONTEXT = 'dsh-go:phone-skills';
+const PROVIDER = 'pua-phone';
+const CONTEXT = 'pua:phone-skills';
 const MAX_INDEX = 40;
 const MAX_RESPONSE = 32 * 1024;
 // A known draft release may drain within one relay connection window during shutdown.
@@ -53,7 +53,7 @@ export function nativeBridge() {
         catch { connection.fail(); return; }
         connection.buffer = '';
         start = end + 1;
-        if (response?.method === 'dsh-go/phone-skills/catalog-part') {
+        if (response?.method === 'pua/phone-skills/catalog-part') {
           const part = response.params, request = connection.pending.get(part?.id);
           if (request === undefined) continue;
           const stream = request.catalog;
@@ -95,7 +95,7 @@ export function nativeBridge() {
         const catalog = params.op === 'catalog' ? { parts: [], units: 0 } : undefined;
         connection.pending.set(id, { resolve, reject, catalog });
         connection.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id,
-          method: 'dsh-go/phone-skills', params: catalog ? { ...params, catalogParts: 1 } : params }) + '\n');
+          method: 'pua/phone-skills', params: catalog ? { ...params, catalogParts: 1 } : params }) + '\n');
       });
     },
     close() { disposed = true; peer?.fail(); },
@@ -546,7 +546,7 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
       run.controller.abort();
     }
   }
-  ctx.on('dsh-go/phone-run-end', ({ sessionId, runId, completion }) => {
+  ctx.on('pua/phone-run-end', ({ sessionId, runId, completion }) => {
     const record = runs.get(key({ sessionId, runId }));
     if (record && !record.run.ending) {
       record.run.job = finish(record.state, record.run, completion);

@@ -5,7 +5,7 @@ Pick a status pet to keep you company in chats: when a turn finishes, fails or w
 ## Choose a pet
 
 <!-- nav: commonSettings,botsPets -->
-`Settings › Pets` · [Open](dshgo://open/pets)
+`Settings › Pets` · [Open](pua://open/pets)
 
 Tap **Pets** in the Appearance group of Settings, or hold the pet in a chat and choose **Pet settings**. Pick a pet first to reveal the rest:
 
@@ -30,7 +30,7 @@ Pet choice, size and Quiet mode apply both inside and outside the app.
 
 ## Pet picture in picture on iPhone
 
-Under [Phone control settings](dshgo://open/phone), pet picture in picture is optional and off by default. When enabled, iOS shows the pixel pet in a standard PiP window and may still suspend background tasks. Android's overlay window, action wheel and screenshot question do not apply on iPhone.
+Under [Phone control settings](pua://open/phone), pet picture in picture is optional and off by default. When enabled, iOS shows the pixel pet in a standard PiP window and may still suspend background tasks. Android's overlay window, action wheel and screenshot question do not apply on iPhone.
 
 ## Action wheel, screenshot questions and quick ask (Android)
 

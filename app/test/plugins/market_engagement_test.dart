@@ -18,7 +18,7 @@ import 'support/fake_plugin_host.dart';
 final _fixtureStats = MarketStatsSnapshot(
   generatedAt: DateTime.utc(2026, 12, 10, 8, 0),
   plugins: const {
-    '@dsh-go/media': ItemEngagementStats(
+    '@pua/media': ItemEngagementStats(
       downloads: 1280,
       likes: 312,
       recentScore: 95,
@@ -30,7 +30,7 @@ final _fixtureStats = MarketStatsSnapshot(
       recentScore: 180,
       reactions: {'stable': 64},
     ),
-    '@dsh-go/translate': ItemEngagementStats(
+    '@pua/translate': ItemEngagementStats(
       downloads: 420,
       likes: 510,
       recentScore: 70,

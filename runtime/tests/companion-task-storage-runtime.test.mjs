@@ -29,7 +29,7 @@ async function modules() {
   }
   for (const [name, expected] of Object.entries(evidence.bridge)) {
     assert.equal(hash(await readFile(join(harness, 'companion', name))), expected, name);
-    assert.equal(hash(await readFile(new URL(`../bridge/dsh-go-bridge/lib/companion/${name}`, import.meta.url))), expected, name);
+    assert.equal(hash(await readFile(new URL(`../bridge/pua-bridge/lib/companion/${name}`, import.meta.url))), expected, name);
   }
   const load = name => import(pathToFileURL(join(evidence.prefix, 'node_modules/@deepseek-ai', name, 'lib/index.js')).href);
   const [cordis, storage, json, domain, bridge, zod] = await Promise.all([

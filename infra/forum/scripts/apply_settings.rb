@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 #
-# dsh-go 论坛初始化：站点设置、登录方式、分类、标签、界面文字。
+# pua 论坛初始化：站点设置、登录方式、分类、标签、界面文字。
 # 在容器里用 rails runner 执行（scripts/apply.sh 会帮你调用）：
 #
 #   rails runner /shared/dshgo/apply_settings.rb /shared/dshgo

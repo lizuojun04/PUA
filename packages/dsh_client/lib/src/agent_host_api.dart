@@ -2,7 +2,7 @@ import 'connection.dart';
 import 'errors.dart';
 import 'json.dart';
 
-/// What the agent host of a computer says of itself (`/dsh-go/v1/agent-host`,
+/// What the agent host of a computer says of itself (`/pua/v1/agent-host`,
 /// docs/design/agent-host.md).
 class AgentHostService {
   const AgentHostService({
@@ -82,7 +82,7 @@ class AgentHostPlace {
 }
 
 extension AgentHostApi on DshConnection {
-  static const _path = '/dsh-go/v1/agent-host';
+  static const _path = '/pua/v1/agent-host';
 
   Future<AgentHostService> agentHostService() async => _answer(await get(_path, timeout: const Duration(seconds: 20)));
 

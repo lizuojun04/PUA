@@ -71,7 +71,7 @@
              };
 -            for await (const event of iterateAnthropicEvents(response, options?.signal)) {
 +            for await (const event of iterateAnthropicEvents(response, options?.signal,
-+                kind => { output[Symbol.for("dsh-go.initialAnthropicRejection")] = kind; })) {
++                kind => { output[Symbol.for("pua.initialAnthropicRejection")] = kind; })) {
                  await options?.onProviderStreamEvent?.(event, model);
                  if (event.type === "message_start") {
                      output.responseId = event.message.id;

@@ -158,8 +158,8 @@ test('DSH原rawOutputMaxBytes上限不解析截断的半条JSON', async () => {
 
 test('PTY明确不可用，git解析到受限Worker而非系统可执行文件', async () => {
   await assert.rejects(ctx.subprocess.spawnTerminal({}), { code: 'ERR_OHOS_PTY_UNAVAILABLE' });
-  assert.equal(await ctx.subprocess.resolveExecutable('git'), '/dsh-go/ohos/bin/git');
-  assert.equal(await ctx.subprocess.resolveExecutable('bash'), '/dsh-go/ohos/bin/bash');
+  assert.equal(await ctx.subprocess.resolveExecutable('git'), '/pua/ohos/bin/git');
+  assert.equal(await ctx.subprocess.resolveExecutable('bash'), '/pua/ohos/bin/bash');
   assert.equal(ctx.subprocess.temporaryRoot, temp);
   assert.throws(() => { ctx.subprocess.temporaryRoot = '/tmp'; }, TypeError);
   const { getEventListeners } = await import('node:events');
@@ -168,7 +168,7 @@ test('PTY明确不可用，git解析到受限Worker而非系统可执行文件',
   const terminal = new AbortController(), ordinary = new AbortController();
   try {
     const policy = { mode: 'workspace-write', workspaceRoot: work };
-    const argv = ctx.subprocess.prepare(['/dsh-go/ohos/bin/bash'], policy, terminal.signal);
+    const argv = ctx.subprocess.prepare(['/pua/ohos/bin/bash'], policy, terminal.signal);
     const otherArgv = ctx.subprocess.prepare(['git', 'status'], policy, ordinary.signal);
     const otherTicket = prepared.get(otherArgv[1]);
     const otherListener = getEventListeners(ordinary.signal, 'abort')[0];

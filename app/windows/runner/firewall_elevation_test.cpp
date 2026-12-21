@@ -48,15 +48,15 @@ void TestValidateNodeProgramPath() {
   // Valid paths: standard, forward slashes, spaces, parens, quotes-free punctuation, Unicode.
   {
     auto r = firewall::ValidateNodeProgramPath(
-        L"C:\\Program Files\\DSH Go\\data\\node\\node.exe");
+        L"C:\\Program Files\\PUA\\data\\node\\node.exe");
     CHECK(r.ok);
-    CHECK(r.normalized == L"C:\\Program Files\\DSH Go\\data\\node\\node.exe");
+    CHECK(r.normalized == L"C:\\Program Files\\PUA\\data\\node\\node.exe");
   }
   {
     auto r = firewall::ValidateNodeProgramPath(
-        L"D:/Apps/DSH Go/data/node/NODE.EXE");
+        L"D:/Apps/PUA/data/node/NODE.EXE");
     CHECK(r.ok);
-    CHECK(r.normalized == L"D:\\Apps\\DSH Go\\data\\node\\NODE.EXE");
+    CHECK(r.normalized == L"D:\\Apps\\PUA\\data\\node\\NODE.EXE");
   }
   {
     const std::wstring tricky =
@@ -104,17 +104,17 @@ void TestValidateNodeProgramPath() {
 }
 
 void TestDefaultBundledNodePath() {
-  CHECK(firewall::DefaultBundledNodePath(L"D:\\DSH Go\\dsh_go.exe") ==
-        L"D:\\DSH Go\\data\\node\\node.exe");
-  CHECK(firewall::DefaultBundledNodePath(L"D:/DSH Go/dsh_go.exe") ==
-        L"D:\\DSH Go\\data\\node\\node.exe");
+  CHECK(firewall::DefaultBundledNodePath(L"D:\\PUA\\dsh_go.exe") ==
+        L"D:\\PUA\\data\\node\\node.exe");
+  CHECK(firewall::DefaultBundledNodePath(L"D:/PUA/dsh_go.exe") ==
+        L"D:\\PUA\\data\\node\\node.exe");
   CHECK(firewall::DefaultBundledNodePath(L"dsh_go.exe").empty());
 }
 
 void TestQuoteWin32ArgRoundTrip() {
   const std::wstring samples[] = {
       L"plain",
-      L"C:\\Program Files\\DSH Go\\data\\node\\node.exe",
+      L"C:\\Program Files\\PUA\\data\\node\\node.exe",
       L"C:\\Users\\\u5F20\u4E09\\DSH & Go (1) 'x'\\node.exe",
       L"arg with \"quotes\" and \\trailing\\",
       L"a\\\\\"b",
@@ -132,13 +132,13 @@ void TestQuoteWin32ArgRoundTrip() {
 
 void TestHelperParamsAndNetshCommands() {
   const std::wstring program =
-      L"C:\\Users\\\u5F20\u4E09\\DSH Go (Portable) & '1' [x]\\data\\node\\node.exe";
+      L"C:\\Users\\\u5F20\u4E09\\PUA (Portable) & '1' [x]\\data\\node\\node.exe";
   const std::wstring netsh = L"C:\\Windows\\System32\\netsh.exe";
 
   // Helper parameters round-trip cleanly through CommandLineToArgvW.
   {
     std::wstring params = firewall::BuildHelperParameters(program);
-    auto argv = ParseCommandLine(L"\"C:\\DSH Go\\dsh_go.exe\" " + params);
+    auto argv = ParseCommandLine(L"\"C:\\PUA\\dsh_go.exe\" " + params);
     CHECK(argv.size() == 3);
     if (argv.size() == 3) {
       CHECK(argv[1] == firewall::kHelperFlag);
@@ -164,7 +164,7 @@ void TestHelperParamsAndNetshCommands() {
       CHECK(a0[7] == L"program=" + program);
     }
 
-    // 2. Delete stale "DSH Go 主机" inbound rule from any previous install path.
+    // 2. Delete stale "PUA 主机" inbound rule from any previous install path.
     auto a1 = ParseCommandLine(cmds[1]);
     CHECK(a1.size() == 7);
     if (a1.size() == 7) {

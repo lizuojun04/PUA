@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentHub as HostHub } from '../agent-host/lib/agents/hub.js';
-import { AgentHub as BridgeHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
+import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const reply = (usage, extra = {}) => ({ type: 'assistant.message', attemptId: 'a', blocks: [], usage, ...extra });

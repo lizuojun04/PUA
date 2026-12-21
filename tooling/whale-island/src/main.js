@@ -640,8 +640,8 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     }
     if (ltFoot) {
       ltFoot.textContent = currentConfig.starLit
-        ? `★ VERIFIED STARGAZER · DSH-Go`
-        : `☆ PREVIEW EDITION · DSH-Go`;
+        ? `★ VERIFIED STARGAZER · PUA`
+        : `☆ PREVIEW EDITION · PUA`;
     }
 
     document.querySelectorAll('[data-mood]').forEach((b) => b.classList.toggle('active', b.dataset.mood === currentMood));

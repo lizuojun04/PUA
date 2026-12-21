@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Check the user guide against the app, then build the dsh-go-guide skill.
+"""Check the user guide against the app, then build the pua-guide skill.
 
-    python3 app/tool/guide_sync.py           # check, then write app/assets/skills/dsh-go-guide/
+    python3 app/tool/guide_sync.py           # check, then write app/assets/skills/pua-guide/
     python3 app/tool/guide_sync.py --check   # check only, write nothing; exit 1 on any problem
 
 The guide lives in docs/guide/ (SKILL.md, README.md, zh/*.md, en/*.md) and ships
-as the dsh-go-guide skill: the app installs it into the on-device engine
-(lib/ui_config/ui_skill.dart), flat in app/assets/skills/dsh-go-guide/ with
+as the pua-guide skill: the app installs it into the on-device engine
+(lib/ui_config/ui_skill.dart), flat in app/assets/skills/pua-guide/ with
 manifest.json mapping each file back to its place. Rules for the pages:
 
 - zh/ and en/ hold the same pages. README.md says `> PUA <version>`, the
@@ -16,7 +16,7 @@ manifest.json mapping each file back to its place. Rules for the pages:
   (app/lib/l10n/parts/*_<locale>.arb); a `›` without that line fails.
 - **Bold** is for UI text only: each must be a label of that locale, from the
   ARB or the Android string resources.
-- Relative links resolve; `dshgo://open/<id>` names a page or a row a link
+- Relative links resolve; `pua://open/<id>` names a page or a row a link
   may open: app/lib/links/page_links.dart and the settings index
   (app/lib/ui/settings/index/spots.dart).
 - Chinese pages say 对话, never 会话, and never 实验.
@@ -36,7 +36,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SKILL = 'dsh-go-guide'
+SKILL = 'pua-guide'
 LOCALES = ('zh', 'en')
 HARMONY = 'harmony'
 NAV = re.compile(r'^<!-- nav: ([A-Za-z][A-Za-z0-9_]*(?:,[A-Za-z][A-Za-z0-9_]*)*) -->$')
@@ -155,8 +155,8 @@ def check_links(path: Path, guide: Path, ids: set[str]) -> list[str]:
     base = guide.joinpath(*parts[1:]).parent if parts[0] == HARMONY else path.parent
     for i, line in enumerate(path.read_text(encoding='utf-8').splitlines()):
         for target in LINK.findall(line):
-            if target.startswith('dshgo://'):
-                page = re.fullmatch(r'dshgo://open/([a-z0-9-]+)', target)
+            if target.startswith('pua://'):
+                page = re.fullmatch(r'pua://open/([a-z0-9-]+)', target)
                 if not page or page[1] not in ids:
                     errors.append(f'{name}:{i + 1}: {target} is not a page link the app opens')
             elif not re.match(r'(https?|mailto):', target):
@@ -172,8 +172,8 @@ def check_skill(text: str) -> list[str]:
         return ['SKILL.md: must start with --- front matter']
     lines = front[1].splitlines()
     errors = []
-    if not any(line.startswith('# dsh-go:managed') for line in lines):
-        errors.append('SKILL.md: front matter needs the # dsh-go:managed line')
+    if not any(line.startswith('# pua:managed') for line in lines):
+        errors.append('SKILL.md: front matter needs the # pua:managed line')
     for key in ('name', 'description', 'whenToUse'):
         if not any(line.startswith(f'{key}: ') for line in lines):
             errors.append(f'SKILL.md: front matter needs {key}')

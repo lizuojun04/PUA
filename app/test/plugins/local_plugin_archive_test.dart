@@ -6,7 +6,7 @@ import 'package:dsh_app/share_code/guest_fs.dart';
 import 'package:dsh_app/state/plugins/local_plugin_archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _imports = '/root/.dsh/profiles/web/.dsh-go-imports';
+const _imports = '/root/.dsh/profiles/web/.pua-imports';
 const _name = '@dsh-test/fixture-plugin';
 const _version = '1.2.3';
 

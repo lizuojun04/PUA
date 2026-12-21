@@ -1,4 +1,4 @@
-// First run's 「想让 DSH Go 帮你做哪些事」 end to end with a fake phone: the
+// First run's 「想让 PUA 帮你做哪些事」 end to end with a fake phone: the
 // pick (and what picking asks first), the walk (dialogs answer at once,
 // pages on coming back, a maker's switch on the person's word, the
 // restricted-settings steps), the summary, a walk resumed after the app was

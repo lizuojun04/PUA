@@ -8,8 +8,8 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createCompanionSignals } from '../bridge/dsh-go-bridge/lib/companion/signals.js';
-import { projectRunResult, SIGNAL_META } from '../bridge/dsh-go-bridge/lib/companion/signals-schema.js';
+import { createCompanionSignals } from '../bridge/pua-bridge/lib/companion/signals.js';
+import { projectRunResult, SIGNAL_META } from '../bridge/pua-bridge/lib/companion/signals-schema.js';
 
 const prefix = process.env.DSH_COMPANION_TOOLS_PREFIX;
 const integration = (name, run) => test(name, {
@@ -93,7 +93,7 @@ function tool(f, { name = 'probe', execute = async () => 'executed', render = (_
 }
 
 async function recall(f) {
-  f.store.appendPluginRecord(f.session, 'plugin:dsh-go/companion-recall', { v: 1 });
+  f.store.appendPluginRecord(f.session, 'plugin:pua/companion-recall', { v: 1 });
   let retired = false, permit;
   const checked = [];
   const coordinator = {
@@ -285,7 +285,7 @@ integration('0.3 protected history without its coordinator stops registry and cl
   const get = f.root.get.bind(f.root); f.root.get = (...args) => { reads++; return get(...args); };
   const positive = await f.execute('', { name: 'probe', args: {} });
   assert.equal(positive.result.isError, false); assert(reads > 0); assert.equal(classifications, 1); assert.equal(executions, 1);
-  f.store.appendPluginRecord(f.session, 'plugin:dsh-go/companion-recall', { v: 1 });
+  f.store.appendPluginRecord(f.session, 'plugin:pua/companion-recall', { v: 1 });
   reads = classifications = executions = 0;
   const denied = await f.execute('', { name: 'probe', args: {} });
   assert.equal(denied.result.error.info.code, 'COMPANION_RECALL_RETIRED');

@@ -10,10 +10,10 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
 
-const preset = 'dsh-go-companion-full';
-const route = '/dsh-go/v1/companion/session-tools/open';
+const preset = 'pua-companion-full';
+const route = '/pua/v1/companion/session-tools/open';
 const tool = { name: 'reminder', description: 'Synthetic phone reminder',
   input_schema: { type: 'object', properties: { text: { type: 'string' } } } };
 
@@ -111,7 +111,7 @@ async function fixture(t, { executionHost = false } = {}) {
     return { response: received.promise, finish: () => request.end(body.slice(1)) };
   }
   const post = (part, body, authorization = 'fixture-owner') => fetch(
-    'http://127.0.0.1:' + server.address().port + '/dsh-go/v1/companion/session-tools/' + part,
+    'http://127.0.0.1:' + server.address().port + '/pua/v1/companion/session-tools/' + part,
     { method: 'POST', headers: { authorization, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: t.signal });
   return { ctx, agent, owner, mount, open, post, target, transportOpens: () => transportOpens, reading: reading.promise,
     async claim(requestId) {

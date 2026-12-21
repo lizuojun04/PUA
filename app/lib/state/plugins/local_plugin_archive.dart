@@ -13,7 +13,7 @@ enum LocalPluginArchiveProblem implements Exception { invalid, tooLarge }
 class LocalPluginArchive {
   LocalPluginArchive._(this._dir, this.spec, this.name, this.version);
 
-  static const _root = '${GuestFs.dshHome}/profiles/web/.dsh-go-imports';
+  static const _root = '${GuestFs.dshHome}/profiles/web/.pua-imports';
   static const _archiveLimit = 32 * 1024 * 1024;
   static const _tarLimit = 128 * 1024 * 1024;
   static const _manifestLimit = 128 * 1024;

@@ -16,7 +16,7 @@ categories:
     slug: plugins
     color: "25AAE2"
     text_color: "FFFFFF"
-    description: 插件发布、推荐与评测，附分享码可在 dsh-go 一键安装
+    description: 插件发布、推荐与评测，附分享码可在 pua 一键安装
     position: 1
 
   - name: 配置分享

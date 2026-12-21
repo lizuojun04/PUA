@@ -12,7 +12,7 @@ const key = (id) => createHash('sha256').update(id).digest('hex');
 
 export function createDeletionSeam(storage, { acquire, parseGeneration, notFound }) {
   const root = resolve(storage.root);
-  const control = join(root, '.dsh-go-lifecycle');
+  const control = join(root, '.pua-lifecycle');
   const pending = new Set();
   const draining = new Map();
   const context = new AsyncLocalStorage();
@@ -44,7 +44,7 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
     }
     let lock;
     for (let attempt = 0; ; attempt++) {
-      try { lock = await acquire(join(control, '_mutations'), 'dsh-go-mutations'); break; }
+      try { lock = await acquire(join(control, '_mutations'), 'pua-mutations'); break; }
       catch (error) {
         if (error?.name !== 'SessionAlreadyOwnedError' || attempt >= 500) throw error;
         await delay(20);
@@ -207,7 +207,7 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
       try {
         // The per-session leases below do not span siblings or storage instances.
         // Keep one owner of this parent's retry record until all cleanup completes.
-        operation = await acquire(join(slot(id), 'deletion'), 'dsh-go-deletion');
+        operation = await acquire(join(slot(id), 'deletion'), 'pua-deletion');
         const children = savedCascade(id);
         const retry = deleted(id);
         const live = storage.ctx.get('sessions')?.list() ?? [];
@@ -291,7 +291,7 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
         // All logs are fenced durably before callbacks run; a failure retries cleanup.
         for (const { id } of [...held].reverse()) {
           await hooks.cleanup?.(id);
-          storage.ctx.emit('dsh-go/session-deleted', id);
+          storage.ctx.emit('pua/session-deleted', id);
         }
         if (children.length) {
           await rm(cascadeFile(id));

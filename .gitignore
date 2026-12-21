@@ -27,7 +27,7 @@ app/assets/companion/whale-girl.zip
 .harness-tmp*/
 .claude/
 # bridge PDF extraction dependency; install from the committed npm lock
-runtime/bridge/dsh-go-bridge/node_modules/
+runtime/bridge/pua-bridge/node_modules/
 # CI links the engine prefix here so the bridge resolves its packages as when shipped
 /runtime/bridge/node_modules
 # upstream browser dependencies used by the real client UI fixture

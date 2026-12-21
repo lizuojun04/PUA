@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createTaskFixture as fixture, tick, waitFor } from './fixtures/companion-task-engine.mjs';
-import { NotesTaskError } from '../bridge/dsh-go-bridge/lib/companion/notes-content.js';
-import { createNotesExecutionOwner } from '../bridge/dsh-go-bridge/lib/companion/task-execution.js';
+import { NotesTaskError } from '../bridge/pua-bridge/lib/companion/notes-content.js';
+import { createNotesExecutionOwner } from '../bridge/pua-bridge/lib/companion/task-execution.js';
 assert.ok(process.env.DSH_PREFIX, 'Set DSH_PREFIX to the complete patched runtime; never silently skip');
 const integration = (name, run) => test(name, { timeout: 15000, concurrency: false }, run);
 const request = { requestedMode: 'workspace-write', justification: 'Write the originally selected synthetic task output' };
 const events = opened => opened.agent.session.readEvents();
-const ownerType = 'plugin:dsh-go/session-owner';
+const ownerType = 'plugin:pua/session-owner';
 const ownerRecords = (f, log) => log.events.map(f.engine.session.pluginRecordOf).filter(record => record?.type === ownerType);
 async function persisted(f, id) {
   const reader = await f.ctx.sessionPersistence.open(id, 'read');

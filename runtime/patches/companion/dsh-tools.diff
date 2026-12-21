@@ -11,8 +11,8 @@
  import { AnonymousEntries, NamedEntries, ScopedLayers, scopeChainOf, scopeOf } from "@deepseek-ai/dsh-scope";
  import { HarnessError } from "@deepseek-ai/dsh-llm";
  import { snapshotJsonValue } from "@deepseek-ai/dsh-util-values";
-+//#region dsh-go companion execution facts
-+const COMPANION_RESULT_META = "dsh-go/companion-result";
++//#region pua companion execution facts
++const COMPANION_RESULT_META = "pua/companion-result";
 +function companionRunKind(command) {
 +	if (typeof command !== "string" || command.length > 4096 || !/^[A-Za-z0-9_./:@+ -]+$/.test(command)) return "command";
 +	const words = command.trim().split(/ +/);

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import * as Bridge from '../bridge/dsh-go-bridge/lib/index.js';
-import { createUsage } from '../bridge/dsh-go-bridge/lib/usage.js';
+import * as Bridge from '../bridge/pua-bridge/lib/index.js';
+import { createUsage } from '../bridge/pua-bridge/lib/usage.js';
 
 const prefix = process.env.DSH_PREFIX;
 const options = { skip: !prefix && 'prepared S01/S02 0.3 runtime required', timeout: 15000 };
@@ -59,7 +59,7 @@ async function fixture(t) {
   await writeFile(main, JSON.stringify([
     entry('data', 'dsh-session-data-persisted'), entry('sessions', 'dsh-session-store'),
     entry('projections', 'dsh-session-projection'), entry('agents', 'dsh-agent'),
-    entry('presets', 'dsh-agent-preset-registry', { default: 'dsh-go-companion-full' }),
+    entry('presets', 'dsh-agent-preset-registry', { default: 'pua-companion-full' }),
     entry('prompt', 'dsh-system-prompt', { includeHarnessIdentity: true, includeRuntimeContext: true }),
     entry('llm', 'dsh-llm'), entry('tools', 'dsh-tools'), entry('native', 'dsh-tool-registry-native'),
     entry('loop', 'dsh-agent-loop'),
@@ -86,11 +86,11 @@ async function fixture(t) {
   await ctx.plugin(await load('dsh-session-persistence-jsonl'), {
     root: join(home, 'sessions'), compression: 'none', listConcurrency: 1,
   }).await();
-  await ctx.agentPresets.register({ id: 'dsh-go-companion-full', plugins: [{ id: 'companion-full-context',
-    name: new URL('../bridge/dsh-go-bridge/lib/companion/full-context.js', import.meta.url).href }] });
+  await ctx.agentPresets.register({ id: 'pua-companion-full', plugins: [{ id: 'companion-full-context',
+    name: new URL('../bridge/pua-bridge/lib/companion/full-context.js', import.meta.url).href }] });
   const { agent } = await ctx.agents.create({ sessionId: 'SCREEN_USAGE', agentOptions: route,
-    meta: { cwd: home, agentPreset: 'dsh-go-companion-full' },
-    setup: async agentCtx => { await ctx.agentPresets.mount(agentCtx, 'dsh-go-companion-full'); },
+    meta: { cwd: home, agentPreset: 'pua-companion-full' },
+    setup: async agentCtx => { await ctx.agentPresets.mount(agentCtx, 'pua-companion-full'); },
   });
   const { Peer } = await load('dsh-client-connection');
   const peer = new Peer(ctx, { principal: { kind: 'owner' } });
@@ -107,7 +107,7 @@ async function fixture(t) {
       await agent.whenIdle();
     },
     pull: () => new Promise((resolveReply, reject) => {
-      const req = request(new URL('/dsh-go/v1/usage/collect', ctx.webServer.getOrigin()), {
+      const req = request(new URL('/pua/v1/usage/collect', ctx.webServer.getOrigin()), {
         method: 'POST', headers: { authorization: 'Bearer usage-fixture' },
       }, res => {
         let body = ''; res.setEncoding('utf8'); res.on('data', part => { body += part; });

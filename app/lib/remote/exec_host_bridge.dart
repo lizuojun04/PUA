@@ -32,7 +32,7 @@ class ExecHostBridge {
     this.openTimeout = const Duration(seconds: 30),
   });
 
-  static const path = '/dsh-go/v1/exec-hosts/channel';
+  static const path = '/pua/v1/exec-hosts/channel';
   static const chunkSize = 32768;
   final Future<WebSocket> Function() connect;
   final Future<SshSecrets> Function(String id) loadSecrets;

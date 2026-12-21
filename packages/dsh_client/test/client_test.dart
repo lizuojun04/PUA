@@ -89,7 +89,7 @@ void main() {
       };
       final client = await connect(startMux: false);
       addTearDown(client.close);
-      int reads() => host.requests.where((r) => r['path'] == '/dsh-go/v1/companion/auxiliary').length;
+      int reads() => host.requests.where((r) => r['path'] == '/pua/v1/companion/auxiliary').length;
       final scope = Object();
       await client.readCompanionAuxiliaryCapability('s1', cacheScope: scope);
       await client.readCompanionAuxiliaryCapability('s1', cacheScope: scope);

@@ -375,8 +375,8 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
     : (starLit ? '星章已点亮 · 正在同步专属编号   ·   WHALE ISLAND' : 'WHALE ISLAND COLLECTOR EDITION   ·   点亮 STAR 铭刻专属浮雕编号');
 
   const botMicro = starLit
-    ? `★ VERIFIED STARGAZER   ·   ${safeDays} DAYS TOGETHER   ·   DSH-GO`
-    : `☆ PREVIEW EDITION   ·   STAR CCCH1MNEYYY/DSH-GO TO CLAIM`;
+    ? `★ VERIFIED STARGAZER   ·   ${safeDays} DAYS TOGETHER   ·   PUA`
+    : `☆ PREVIEW EDITION   ·   STAR lizuojun04/PUA TO CLAIM`;
 
   c.textAlign = 'center';
   c.textBaseline = 'middle';

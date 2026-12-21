@@ -44,7 +44,7 @@ class Socket extends EventEmitter {
   }
 }
 
-for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/dsh-go-bridge/']]) {
+for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/pua-bridge/']]) {
   const [{ AgentHub }, { serve }, { createAgentCommands, runAgentCommand }, vendor] = await Promise.all([
     import(new URL(`${path}lib/agents/hub.js`, import.meta.url)),
     import(new URL(`${path}lib/agents/routes.js`, import.meta.url)),

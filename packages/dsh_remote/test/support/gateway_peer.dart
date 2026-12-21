@@ -94,7 +94,7 @@ class GatewayPeer {
   }
 
   void _handshake(Uint8List message) {
-    final prologue = utf8.encode('dsh-go-gateway/1');
+    final prologue = utf8.encode('pua-gateway/1');
     final NoiseIkSession noise;
     try {
       final opened = NoiseIkSession.openFirstMessage(recipient: keys, prologue: prologue, message: message);

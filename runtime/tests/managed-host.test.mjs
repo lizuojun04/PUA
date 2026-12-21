@@ -5,14 +5,14 @@ import { cp, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startAgentHost } from '../agent-host/lib/server.js';
-import { AgentHub } from '../bridge/dsh-go-bridge/lib/agents/hub.js';
-import { bundledPackage } from '../bridge/dsh-go-bridge/lib/mobile/bundled-package.js';
-import { DshBackend } from '../bridge/dsh-go-bridge/lib/mobile/dsh-backend.js';
+import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
+import { bundledPackage } from '../bridge/pua-bridge/lib/mobile/bundled-package.js';
+import { DshBackend } from '../bridge/pua-bridge/lib/mobile/dsh-backend.js';
 
 test('desktop ships the same application tools as mobile', async () => {
   const folder = new URL('../agent-host/lib/managed/', import.meta.url);
   for (const file of await readdir(folder)) {
-    const source = new URL('../bridge/dsh-go-bridge/lib/mobile/' + file, import.meta.url);
+    const source = new URL('../bridge/pua-bridge/lib/mobile/' + file, import.meta.url);
     assert.deepEqual(await readFile(new URL(file, folder)), await readFile(source), file);
   }
 });
@@ -29,11 +29,11 @@ test('desktop authorizes shared MCP without a DSH endpoint and restores grants',
     let ws;
     try {
       assert.equal((await fetch(url.origin + '/runtime')).status, 401);
-      assert.equal((await fetch(url.origin + '/dsh-go/v1/dsh', { headers })).status, 404);
-      const ping = await fetch(url.origin + '/dsh-go/v1/agent-host?ping=1', { headers });
+      assert.equal((await fetch(url.origin + '/pua/v1/dsh', { headers })).status, 404);
+      const ping = await fetch(url.origin + '/pua/v1/agent-host?ping=1', { headers });
       assert.equal((await ping.json()).applicationTools, true);
       assert.deepEqual(await (await post({ action: 'connectors', op: 'list' })).json(), { installed: [] });
-      ws = new WebSocket(url.origin.replace('http:', 'ws:') + '/dsh-go/v1/agent-backends/channel', { headers });
+      ws = new WebSocket(url.origin.replace('http:', 'ws:') + '/pua/v1/agent-backends/channel', { headers });
       await once(ws, 'open');
       async function send(op, params = {}) {
         ws.send(JSON.stringify({ id: op, op, ...params }));

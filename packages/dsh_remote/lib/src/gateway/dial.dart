@@ -107,7 +107,7 @@ Future<List<String>> findOnLocalNetwork(
     // Events do not come per datagram, and a write event may be the one that finds one waiting.
     for (var datagram = socket.receive(); datagram != null; datagram = socket.receive()) {
       final json = asMapOrEmpty(tryDecodeJson(utf8.decode(datagram.data, allowMalformed: true)));
-      final answered = json['dshgo'] == 1 && json['here'] == hash, at = json['port'];
+      final answered = json['pua'] == 1 && json['here'] == hash, at = json['port'];
       if (answered && at is int) {
         final address = '${datagram.address.address}:$at';
         if (!found.contains(address)) found.add(address);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createFixture } from './companion-recall-engine.mjs';
-import { createCompanionScreenLines } from '../../bridge/dsh-go-bridge/lib/companion/screen-lines.js';
+import { createCompanionScreenLines } from '../../bridge/pua-bridge/lib/companion/screen-lines.js';
 
 const f = await createFixture({ home: process.argv[2], keepHome: true, withRecall: false });
 await f.ctx.plugin(await f.engine.load('dsh-session-persistence-jsonl'), {

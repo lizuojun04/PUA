@@ -2,7 +2,7 @@
 
 [English](en/from-zero.md)
 
-这篇从空目录做一个可安装的 DSH 插件。它统计输入文本的 Unicode 码点、UTF-8 字节和行数，在 dsh-go 中显示原生卡片，同时保留模型和网页版可读的普通工具结果。示例不联网、不写文件、不读剪贴板；输出只含计数。
+这篇从空目录做一个可安装的 DSH 插件。它统计输入文本的 Unicode 码点、UTF-8 字节和行数，在 pua 中显示原生卡片，同时保留模型和网页版可读的普通工具结果。示例不联网、不写文件、不读剪贴板；输出只含计数。
 
 完成路径是：写出 bundle → 跑测试和原生视图检查 → 安装到主机 → 检查发布 tarball → 发布自己的包 → 核对市场索引。每一步都可以单独确认。
 
@@ -12,7 +12,7 @@
 
 `engines.dsh` 和 dsh-tools 的依赖写**准备支持并验证的版本范围**，和仓库里的示例插件一样：`">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"`。DSH 安装时按 semver 比较，写成一个精确版本，引擎一升级（例如 rc.2 → rc.4）插件就会被拒装，哪怕代码一行没变。下限写你测过的最低版本；每一段的上限停在下一个次版本之前，因为 0.x 的次版本可以有破坏性改动；预发布版本单独写明下限。要支持范围以外的版本，先在那个版本上跑一遍同样的测试，再放宽。
 
-需要一个已安装的 `dsh` CLI，以及一份包含 `sdk/plugin-kit/` 的 dsh-go 开发源码。SDK 目前随仓库分发，没有发布到 npm；不要把示例中的名称 `@dsh-go/plugin-kit` 当成可直接安装的公共包。本文直接调用源码中的检查器，插件运行时只依赖 DSH 提供的 `dsh-tools`。
+需要一个已安装的 `dsh` CLI，以及一份包含 `sdk/plugin-kit/` 的 pua 开发源码。SDK 目前随仓库分发，没有发布到 npm；不要把示例中的名称 `@pua/plugin-kit` 当成可直接安装的公共包。本文直接调用源码中的检查器，插件运行时只依赖 DSH 提供的 `dsh-tools`。
 
 ```sh
 node --version
@@ -20,8 +20,8 @@ npm --version
 pnpm --version
 dsh --version
 
-# 替换成你取得的完整 dsh-go 开发源码根目录。
-DSHGO_DEV_ROOT=/absolute/path/to/dsh-go
+# 替换成你取得的完整 pua 开发源码根目录。
+DSHGO_DEV_ROOT=/absolute/path/to/pua
 mkdir -p dsh-text-metrics-demo/lib dsh-text-metrics-demo/test
 cd dsh-text-metrics-demo
 ```
@@ -107,7 +107,7 @@ export function toolCard(build) {
     try {
       const json = JSON.stringify(build(args, value))
       if (json === undefined || Buffer.byteLength(json, 'utf8') > 8 * 1024) return {}
-      return { 'dsh-go/view': JSON.parse(json) }
+      return { 'pua/view': JSON.parse(json) }
     } catch {
       return {}
     }
@@ -195,8 +195,8 @@ test('real defineTool output validates and carries both model text and a card', 
     const value = await tool.execute(args)
     assert.deepEqual(validateJsonSchemaValue(tool.output.schema, value, 'value'), [])
     const meta = tool.output.presentationMeta(args, value)
-    assert.deepEqual(meta['dsh-go/view'], metricsView(value))
-    assert.ok(Buffer.byteLength(JSON.stringify(meta['dsh-go/view']), 'utf8') < 8192)
+    assert.deepEqual(meta['pua/view'], metricsView(value))
+    assert.ok(Buffer.byteLength(JSON.stringify(meta['pua/view']), 'utf8') < 8192)
     assert.equal(tool.output.render(args, value)[0].type, 'text')
     assert.ok(!JSON.stringify(meta).includes(args.text))
   }
@@ -216,7 +216,7 @@ test('a broken or oversized card does not fail the tool result', () => {
 # Text metrics / 文本统计
 
 The `text_metrics` tool counts Unicode code points, UTF-8 bytes and lines.
-It does not store the input or make network requests. dsh-go shows a native
+It does not store the input or make network requests. pua shows a native
 card; the DSH web client keeps the ordinary text result.
 
 `text_metrics` 统计码点、UTF-8 字节和行数，不保存输入、不发网络请求。
@@ -356,14 +356,14 @@ npm view @your-scope/dsh-text-metrics name version repository dist.integrity --j
 
 示例没有 `prepare`/`prepublishOnly` 等构建脚本，所以这里明确关闭脚本；将来依赖这些脚本构建时，先完成构建与测试再采用相应发布流程。不要仅把 GitHub 源码仓库上传成功当成 npm 包已可安装。npm 的[发布说明](https://docs.npmjs.com/cli/v11/commands/npm-publish/)是账号操作和参数的依据。
 
-## 7. 核对 dsh-go 实际使用的市场索引
+## 7. 核对 pua 实际使用的市场索引
 
-> 官方市场（`dsh-go-market`）的 10 大分类、18 个标签、本地单文件预检（`node scripts/check.mjs plugins/<文件名>.json`）与自动上架规则见[发布与上架](market.md)。
+> 官方市场（`pua-market`）的 10 大分类、18 个标签、本地单文件预检（`node scripts/check.mjs plugins/<文件名>.json`）与自动上架规则见[发布与上架](market.md)。
 
-App 的插件市场分为独立的**DSH Go 市场**和**社区目录**两个视图，互不阻塞加载，分别读取以下 **format-1 索引**：
+App 的插件市场分为独立的**PUA 市场**和**社区目录**两个视图，互不阻塞加载，分别读取以下 **format-1 索引**：
 
-- **官方市场（DSH Go 市场视图）**：`https://dl.chimneys.ai/market/index.json`（后备 `https://go.chimneys.ai/market/index.json`）。合入 `dsh-go-market` PR 后需等待 GitHub Pages 发布（约 10 分钟）和 CDN / Worker 刷新（约 10 分钟）；App 本地缓存 6 小时，下拉刷新可立即重新验证。
-- **社区目录默认源（DSH Market Pro）**：`https://dsh-market-pro.com/index.json`（App 内置 Fastly / jsDelivr 镜像兜底与本地 ETag 缓存）。该项目由 Bruce Van 以 MIT 协议开源维护，非 DeepSeek 或 DSH Go 官方，收录不代表安全审查；分类清晰、国内可经镜像访问，同时收录 npm 与 Git 源（Git 源安装需主机可访问 GitHub）。
+- **官方市场（PUA 市场视图）**：`https://dl.chimneys.ai/market/index.json`（后备 `https://go.chimneys.ai/market/index.json`）。合入 `pua-market` PR 后需等待 GitHub Pages 发布（约 10 分钟）和 CDN / Worker 刷新（约 10 分钟）；App 本地缓存 6 小时，下拉刷新可立即重新验证。
+- **社区目录默认源（DSH Market Pro）**：`https://dsh-market-pro.com/index.json`（App 内置 Fastly / jsDelivr 镜像兜底与本地 ETag 缓存）。该项目由 Bruce Van 以 MIT 协议开源维护，非 DeepSeek 或 PUA 官方，收录不代表安全审查；分类清晰、国内可经镜像访问，同时收录 npm 与 Git 源（Git 源安装需主机可访问 GitHub）。
 - **社区目录备选源（dshfind，可一键切换）**：`https://api.dshfind.com/market/dsh-index.json`。覆盖全量 npm 包，但国内直连可能受阻。如需进入 dshfind，可给公开 GitHub 仓库添加 `dsh-plugin` topic 并核对 npm 包的 `repository` 回链（发现任务在后续刷新时处理，不承诺固定几分钟到账；仓库发现逻辑也会识别 npm 的 `dsh-plugin` / `dsh-bundle` 关键词）。2026 年 10 月的收录条件：被识别为插件、未被标记风险、带 bundle、已发布到 npm、仓库回链匹配、包名和版本有效，排除 `@deepseek-ai/*`；版本兼容性由安装端另行检查，风险标记由市场给出、作者无法自行设置。
 
 用精确包名核对任意一个 format-1 索引（默认查 DSH Market Pro，可按需切换 `DSH_MARKET_INDEX_URL`）：
@@ -383,7 +383,7 @@ console.log(entry ? JSON.stringify(entry, null, 2) : 'Not in this index yet')
 JS
 ```
 
-最后在 App 的插件市场搜索包名，核对当前视图与社区数据源、显示的版本、来源和安装目标主机（刚上架可先下拉刷新），安装后再做一次工具调用。网站已有页面、npm 已发布、索引已有条目、App 已能安装是四个独立的状态，逐一确认即可。若希望进入官方市场，请按[发布与上架](market.md)向 `dsh-go-market` 提 PR；第三方社区目录迟迟未收录时，附上公开仓库地址、精确 npm 版本和索引查询结果联系对应社区源维护者，无需在 `dsh-Go` 提交上架申请。
+最后在 App 的插件市场搜索包名，核对当前视图与社区数据源、显示的版本、来源和安装目标主机（刚上架可先下拉刷新），安装后再做一次工具调用。网站已有页面、npm 已发布、索引已有条目、App 已能安装是四个独立的状态，逐一确认即可。若希望进入官方市场，请按[发布与上架](market.md)向 `pua-market` 提 PR；第三方社区目录迟迟未收录时，附上公开仓库地址、精确 npm 版本和索引查询结果联系对应社区源维护者，无需在 `PUA` 提交上架申请。
 
 ## 8. 常见问题
 
@@ -399,6 +399,6 @@ JS
 
 ## 参考
 
-实现细节可对照仓库的[快速开始](quickstart.md)、[主机覆盖](hosts.md)、[自查清单](checklist.md)，以及 SDK 和 [weather 示例](../../examples/plugins/dsh-go-example-weather/)源码。
+实现细节可对照仓库的[快速开始](quickstart.md)、[主机覆盖](hosts.md)、[自查清单](checklist.md)，以及 SDK 和 [weather 示例](../../examples/plugins/pua-example-weather/)源码。
 
-发布层参考 [DSH 官方 bundle/profile 教程](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)。官方市场见 [dsh-go-market](https://github.com/ccch1mneyyy/dsh-go-market)；第三方社区源参考 [DSH Market Pro / awesome-dsh-plugin-pro](https://github.com/bruc3van/awesome-dsh-plugin-pro)（MIT，Bruce Van）与 [dshfind 发现说明](https://github.com/hikariming/dshfind/blob/3ee8543f3ec60792cae0523d4a149cba0d68770c/README.zh-CN.md)及[索引生成器](https://github.com/hikariming/dshfind/blob/3ee8543f3ec60792cae0523d4a149cba0d68770c/scripts/lib/dsh-index.mjs)。
+发布层参考 [DSH 官方 bundle/profile 教程](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)。官方市场见 [pua-market](https://github.com/lizuojun04/PUA/tree/main/market)；第三方社区源参考 [DSH Market Pro / awesome-dsh-plugin-pro](https://github.com/bruc3van/awesome-dsh-plugin-pro)（MIT，Bruce Van）与 [dshfind 发现说明](https://github.com/hikariming/dshfind/blob/3ee8543f3ec60792cae0523d4a149cba0d68770c/README.zh-CN.md)及[索引生成器](https://github.com/hikariming/dshfind/blob/3ee8543f3ec60792cae0523d4a149cba0d68770c/scripts/lib/dsh-index.mjs)。

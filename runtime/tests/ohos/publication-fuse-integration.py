@@ -68,7 +68,7 @@ def main():
             (directory / 'node_modules').symlink_to(args.prefix / 'node_modules', target_is_directory=True)
             module = directory / 'index.mjs'
             module.write_bytes(raw + b'\nexport { publishOhosExclusive };\n')
-            companion = original.with_name('dsh-go-deletion.mjs')
+            companion = original.with_name('pua-deletion.mjs')
             if companion.exists(): shutil.copy2(companion, directory / companion.name)
             modules[provider] = str(module)
             inputs[provider] = {'path': str(original), 'sha256': digest(raw),

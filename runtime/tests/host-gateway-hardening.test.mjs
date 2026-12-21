@@ -85,7 +85,7 @@ test('claimInstall: corrupt or empty locks are reclaimed immediately; a live hol
   await acquired();
 });
 
-test('server: host.json and /dsh-go/v1/agent-host responses expose program executable path', async t => {
+test('server: host.json and /pua/v1/agent-host responses expose program executable path', async t => {
   const { root, defer } = await workspace(t);
   const service = await startAgentHost({ dataRoot: root, build: 'build-hash', gateway: { listen } });
   defer(() => service.close());
@@ -93,9 +93,9 @@ test('server: host.json and /dsh-go/v1/agent-host responses expose program execu
   assert.equal(recorded.program, process.execPath);
   const url = new URL(service.url);
   const headers = { authorization: `Bearer ${url.searchParams.get('token')}` };
-  const ping = await (await fetch(new URL('/dsh-go/v1/agent-host?ping=1', url), { headers })).json();
+  const ping = await (await fetch(new URL('/pua/v1/agent-host?ping=1', url), { headers })).json();
   assert.equal(ping.program, process.execPath);
-  const full = await (await fetch(new URL('/dsh-go/v1/agent-host', url), { headers })).json();
+  const full = await (await fetch(new URL('/pua/v1/agent-host', url), { headers })).json();
   assert.equal(full.program, process.execPath);
 });
 
@@ -119,7 +119,7 @@ test('server: split UTF-8 characters survive readJson and oversized JSON is reje
     },
   }, ...args);
   const url = new URL(service.url);
-  const rename = name => fetch(new URL('/dsh-go/v1/gateway', url), {
+  const rename = name => fetch(new URL('/pua/v1/gateway', url), {
     method: 'POST',
     headers: { authorization: `Bearer ${url.searchParams.get('token')}` },
     body: JSON.stringify({ action: 'rename', name }),

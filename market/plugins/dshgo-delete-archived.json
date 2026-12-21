@@ -6,8 +6,8 @@
     "zh": "删除全部归档"
   },
   "summary": {
-    "en": "A DSH-Go plugin to delete all archived sessions with confirmation",
-    "zh": "删除全部归档会话的 DSH-Go 插件"
+    "en": "A PUA plugin to delete all archived sessions with confirmation",
+    "zh": "删除全部归档会话的 PUA 插件"
   },
   "category": "tools",
   "tags": [

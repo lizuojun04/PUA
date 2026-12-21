@@ -22,14 +22,11 @@ async function host(t) {
     if (await findHost(data)) await run('stop');
     await rm(home, {recursive:true,force:true});
   });
-  const legacy = join(home, '.dsh-go/agents');
-  await mkdir(legacy, {recursive:true});
-  await writeFile(join(legacy, 'host.json'), '{}');
-  await writeFile(join(legacy, 'yarn.lock'), 'sample');
+  await mkdir(data, {recursive:true});
+  await writeFile(join(data, 'yarn.lock'), 'sample');
   await exec(process.execPath,[cli,'update'],{env});
   await assert.rejects(access(join(data,'host.json')), {code:'ENOENT'});
   assert.equal(await readFile(join(data,'yarn.lock'),'utf8'), 'sample');
-  assert.equal(await readFile(join(legacy,'host.json'),'utf8'), '{}');
   assert.equal((await stat(bin)).mode & 0o777,0o700);
   const start = await run('start');
   assert.match(start, /^PUA running at http:\/\/127\.0\.0\.1:\d+\/?$/);

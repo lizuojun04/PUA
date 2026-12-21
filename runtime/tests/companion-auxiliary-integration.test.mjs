@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFixture, requestSystemText, textResponse } from './fixtures/companion-recall-engine.mjs';
 import { piAiSse } from './fixtures/companion-auxiliary-source.mjs';
-import { createUsage } from '../bridge/dsh-go-bridge/lib/usage.js';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
+import { createUsage } from '../bridge/pua-bridge/lib/usage.js';
+import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
 
 const integration = (name, run) => test(name, {
   skip: !process.env.DSH_PREFIX && 'Set DSH_PREFIX to the actual runtime with companion auxiliary transport',
   concurrency: false, timeout: 15000,
 }, run);
-const path = '/dsh-go/v1/companion/auxiliary';
+const path = '/pua/v1/companion/auxiliary';
 
 async function fixture(t, options) {
   const f = await createFixture(options);
@@ -496,7 +496,7 @@ integration('full engine distinguishes a completed empty SIWC Agent response fro
       await ordinary.whenIdle();
       assert.equal(calls.length, before + 1);
       const query = new URLSearchParams({ instanceId: ordinaryInstance, sessionId, requestId });
-      const response = await f.http('GET', undefined, '/dsh-go/v1/companion/usage?' + query);
+      const response = await f.http('GET', undefined, '/pua/v1/companion/usage?' + query);
       assert.equal(response.status, 200);
       const snapshot = response.body, [receipt] = snapshot.receipts;
       assert.equal(snapshot.receipts.length, 1);

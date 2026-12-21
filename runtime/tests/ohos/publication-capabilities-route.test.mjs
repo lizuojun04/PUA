@@ -41,7 +41,7 @@ for (const [label, value, marker, expected] of [
       if (expected) {
         server.listen(0, '127.0.0.1'); await once(server, 'listening');
         const result = await new Promise((resolve, reject) => {
-          http.get(`http://127.0.0.1:${server.address().port}/dsh-go/v1/runtime-capabilities`, res => {
+          http.get(`http://127.0.0.1:${server.address().port}/pua/v1/runtime-capabilities`, res => {
             let body = ''; res.on('data', bytes => { body += bytes; });
             res.on('end', () => resolve({ status: res.statusCode, body, headers: res.headers }));
           }).on('error', reject);

@@ -5,7 +5,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('agentHostPing sends ?ping=1 on /dsh-go/v1/agent-host and throws on HTTP error', () async {
+  test('agentHostPing sends ?ping=1 on /pua/v1/agent-host and throws on HTTP error', () async {
     final seen = <Uri>[];
     var status = 200;
     String? other;
@@ -32,13 +32,25 @@ void main() {
     addTearDown(connection.close);
 
     await connection.agentHostPing();
-    expect(seen.single.path, '/dsh-go/v1/agent-host');
+    expect(seen.single.path, '/pua/v1/agent-host');
     expect(seen.single.queryParameters, {'ping': '1'});
 
     for (other in ['<html>Welcome</html>', '{}', '{"v":"1","version":"1"}', '{"v":1,"version":1}']) {
       await expectLater(connection.agentHostPing(), throwsA(isA<DshProtocolException>()));
     }
     other = null;
+    status = 404;
+    final missing = throwsA(isA<DshHttpException>().having((e) => e.statusCode, 'statusCode', 404));
+    seen.clear();
+    await expectLater(connection.agentHostPing(), missing);
+    await expectLater(connection.agentHostService(), missing);
+    await expectLater(connection.changeAgentHost(action: 'restart-idle'), missing);
+    expect(seen.map((uri) => uri.toString()), [
+      '/pua/v1/agent-host?ping=1',
+      '/pua/v1/agent-host',
+      '/pua/v1/agent-host',
+    ]);
+
     status = 503;
     await expectLater(
       connection.agentHostPing(),
@@ -56,7 +68,7 @@ void main() {
       port: 47120,
       addresses: const ['192.168.1.8:47120'],
       firewall: firewall,
-      pairing: GatewayPairing(link: 'dshgo://pair?v=1', expires: t2),
+      pairing: GatewayPairing(link: 'pua://pair?v=1', expires: t2),
       devices: [
         GatewayDevice(
           id: 'p1',

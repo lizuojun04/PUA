@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRecallContexts } from '../bridge/dsh-go-bridge/lib/companion/recall-context.js';
-import { apply as applyFullContext } from '../bridge/dsh-go-bridge/lib/companion/full-context.js';
+import { createRecallContexts } from '../bridge/pua-bridge/lib/companion/recall-context.js';
+import { apply as applyFullContext } from '../bridge/pua-bridge/lib/companion/full-context.js';
 
 test('a late old disposer cannot remove a successor in the same actual scope', () => {
   const registry = createRecallContexts(), scope = {}, systemPrompt = {};
@@ -66,7 +66,7 @@ function assemblyMount(recall, nativeVersion) {
   return state;
 }
 
-const recalledSection = { name: 'dsh-go:confirmed-memory', text: 'Literal {{memory}}', interpolate: false, order: 100 };
+const recalledSection = { name: 'pua:confirmed-memory', text: 'Literal {{memory}}', interpolate: false, order: 100 };
 const presentation = (sections = []) => ({ sections, contexts: [], variables: {} });
 
 test('full context adds authorized recall to the downstream presentation through the public waterfall', async () => {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-for (const base of ['bridge/dsh-go-bridge', 'agent-host']) {
+for (const base of ['bridge/pua-bridge', 'agent-host']) {
   const { AgentHub } = await import('../' + base + '/lib/agents/hub.js');
   const { createAgentCommands, runAgentCommand } = await import('../' + base + '/lib/agents/commands.js');
   test(base + ' browses live and saved agent workspaces without starting DSH', async t => {

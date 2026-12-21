@@ -230,7 +230,7 @@ function readEvent(response, sse, observeUsage) {
     const error = new LlmError(reason ? 'OpenAI response incomplete: ' + reason : 'OpenAI response did not complete.', 'SIWC_INCOMPLETE')
     if (type === 'response.incomplete' && event.response?.status === 'incomplete') {
       const usage = observeUsage(event.response)
-      if (usage) error[Symbol.for('dsh-go.reportedResponseUsage')] = usage
+      if (usage) error[Symbol.for('pua.reportedResponseUsage')] = usage
     }
     throw error
   }
@@ -295,7 +295,7 @@ async function* decodeResponse(response, request, model) {
   const observeUsage = (snapshot, includeUsage = true) => reportedUsage(cumulative(snapshot?.id, includeUsage ? snapshot?.usage : undefined))
   const disconnect = (message, code) => {
     const error = new LlmError(message, code)
-    if (observedUsage) error[Symbol.for('dsh-go.reportedResponseUsage')] = observedUsage
+    if (observedUsage) error[Symbol.for('pua.reportedResponseUsage')] = observedUsage
     return error
   }
   const decoded = processResponsesStream(responsesEvents(response, request.signal, observeUsage, disconnect), output, events, model, {
@@ -345,8 +345,8 @@ async function* decodeResponse(response, request, model) {
   if (failure) throw failure
   if (!output.content.length) {
     const error = new LlmError('OpenAI completed without any output.', EMPTY_RESPONSE_CODE)
-    if (emptyResponseCompleted) error[Symbol.for('dsh-go.emptyResponseCompleted')] = true
-    if (completedUsage) error[Symbol.for('dsh-go.reportedResponseUsage')] = completedUsage
+    if (emptyResponseCompleted) error[Symbol.for('pua.emptyResponseCompleted')] = true
+    if (completedUsage) error[Symbol.for('pua.reportedResponseUsage')] = completedUsage
     throw error
   }
   // An item-level done event is not enough to dispatch a local tool.

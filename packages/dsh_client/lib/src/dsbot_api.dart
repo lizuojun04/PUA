@@ -71,7 +71,7 @@ abstract class DsBotTransport {
 /// and session cookie as [DshConnection], its own sockets for the feed.
 class DsBotHttpTransport implements DsBotTransport {
   DsBotHttpTransport(this.connection, {HttpClient? httpClient, this.feedIdle = const Duration(seconds: 50)})
-    : _http = httpClient ?? (HttpClient()..connectionTimeout = connection.connectTimeout),
+    : _http = httpClient ?? connection.newHttpClient(),
       _ownsClient = httpClient == null;
 
   final DshConnection connection;
@@ -1410,7 +1410,7 @@ class DsBotApi {
   /// A new feed on this host; [DsBotFeed.start] connects it.
   DsBotFeed feed({List<Duration> backoff = DsBotFeed.defaultBackoff}) => DsBotFeed(transport, backoff: backoff);
 
-  Future<DsBotHello> hello({String client = 'dsh-go', String? version, String platform = 'android'}) async =>
+  Future<DsBotHello> hello({String client = 'pua', String? version, String platform = 'android'}) async =>
       DsBotHello.fromJson(
         await call('hello', {
           'client': {'name': client, 'version': ?version, 'platform': platform},

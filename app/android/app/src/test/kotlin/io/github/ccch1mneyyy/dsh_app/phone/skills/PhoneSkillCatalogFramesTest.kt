@@ -36,7 +36,7 @@ class PhoneSkillCatalogFramesTest {
         val restored = buildString {
             for ((i, line) in lines.dropLast(1).withIndex()) {
                 val frame = Json.parse(line.toByteArray().toString(Charsets.UTF_8)) as Map<*, *>
-                assertEquals("dsh-go/phone-skills/catalog-part", frame["method"])
+                assertEquals("pua/phone-skills/catalog-part", frame["method"])
                 val part = frame["params"] as Map<*, *>
                 assertEquals(7L, part["id"]); assertEquals(i.toLong(), part["index"])
                 assertEquals(reply.length.toLong(), part["units"])

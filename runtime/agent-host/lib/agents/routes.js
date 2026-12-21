@@ -1,10 +1,10 @@
-// /dsh-go/v1/agent-backends: external agent backends on this host (docs/architecture.md,
+// /pua/v1/agent-backends: external agent backends on this host (docs/architecture.md,
 // docs/design/bridge-contract.md).
 //
-//   GET  /dsh-go/v1/agent-backends        backends with detection (?lang=en|zh, ?refresh=1, ?only=[...], ?mode=fast, ?wsl=0|1)
-//   GET  /dsh-go/v1/agent-backends/sessions  a backend's saved sessions (?backend=, ?cwd=)
-//   GET  /dsh-go/v1/agent-backends/image     the bytes of an image an event described (?key=, ?id=)
-//   WS   /dsh-go/v1/agent-backends/channel   open/attach sessions, their events, input and decisions
+//   GET  /pua/v1/agent-backends        backends with detection (?lang=en|zh, ?refresh=1, ?only=[...], ?mode=fast, ?wsl=0|1)
+//   GET  /pua/v1/agent-backends/sessions  a backend's saved sessions (?backend=, ?cwd=)
+//   GET  /pua/v1/agent-backends/image     the bytes of an image an event described (?key=, ?id=)
+//   WS   /pua/v1/agent-backends/channel   open/attach sessions, their events, input and decisions
 //
 // Channel frames are JSON. Client requests carry an `id` and get one reply
 // `{id, ok, result | error}`; the host pushes `{op: 'events' | 'closed', key, ...}`,
@@ -19,7 +19,7 @@ import { AgentError } from './hub.js';
 import { agentString as str, createAgentCommands } from './commands.js';
 import { readAgentImage } from './image-bytes.js';
 
-export const AGENTS_ROOT = '/dsh-go/v1/agent-backends';
+export const AGENTS_ROOT = '/pua/v1/agent-backends';
 export const AGENTS_CHANNEL_PATH = `${AGENTS_ROOT}/channel`;
 const SESSIONS_PATH = `${AGENTS_ROOT}/sessions`;
 const IMAGE_PATH = `${AGENTS_ROOT}/image`;

@@ -31,7 +31,7 @@ final class IOSPhoneCoreActions {
     self.core = core ?? .shared; self.screen = screen ?? IOSPhoneScreen()
   }
 
-  // Foreground activation adapted from Menghuan1918/dsh-Go (AGPL-3.0),
+  // Foreground activation adapted from Menghuan1918/PUA (AGPL-3.0),
   // feat/ios-phone-self-runner IOSPhoneSelfRunner.swift, blob 6b3255a945bedc3fcb4e02c31a5b6a23326a467c.
   // AppService can launch a process without activating its scene. This only
   // requests activation; the owned call still waits for the actual app transition.

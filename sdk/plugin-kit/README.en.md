@@ -1,8 +1,8 @@
-# @dsh-go/plugin-kit
+# @pua/plugin-kit
 
 English | [中文](README.md)
 
-The author kit for dsh-go native plugins. Zero runtime dependencies, Node 22.19+. Not published to npm: use it from this repository, or copy the files you need into your plugin.
+The author kit for pua native plugins. Zero runtime dependencies, Node 22.19+. Not published to npm: use it from this repository, or copy the files you need into your plugin.
 
 | Part | Entry | For |
 |---|---|---|
@@ -11,8 +11,8 @@ The author kit for dsh-go native plugins. Zero runtime dependencies, Node 22.19+
 | Tool cards | `toolCard(build)` | Wraps `presentationMeta`: never throws, lossless JSON, ≤ 8 KiB |
 | Capabilities | `hasComponent` `hasSurface` `appAtLeast` `localize` `adaptView` | Degrade by app capability and language |
 | Effects | `effects.insert()` … `effects.deferred()`; `checkEffects` `checkPending` | Build effects; check handler results with the bridge's own code |
-| Test host | `@dsh-go/plugin-kit/testing` → `createTestHost()` | Run your `apply(ctx)` without DSH: manifest, invoke, views, data, deferred results — answers like the bridge |
-| Checker | `bin/check.mjs`; `@dsh-go/plugin-kit/check` | Manifest (the bridge's parser) + views (a line-by-line twin of the app's parser, the app's words) + `--load` for the host half |
+| Test host | `@pua/plugin-kit/testing` → `createTestHost()` | Run your `apply(ctx)` without DSH: manifest, invoke, views, data, deferred results — answers like the bridge |
+| Checker | `bin/check.mjs`; `@pua/plugin-kit/check` | Manifest (the bridge's parser) + views (a line-by-line twin of the app's parser, the app's words) + `--load` for the host half |
 | Schemas | `schema/*.schema.json` | Machine-readable protocol and view definitions; `lib/json-schema.js` validates against them |
 
 ## Host 0.3 and the native protocol
@@ -47,7 +47,7 @@ Option values must be complete: `--lang zh|en`, `--budget toolCard|panel|strip`,
 ## Test host
 
 ```js
-import { createTestHost } from '@dsh-go/plugin-kit/testing'
+import { createTestHost } from '@pua/plugin-kit/testing'
 import { apply } from '../lib/index.js'
 
 const host = createTestHost({ dir: pluginDir, services: { sessions } })
@@ -67,7 +67,7 @@ host.emitEvent('session/event', session, event)
 | `node scripts/sync-bridge.mjs` | The bridge's `lib/native/{limits,util,effects,manifest,capabilities}.js` changed |
 | `node scripts/sync-messages.mjs` | The app's `view` / `plugview` ARB files changed |
 | `node scripts/gen-parity.mjs` | `lib/view-check.js` changed (after the app's parser did); review the diff |
-| `node scripts/sync-skill.mjs` | Any of the above, or `skill/`: rebuilds the app's bundled `dsh-go-plugin` skill |
+| `node scripts/sync-skill.mjs` | Any of the above, or `skill/`: rebuilds the app's bundled `pua-plugin` skill |
 | `scripts/wire-check.sh` | To validate the schemas against real bridge traffic |
 
 `npm test` (`node --test`) fails when any of these outputs is stale. Type checks need `npm install` (devDependency `typescript` only).

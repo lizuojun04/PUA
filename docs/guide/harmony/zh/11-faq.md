@@ -11,9 +11,9 @@
 重置和卸载都会删除本机数据，排查时不必先用它们。
 
 <!-- nav: commonSettings,phoneEngineDiagnostics -->
-`设置 › 诊断` · [打开](dshgo://open/diagnostics)
+`设置 › 诊断` · [打开](pua://open/diagnostics)
 
-反馈问题时可导出诊断包（含版本、设备、有限引擎日志和已捕获错误，不含全部系统日志或完整崩溃栈；App 会尽量移除 Key 和令牌，分享前请再核对）。也可以点**让 AI 看诊断**，由内置的 `dsh-go-support` 技能按诊断快照排查并起草 issue。
+反馈问题时可导出诊断包（含版本、设备、有限引擎日志和已捕获错误，不含全部系统日志或完整崩溃栈；App 会尽量移除 Key 和令牌，分享前请再核对）。也可以点**让 AI 看诊断**，由内置的 `pua-support` 技能按诊断快照排查并起草 issue。
 
 ### 闪退与自动故障分析
 
@@ -28,7 +28,7 @@
 ## 切到后台后引擎被关掉，或收不到通知
 
 <!-- nav: commonSettings,phoneEngineKeepAlive -->
-`设置 › 后台运行` · [打开](dshgo://open/background)
+`设置 › 后台运行` · [打开](pua://open/background)
 
 - 本机长时任务保护（默认关闭）：离开屏幕后系统可能很快挂起应用。开启后仅在本机有运行中任务且当前版本具备系统资格时申请持续执行并显示真实状态；缺少普通权限、受限签名资格或系统不支持时页面会说明下一步（受限签名资格无法靠通知设置补齐）。系统仍可能拒绝或收回保护；本机保护不用静音音频或定位。
 - 远程静音音频保护（默认关闭）：独立作用于远程连接，不会启动本机引擎；退后台时尝试申请音频长时任务（可能增加耗电，系统仍可收回），鸿蒙版不为远程保活申请位置权限。
@@ -67,7 +67,7 @@
 ## AI 说 gh、python3 或 pip 用不了
 
 <!-- nav: commonSettings,linuxTitle -->
-`设置 › Linux 环境` · [打开](dshgo://open/linux)
+`设置 › Linux 环境` · [打开](pua://open/linux)
 
 鸿蒙本机引擎下这些命令依赖 Linux 环境（见 [本机引擎与远程主机](03-engine-hosts.md#linux-环境)），按页面状态处理：
 
@@ -94,7 +94,7 @@
 ## App 会发送哪些数据
 
 <!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`设置 › 隐私与分享 › 发送匿名使用统计` · [打开](dshgo://open/usage-stats)
+`设置 › 隐私与分享 › 发送匿名使用统计` · [打开](pua://open/usage-stats)
 
 鸿蒙版暂不发送使用统计，此开关保持关闭且不可打开，欢迎页和升级提示也不会出现它。
 

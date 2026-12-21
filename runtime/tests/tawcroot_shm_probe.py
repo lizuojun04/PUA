@@ -81,7 +81,7 @@ def check_file(reader, name, backing_path):
 
 
 def probe(host_self_test):
-    name = f"dsh-go-shm-probe-{uuid.uuid4().hex}"
+    name = f"pua-shm-probe-{uuid.uuid4().hex}"
     backing_path = None
     if not host_self_test:
         if not stat.S_ISDIR(os.stat(BACKING_DIR).st_mode):

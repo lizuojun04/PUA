@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { makeCtx, makeEnv } from './fakes';
 
-const path = '/download/0.9.8/dsh-go-0.9.8-arm64.apk';
-const key = 'beta/0.9.8/dsh-go-0.9.8-arm64.apk';
+const path = '/download/0.9.8/pua-0.9.8-arm64.apk';
+const key = 'beta/0.9.8/pua-0.9.8-arm64.apk';
 
 function setup() {
   const { env, bucket } = makeEnv({ DOWNLOAD_ACCESS: 'public' });

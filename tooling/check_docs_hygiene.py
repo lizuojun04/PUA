@@ -121,9 +121,9 @@ SKIP_REL_PREFIXES = (
     "packages/dartssh2/",
     "app/lib/l10n/gen/",
     "app/assets/licenses/",
-    "app/assets/skills/dsh-go-guide/",
+    "app/assets/skills/pua-guide/",
     "app/android/app/src/test/resources/",
-    "runtime/bridge/dsh-go-bridge/lib/vendor/",
+    "runtime/bridge/pua-bridge/lib/vendor/",
     "runtime/tests/ohos/image-ndk-sdk26/",
 )
 

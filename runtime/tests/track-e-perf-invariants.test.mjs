@@ -7,10 +7,10 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { apply } from '../bridge/dsh-go-bridge/lib/index.js';
-import { createRecallMarkers, RECALL_MARKER_SCHEMA } from '../bridge/dsh-go-bridge/lib/companion/recall-markers.js';
-import { RECALL_SELECTOR } from '../bridge/dsh-go-bridge/lib/companion/recall-selector.js';
-import { createCompanionStore } from '../bridge/dsh-go-bridge/lib/companion/store.js';
+import { apply } from '../bridge/pua-bridge/lib/index.js';
+import { createRecallMarkers, RECALL_MARKER_SCHEMA } from '../bridge/pua-bridge/lib/companion/recall-markers.js';
+import { RECALL_SELECTOR } from '../bridge/pua-bridge/lib/companion/recall-selector.js';
+import { createCompanionStore } from '../bridge/pua-bridge/lib/companion/store.js';
 import { createLookup } from '../direct/dns.mjs';
 import { createBootCache, PASS } from '../boot/boot-cache.mjs';
 
@@ -134,7 +134,7 @@ test('bridge index defers companion tasks when companion_tasks.json is absent an
   };
   apply(ctx, { persist: false, guardRoutes: false });
   const server = createServer(async (req, res) => {
-    const p = new URL(req.url, 'http://dsh-go.invalid').pathname;
+    const p = new URL(req.url, 'http://pua.invalid').pathname;
     const route = webServer.exact.get(p) ?? [...webServer.prefixes.values()].find((r) => p.startsWith(r.path));
     if (route) await route.handler(req, res);
     else { res.writeHead(404); res.end(); }
@@ -152,7 +152,7 @@ test('bridge index defers companion tasks when companion_tasks.json is absent an
   assert.equal(openCalls, 0);
 
   // Lazy routes still work identically on first hit.
-  const cap = await fetch(`${webServer.getOrigin()}/dsh-go/v1/capabilities`).then((r) => r.json());
+  const cap = await fetch(`${webServer.getOrigin()}/pua/v1/capabilities`).then((r) => r.json());
   assert.ok(cap.capabilities.includes('plugin-config'));
   assert.ok(cap.capabilities.includes('speech'));
   assert.ok(cap.capabilities.includes('companion'));

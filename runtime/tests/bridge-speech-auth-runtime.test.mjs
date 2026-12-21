@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { createSpeechRoutes } from '../bridge/dsh-go-bridge/lib/speech.js';
+import { createSpeechRoutes } from '../bridge/pua-bridge/lib/speech.js';
 
 assert.ok(process.env.DSH_PREFIX, 'DSH_PREFIX must name the actual 0.3 runtime; missing dependencies are not skipped');
 const require = createRequire(join(process.env.DSH_PREFIX, 'package.json'));
@@ -39,7 +39,7 @@ const AuthorizationService = modules['dsh-authorization'].default;
 const TOKEN = 'speech-runtime-account-fixture-never-real';
 const KEY = 'speech-runtime-key-fixture-never-real';
 const ACCOUNT_KEY = credentialKey('deepseek-account-platform', 'default');
-const ROOT = '/dsh-go/v1/speech';
+const ROOT = '/pua/v1/speech';
 const PCM = Buffer.from([1, 0, 2, 0]);
 const nativeFetch = globalThis.fetch;
 let serial = 0;

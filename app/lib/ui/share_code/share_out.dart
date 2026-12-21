@@ -39,7 +39,7 @@ class ShareOut {
 
   Future<void> shareText(String text) => _share(ShareParams(text: text));
 
-  /// `dsh-go-profile-20261024.dshgo` / `dsh-go-plugin-notes.dshgo`.
+  /// `pua-profile-20261024.dshgo` / `pua-plugin-notes.dshgo`.
   String fileName({required bool profile, String? name}) {
     final t = _clock();
     String two(int n) => n.toString().padLeft(2, '0');

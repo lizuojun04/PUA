@@ -1,6 +1,6 @@
 # 分享码与托管对话链接
 
-职责：定义插件/配置分享码（`dshgo://share/*`、`.dshgo` 文件）与端到端加密托管对话链接（`https://go.chimneys.ai/c/<id>#k=<key>`）的格式、加密边界、Worker API、限速过期与 Cloudflare 资源拓扑。
+职责：定义插件/配置分享码（`pua://share/*`、`.dshgo` 文件）与端到端加密托管对话链接（`https://go.chimneys.ai/c/<id>#k=<key>`）的格式、加密边界、Worker API、限速过期与 Cloudflare 资源拓扑。
 
 ## 核心入口路径
 
@@ -15,7 +15,7 @@
 
 | 载体 | 格式 | 用途 |
 |---|---|---|
-| App 深链 | `dshgo://share/<kind>?p=<code>` / `dshgo://share/profile?gist=<id>&c=<sum>` | App 间直接拉起导入（`kind`: `plugin` / `profile`） |
+| App 深链 | `pua://share/<kind>?p=<code>` / `pua://share/profile?gist=<id>&c=<sum>` | App 间直接拉起导入（`kind`: `plugin` / `profile`） |
 | 网页落地页 | `https://go.chimneys.ai/share/#p=<code>`（兼容旧 `go.dshtui.com/share/` 与 GitHub Pages） | 聊天软件转发预览并唤起 App |
 | 本地文件 | `*.dshgo`（`application/vnd.dshgo+json`） | 分享面板存文件、微信等工具转发 |
 
@@ -23,7 +23,7 @@
 
 ## 2. 托管对话链接（端到端加密）
 
-- **端到端加密铁律**：明文在 App 本地压缩加密后上传密文，解密密钥仅放 URL fragment（`#k=<key>`）从不发往服务端；网页查看器拉取密文在浏览器本地解密，点击「用 dsh-go 打开」跳转 `dshgo://go.chimneys.ai/c/<id>#k=<key>`。
+- **端到端加密铁律**：明文在 App 本地压缩加密后上传密文，解密密钥仅放 URL fragment（`#k=<key>`）从不发往服务端；网页查看器拉取密文在浏览器本地解密，点击「用 pua 打开」跳转 `pua://go.chimneys.ai/c/<id>#k=<key>`。
 - **Worker HTTP API**（`https://go.chimneys.ai`）：
 
 | 路由 | 请求 / 鉴权 | 响应与限制 |

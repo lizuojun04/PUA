@@ -5,6 +5,7 @@ use ratatui::{
 };
 use serde_json::Value;
 use std::time::Duration;
+use unicode_width::UnicodeWidthStr;
 
 pub fn draw(
     f: &mut Frame,
@@ -67,7 +68,7 @@ pub fn draw(
     } else {
         (format!(" {step}/3 steps complete"), len * step as usize / 3)
     };
-    let available = w - 4 - right.len() as u16;
+    let available = w - 4 - right.width() as u16;
     f.render_widget(clip(status, available, false).fg(color).bold(), row(1));
     f.render_widget(Line::from(right).fg(color).right_aligned(), row(1));
     f.render_widget(

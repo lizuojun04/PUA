@@ -39,7 +39,7 @@ test('English wording comes from the app too', () => {
 })
 
 test('examples: clean, statically and with the host half loaded', async () => {
-  for (const name of ['dsh-go-example-weather', 'dsh-go-example-usage', 'dsh-go-example-quick']) {
+  for (const name of ['pua-example-weather', 'pua-example-usage', 'pua-example-quick']) {
     for (const load of [false, true]) {
       const report = await checkPlugin(join(examples, name), { load })
       assert.equal(exitCode(report), 0, `${name} load=${load}\n${formatReport(report)}`)
@@ -76,7 +76,7 @@ test('a broken plugin: bridge issues, app issues, loading issues, view issues', 
 })
 
 test('view files: tool-card meta picks the tool-card budget and flags bindings and buttons', () => {
-  const meta = { 'dsh-go/view': { type: 'stack', children: [{ type: 'metric', label: 'a', value: { $: 'data.a' } }, { type: 'actions', items: [{ label: 'x', action: 'y' }] }] } }
+  const meta = { 'pua/view': { type: 'stack', children: [{ type: 'metric', label: 'a', value: { $: 'data.a' } }, { type: 'actions', items: [{ label: 'x', action: 'y' }] }] } }
   const r = checkViewText(JSON.stringify(meta), { target: 'card.json' })
   assert.equal(r.views[0].budget, 'toolCard')
   assert.deepEqual(r.views[0].issues.map((i) => i.path), ['view.children[0].value', 'view'])
@@ -86,9 +86,9 @@ test('view files: tool-card meta picks the tool-card budget and flags bindings a
 })
 
 test('CLI: text, --json, stdin, exit codes', () => {
-  const ok = cli([join(examples, 'dsh-go-example-quick')])
+  const ok = cli([join(examples, 'pua-example-quick')])
   assert.equal(ok.status, 0)
-  assert.match(ok.stdout, /^dsh-go-example-quick 0\.1\.0\n {2}原生界面能显示（胶囊 2 · 菜单 2）/)
+  assert.match(ok.stdout, /^pua-example-quick 0\.1\.0\n {2}原生界面能显示（胶囊 2 · 菜单 2）/)
   const json = cli([broken, '--json'])
   assert.equal(json.status, 1)
   assert.equal(JSON.parse(json.stdout).manifest.state, 'ok')
@@ -100,7 +100,7 @@ test('CLI: text, --json, stdin, exit codes', () => {
 
 test('--load waits for async data functions, and not for ever', async (t) => {
   const plugin = (name, contributes, body) => {
-    const dir = mkdtempSync(join(tmpdir(), 'dsh-go-check-async-'))
+    const dir = mkdtempSync(join(tmpdir(), 'pua-check-async-'))
     t.after(() => rmSync(dir, { recursive: true, force: true }))
     mkdirSync(join(dir, 'lib'))
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', type: 'module', main: 'lib/index.js', dshGo: { v: 1, contributes } }))

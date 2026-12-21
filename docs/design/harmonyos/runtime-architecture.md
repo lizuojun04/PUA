@@ -48,7 +48,7 @@ Ark 模块使用系统 `napi_*`，Node 引擎及自编 addon 使用改名后的 
 | 持久脱敏引擎日志 | `<filesDir>/dsh-runtime/engine.log` 与 `.1` |
 | `guestRoot`（`dsh/runtime` 返回值） | `<filesDir>/runtime/rootfs` |
 | `HOME` / `DSH_HOME` / `DSH_AGENTS_HOME` | `<guestRoot>/root` / `root/.dsh` / `root/.agents` |
-| 唯一工作区 / 用户交付目录 | `<guestRoot>/root/workspace` / `root/workspace/DSH-Go` |
+| 唯一工作区 / 用户交付目录 | `<guestRoot>/root/workspace` / `root/workspace/PUA` |
 | 托管技能目录 | `<guestRoot>/root/.dsh/skills/<name>` |
 | 诊断 Markdown | `<DSH_HOME>/dsh-app/diagnostics.md` |
 
@@ -56,12 +56,12 @@ Ark 模块使用系统 `napi_*`，Node 引擎及自编 addon 使用改名后的 
 
 ## 4. 托管技能安装（`dsh/runtime.installManagedSkill`）
 
-复用 Android 协议与逐文件事务粒度，固定写入 `<guestRoot>/root/.dsh/skills/<name>`，允许名白名单为 `dsh-go-ui`、`dsh-go-plugin`、`dsh-go-guide`、`dsh-go-support`、`dsh-go-visual`。
+复用 Android 协议与逐文件事务粒度，固定写入 `<guestRoot>/root/.dsh/skills/<name>`，允许名白名单为 `pua-ui`、`pua-plugin`、`pua-guide`、`pua-support`、`pua-visual`。
 
 - **参数与预算**：校验 `requestId`（≤200 UTF-16，未结束不可重名）、`expectedRoot`（IO 阶段 canonical path 校验）、`expectedToken`（内存比对）、`expectedGeneration`（正安全整数，须匹配当前许可）、`files`（1–64 项，必含 `SKILL.md`，路径 ≤512 且禁绝对路径/`.`/`..`）；单文件 ≤512 KiB、总计 ≤1 MiB（UTF-16 预检 + UTF-8 严检）。
 - **返回**：`{result, current, reason}`，其中 `result` 为 `installed` / `updated` / `unchanged` / `userOwned` / `noHome` / `null`；旧 owner、旧 token 或旧 Node 世代均拒绝写入。
 
-## 5. 能力清单协议（`GET /dsh-go/v1/runtime-capabilities`）
+## 5. 能力清单协议（`GET /pua/v1/runtime-capabilities`）
 
 区分三层独立状态：**原生宿主存在性**（`LocalRuntimeState.available`）≠ **引擎连接状态**（HTTP 鉴权 + `$events` ready）≠ **引擎能力**（本只读端点，须经既有鉴权与 Host/Origin 守卫，`Cache-Control: no-store`，非 GET 返回 405）。
 
@@ -71,7 +71,7 @@ Ark 模块使用系统 `napi_*`，Node 引擎及自编 addon 使用改名后的 
 ## 6. 生命周期、前后台控制与恢复原则
 
 - **工具边界与恢复不变量**：有副作用工具执行前必须持久化调用前缀与分派记录；返回后先落盘再按模型顺序提交。已 `dispatch` 但无可靠结果的回合状态为 `result-unknown`（不是可安全重放的失败）；默认不重放，仅已证明未分派或具备幂等只读契约时才可重试；取消须等句柄与清理结算后方标 `terminated`。
-- **Ark 前后台控制（`POST /dsh-go/v1/lifecycle`）**：`UIAbility` 的 `onForeground`/`onBackground`/`onDestroy` 驱动单调递增 `revision`，经既有 `BrowserAuth`（`/?token=...` 禁重定向取 `dsh-auth-*` cookie）发往固定 `http://127.0.0.1:<port>`（禁代理/缓存，连接 1s / 读取 3s / 响应 ≤64 KiB），后端按 `revision` 拒绝倒退。
+- **Ark 前后台控制（`POST /pua/v1/lifecycle`）**：`UIAbility` 的 `onForeground`/`onBackground`/`onDestroy` 驱动单调递增 `revision`，经既有 `BrowserAuth`（`/?token=...` 禁重定向取 `dsh-auth-*` cookie）发往固定 `http://127.0.0.1:<port>`（禁代理/缓存，连接 1s / 读取 3s / 响应 ≤64 KiB），后端按 `revision` 拒绝倒退。
 - **双暂停原因隔离**：手动暂停（`manualPaused`，跨重启持久恢复）与宿主后台观察（每次重启待当前 Ability 重新上报）独立保存；仅当最新宿主处于前台且无手动暂停时才释放工具准入门。系统可能随时冻结进程，后台权限查询 `computePermission` 仅反映前置资格，策略始终保留 `may-freeze`。
 
 ## 7. 插件包管理的明确拒绝

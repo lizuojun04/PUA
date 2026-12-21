@@ -1,8 +1,8 @@
 export function closeMessage({ locale, prAuthor, repoUrl }) {
   const zh = [
-    `Hi @${prAuthor}，感谢关注 dsh-Go。`,
+    `Hi @${prAuthor}，感谢关注 PUA。`,
     '',
-    'dsh-Go 目前**不接受任何外部 Pull Request**（代码、文档、配置、模板都不接收），所以这个 PR 会被自动关闭。',
+    'PUA 目前**不接受任何外部 Pull Request**（代码、文档、配置、模板都不接收），所以这个 PR 会被自动关闭。',
     '你的分支可以自行保留或删除；被关闭只代表仓库政策，不代表否定你的工作。',
     '',
     `有功能建议、改进想法或 bug 反馈，请开 issue：${repoUrl}/issues/new/choose`,
@@ -13,9 +13,9 @@ export function closeMessage({ locale, prAuthor, repoUrl }) {
     `政策见 ${repoUrl}/blob/main/CONTRIBUTING.md 与 ${repoUrl}/blob/main/AGENTS.md`,
   ]
   const en = [
-    `Hi @${prAuthor}, thanks for your interest in dsh-Go.`,
+    `Hi @${prAuthor}, thanks for your interest in PUA.`,
     '',
-    'dsh-Go currently does **not accept any external pull requests** (code, docs, configuration or templates), so this PR is being closed automatically.',
+    'PUA currently does **not accept any external pull requests** (code, docs, configuration or templates), so this PR is being closed automatically.',
     'Your branch is yours to keep or delete; closing only reflects the repository policy.',
     '',
     `For feature ideas, improvements or bug reports, please open an issue: ${repoUrl}/issues/new/choose`,

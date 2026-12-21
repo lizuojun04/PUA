@@ -10,7 +10,7 @@
 +                code: 'ERR_OHOS_NATIVE_BACKEND',
 +            });
 +        }
-+        const loaded = require('@dsh-go/ohos-native').load(product);
++        const loaded = require('@pua/ohos-native').load(product);
 +        const binary = { backend: BACKEND_NAPI, abi: 'napi-v9' };
 +        const binding = validatePrebuiltBinding(loaded.binding, binary, loaded.path, product);
 +        return { binding, path: loaded.path, source: 'ohos-hap-libs', attempts: [] };
