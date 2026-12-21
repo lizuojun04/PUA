@@ -426,14 +426,15 @@ test(
     await expect('%0', '󰐃 first-chat');
     await send('%0', 'l');
     await expect('%0', 'Unpin');
-    await send('%0', 'jjjj', 'Enter');
+    await expect('%0', 'Close idle session');
+    await send('%0', 'jjjjj', 'Enter');
     await expect('%0', 'Archived · 1');
     assert.doesNotMatch(await screen('%0'), /󰐃 first-chat/);
     await send('%0', 'G', 'Enter');
     await expect('%0', '󰐃 first-chat');
     await send('%0', 'G', 'l');
     await expect('%0', 'Unarchive');
-    await send('%0', 'jjjj', 'Enter');
+    await send('%0', 'jjjjj', 'Enter');
     await expect('%0', 'Recent · 1');
     await send('%0', 'G', 'l');
     await expect('%0', 'Unpin');
@@ -502,8 +503,8 @@ test(
     await expect('%1', 'forked');
     await send('%1', 'scroll-test', 'Enter');
     await expect('%1', 'scrollback-row-79');
-    assert.equal((await tm('display-message', '-p', '-t', '%1', '#{alternate_on}')).trim(), '0');
-    assert.match(await tm('capture-pane', '-p', '-t', '%1', '-S', '-'), /scrollback-row-0/);
+    assert.equal((await tm('display-message', '-p', '-t', '%1', '#{alternate_on}')).trim(), '1');
+    assert.doesNotMatch(await tm('capture-pane', '-p', '-t', '%1', '-S', '-'), /scrollback-row-0\b/);
     await tm('resize-window', '-t', '%1', '-x', '155', '-y', '35');
     await expect('%1', 'scrollback-row-79');
     await send('%1', 'F2');
@@ -513,31 +514,17 @@ test(
     // footer can still be visible, so wait for the new composer width.
     await expect('%1', '─'.repeat(196 - 49 - 4));
     await expect('%1', 'Test Echo · Example Project');
-    const transcript = await tm('capture-pane', '-p', '-t', '%1', '-S', '-');
-    const last = transcript.slice(transcript.indexOf('scrollback-row-0'));
-    assert.deepEqual(
-      [...last.matchAll(/scrollback-row-(\d+)/g)].map((m) => Number(m[1])),
-      Array.from({ length: 80 }, (_, i) => i),
-    );
-    for (const label of ['F2 Agents', 'Ask anything', 'Recent ·']) {
-      assert.equal(last.split(label).length, 2, 'stale frame in tmux history: ' + label);
-    }
-    await tm('copy-mode', '-t', '%1');
-    await tm('send-keys', '-t', '%1', '-X', 'page-up');
-    assert.ok(Number(await tm('display-message', '-p', '-t', '%1', '#{scroll_position}')) > 0);
-    await tm('send-keys', '-t', '%1', '-X', 'cancel');
     await send('%1', 'F3');
     await expect('%1', 'F3 Details');
-    // A bare copy-mode is the default prefix-[ binding. A targeted command
-    // (above) must still leave native selection and the tmux history available.
     const shell = (await tm('new-window', '-P', '-F', '#{pane_id}', '/bin/sh')).trim();
-    await tm('copy-mode');
-    assert.equal((await tm('display-message', '-p', '-t', shell, '#{pane_mode}')).trim(), 'copy-mode');
-    await tm('send-keys', '-t', shell, '-X', 'cancel');
     await tm('select-window', '-t', '%1');
     await tm('copy-mode');
-    await expect('%1', 'v tmux');
-    await send('%1', 'PageUp');
+    await delay(150);
+    assert.equal((await tm('display-message', '-p', '-t', '%1', '#{pane_mode}')).trim(), 'copy-mode');
+    await tm('send-keys', '-t', '%1', '-X', 'cancel');
+    await send('%1', 'F4');
+    await expect('%1', 'b/f page');
+    await send('%1', 'b');
     await expect('%1', 'scrollback-row-0');
     const reading = await screen('%1');
     assert.ok(reading.includes('F2 Agents') && reading.includes('F3 Details'));
@@ -935,4 +922,61 @@ test('slow actions get a spinner and never leave it on a waiting menu', async ()
     assert.equal(frames.at(-1).pending, true);
   });
   assert.equal(frames.at(-2).pending, false);
+});
+
+test('weekly allowance uses only the seven-day window and expires without inventing a new balance', () => {
+  const app = new App(() => {});
+  const heads = [];
+  app.ui.send = ({ head }) => heads.push(head);
+  app.link = { alias: 'box' };
+  app.agent = 'codex';
+  app.key = 'chat';
+  const limits = (windows) => {
+    app.log.apply({ events: [{ type: 'rate-limit', info: { windows } }] });
+    app.header();
+    return heads.at(-1).weekly;
+  };
+  assert.equal(limits([{ name: 'five_hour', utilization: 0.1 }]), undefined);
+  const resetsAt = Date.now() + 3600000;
+  assert.deepEqual(
+    limits([
+      { name: 'five_hour', utilization: 0.1 },
+      { name: 'seven_day', utilization: 0.38, resetsAt },
+    ]),
+    { left: 62, resetsAt },
+  );
+  assert.equal(limits([{ name: 'seven_day', utilization: 1, resetsAt }]).left, 0);
+  assert.equal(limits([{ name: 'seven_day', utilization: 1, resetsAt: Date.now() - 1 }]), undefined);
+});
+
+test('deleting or reordering image marks changes the actual submit payload', async () => {
+  const frames = [];
+  const app = new App((v) => frames.push(v));
+  app.link = { alias: 'box' };
+  app.agent = 'codex';
+  app.key = 'chat';
+  const bytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  for (const name of ['one', 'two', 'three']) app.addImage(name, bytes);
+  const ids = frames.map((f) => f.attachImage.id);
+  await app.input({ action: 'removeImages', draft: app.id, ids: [ids[1]] });
+  assert.deepEqual(
+    app.images.get(app.id).map((img) => img.name),
+    ['one', 'three'],
+  );
+  let payload;
+  app.call = async (op, { input }) => {
+    payload = input;
+    return { accepted: true };
+  };
+  await app.input({ ticket: 1, text: 'inspect', imageIds: [ids[2], ids[0]] });
+  assert.equal(payload.text, 'inspect');
+  assert.deepEqual(
+    payload.images.map((img) => img.name),
+    ['three', 'one'],
+  );
+  assert.equal(payload.images[0].id, undefined);
+  assert.equal(app.images.has(app.id), false);
 });

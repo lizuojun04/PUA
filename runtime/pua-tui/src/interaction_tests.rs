@@ -196,7 +196,7 @@ fn resume_refresh_preserves_the_filtered_target() {
 }
 
 #[test]
-fn sidebar_reflow_keeps_reading_anchor_and_avoids_replaying_tmux_history() {
+fn sidebar_reflow_keeps_reading_anchor() {
     let mut s = State::default();
     s.transcript.tmux = true;
     let chat: Vec<_> = (0..40)
@@ -205,7 +205,6 @@ fn sidebar_reflow_keeps_reading_anchor_and_avoids_replaying_tmux_history() {
     s.receive(json!({"head":{"id":"thread","session":true},"commands":[],"rows":chat}))
         .unwrap();
     screen(&mut s, 150, 30);
-    s.transcript.history.clear();
     let anchor = s.rows[..10]
         .iter_mut()
         .map(|r| r.lines(150 - 4, false).len())
@@ -214,7 +213,6 @@ fn sidebar_reflow_keeps_reading_anchor_and_avoids_replaying_tmux_history() {
     assert!(rows(&screen(&mut s, 150, 30)).contains("turn-10 "));
     press(&mut s, F(2));
     assert!(rows(&screen(&mut s, 150, 30)).contains("turn-10 "));
-    assert!(!String::from_utf8_lossy(&s.transcript.history).contains("turn-25 "));
     press(&mut s, F(2));
     screen(&mut s, 150, 30);
     assert_eq!(s.draft.scroll, Some(anchor));
@@ -393,7 +391,6 @@ fn chat_has_two_blank_cells_on_each_side_with_or_without_sidebars() {
 fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request() {
     let mut s = home();
     s.transcript.tmux = true;
-    s.transcript.dedicated = true;
     let mut messages = vec![
         json!({"kind":"assistant","text":"~~~diff\n+added\n~~~\n\n|Key|Value|\n|---|---|\n|A|B|"}),
         json!({"kind":"tool","text":"test\ncheck.lua","body":"stderr","failed":true,"done":true}),
@@ -409,10 +406,9 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
     press(&mut s, F(2));
     press(&mut s, F(3));
     screen(&mut s, 160, 34);
-    assert!(!String::from_utf8_lossy(&s.transcript.history).contains("stderr"));
-    s.event(Event::Key(KeyEvent::new(F(12), M::CONTROL | M::SHIFT)));
-    assert!(rows(&screen(&mut s, 160, 34)).contains("v tmux"));
-    press(&mut s, PageUp);
+    press(&mut s, F(4));
+    assert!(rows(&screen(&mut s, 160, 34)).contains("b/f page"));
+    press(&mut s, Char('b'));
     assert!(!rows(&screen(&mut s, 160, 34)).contains("question-49"));
     press(&mut s, Char('g'));
     let buf = screen(&mut s, 160, 34);
@@ -439,10 +435,8 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
     key(&mut s, 't');
     let expanded = rows(&screen(&mut s, 160, 34));
     assert!(expanded.contains("check.lua") && expanded.contains("stderr"));
-    assert!(String::from_utf8_lossy(&s.transcript.history).contains("stderr"));
     key(&mut s, 't');
     assert!(!rows(&screen(&mut s, 160, 34)).contains("stderr"));
-    assert!(!String::from_utf8_lossy(&s.transcript.history).contains("stderr"));
     press(&mut s, Char('q'));
     assert_eq!(s.draft.edit.text, "/");
     assert!(s.draft.scroll.is_none() && !s.reading);
@@ -645,7 +639,7 @@ fn enter_runs_the_highlight_even_without_prior_navigation() {
 }
 
 #[test]
-fn live_tools_show_only_names_then_fold_and_do_not_pollute_history() {
+fn live_tools_show_only_names_then_fold() {
     let mut s = home();
     let head = json!({"session":true, "id":"a","status":"Working","agent":"DSH","model":"sample","effort":"high","context":{"used":12,"max":100}});
     s.transcript.tmux = true;
@@ -669,7 +663,6 @@ fn live_tools_show_only_names_then_fold_and_do_not_pollute_history() {
     assert_ne!(buf[(4, 22)].fg, buf[(12, 22)].fg);
     assert_ne!(buf[(12, 22)].fg, buf[(93, 22)].fg);
     screen(&mut s, 40, 6);
-    assert!(s.transcript.history.is_empty());
     s.receive(json!({"edits":[[1,{"kind":"tool","name":"web_fetch","done":true,"text":"web_fetch unlisted url"}]]})).unwrap();
     assert!(rows(&screen(&mut s, 100, 24)).contains("web_fetch · done"));
     s.receive(json!({"edits":[[3,{"kind":"assistant","text":"Answer"}]]}))
@@ -792,4 +785,130 @@ fn tmux_emoji_width_is_stable_without_rewriting_the_original_message() {
     assert_eq!(page[(2, 1)].symbol(), "⚠ ");
     assert_eq!(page[(5, 1)].symbol(), "中");
     assert!(!rows(&page).contains('\u{fe0f}'));
+}
+
+#[test]
+fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
+    let mut s = home();
+    let mut chat = vec![];
+    for i in 0..10 {
+        chat.push(json!({"kind":"user","text":format!("ask-{i}")}));
+        chat.push(json!({"kind":"assistant","text":"first\n\nsecond"}));
+    }
+    s.receive(json!({"head":{"session":true,"id":"chat"},"commands":[],"rows":chat}))
+        .unwrap();
+    screen(&mut s, 110, 20);
+    for k in [PageUp, PageDown] {
+        press(&mut s, k);
+    }
+    assert_eq!(s.draft.scroll, None);
+    press(&mut s, F(4));
+    screen(&mut s, 110, 20);
+    let top = s.draft.scroll.unwrap();
+    let page = s.page;
+    for (c, offset) in [('b', page), ('u', page + page / 2), ('d', page), ('f', 0)] {
+        press(&mut s, Char(c));
+        assert_eq!(s.draft.scroll, Some(top - offset));
+    }
+    press(&mut s, Char('g'));
+    for i in 1..10 {
+        press(&mut s, Char(']'));
+        let text = rows(&screen(&mut s, 110, 20));
+        assert!(text.lines().nth(1).unwrap().contains("User"));
+        assert!(text.lines().nth(2).unwrap().contains(&format!("ask-{i}")));
+    }
+    press(&mut s, Char('['));
+    s.receive(json!({"edits":[[20,{"kind":"assistant","text":"more output\n".repeat(30)}]]}))
+        .unwrap();
+    assert!(
+        rows(&screen(&mut s, 110, 20))
+            .lines()
+            .nth(2)
+            .unwrap()
+            .contains("ask-8")
+    );
+    press(&mut s, F(4));
+    assert!(!s.reading && s.draft.scroll.is_none());
+    s.event(Event::Paste("[]bufd".into()));
+    assert_eq!(s.draft.edit.text, "[]bufd");
+}
+
+#[test]
+fn weekly_limit_matches_status_details_and_narrow_chat() {
+    let mut s = home();
+    s.receive(json!({"head":{"id":"a","session":true,"agent":"Codex","status":"idle","weekly":{"left":62},"context":{"used":87,"max":100}},"commands":[]})).unwrap();
+    press(&mut s, F(3));
+    let wide = rows(&screen(&mut s, 162, 31));
+    assert!(
+        wide.contains("Weekly 62% left · Context 13% left"),
+        "{wide}"
+    );
+    assert!(
+        wide.lines()
+            .any(|l| l.contains("Weekly limit") && l.ends_with("62% left "))
+    );
+    press(&mut s, F(3));
+    assert!(rows(&screen(&mut s, 48, 16)).contains("Weekly 62%"));
+    s.receive(json!({"head":{"id":"b","session":true,"agent":"DSH"},"commands":[]}))
+        .unwrap();
+    assert!(!rows(&screen(&mut s, 100, 20)).contains("Weekly"));
+}
+
+#[test]
+fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
+    let mut s = home();
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    let attach = |id| json!({"attachImage":{"id":id,"number":id,"base64":png}});
+    s.event(Event::Paste("前后".into()));
+    press(&mut s, Left);
+    s.receive(attach(1)).unwrap();
+    s.receive(attach(2)).unwrap();
+    let pic = screen(&mut s, 100, 30);
+    assert!(
+        rows(&pic).contains("前 [Image #1][Image #2]后"),
+        "{}",
+        rows(&pic)
+    );
+    assert!(
+        pic.content
+            .iter()
+            .any(|c| c.symbol() == "[" && c.fg == Color::Cyan)
+    );
+    assert!(
+        pic.content
+            .iter()
+            .any(|c| c.symbol() == "┌" && c.fg == Color::White)
+    );
+    press(&mut s, Left);
+    press(&mut s, Backspace);
+    assert_eq!(s.draft.edit.text, "前[Image #2]后");
+    assert_eq!(s.out.pop().unwrap()["ids"], json!([1]));
+    s.receive(json!({"head":{"id":"other"},"commands":[]}))
+        .unwrap();
+    assert!(s.draft.edit.images.is_empty());
+    s.receive(json!({"head":{"id":"home"},"commands":[]}))
+        .unwrap();
+    press(&mut s, Enter);
+    let msg = s.out.pop().unwrap();
+    assert_eq!(msg["imageIds"], json!([2]));
+    assert_eq!(msg["text"], "前后");
+    assert!(s.draft.edit.images.is_empty());
+    s.receive(json!({"rejected":msg["ticket"]})).unwrap();
+    assert_eq!(s.draft.edit.image_ids(), vec![2]);
+    press(&mut s, Left);
+    press(&mut s, Left);
+    press(&mut s, Delete);
+    assert_eq!(s.draft.edit.text, "前后");
+    assert!(s.draft.edit.images.is_empty());
+    s.receive(attach(3)).unwrap();
+    key(&mut s, 'c');
+    assert!(s.draft.edit.images.is_empty() && s.draft.edit.text.is_empty());
+    assert!(!rows(&screen(&mut s, 100, 30)).contains("┌"));
+    s.event(Event::Paste("[Image #1]".into()));
+    s.receive(attach(4)).unwrap();
+    s.replace_external("a [Image #4] b".into());
+    assert_eq!(s.draft.edit.prompt(), "a  b");
+    key(&mut s, 'u');
+    assert_eq!(s.out.pop().unwrap()["ids"], json!([4]));
+    assert!(s.draft.edit.images.is_empty());
 }

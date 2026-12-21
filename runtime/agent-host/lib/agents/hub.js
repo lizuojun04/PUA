@@ -2254,6 +2254,17 @@ export class AgentHub {
     return result;
   }
 
+  async releaseIdle(key, instanceId) {
+    const live = this.#require(key);
+    if (live.instanceId !== instanceId)
+      throw new AgentError('not-live', 'This session has been reopened. Select it again.');
+    this.#available(live.backendId);
+    // close removes this instance before the first await. A submit from another
+    // window cannot slip between the idle check and removal from the live map.
+    requireResting([live], this.#peers);
+    await this.close(key);
+  }
+
   async close(key, { park = false } = {}) {
     const live = this.#live.get(key);
     if (live === undefined) return;

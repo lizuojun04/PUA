@@ -392,6 +392,10 @@ pub fn picture(data: &str, width: usize, height: usize) -> Lines {
         return vec!["Image unavailable".into()];
     };
     let thumb = image.thumbnail(width as u32, height as u32 * 2).to_rgb8();
+    half_blocks(&thumb)
+}
+
+pub fn half_blocks(thumb: &image::RgbImage) -> Lines {
     (0..thumb.height())
         .step_by(2)
         .map(|y| {

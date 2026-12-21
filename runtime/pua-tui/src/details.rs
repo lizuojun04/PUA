@@ -42,6 +42,12 @@ impl State {
         if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
             right.push_span(format!(" · {q} queued").yellow());
         }
+        let weekly = self.head["weekly"]["left"].as_u64();
+        let pink = Color::Rgb(226, 137, 169);
+        if let Some(left) = weekly {
+            right.push_span(" · ".dark_gray());
+            right.push_span(format!("Weekly {left}% left").fg(pink));
+        }
         if let (Some(used), Some(max)) = (
             self.head["context"]["used"].as_u64(),
             self.head["context"]["max"].as_u64().filter(|n| *n > 0),
@@ -50,11 +56,19 @@ impl State {
             right.push_span(" · ".dark_gray());
             right.push_span(format!("Context {left}% left").fg(Color::Rgb(229, 162, 119)));
         }
-        let mut width = right.width() as u16;
-        if width > area.width / 2 {
-            right = Line::from(h("status").fg(accent));
-            width = right.width() as u16;
+        if right.width() + 28 > area.width as usize {
+            right = Line::from(h("status").fg(pink));
+            if let Some(left) = weekly {
+                let quota = format!("Weekly {left}%");
+                if area.width as usize >= right.width() + quota.len() + 16 {
+                    right.push_span(" · ".dark_gray());
+                    right.push_span(quota.fg(pink));
+                } else {
+                    right = Line::from(quota.fg(pink));
+                }
+            }
         }
+        let width = (right.width() as u16).min(area.width);
         let left = area.width.saturating_sub(width + 2);
         let mut label = Line::default();
         let effort = h("effort");
@@ -203,6 +217,20 @@ impl State {
         line(clip(title, w, false).bold().into());
         if head["session"] == true {
             let ms = stat("elapsed") + stats["start"].as_u64().map(elapsed).unwrap_or(0);
+            if let Some(left) = head["weekly"]["left"].as_u64() {
+                line(pair("Weekly limit", format!("{left}% left")));
+                if let Some(reset) = head["weekly"]["resetsAt"].as_u64() {
+                    let now = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_secs();
+                    let hours = (reset / 1000).saturating_sub(now).div_ceil(3600);
+                    line(pair(
+                        "Resets in",
+                        format!("{}d {}h", hours / 24, hours % 24),
+                    ));
+                }
+            }
             line(pair("Turns", stat("turns").to_string()));
             line(pair("Time", duration(ms)));
             line(pair("Steps", stat("steps").to_string()));

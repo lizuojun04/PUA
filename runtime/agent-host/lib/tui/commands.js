@@ -262,8 +262,8 @@ export async function command(app, name, arg) {
     case 'help':
       return ui.view(
         'PUA',
-        'F2 agents and sessions · Enter select · l options · F3 info and trajectory · Tab / Shift+Tab cycle panes\n\nj/k move · l or Enter open · h or Esc back · g/G first/last · Ctrl+O open in tmux\n\nEnter send or steer · Ctrl+S enqueue · Shift+Enter / Ctrl+J newline · Esc cancel / stop\n\nCtrl+N/P next / previous · Ctrl+L agent · Ctrl+X new chat · Ctrl+G editor · Ctrl+V clipboard · @ files · ! shell · PgUp/PgDn scroll · Shift+drag select\n\n' +
-          'tmux: Ctrl+B [ read chat · j/k scroll · g/G first/last · Ctrl+T toggle tools · v native copy mode · q return\n\n' +
+        'F2 agents and sessions · Enter select · l options · F3 info and trajectory · Tab / Shift+Tab cycle panes\n\nj/k move · l or Enter open · h or Esc back · g/G first/last · Ctrl+O open in tmux\n\nEnter send or steer · Ctrl+S enqueue · Shift+Enter / Ctrl+J newline · Esc cancel / stop\n\nCtrl+N/P next / previous · Ctrl+L agent · Ctrl+X new chat · Ctrl+G editor · Ctrl+V clipboard · @ files · ! shell · F4 read chat · Shift+drag select\n\n' +
+          'Reading: j/k line · b/f page · u/d half page · [/] previous/next prompt · g/G first/last · Ctrl+T toggle tools · q/Esc/F4 return\n\n' +
           Object.entries(commands)
             .map(([cmd, label]) => '- /' + cmd + '  ' + label)
             .join('\n'),
@@ -335,8 +335,9 @@ export async function command(app, name, arg) {
         async (i) => {
           if (i === -1) return app.clipboard();
           if (i === -2) return app.image(await ui.prompt('Image path', '~/'));
-          images.splice(i, 1);
-          app.showImages();
+          const { id } = images[i];
+          app.removeImages(app.id, [id]);
+          ui.send({ removeImage: id });
         },
       );
     }

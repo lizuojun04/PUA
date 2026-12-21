@@ -28,19 +28,15 @@ pub(crate) fn editor(
     }
     let (rows, x, y) = e.layout(area.width.saturating_sub(3).max(1) as usize, secret);
     let offset = (y + 1).saturating_sub(area.height as usize);
-    for (i, t) in rows
-        .iter()
+    for (i, mut t) in rows
+        .into_iter()
         .skip(offset)
         .take(area.height as usize)
         .enumerate()
     {
         let mark = if i + offset == 0 { prefix } else { "  " };
-        line(
-            f,
-            area,
-            i as u16,
-            Line::from(vec![mark.fg(accent).bold(), t.as_str().into()]),
-        );
+        t.spans.insert(0, mark.fg(accent).bold());
+        line(f, area, i as u16, t);
     }
     if focused {
         f.set_cursor_position((area.x + 2 + x as u16, area.y + (y - offset) as u16));
@@ -99,7 +95,7 @@ impl State {
     pub fn draw(&mut self, f: &mut Frame) {
         let rect = f.area();
         self.hit.clear();
-        self.transcript.resize(rect);
+        self.placements.clear();
         if rect.height < 6 || rect.width < 20 {
             line(f, rect, 0, "Resize terminal".into());
             return;
@@ -164,7 +160,7 @@ impl State {
             } else if busy {
                 "Enter queue · Esc stop".into()
             } else if self.head["session"] == true {
-                "F2 agents & sessions · F3 details".into()
+                "F2 sessions · F3 details · F4 read".into()
             } else {
                 format!(
                     "{} running · {} waiting",
@@ -235,14 +231,9 @@ impl State {
             bottom -= 1;
             line(f, r, bottom, Line::from(self.notice.as_str()).yellow());
         }
-        if !self.images.is_empty() && bottom > 5 {
-            bottom -= 4;
-            for (i, img) in self.images.iter().take((r.width / 14) as usize).enumerate() {
-                f.render_widget(
-                    Paragraph::new(img.clone()),
-                    Rect::new(r.x + i as u16 * 14, bottom, 12, 4),
-                );
-            }
+        if !self.reading {
+            bottom =
+                crate::previews::draw(f, r, bottom, &self.draft.edit.images, &mut self.placements);
         }
         let choices = self.suggestions();
         let count = choices.len().min(7).min(bottom.saturating_sub(1) as usize);
@@ -265,7 +256,7 @@ impl State {
             self.hit.push((row, i));
         }
         if self.draft.scroll.is_none() {
-            // Echoes never enter the transcript or tmux history. Only Host
+            // Echoes never enter the transcript. Only Host
             // events can produce a permanent row.
             for row in self.sending.iter_mut().rev() {
                 let lines = row.lines(r.width.into(), false);
@@ -310,17 +301,21 @@ impl State {
                 self.page = height;
             }
             self.max_scroll = len.saturating_sub(height);
-            let start = self
-                .draft
-                .scroll
-                .unwrap_or(self.max_scroll)
-                .min(self.max_scroll);
+            let limit = if self.reading {
+                len.saturating_sub(1)
+            } else {
+                self.max_scroll
+            };
+            let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
             if self.reading {
-                let progress = format!("↑ {}/{}", self.max_scroll - start, self.max_scroll);
-                let keys = if r.width >= 60 {
-                    "j/k · PgUp/PgDn · v tmux · q exit"
+                self.draft.scroll = Some(start);
+                let progress = format!("{}/{}", (start + 1).min(len), len);
+                let keys = if r.width >= 83 {
+                    "j/k line · b/f page · u/d half · [/] prompt · g/G ends · q exit"
+                } else if r.width >= 53 {
+                    "b/f page · u/d half · [/] prompt · q exit"
                 } else {
-                    "v tmux · q exit"
+                    "b/f · u/d · [/] · q"
                 };
                 line(
                     f,
@@ -329,12 +324,6 @@ impl State {
                     Line::from(vec![progress.fg(accent).bold(), format!("  {keys}").into()]),
                 );
             }
-            self.transcript.archive(
-                &mut self.rows,
-                len.saturating_sub((end as usize).saturating_sub(4)),
-                r.x,
-                self.head["theme"].as_str().unwrap_or(""),
-            );
             for (i, index) in (start..len).take(height).enumerate() {
                 line(
                     f,
@@ -411,6 +400,7 @@ impl State {
     fn overlay(&mut self, f: &mut Frame, accent: Color) {
         let m = self.menu.as_mut().unwrap();
         self.hit.clear();
+        self.placements.clear();
         if let Some(form) = &mut m.form {
             return form.draw(f, string(&m.data["title"]), accent);
         }

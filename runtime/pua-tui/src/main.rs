@@ -1,9 +1,11 @@
+mod attachments;
 mod details;
 mod editor;
 mod form;
 mod form_draw;
 mod panel_rows;
 mod panels;
+mod previews;
 mod progress;
 mod reading;
 mod render;
@@ -31,16 +33,14 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-fn in_tmux() -> bool {
-    env::var_os("TMUX_PANE").is_some()
-}
 fn restore() {
-    let _ = execute!(stdout(), DisableMouseCapture, DisableBracketedPaste, Show);
-    if in_tmux() {
-        let _ = execute!(stdout(), crossterm::style::Print(scrollback::ERASE));
-    } else {
-        let _ = execute!(stdout(), LeaveAlternateScreen);
-    }
+    let _ = execute!(
+        stdout(),
+        DisableMouseCapture,
+        DisableBracketedPaste,
+        Show,
+        LeaveAlternateScreen
+    );
     let _ = disable_raw_mode();
 }
 struct Screen;
@@ -51,12 +51,7 @@ impl Drop for Screen {
 }
 fn start() -> io::Result<()> {
     enable_raw_mode()?;
-    if in_tmux() {
-        execute!(stdout(), crossterm::style::Print(scrollback::ERASE))?;
-    } else {
-        execute!(stdout(), EnterAlternateScreen)?;
-    }
-    execute!(stdout(), EnableBracketedPaste)
+    execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)
 }
 fn edit(text: &str) -> io::Result<String> {
     let file = env::temp_dir().join(format!(
@@ -104,27 +99,25 @@ fn main() -> Result<()> {
     }));
     let _screen = Screen;
     start()?;
-    let output = scrollback::ScreenOutput(BufWriter::with_capacity(65536, stdout()), in_tmux());
+    let output = BufWriter::with_capacity(65536, stdout());
     let mut terminal = Terminal::new(CrosstermBackend::new(output))?;
     let mut state = State::default();
-    state.transcript.tmux = in_tmux();
-    let mut copy_hook = reading::CopyHook::new();
+    state.transcript.tmux = env::var_os("TMUX_PANE").is_some();
+    let mut graphics = previews::Graphics::default();
     let mut dirty = true;
     let mut last_draw = Instant::now();
     let mut mouse = false;
     let mut overlay = false;
     loop {
         if let Some((id, text)) = state.edit.take() {
-            if let Some(hook) = &mut copy_hook {
-                hook.enable(false);
-            }
+            graphics.sync(terminal.backend_mut(), &[])?;
             restore();
             let result = edit(&text);
             start()?;
             mouse = false;
             terminal.clear()?;
             match result {
-                Ok(text) if id == 0 => state.draft.edit = editor::Edit::new(rich::clean(&text)),
+                Ok(text) if id == 0 => state.replace_external(rich::clean(&text)),
                 Ok(text) => state.out.push(json!({"id":id,"text":text})),
                 Err(e) => {
                     state.notice = e.to_string();
@@ -136,6 +129,7 @@ fn main() -> Result<()> {
             dirty = true;
         }
         if state.quit {
+            graphics.sync(terminal.backend_mut(), &[])?;
             break;
         }
         // Dispatch an answer before redrawing the page it is about to replace.
@@ -162,18 +156,11 @@ fn main() -> Result<()> {
             }
             if overlay != state.menu.is_some() {
                 overlay = state.menu.is_some();
-                // Queue the erase and the replacement together. This also
-                // drops stale wide-cell tails without polluting tmux history.
-                terminal
-                    .backend_mut()
-                    .write_all(scrollback::ERASE.as_bytes())?;
+                terminal.backend_mut().write_all(b"\x1b[2J\x1b[H")?;
                 terminal.swap_buffers();
             }
-            let frame = terminal.draw(|f| state.draw(f))?;
-            state.transcript.flush(frame.buffer)?;
-            if let Some(hook) = &mut copy_hook {
-                hook.enable(!overlay && state.head["session"] == true && !state.reading);
-            }
+            terminal.draw(|f| state.draw(f))?;
+            graphics.sync(terminal.backend_mut(), &state.placements)?;
             dirty = false;
         }
 

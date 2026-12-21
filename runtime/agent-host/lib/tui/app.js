@@ -19,6 +19,7 @@ export class App {
   recent = [];
   live = [];
   images = new Map();
+  imageId = 0;
   settings = read('settings');
   generation = 0;
   constructor(send, version) {
@@ -103,12 +104,17 @@ export class App {
     if (!info) throw Error('Choose PNG, JPEG, GIF or WebP');
     if (bytes.length > 2 * 1024 * 1024) throw Error('Image exceeds the 2 MiB host limit');
     const imgs = this.images.get(this.id) || [];
-    imgs.push({ mediaType: info.mediaType, base64: bytes.toString('base64'), name });
+    const id = ++this.imageId;
+    const number = (imgs.at(-1)?.number || 0) + 1;
+    const base64 = bytes.toString('base64');
+    imgs.push({ id, number, mediaType: info.mediaType, base64, name });
     this.images.set(this.id, imgs);
-    this.showImages();
+    this.ui.send({ attachImage: { id, number, base64 } });
   }
-  showImages() {
-    this.ui.send({ images: this.images.get(this.id) || [] });
+  removeImages(draft, ids) {
+    const keep = this.images.get(draft)?.filter(img => !ids.includes(img.id));
+    if (keep?.length) this.images.set(draft, keep);
+    else this.images.delete(draft);
   }
   async clipboard() {
     const wayland = !!process.env.WAYLAND_DISPLAY;
@@ -188,7 +194,6 @@ export class App {
     this.detach();
     this.ui.send({ rows: [] });
     this.header();
-    this.showImages();
     this.showRecent();
     this.refreshRecent().catch((e) => this.ui.notice(e.message));
   }
@@ -304,6 +309,7 @@ export class App {
       queued: log.queued.length,
       git: this.git,
       context: log.context,
+      weekly: log.weekly?.resetsAt <= Date.now() ? undefined : log.weekly,
       steer: this.caps?.steer,
       theme: settings.theme,
       keys: settings.keys,
@@ -418,6 +424,7 @@ export class App {
           this.live = [
             {
               key: frame.key,
+              instanceId: frame.instanceId,
               title: frame.title,
               sessionId: frame.sessionId,
               backendId: frame.backendId,
@@ -432,7 +439,6 @@ export class App {
           this.git = undefined;
           this.ui.send({ rows: [] });
           this.showRecent();
-          this.showImages();
         }
         // Replace local echoes and paint the canonical rows in the same frame.
         const before = this.log.firstPrompt;
@@ -487,9 +493,12 @@ export class App {
     }
     this.defaults = {};
   }
-  async send(text, queue) {
+  async send(text, queue, imageIds) {
     const draft = this.id;
-    const images = this.images.get(draft);
+    const pending = this.images.get(draft);
+    const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
+    if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
+    const images = selected?.length ? selected.map(({ mediaType, base64, name }) => ({ mediaType, base64, name })) : undefined;
     // The adapter can start long after the Host accepts an input. Keep an
     // ephemeral echo until the matching user.message owns its transcript row.
     const clientMessageId = randomUUID();
@@ -506,9 +515,8 @@ export class App {
         const cwd = this.cwd || (await pickWorkspace(this));
         await this.open({ agent: this.agent, cwd }, outbox);
         if (images) {
-          this.images.set(this.id, images);
+          this.images.set(this.id, pending);
           this.images.delete(draft);
-          this.showImages();
         }
       }
       placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
@@ -519,8 +527,7 @@ export class App {
       this.header();
       throw e;
     }
-    this.images.delete(this.id);
-    this.showImages();
+    if (selected) this.removeImages(this.id, selected.map(img => img.id));
     if (placement === 'followup') this.ui.notice('Queued for next turn');
   }
   async stop() {
@@ -560,6 +567,7 @@ export class App {
       if (this.working && this.ui.active?.id === event.id) this.ui.wait();
       return this.ui.answer(event);
     }
+    if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
     if (event.action === 'stop') return this.stop().catch((e) => this.ui.notice(e.message));
     if (event.action === 'refreshRecent') {
       this.sidebarVisible = event.visible;
@@ -599,14 +607,18 @@ export class App {
         if (event.name === 'menu') return navigation(this.ui, commands, (name) => command(this, name, ''));
         return command(this, event.name, event.arg || '');
       }
-      const { text, queue } = event;
+      const { text, queue, imageIds } = event;
+      if (imageIds?.length) {
+        await this.send(text, queue, imageIds);
+        return this.ui.send({ accepted: event.ticket });
+      }
       const match = text.match(/^\/(\S+)\s*([\s\S]*)$/);
       if (match) {
         if (Object.hasOwn(commands, match[1])) {
           this.ui.send({ accepted: event.ticket });
           return command(this, match[1], match[2]);
         }
-        await this.send(text.replace(/^\/agent:/, '/'), queue);
+        await this.send(text.replace(/^\/agent:/, '/'), queue, imageIds);
         this.ui.send({ accepted: event.ticket });
       } else {
         if (text.startsWith('!')) {
@@ -615,7 +627,7 @@ export class App {
           this.ui.send({ accepted: event.ticket });
           return this.ui.view('Shell · ' + cwd, out, 'code:txt');
         }
-        await this.send(text, queue);
+        await this.send(text, queue, imageIds);
         this.ui.send({ accepted: event.ticket });
       }
     }, event.ticket);

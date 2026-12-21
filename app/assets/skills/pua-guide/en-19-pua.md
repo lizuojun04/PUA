@@ -45,7 +45,12 @@ Press F2 to choose an agent, then select Workspace and New chat. To resume an ex
 | Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Tab completes it so you can add arguments |
 | Adjust thinking effort | Use `/effort` or F2 → Menu → Chat → Thinking effort. Available levels depend on the agent and model |
 | Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls. Ctrl+Y answers requests |
-| Read history | Use PgUp or PgDn. In tmux, press Ctrl+B followed by [ and return with q |
+| Read history | Press F4, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. Return to the input with q, Esc or F4 |
+| Jump to a prompt | While reading, press `[` or `]` to align the previous or next prompt with the top of the conversation |
+| Copy text | Scroll to the text first. In tmux use Ctrl+B then `[` for native copy mode. In kitty use Shift and drag |
+| Attach images | Paste a clipboard image with Ctrl+V. Deleting its highlighted `[Image #1]` marker removes the attachment and preview |
+| Check weekly limits | The status bar and F3 → Info show the percentage remaining when the agent supplies weekly usage |
+| Close an idle session | In F2, select an open idle chat and press `l` → Close idle session. Confirming disconnects all clients from that chat. Saved history can be reopened |
 | Grant tool access | Menu → Agents & connections → Connectors and MCP. Choose a server, check the agents and select Save |
 | Upload a local file | In a chat, choose Menu → Current session → Upload a local file. Confirm the destination to insert its path in your draft |
 | Coordinate agents or run long jobs | Menu → Jobs & collaboration → Multi-agent collaboration or Run and manage jobs |

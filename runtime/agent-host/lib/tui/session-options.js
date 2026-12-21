@@ -12,11 +12,26 @@ export async function sessionOptions(app, target) {
       option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
       option('  Fork conversation', 'fork'),
       option('󰁯  Move to another agent', 'handoff'),
+      ...(row.key && row.status === 'idle' && !row.activeTurn
+        ? [option('󰓛  Close idle session', 'release')]
+        : []),
       option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived'),
       option('󰆴  Delete', 'delete'),
     ],
-    (action) => changeSession(app, { ...target, title: row.title, pinned: row.pinned, archived: row.archived }, action),
+    (action) => action === 'release'
+      ? releaseIdle(app, row)
+      : changeSession(app, { ...target, title: row.title, pinned: row.pinned, archived: row.archived }, action),
   );
+}
+
+async function releaseIdle(app, { key, instanceId, title, sessionId }) {
+  await app.ui.confirm('Close idle session?', (title || sessionId) + ' · Disconnects all devices. Saved history is kept.');
+  await app.call('release-idle', { key, instanceId });
+  app.live = app.link.live = app.live.filter(s => s.instanceId !== instanceId);
+  app.link.scannedAt = 0;
+  if (app.key === key) return app.home();
+  app.showRecent();
+  await app.refreshRecent();
 }
 
 // Borrow one snapshot without redirecting the foreground watch or its draft.

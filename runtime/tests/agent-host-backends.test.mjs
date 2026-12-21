@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { createAgentCommands, runAgentCommand } from '../agent-host/lib/agents/commands.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { createAgentRoutes, serve } from '../agent-host/lib/agents/routes.js';
 
@@ -419,5 +420,33 @@ rl.on('line', line => {
   } finally {
     await hub.dispose();
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* the agent may still hold its cwd on Windows */ }
+  }
+});
+
+test('release-idle checks the selected instance and rejects a turn arriving during confirmation', async () => {
+  const fake = fakeModule();
+  const { hub, cleanup } = hubWith(fake);
+  try {
+    const commands = createAgentCommands(hub);
+    const key = await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: 'old', cwd: '/w' } });
+    const seen = [];
+    const { instanceId } = hub.attach(key, (msg) => seen.push(msg.op));
+    const request = { op: 'release-idle', key, instanceId };
+    assert.equal((await runAgentCommand(commands, { ...request, instanceId: 'stale' })).error.code, 'not-live');
+    for (const status of ['running', 'requires-action']) {
+      fake.opened[0].status = status;
+      assert.equal((await runAgentCommand(commands, request)).error.code, 'agent-busy');
+      assert.equal(fake.opened[0].disposed, false);
+    }
+    fake.opened[0].status = 'idle';
+    assert.deepEqual(await runAgentCommand(commands, request), { ok: true, result: {} });
+    assert.equal(fake.opened[0].disposed, true);
+    assert.ok(seen.includes('closed'));
+    assert.deepEqual(hub.liveSessions(), []);
+    assert.equal(await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: 'old', cwd: '/w' } }), key);
+    assert.equal((await runAgentCommand(commands, request)).error.code, 'not-live');
+    assert.equal(fake.opened[1].disposed, false);
+  } finally {
+    await cleanup();
   }
 });

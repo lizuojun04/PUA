@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { App } from './app.js';
-import { pane, forget, paneFile, tmux } from './config.js';
+import { pane, forget, paneFile } from './config.js';
 import { WindowTitle } from './window-title.js';
 
 export function renderer() {
@@ -20,13 +20,6 @@ export function renderer() {
 }
 
 export async function terminal(bin, opts, version) {
-  // An interactive shell owns its own history even when the prompt is empty.
-  const dedicated =
-    pane &&
-    (await tmux('display-message', '-p', '-t', pane, '#{pane_pid}:#{history_size}').then(
-      (output) => output === process.pid + ':0',
-      () => false,
-    ));
   const child = spawn(bin, [], { stdio: ['inherit', 'inherit', 'inherit', 'pipe'] });
   const ipc = child.stdio[3];
   const exited = once(child, 'exit');
@@ -34,7 +27,6 @@ export async function terminal(bin, opts, version) {
     if (ipc.writable) ipc.write(JSON.stringify(data) + '\n');
   }, version);
   if (pane) app.windowTitle = new WindowTitle(pane);
-  if (dedicated) app.ui.send({ dedicatedPane: true });
   const lines = createInterface({ input: ipc });
   lines.on('line', (line) => app.input(JSON.parse(line)).catch((e) => app.ui.notice(e.message)));
   ipc.on('error', () => child.kill());

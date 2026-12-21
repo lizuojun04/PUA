@@ -15,7 +15,7 @@ function fixture() {
   app.log.apply({ events: [{ type: 'user.message', text: 'foreground' }] });
   const row = { backendId: 'codex', sessionId: 'b', cwd: '/chosen', title: 'Chosen' };
   app.live = [
-    { ...row, key: 'codex/b', status: 'idle' },
+    { ...row, key: 'codex/b', instanceId: 'idle-instance', status: 'idle' },
     { backendId: 'codex', sessionId: 'a', key: 'codex/a', title: 'Open', status: 'running', lastActive: 5 },
   ];
   app.link = {
@@ -255,4 +255,29 @@ test('a late usage snapshot on resume is not a full session total or rate', () =
   });
   assert.equal(log.metrics.summary().rate, 5);
   assert.equal(log.metrics.summary().partial, true);
+});
+
+test('close idle session is only offered on a live idle row, preserving the catalog and foreground', async () => {
+  const { app, target, rows } = fixture();
+  const requests = [];
+  app.link.call = async (message) => requests.push(message);
+  for (const row of rows.slice(1)) {
+    app.ui.menu = async (_, options) => assert.ok(!options.some((o) => o.value === 'release'));
+    await sessionOptions(app, row.value);
+  }
+  app.ui.menu = async (_, options, choose) => {
+    assert.ok(options.some((o) => o.value === 'release'));
+    await choose('release');
+  };
+  app.ui.confirm = async () => {
+    throw Error('cancel');
+  };
+  await assert.rejects(sessionOptions(app, target), /cancel/);
+  assert.deepEqual(requests, []);
+  app.ui.confirm = async () => {};
+  await sessionOptions(app, target);
+  assert.deepEqual(requests, [{ op: 'release-idle', key: 'codex/b', instanceId: 'idle-instance' }]);
+  assert.equal(app.key, 'codex/a');
+  assert.equal(app.live.length, 1);
+  assert.equal(app.recent.find((r) => r.sessionId === 'b').key, undefined);
 });

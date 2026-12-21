@@ -12,6 +12,24 @@ export function withLaunchOptions(bundle) {
   let hub = shared?.hub ?? acquireCodexHub(settings, deps);
   let release = shared?.release ?? hub.retain();`],
     ['catalogSource: catalogSource(settings.env, hub.info?.codexHome),', 'sharedSandbox: shared?.sandbox,\n      catalogSource: catalogSource(settings.env, hub.info?.codexHome),'],
+    // An idle or restored thread may never receive a limits notification. Read
+    // once without submitting a command or delaying the first frame.
+    ['const accountUsage = deps.auth?.source !== "channel";',
+      `const accountUsage = deps.auth?.source !== "channel";
+  let limitsUpdated = false;`],
+    ['if (method === NOTIFY.accountRateLimitsUpdated) {',
+      `if (method === NOTIFY.accountRateLimitsUpdated) {
+      limitsUpdated = true;`],
+    ['const rememberedColor = deps.prefs.read().colors?.[threadId];',
+      `if (["codex-login", "dsh-auth"].includes(deps.auth?.source)) {
+    hub.call(CLIENT.accountRateLimitsRead, {}, { timeoutMs: 10000 }).then(answer => {
+      if (disposing || permanentlyLost || limitsUpdated) return;
+      const snapshot = answer?.rateLimits ?? answer?.rateLimitsByLimitId?.codex;
+      const { view } = rateLimitOf({ rateLimits: snapshot });
+      if (view) emit([{ type: "rate-limit", info: view }], "none");
+    }).catch(() => debug("codex: account limits unavailable"));
+  }
+  const rememberedColor = deps.prefs.read().colors?.[threadId];`],
     ['const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);',
       `const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);
   if (deps.sharedSandbox && !startPrefs.mode) startOverrides.sandbox = deps.sharedSandbox;`],

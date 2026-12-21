@@ -144,6 +144,16 @@ export class Transcript {
         case 'model.changed':
           this.model = e.model;
           break;
+        case 'rate-limit': {
+          const window = e.info.windows.find(w => w.name === 'seven_day');
+          if (window && Number.isFinite(window.utilization)) {
+            this.weekly = {
+              left: Math.max(0, Math.min(100, Math.round(100 - window.utilization * 100))),
+              resetsAt: window.resetsAt,
+            };
+          }
+          break;
+        }
         case 'context.capacity':
           this.context = { ...this.context, max: e.contextWindow };
           break;

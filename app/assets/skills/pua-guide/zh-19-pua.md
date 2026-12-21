@@ -45,7 +45,12 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 选择命令 | 输入 `/` 和部分命令名，按 Enter 执行高亮项。要补充参数，按 Tab 补全后继续输入 |
 | 调整思考强度 | 输入 `/effort` 或进入 F2 → Menu → Chat → Thinking effort。支持的档位由当前 Agent 和模型决定 |
 | 检查进度和审批 | F3 查看 Info 和 Trajectory，Ctrl+T 展开工具，Ctrl+Y 回答请求 |
-| 查看历史 | PgUp、PgDn 翻页。在 tmux 中先按 Ctrl+B 再按 [，按 q 返回 |
+| 阅读历史 | F4 进入阅读模式，j/k 逐行，b/f 翻整页，u/d 翻半页，g/G 跳至首尾。按 q、Esc 或 F4 回到输入框 |
+| 定位提问 | 阅读时按 `[` 或 `]` 跳到上一条或下一条提问，提问框对齐正文顶部 |
+| 复制文字 | 先翻到目标位置。在 tmux 中按 Ctrl+B 再按 `[` 进入原生复制模式。在 kitty 中可用 Shift 拖选 |
+| 添加图片 | Ctrl+V 粘贴剪贴板图片。删除高亮的 `[Image #1]` 会同时移除对应的附件和预览 |
+| 查看周额度 | Agent 提供周额度时，状态栏和 F3 → Info 显示剩余百分比 |
+| 释放空闲对话 | F2 选中已打开且空闲的对话，按 `l` → Close idle session。确认后所有设备断开该对话，已保存的历史仍可重新打开 |
 | 配置工具 | Menu → Agents & connections → Connectors and MCP，选择服务，勾选 Agent 后选 Save |
 | 上传本地文件 | 打开对话后选 Menu → Current session → Upload a local file，确认目标主机后把文件路径插入草稿 |
 | 多 Agent 协作或长任务 | Menu → Jobs & collaboration，选 Multi-agent collaboration 或 Run and manage jobs |

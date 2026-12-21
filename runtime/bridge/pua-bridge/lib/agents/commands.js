@@ -375,6 +375,12 @@ export function createAgentCommands(hub, {
       const key = str(message.key, 1024) ?? '';
       return message.feed === true ? hub.view(key) : attach(key);
     },
+    async 'release-idle'(message) {
+      const key = str(message.key, 1024), instanceId = str(message.instanceId, 128);
+      if (!key || !instanceId) throw bad('key and instanceId are required');
+      await hub.releaseIdle(key, instanceId);
+      return {};
+    },
     async close(message) {
       await hub.close(str(message.key, 1024) ?? '');
       return {};

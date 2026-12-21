@@ -1,7 +1,7 @@
 use crate::{
     editor::Edit,
     panels::{Panels, Side},
-    rich::{self, Lines, Row},
+    rich::{self, Row},
 };
 use crossterm::event::{
     Event, KeyCode::*, KeyEvent, KeyEventKind, KeyModifiers as M, MouseEventKind as Mouse,
@@ -96,13 +96,13 @@ pub struct State {
     pub expanded: bool,
     pub reading: bool,
     pub notice: String,
-    pub images: Vec<Lines>,
+    pub placements: Vec<crate::previews::Placement>,
     pub hit: Vec<(Rect, usize)>,
     pub out: Vec<Value>,
     pub edit: Option<(u64, String)>,
     pub quit: bool,
     ticket: u64,
-    sent: HashMap<u64, String>,
+    sent: HashMap<u64, Edit>,
     last: String,
 }
 impl State {
@@ -114,9 +114,6 @@ impl State {
             self.resuming = target
                 .is_object()
                 .then(|| crate::sessions::Resume::new(target.take()));
-        }
-        if v["dedicatedPane"] == true {
-            self.transcript.dedicated = self.transcript.tmux;
         }
         if let Some(h) = v.get("head") {
             if !self.head.is_null() && h["id"] != self.head["id"] {
@@ -143,11 +140,23 @@ impl State {
         if let Some(s) = v["insert"].as_str() {
             self.draft.edit.insert(&rich::clean(s));
         }
-        if let Some(list) = v["images"].as_array() {
-            self.images = list
+        if let Some(img) = v["attachImage"].as_object() {
+            self.draft.edit.attach(
+                img["id"].as_u64().unwrap() as u32,
+                img["number"].as_u64().unwrap(),
+                img["base64"].as_str().unwrap(),
+            );
+            self.selected = None;
+        }
+        if let Some(id) = v["removeImage"].as_u64()
+            && let Some(m) = self
+                .draft
+                .edit
+                .images
                 .iter()
-                .map(|img| rich::picture(img["base64"].as_str().unwrap_or(""), 12, 4))
-                .collect();
+                .find(|m| u64::from(m.id) == id)
+        {
+            self.draft.edit.erase(m.start..m.end());
         }
         if v["quit"] == true {
             self.quit = true;
@@ -162,14 +171,14 @@ impl State {
         }
         if let Some(n) = v["accepted"].as_u64()
             && let Some(text) = self.sent.remove(&n)
-            && !text.starts_with('/')
+            && !text.text.starts_with('/')
         {
-            self.last = text;
+            self.last = text.prompt();
         }
         if let Some(n) = v["rejected"].as_u64()
             && let Some(text) = self.sent.remove(&n)
         {
-            self.draft.edit = Edit::new(text + &self.draft.edit.text);
+            self.draft.edit.prepend(text);
         }
         if v["rows"].is_array() {
             self.transcript.reset();
@@ -332,7 +341,30 @@ impl State {
                 .push(json!({"id":id,"index":index,"open":open,"filter":m.edit.text}));
         }
     }
+    fn notify_removed(&mut self, mut ids: Vec<u32>) {
+        ids.retain(|id| !self.draft.edit.images.iter().any(|m| m.id == *id));
+        if !ids.is_empty() {
+            self.out
+                .push(json!({"action":"removeImages","ids":ids,"draft":self.head["id"]}));
+        }
+    }
+
+    pub fn replace_external(&mut self, text: String) {
+        let old = self.draft.edit.image_ids();
+        self.draft.edit.replace_external(text);
+        self.notify_removed(old);
+    }
+
     pub fn event(&mut self, e: Event) {
+        let old = self.draft.edit.image_ids();
+        let ticket = self.ticket;
+        self.handle_event(e);
+        if ticket == self.ticket && !old.is_empty() {
+            self.notify_removed(old);
+        }
+    }
+
+    fn handle_event(&mut self, e: Event) {
         if self.reading_event(&e) {
             return;
         }
@@ -440,7 +472,7 @@ impl State {
                 other => other,
             };
         }
-        if matches!(k.code, PageUp | PageDown) {
+        if self.menu.is_some() && matches!(k.code, PageUp | PageDown) {
             let page = self.page.max(1) as isize;
             self.navigate(if k.code == PageUp { -page } else { page }, false);
             return;
@@ -562,15 +594,13 @@ impl State {
                         return;
                     }
                 }
-                let text = &self.draft.edit.text;
-                if text.trim().is_empty() && self.images.is_empty() {
+                if self.draft.edit.text.trim().is_empty() {
                     return;
                 }
                 self.ticket += 1;
-                self.sent.insert(self.ticket, text.clone());
-                self.out
-                    .push(json!({"ticket":self.ticket,"text":text,"queue":k.code==Tab}));
-                self.draft.edit = Edit::default();
+                let edit = std::mem::take(&mut self.draft.edit);
+                self.out.push(json!({"ticket":self.ticket,"text":edit.prompt(),"imageIds":edit.image_ids(),"queue":k.code==Tab}));
+                self.sent.insert(self.ticket, edit);
                 self.draft.scroll = None;
             }
             Char('@')
