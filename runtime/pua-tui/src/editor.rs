@@ -51,6 +51,30 @@ impl Edit {
                 .unwrap_or(self.text.len() - self.pos);
         (start, end)
     }
+    fn move_word(&mut self, forward: bool) {
+        let mut word = None;
+        loop {
+            let to = if forward { self.next() } else { self.back() };
+            if to == self.pos {
+                break;
+            }
+            let unit = &self.text[to.min(self.pos)..to.max(self.pos)];
+            // Image placeholders are single cursor stops even beside punctuation.
+            if self.images.iter().any(|m| m.start == to.min(self.pos)) {
+                if word.is_none() {
+                    self.pos = to;
+                }
+                break;
+            }
+            let c = unit.chars().next().unwrap();
+            let class = (!c.is_whitespace()).then_some(c.is_alphanumeric() || c == '_');
+            if word.is_some() && word != class {
+                break;
+            }
+            word = class;
+            self.pos = to;
+        }
+    }
     pub fn key(&mut self, k: KeyEvent) {
         let ctrl = k.modifiers.contains(Mod::CONTROL);
         match k.code {
@@ -61,8 +85,23 @@ impl Edit {
             Delete => {
                 self.erase(self.pos..self.next());
             }
-            Char('a') if ctrl => self.pos = self.line().0,
-            Char('e') if ctrl => self.pos = self.line().1,
+            Char('b') if ctrl => self.pos = self.back(),
+            Char('f') if ctrl => self.pos = self.next(),
+            Char('b' | 'f') if k.modifiers.contains(Mod::ALT) => {
+                self.move_word(k.code == Char('f'))
+            }
+            Char('a') if ctrl => {
+                if self.pos == self.line().0 {
+                    self.pos = self.back();
+                }
+                self.pos = self.line().0;
+            }
+            Char('e') if ctrl => {
+                if self.pos == self.line().1 {
+                    self.pos = self.next();
+                }
+                self.pos = self.line().1;
+            }
             Char('u') if ctrl => {
                 self.erase(0..self.pos);
             }
@@ -169,6 +208,38 @@ impl Edit {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn repeated_line_motion_crosses_empty_lines_and_stops_at_edges() {
+        let mut e = Edit::new("一二\n\nthree\n4".into());
+        for pos in [14, 8, 7, 0, 0] {
+            e.key(KeyEvent::new(Char('a'), Mod::CONTROL));
+            assert_eq!(e.pos, pos);
+        }
+        for pos in [6, 7, 13, 15, 15] {
+            e.key(KeyEvent::new(Char('e'), Mod::CONTROL));
+            assert_eq!(e.pos, pos);
+        }
+    }
+    #[test]
+    fn character_and_word_motion_keep_graphemes_and_attachments_whole() {
+        let mut e = Edit::new("中文\n".into());
+        e.attach(1, 1, "");
+        let after = e.pos;
+        e.insert(" hi_there! e\u{301}");
+        e.key(KeyEvent::new(Char('b'), Mod::CONTROL));
+        assert_eq!(&e.text[e.pos..], "e\u{301}");
+        e.key(KeyEvent::new(Char('f'), Mod::CONTROL));
+        let end = e.text.len();
+        assert_eq!(e.pos, end);
+        for pos in [end - 3, after + 9, after + 1, 7, 0] {
+            e.key(KeyEvent::new(Char('b'), Mod::ALT));
+            assert_eq!(e.pos, pos);
+        }
+        for pos in [6, after, after + 9, after + 10, end] {
+            e.key(KeyEvent::new(Char('f'), Mod::ALT));
+            assert_eq!(e.pos, pos);
+        }
+    }
     #[test]
     fn unicode_and_secrets() {
         let mut e = Edit::new("AB测试🍵".into());

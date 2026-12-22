@@ -21,6 +21,7 @@ import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
 import '../chat/widgets/approval_card.dart' show formatAllowAlwaysLabel;
 import '../common/expand_reveal.dart';
+import '../common/option_grid.dart';
 import '../common/risk_notice.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -468,9 +469,7 @@ class _HiveAskCardState extends State<HiveAskCard> {
               ],
               if (others.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                OptionGrid(
                   children: [
                     for (final option in others)
                       Opacity(

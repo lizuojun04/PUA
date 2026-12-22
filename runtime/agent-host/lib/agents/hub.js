@@ -1,6 +1,6 @@
 import { inspectAgy } from './native-agent.js';
 import { SharedAcp } from './shared-acp.js';
-import { replaceSessions, requireResting } from './harness-maintenance.js';
+import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
 import { HarnessUpdates } from './harness-updates.js';
 import { sharedCodex, daemonEnv } from './codex-runtime.js';
 import { inspectCodex } from './codex-maintenance.js';
@@ -191,6 +191,7 @@ export class AgentHub {
   #live = new Map();
   #closedLogs = new Map(); // recently evicted/closed session key -> last messages, so peer read survives maxLive eviction
   #opening = Promise.resolve();
+  #starting = 0;
   #closing = new Set();
   #slotWaiters = new Set(); // peer/room opens waiting for a busy session to finish and free a #maxLive slot
   #waitingRequesters = new Map(); // requesterKey -> count of in-flight slot waits (breaks mutual peer slot deadlock)
@@ -1492,8 +1493,10 @@ export class AgentHub {
     for (;;) {
       // One start at a time: capacity check, eviction, open and publish cannot interleave,
       // but waiting for a busy slot releases `#opening` so other starts/reattaches are never blocked.
+      this.#starting++;
       const step = this.#opening.then(() => this.#start(options));
-      this.#opening = step.catch(() => {});
+      const finished = () => { this.#starting--; };
+      this.#opening = step.then(finished, finished);
       const result = await step;
       if (typeof result === 'string') return result;
       try { await result.wait; }
@@ -1747,6 +1750,15 @@ export class AgentHub {
     const find = rows => rows?.find(row => row.id === id)?.cwd;
     const cached = find(this.#catalogs.get(backend)?.get(null)?.rows);
     return cached ?? find(await this.sessions(backend));
+  }
+
+  // An idle turn can still have readers, or be between open and attach.
+  get canRestart() {
+    if (this.#starting || this.#slotWaiters.size || this.#installing.size || this.#closing.size) return false;
+    for (const live of this.#live.values()) {
+      if (live.clients.size || live.feed.readers.size || Date.now() < live.awaited || !sessionResting(live, this.#peers)) return false;
+    }
+    return true;
   }
 
   /** Live sessions, newest activity first. */

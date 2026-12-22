@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, writeFile, readFile, access, rm, stat } from 'node:fs/promises';
+import { appendFile, cp, mkdtemp, mkdir, writeFile, readFile, access, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify, stripVTControlCharacters } from 'node:util';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
 import { deployment } from '../agent-host/lib/service/deploy-progress.js';
+import { connect } from '../agent-host/lib/tui/link.js';
 
 const cli = fileURLToPath(new URL('../agent-host/bin/pua.js', import.meta.url));
 const exec = promisify(execFile);
@@ -93,8 +94,7 @@ test('PUA uses the scheduler job id for queue, cancellation and accounting',linu
   assert.equal(finished.exit,'0:15');
 });
 
-test('PUA TUI submits a chat and reattaches through the same Hub as the owner API',linux,async t=>{
-  const {home, run, bin, env, rpc} = await host(t);
+async function echoAgent(home, rpc) {
   const file = join(home, 'agent.cjs');
   await writeFile(file, `
     if(process.argv.includes('--version')) {console.log('1.0.0');process.exit();}
@@ -111,8 +111,53 @@ test('PUA TUI submits a chat and reattaches through the same Hub as the owner AP
       }
       if(id!=null) reply({});
     });`);
+  return rpc({op:'custom-agent-add',agent:{label:'Echo',command:process.execPath,args:[file]}});
+}
+
+test('client updates leave the Host running and Host updates wait for the last chat reader', linux, async t => {
+  const { home, env, rpc } = await host(t);
+  const data = join(home, '.pua/agents');
+  const before = await findHost(data);
+  const source = join(home, 'update');
+  await cp(join(home, '.pua/host/versions', before.build), source, { recursive: true });
+  const update = () => exec(process.execPath, [join(source, 'bin/pua.js'), 'update'], { env });
+  const pending = async () => (await (await callHost(before, '/pua/v1/agent-host?ping=1')).json()).restarting;
+  await appendFile(join(source, 'lib/tui/app.js'), '\n// updated client\n');
+  await update();
+  assert.notEqual(JSON.parse(await readFile(join(home, '.pua/host/state.json'))).current.hash, before.build);
+  assert.equal(await pending(), false);
+  const { id } = await echoAgent(home, rpc);
+  const { key, instanceId } = await rpc({ op: 'open', backend: id, target: { kind: 'create', cwd: home } });
+  const link = await connect('', before);
+  t.after(() => link.close());
+  const ready = Promise.withResolvers();
+  const watching = link.call({ op: 'watch', key }, ready.resolve);
+  watching.catch(ready.reject);
+  assert.equal((await ready.promise).status, 'idle');
+  await appendFile(join(source, 'lib/server.js'), '\n// updated host\n');
+  await update();
+  assert.equal(await pending(), true);
+  await delay(2400);
+  assert.equal((await findHost(data))?.pid, before.pid);
+  assert.equal((await link.call({ op: 'attach', key })).instanceId, instanceId);
+  await link.call({ op: 'detach' });
+  await watching;
+  link.close();
+  for (let i = 0; i < 100; i++) {
+    const next = await findHost(data);
+    if (next && next.pid !== before.pid) {
+      assert.notEqual(next.hostBuild, before.hostBuild);
+      return;
+    }
+    await delay(100);
+  }
+  assert.fail('Host did not switch builds after detach');
+});
+
+test('PUA TUI submits a chat and reattaches through the same Hub as the owner API',linux,async t=>{
+  const {home, run, bin, env, rpc} = await host(t);
   await rpc({op:'room-list'});
-  const agent = await rpc({op:'custom-agent-add',agent:{label:'Echo',command:process.execPath,args:[file]}});
+  const agent = await echoAgent(home, rpc);
   const id = agent.id;
   assert.ok(id);
   assert.ok((await rpc({op:'room-list'})).agents.some(agent=>agent.id===id));

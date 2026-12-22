@@ -17,6 +17,7 @@ import '../common/app_sheet.dart';
 import '../common/discard_guard.dart';
 import '../common/expand_reveal.dart';
 import '../common/field_paste.dart';
+import '../common/option_grid.dart';
 import '../common/sheet_title_bar.dart';
 import '../common/smooth_size.dart';
 import '../settings/settings_widgets.dart';
@@ -898,20 +899,22 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
                         style: theme.textTheme.bodyMedium?.copyWith(color: colors.textTertiary),
                       ),
                     )
-                  : ListView.builder(
-                      shrinkWrap: true,
+                  : Padding(
                       padding: const EdgeInsets.symmetric(horizontal: inset - SettingsMetrics.inset + 4),
-                      itemCount: visible.length,
-                      itemBuilder: (context, i) {
-                        final m = visible[i];
-                        final added = widget.added.contains(m.id);
-                        return _CandidateRow(
-                          model: m,
-                          checked: added || _picked.contains(m.id),
-                          added: added,
-                          onTap: added ? null : () => _toggle(m.id),
-                        );
-                      },
+                      child: OptionGrid.scrollable(
+                        minWidth: 238,
+                        itemCount: visible.length,
+                        itemBuilder: (context, i) {
+                          final m = visible[i];
+                          final added = widget.added.contains(m.id);
+                          return _CandidateRow(
+                            model: m,
+                            checked: added || _picked.contains(m.id),
+                            added: added,
+                            onTap: added ? null : () => _toggle(m.id),
+                          );
+                        },
+                      ),
                     ),
             ),
             Padding(
@@ -969,8 +972,6 @@ class _CandidateRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                SelectionTick(checked: checked, dimmed: added),
-                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -978,8 +979,6 @@ class _CandidateRow extends StatelessWidget {
                     children: [
                       Text(
                         model.id,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: settingsTitleStyle(context)
                             ?.copyWith(color: added ? colors.textTertiary : theme.colorScheme.onSurface),
                       ),
@@ -1002,6 +1001,8 @@ class _CandidateRow extends StatelessWidget {
                     style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
                   ),
                 ],
+                const SizedBox(width: 10),
+                SelectionTick(checked: checked, dimmed: added),
               ],
             ),
           ),

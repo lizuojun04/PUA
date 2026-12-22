@@ -1398,7 +1398,8 @@ export async function probeChannel({
   };
 
   const runChatProbe = async () => {
-    const targetModel = typeof model === 'string' ? model.trim() : '';
+    // Claude's context suffix is a client hint, not part of the upstream model ID.
+    const targetModel = typeof model === 'string' ? model.trim().replace(/\[1m\]$/i, '') : '';
     if (!targetModel) {
       return {
         ok: false, status: 0, latencyMs: elapsed(), method: 'chat', protocol,

@@ -56,7 +56,7 @@ function error(res, status, code, message) { send(res, status, { error: { code, 
  * is then called once it has closed to let the installed version take over. [gateway] and [dsh] are for tests:
  * options of the Gateway (gateway/gateway.js) and of createDsh (dsh.js).
  */
-export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = DEFAULT_DATA_ROOT, logger, build, onRestart, gateway: gatewayOptions, dsh: dshOptions, toolsAnchor } = {}) {
+export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = DEFAULT_DATA_ROOT, logger, build, hostBuild, onRestart, gateway: gatewayOptions, dsh: dshOptions, toolsAnchor } = {}) {
   await mkdir(dataRoot, { recursive: true });
   const last = await lastHost(dataRoot), lastPort = Number(last?.url?.split(':').at(-1));
   const token = last?.token ?? randomBytes(32).toString('base64url');
@@ -233,7 +233,9 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   }
 
   const restart = () => { void close({ restart: true }).then(onRestart, onRestart); };
-  const restartIfIdle = () => { if (hub.liveSessions().every(live => live.status === 'idle')) restart(); };
+  const restartIfIdle = () => {
+    if (hub.canRestart && !connections.list().length) restart();
+  };
 
   server.on('upgrade', (req, socket, head) => {
     const reject = status => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -297,7 +299,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       // PUA_GATEWAY_HOST: where the gateway listens (default every interface); 127.0.0.1 for runs that must not meet a firewall.
       ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
-    release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, program: process.execPath });
+    release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, hostBuild, program: process.execPath });
   } catch (failure) {
     await close();
     throw failure;

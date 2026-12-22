@@ -66,6 +66,23 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     const commands = createAgentCommands(hub);
     return message => runAgentCommand(commands, message);
   };
+  test(`${name}: automatic Host handover requires no readers, work or pending feed attachment`, async t => {
+    const { hub, sessions } = fixture(t, AgentHub, commandOf, { status: 'idle' });
+    const key = await open(hub);
+    assert.equal(hub.canRestart, true);
+    const first = hub.attach(key, () => {}), second = hub.attach(key, () => {});
+    first.detach();
+    assert.equal(hub.canRestart, false);
+    sessions[0].emitStatus('running');
+    second.detach();
+    assert.equal(hub.canRestart, false);
+    sessions[0].emitStatus('requires-action');
+    assert.equal(hub.canRestart, false);
+    sessions[0].emitStatus('idle');
+    assert.equal(hub.canRestart, true);
+    await hub.view(key);
+    assert.equal(hub.canRestart, false);
+  });
   for (const phone of [false, true]) test(`${name}: settings expose ${phone ? 'phone' : 'computer'} defaults without loading a backend`, async t => {
     const f = fixture(t, AgentHub, commandOf, { phone });
     assert.deepEqual(value(await f.call()), { idleMinutes: phone ? 10 : 30, maxLive: phone ? 2 : 4, phone });

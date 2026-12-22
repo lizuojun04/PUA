@@ -33,7 +33,9 @@ Future<void> openChannelForm(
 Future<String> probeChannel(BuildContext context, WidgetRef ref, ModelChannel channel) async {
   final l10n = context.l10n;
   try {
-    final result = await ref.read(modelChannelActionsProvider).test(channelId: channel.id);
+    final result = await ref
+        .read(modelChannelActionsProvider)
+        .test(channelId: channel.id, model: channel.modelSlots['default'] ?? channel.models.firstOrNull);
     if (result.ok) Feel.tick();
     return channelProbeLine(l10n, result);
   } on DshException catch (error) {

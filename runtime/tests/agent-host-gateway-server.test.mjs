@@ -639,6 +639,7 @@ test('probeChannel tests /models, auto-falls back to 1-token chat on 404/501, an
     }
     if (req.url === '/no-models/chat/completions') {
       const body = await readJson(req);
+      assert.equal(body.model, 'custom-1');
       assert.equal(body.max_tokens, 1);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ id: 'ok', choices: [{ message: { role: 'assistant', content: 'hi' } }] }));
@@ -670,7 +671,7 @@ test('probeChannel tests /models, auto-falls back to 1-token chat on 404/501, an
       protocol: 'openai',
       baseUrl: `${srv.url}/no-models`,
       apiKey: secretKey,
-      model: 'custom-1',
+      model: 'custom-1[1m]',
       probe: 'auto',
     });
     assert.equal(autoChat.ok, true);

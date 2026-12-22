@@ -235,7 +235,7 @@ test('failed commands remain foldable tools, independent of session errors', () 
     ],
   });
   assert.deepEqual(log.rows, [
-    { kind: 'tool', name: 'sh', shell: true, text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
+    { kind: 'tool', name: 'sh', shell: true, summary: ['run', 'check.lua'], text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
     { kind: 'error', text: 'Connection lost' },
   ]);
   assert.match(trajectory(log), /× sh  run\ncheck.lua[\s\S]*stderr/);
@@ -356,8 +356,13 @@ test(
       require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
         const {id,method,params}=JSON.parse(line);
         function reply(result){console.log(JSON.stringify({jsonrpc:'2.0',id,result}));}
-        if(method==='initialize')return reply({protocolVersion:1,agentCapabilities:{},authMethods:[]});
+        if(method==='initialize')return reply({protocolVersion:1,agentCapabilities:{loadSession:true},authMethods:[]});
         if(method==='session/new')return reply({sessionId:'t-'+process.pid});
+        if(method==='session/load') {
+          const update={sessionUpdate:'agent_message_chunk',content:{type:'text',text:'restored '+params.sessionId}};
+          console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:params.sessionId,update}}));
+          return reply({});
+        }
         if(method==='session/prompt'){
           const answer=params.prompt.at(-1).text==='scroll-test'?Array.from({length:80},(_,i)=>'scrollback-row-'+i).join('\\n'):'echo '+params.prompt.at(-1).text;
           const update={sessionUpdate:'agent_message_chunk',content:{type:'text',text:answer}};
@@ -622,10 +627,24 @@ test(
     for (let i = 0; i < 60 && (await tm('show-options', '-wqv', '-t', shell, '@pua-original')); i++) await delay(50);
     assert.equal(await tm('show-options', '-wqv', '-t', shell, '@pua-original'), '');
     assert.equal(await window(), 'My new name|0');
-    await tm('kill-server');
     const { live } = await rpc({ op: 'list' });
     assert.ok(live.some((s) => s.backendId === agent.id && s.cwd === workspace));
     assert.equal(live.length, 2);
+    const first = live.find(s => s.title === 'first-chat');
+    await send(shell, 'node "$PUA_ENTRY" attach ' + first.key, 'Enter');
+    await expect(shell, 'echo 第一轮');
+    await send(shell, 'draft-kept');
+    await expect(shell, 'draft-kept');
+    const restart = await callHost(host, '/pua/v1/agent-host', {
+      method: 'POST', body: JSON.stringify({ action: 'restart' }),
+    });
+    assert.equal(restart.status, 200);
+    await expect(shell, 'restored ' + first.sessionId);
+    assert.match(await screen(shell), /draft-kept/);
+    assert.doesNotMatch(await screen(shell), /Cannot connect|Reconnecting|to reconnect/);
+    await send(shell, 'C-u', 'after-restart', 'Enter');
+    await expect(shell, 'echo after-restart');
+    await tm('kill-server');
   },
 );
 

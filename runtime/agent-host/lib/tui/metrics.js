@@ -67,7 +67,9 @@ export class Metrics {
         if (e.usage) this.add(e.usage);
         break;
       case 'turn.end': {
-        const duration = this.start && e.time ? Math.max(0, e.time - this.start) : 0;
+        this.lastDuration = Number.isFinite(this.start) && Number.isFinite(e.time)
+          ? Math.max(0, e.time - this.start) : undefined;
+        const duration = this.lastDuration ?? 0;
         this.elapsed += duration;
         if (!this.hasUsage) {
           if (e.usage) this.add(e.usage);

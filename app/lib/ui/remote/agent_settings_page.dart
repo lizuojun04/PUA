@@ -227,6 +227,11 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     final (tone, state) = agentBackendStatus(l10n, backend, job: job);
     final keyHint = agentApiKeyHint(l10n, _id);
     final channels = ref.watch(modelChannelsProvider).value;
+    final usedChannels = [
+      if (channels != null)
+        for (final channel in channels.channels)
+          if (channel.uses.contains(_id)) channel.name,
+    ];
     final current = ref.watch(activeAgentBackendProvider) == _id;
     final canInstall = agentBackendCanInstall(backend);
     final allowOverride = !providers && !_id.startsWith('acp:custom-');
@@ -380,15 +385,12 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                       icon: AppIcons.apiKey,
                       title: l10n.agentSettingsChannels,
                       // What new chats run on now: the official sign-in or a channel.
+                      entries: target.many ? usedChannels : const [],
                       subtitle: !target.many
                           ? agentRouteLabel(l10n, backend)
-                          : switch ([
-                              for (final channel in channels!.channels)
-                                if (channel.uses.contains(_id)) channel.name,
-                            ]) {
-                              [] => keyHint,
-                              final used => used.join('、'),
-                            },
+                          : usedChannels.isEmpty
+                          ? keyHint
+                          : null,
                       onTap: () => push(ModelChannelsPage.route(_id)),
                     )
                   else if (agentTakesKeys(_id))

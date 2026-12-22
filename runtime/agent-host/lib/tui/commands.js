@@ -8,7 +8,7 @@ import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
 import { copyReply } from './clipboard.js';
 import { cancel, option, items } from './ui.js';
-import { read, update, openPane, saveLayout, restore, pane } from './config.js';
+import { update, openPane, saveLayout, restore, pane } from './config.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
 import { trajectory } from './navigation.js';
 import { agents, channels, mcp, login, launchArgs } from './manage.js';
@@ -227,10 +227,12 @@ async function tune(app, name, arg) {
     return option(o.label || o.name || id, id, o.description);
   });
   if (kind === 'effort') {
+    const current = caps.effort.current ?? '';
     for (const row of rows) {
-      row.label = effortLabel(row.value, row.label);
-      row.detail = row.value === caps.effort.current ? '✓' : '';
+      row.label = (row.value === current ? '✓ ' : '  ') + effortLabel(row.value, row.label);
+      row.detail = '';
     }
+    if (!arg) return ui.menu(name, rows, apply, '', { selected: Math.max(0, rows.findIndex(row => row.value === current)) });
   }
   if (kind === 'model' && caps.effort?.levels?.length)
     rows.unshift(option('Thinking effort', null, caps.effort.current));
@@ -262,13 +264,9 @@ export async function command(app, name, arg) {
     case 'keys':
       return preference(app, name);
     case 'new':
-    case 'agent': {
-      if (name === 'agent' || arg) app.agent = arg ? app.agentId(arg) : await app.pickAgent();
-      app.defaults = {};
-      app.cwd = read(app.prefs).base;
-      app.home();
-      return;
-    }
+      return app.newChat(arg ? app.agentId(arg) : app.agent);
+    case 'agent':
+      return app.switchAgent(arg ? app.agentId(arg) : await app.pickAgent());
     case 'resume':
     case 'switch':
     case 'search':
@@ -283,7 +281,7 @@ export async function command(app, name, arg) {
       return profiles(app, arg);
     case 'workspace':
       app.cwd = arg ? await app.path(arg) : await pickWorkspace(app);
-      if (app.key) app.home();
+      if (app.key) app.newChat(app.agent, app.cwd);
       return;
     case 'agents':
       return agents(app, arg);

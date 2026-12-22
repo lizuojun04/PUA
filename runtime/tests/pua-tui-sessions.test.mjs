@@ -232,7 +232,7 @@ test('inline details use replayed Host metrics and count tokens only once', () =
     tool: undefined,
     start: undefined,
   });
-  assert.equal(log.rows.at(-1).text, 'Done');
+  assert.match(log.rows.at(-1).text, /^Worked for 0s • \d+:\d{2} [AP]M$/);
 });
 
 test('a late usage snapshot on resume is not a full session total or rate', () => {
@@ -280,4 +280,174 @@ test('close idle session is only offered on a live idle row, preserving the cata
   assert.equal(app.key, 'codex/a');
   assert.equal(app.live.length, 1);
   assert.equal(app.recent.find((r) => r.sessionId === 'b').key, undefined);
+});
+
+function switchingWindow() {
+  const frames = [], calls = [];
+  const app = new App(frame => frames.push(frame));
+  app.agents = ['codex', 'acp:agy'].map(id => ({ id, installed: true, label: id, resumable: true }));
+  app.live = ['codex/one', 'codex/two', 'acp:agy/b'].map(key => {
+    const [backendId, sessionId] = key.split('/');
+    return { key, backendId, sessionId, status: 'idle' };
+  });
+  let watch;
+  function connection(alias) {
+    return {
+      alias, catalog: [], scannedAt: Date.now(),
+      async call(m, onFrame) {
+        calls.push(m);
+        if (m.op === 'list') return { live: app.live, backends: app.agents };
+        if (m.op === 'detach') return watch?.resolve();
+        if (m.op === 'open') {
+          assert.equal(m.target.kind, 'resume');
+          const key = m.backend + '/' + m.target.sessionId;
+          app.live.push({ key, backendId: m.backend, sessionId: m.target.sessionId });
+          return { key };
+        }
+        assert.equal(m.op, 'watch');
+        const session = app.live.find(s => s.key === m.key);
+        if (!session) throw Object.assign(Error('No longer running'), { code: 'not-live' });
+        watch?.resolve();
+        watch = Promise.withResolvers();
+        onFrame({ ...session, events: [{ type: 'user.message', text: 'chat ' + m.key }] });
+        return watch.promise;
+      },
+    };
+  }
+  app.link = connection('lab');
+  const drop = async () => {
+    app.link.closed = true;
+    watch.reject(Error('connection lost'));
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  return { app, frames, calls, connection, drop };
+}
+
+test('F2, Ctrl+L and /agent restore the last visited conversation per host and agent, /new resets it', async () => {
+  const { app, connection, calls } = switchingWindow();
+  const select = arg => app.input({ action: 'quick', name: 'agent', arg });
+  await app.open({ key: 'codex/two' });
+  await app.open({ key: 'codex/one' });
+  await select('acp:agy');
+  assert.equal(app.key, undefined);
+  await app.open({ key: 'acp:agy/b' });
+  await app.input({ text: '/agent codex', ticket: 1 });
+  assert.equal(app.log.firstPrompt, 'chat codex/one');
+  app.pickAgent = async () => 'acp:agy';
+  await select();
+  assert.equal(app.key, 'acp:agy/b');
+  assert.ok(!calls.some(m => m.op === 'open'));
+  await app.input({ text: '/new', ticket: 2 });
+  await select('codex');
+  assert.equal(app.key, 'codex/one');
+  await select('acp:agy');
+  assert.equal(app.key, undefined);
+  app.link = connection('other');
+  await select('codex');
+  assert.equal(app.key, undefined);
+});
+
+test('an evicted session resumes using its saved ID when switching agents', async () => {
+  const { app, calls } = switchingWindow();
+  await app.open({ key: 'codex/two' });
+  await app.switchAgent('acp:agy');
+  app.live = [];
+  await app.switchAgent('codex');
+  assert.equal(app.key, 'codex/two');
+  assert.equal(calls.find(m => m.op === 'open').target.sessionId, 'two');
+});
+
+test('Host reconnection clears the warning, reattaches or resumes, and never replays input', async () => {
+  for (const restarted of [false, true]) {
+    const { app, calls, frames, connection, drop } = switchingWindow();
+    await app.open({ key: 'codex/one' });
+    await drop();
+    assert.match(frames.at(-1).notice, /Reconnecting/);
+    if (restarted) app.live = [];
+    app.links.set('lab', connection('lab'));
+    await app.reconnect();
+    assert.equal(app.key, 'codex/one');
+    assert.equal(app.log.firstPrompt, 'chat codex/one');
+    assert.equal(frames.findLast(f => 'notice' in f).notice, '');
+    assert.equal(calls.filter(m => m.op === 'open').length, Number(restarted));
+    assert.equal(calls.filter(m => m.op === 'submit').length, 0);
+  }
+});
+
+test('completion uses the original local end time and each turn duration on replay', () => {
+  const { log } = new App(() => {});
+  const time = new Date(2026, 11, 22, 14, 53, 5).getTime();
+  for (const [ms, label] of [
+    [31000, '31s'],
+    [1207000, '20m 7s'],
+    [3723999, '1h 2m 3s'],
+  ]) {
+    log.apply({ events: [{ type: 'turn.start', time: time - ms }] });
+    log.apply({
+      events: [
+        { type: 'assistant.message', text: 'OK' },
+        { type: 'turn.end', time },
+      ],
+    });
+    assert.deepEqual(log.rows.at(-1), { kind: 'completion', text: 'Worked for ' + label + ' • 2:53 PM' });
+  }
+  log.apply({ events: [{ type: 'turn.start' }, { type: 'assistant.message', text: 'OK' }, { type: 'turn.end' }] });
+  assert.equal(log.rows.at(-1).text, 'Completed');
+});
+
+test('shell trees hide arguments, redirections, embedded scripts and comments', () => {
+  const { log } = new App(() => {});
+  for (const [command, summary] of [
+    [
+      "cd path;cat start.js;sed -n '67,115p;175,306p' commands.js;sed -n '80,130p' manage.js;cat session-options.js;rg -n 'notice|view' ui.js",
+      ['cd ; cat ; sed ; sed ; cat ; rg'],
+    ],
+    [
+      "pwd; git status -sb; rg -n '^## 3|PUA' docs | cut -c1-550;ls x;ls y;node -v;ls z",
+      ['pwd ; git status ; rg | cut ; ls ; ls ; node ; ls'],
+    ],
+    [
+      "node --input-type=module <<'NODE'\nimport {a} from 'a';\nconsole.log(a)\nNODE\nrg -n \"'exit'|'quit'\" path |head -8;systemctl --user is-active service",
+      ['node', 'rg | head ; systemctl is-active'],
+    ],
+    [
+      "A='x;secret' /bin/git -C dir status && cargo test 2>&1 || echo $(cat x;secret) # ; secret",
+      ['git status && cargo test || echo'],
+    ],
+    ["python -c 'one;\ntwo' | sed 's/x/y/'\ncat <<-END\n\tprivate\n\tEND\nls", ['python | sed', 'cat', 'ls']],
+    ['git add file && git commit -m "do not show" ; cargo build', ['git add && git commit ; cargo build']],
+  ]) {
+    const callId = String(log.rows.length);
+    log.apply({ events: [{ type: 'tool.call', name: 'shell', argsJson: JSON.stringify({ command }), callId }] });
+    assert.deepEqual(log.rows.at(-1).summary, summary);
+    log.apply({ events: [{ type: 'tool.result', callId, text: 'output', isError: true }] });
+    assert.deepEqual(log.rows.at(-1).summary, summary);
+    assert.equal(log.rows.at(-1).text, 'shell  ' + command);
+  }
+});
+
+test('image and patch trees include basenames and change kinds, including result-only diffs', () => {
+  const { log } = new App(() => {});
+  const changes = ['update', 'add', 'delete'].map((kind) => ({ path: '/private/' + kind + '.js', kind }));
+  log.apply({
+    events: [
+      {
+        type: 'tool.call',
+        name: 'view_image',
+        callId: 'img',
+        argsJson: JSON.stringify({ path: 'C:\\dir\\screen shot.png' }),
+      },
+      { type: 'tool.call', name: 'apply_patch', callId: 'patch', argsJson: JSON.stringify({ changes }) },
+      { type: 'tool.call', name: 'Edit', callId: 'edit' },
+      {
+        type: 'tool.result',
+        callId: 'edit',
+        presentation: { diffs: [{ path: 'src/file.txt', oldText: null, newText: 'private' }] },
+      },
+    ],
+  });
+  assert.deepEqual(
+    log.rows.map((r) => r.summary),
+    [['screen shot.png'], ['M  update.js', 'A  add.js', 'D  delete.js'], ['A  file.txt']],
+  );
 });

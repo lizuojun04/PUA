@@ -109,6 +109,7 @@ class ModelChannelActions {
       baseUrl: baseUrl,
       key: key,
       model: model,
+      probe: model == null ? 'models' : 'chat',
       authHeader: authHeader,
       headers: headers,
     ),

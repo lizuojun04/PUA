@@ -21,6 +21,7 @@ import '../../../state/engine_settings_state.dart';
 import '../../../state/media_catalog.dart';
 import '../../../state/media_generation.dart' show GenerateKind, mediaCatalogProvider;
 import '../../../state/media_settings.dart';
+import '../../common/option_grid.dart';
 import '../../engine_settings/field_row.dart';
 import '../../engine_settings/field_sheets.dart';
 import '../../engine_settings/schema_form.dart';
@@ -195,25 +196,43 @@ class MediaSettingsHome extends ConsumerWidget {
 
     Widget serviceRow(MediaServiceConfig service) {
       final keySet = settings.credentials[service.keyRef]?.configured == true;
-      final summary = mediaServiceModelsSummary(service, catalog);
-      return EngineFieldRow(
-        title: mediaServiceTitle(service, presets, english: AppLocale.usesEnglishFallback),
-        subtitle: keySet ? summary : '$summary · ${l10n.mediaSettingsKeyMissing}',
-        trailing: Switch.adaptive(
-          value: service.enabled,
-          onChanged: feelToggle(
-            editable
-                ? (on) => unawaited(mediaWriteService(editor, servicesField, services, service.copyWith(enabled: on)))
-                : null,
-          ),
-        ),
-        onTap: () => unawaited(
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => MediaServiceDetailPage(ns: ns, serviceId: service.id),
+      final summary = [
+        if (service.models.isEmpty) l10n.mediaSettingsNoModels,
+        if (!keySet) l10n.mediaSettingsKeyMissing,
+      ];
+      return Column(
+        children: [
+          EngineFieldRow(
+            title: mediaServiceTitle(service, presets, english: AppLocale.usesEnglishFallback),
+            subtitle: summary.isEmpty ? null : summary.join(' · '),
+            trailing: Switch.adaptive(
+              value: service.enabled,
+              onChanged: feelToggle(
+                editable
+                    ? (on) =>
+                          unawaited(mediaWriteService(editor, servicesField, services, service.copyWith(enabled: on)))
+                    : null,
+              ),
+            ),
+            onTap: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MediaServiceDetailPage(ns: ns, serviceId: service.id),
+                ),
+              ),
             ),
           ),
-        ),
+          if (service.models.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: OptionGrid(
+                children: [
+                  for (final id in service.models)
+                    Text(catalog.modelOf(id)?.label ?? id, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+        ],
       );
     }
 

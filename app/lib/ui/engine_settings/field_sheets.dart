@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/engine_settings_state.dart';
 import '../common/app_sheet.dart';
+import '../common/option_grid.dart';
 import '../common/sheet_navigator.dart';
 import '../common/sheet_title_bar.dart';
 import '../common/smooth_size.dart';
@@ -696,9 +697,7 @@ class _TextFieldSheetState extends State<TextFieldSheet> with _AcknowledgedSheet
 
   void _submit() {
     if (_busy) return;
-    final text = _multiline || widget.meta.role == 'regexp'
-        ? _controller.text
-        : _controller.text.trim();
+    final text = _multiline || widget.meta.role == 'regexp' ? _controller.text : _controller.text.trim();
     if (text.isEmpty) {
       if (widget.modified) {
         unawaited(_save(widget.onReset));
@@ -1559,9 +1558,7 @@ class _ObjectItemPageState extends State<_ObjectItemPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             labelText,
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            OptionGrid(
               children: [
                 for (final (value, text) in options)
                   ChoiceChip(

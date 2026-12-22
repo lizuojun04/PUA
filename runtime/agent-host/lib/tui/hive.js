@@ -1,4 +1,4 @@
-import { form, field, toggle, section, choice, button } from './form.js';
+import { form, field, check, toggle, section, choice, button } from './form.js';
 import { basename } from 'node:path';
 import { madeType } from '../agents/room-files.js';
 import { option, items, cancel } from './ui.js';
@@ -22,7 +22,7 @@ async function createRoom(app, { agents, host }) {
       field('cwd', 'Workspace', '', { complete: true }),
       choice('lead', 'Lead', byId, true),
       section('Collaborators'),
-      ...agents.filter((a) => a.id !== v.lead).map((a) => toggle('with:' + a.id, byId[a.id], true)),
+      ...agents.filter((a) => a.id !== v.lead).map((a) => check('with:' + a.id, byId[a.id], true)),
       ...(selected(v).length > 1 ? [toggle('each', 'Independent answers · otherwise lead delegates')] : []),
       ...remote(v).map((host) => field('dir:' + host, 'Folder · ' + host, 'Same as workspace')),
       section('Permission mode IDs'),
@@ -196,7 +196,7 @@ export async function hive(app, tasks) {
         option(
           r.title || r.id,
           r.id,
-          [r.paused ? 'Paused' : r.finished ? 'Done' : '', ...r.members].filter(Boolean).join(' · '),
+          [r.paused ? 'Paused' : r.finished ? 'Done' : '', r.members.length + ' members'].filter(Boolean).join(' · '),
         ),
       ),
     ],
@@ -229,7 +229,7 @@ async function roomOptions(app, room, tasks) {
         stop: 'Stop room',
       }),
       r.tasks.map((t) => t.state + ' · ' + t.title).join('\n'),
-      { cursor },
+      { cursor, grid: r.members },
     );
     try {
       if (action === 'board') await board(app, r);

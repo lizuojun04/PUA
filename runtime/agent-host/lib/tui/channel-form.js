@@ -1,5 +1,5 @@
 import { applyChannelEffort } from './dsh-effort.js';
-import { button, choice, csv, field, form, jsonField, section, secret, toggle } from './form.js';
+import { button, check, choice, csv, field, form, jsonField, section, secret, toggle } from './form.js';
 
 // Same editable service defaults as app/lib/state/model_channel_presets.dart.
 const presets = {
@@ -74,12 +74,25 @@ export async function editChannel(app, all, c = {}, configureModel) {
         ? [
             section('DSH · enable only levels supported by this model'),
             choice('effortModel', 'Model', labels(models), true),
-            ...dshEffortLevels.map((level) => toggle('effort:' + level + ':' + v.effortModel, level)),
+            ...dshEffortLevels.map((level) => check('effort:' + level + ':' + v.effortModel, level)),
           ]
         : []),
     ];
   }
   function fields(v) {
+    const selected = new Set(csv(v.models));
+    const models = new Set(selected);
+    if (v.default?.trim()) models.add(v.default.trim());
+    v.primary = v.default?.trim() || models.values().next().value;
+    const picks = [];
+    if (v.choose && available.length) {
+      const all = available.every((id) => selected.has(id));
+      picks.push(button('allModels', all ? 'Clear all' : 'Select all'));
+      available.forEach((model, i) => {
+        v['pick:' + i] = selected.has(model);
+        picks.push(check('pick:' + i, model, true));
+      });
+    }
     return [
       section('Basic info'),
       choice('preset', 'Preset', labels(Object.keys(presets)), true),
@@ -90,16 +103,22 @@ export async function editChannel(app, all, c = {}, configureModel) {
       toggle('google', 'Use Google default for an empty Gemini URL'),
       secret('key', 'API key', needsKey ? 'Required · stored on Host' : 'Empty keeps the saved key'),
       section('Models'),
-      field('models', 'Model IDs', 'Comma-separated · default first', { multiline: true }),
+      field('models', 'Model IDs', 'Comma-separated · default first', {
+        multiline: true,
+        refresh: true,
+        preview: selected.size > 1 ? selected.size + ' models · Enter to edit IDs' : undefined,
+      }),
+      // Moving the default to the front of the saved IDs must not reorder h/l navigation.
+      ...(models.size > 1 ? [choice('primary', 'Default model', labels([...models].sort()), true)] : []),
       button('fetch', 'Fetch models'),
       ...(available.length ? [toggle('choose', 'Choose models · ' + available.length, true)] : []),
-      ...(v.choose ? available.map((model, i) => toggle('pick:' + i, model, true)) : []),
-      button('test', 'Test connection'),
+      ...picks,
+      button('test', v.primary ? 'Test chat' : 'Test connection'),
       section('Routing'),
       choice('transport', 'Transport', { gateway: 'Gateway', direct: 'Direct' }),
       ...(agents.length ? [toggle('assign', 'Use with agents', true)] : []),
       ...(v.assign
-        ? agents.map((t) => toggle('use:' + t.backend, app.agents.find((a) => a.id === t.backend)?.label || t.backend))
+        ? agents.map((t) => check('use:' + t.backend, app.agents.find((a) => a.id === t.backend)?.label || t.backend))
         : []),
       toggle('advanced', 'Advanced settings', true),
       ...(v.advanced
@@ -110,9 +129,9 @@ export async function editChannel(app, all, c = {}, configureModel) {
             secret('env', 'Extra env · JSON', 'Optional'),
             ...effortFields(v),
             section('Model slots'),
-            ...slots.map((k) => field(k, k, 'Optional')),
+            ...slots.map((k) => field(k, k, 'Optional', { refresh: k === 'default' })),
             ...(fallback.length
-              ? [section('Fallback channels'), ...fallback.map((ch) => toggle('fallback:' + ch.id, ch.name))]
+              ? [section('Fallback channels'), ...fallback.map((ch) => check('fallback:' + ch.id, ch.name))]
               : []),
           ]
         : []),
@@ -140,25 +159,35 @@ export async function editChannel(app, all, c = {}, configureModel) {
     } else if (name === 'fetch') {
       const { models } = await app.call('channel-models', source(v));
       available = models;
-      v.choose = true;
+      v.choose = available.length > 0;
+      return { message: 'Fetched ' + available.length + ' models', focus: v.choose ? 'choose' : 'fetch', revealSection: true };
+    } else if (name === 'choose' || name === 'assign') {
+      return { revealSection: v[name] };
+    } else if (name === 'primary') {
+      v.models = [v.primary, ...csv(v.models).filter((m) => m !== v.primary)].join(', ');
+      if (v.default?.trim()) v.default = v.primary;
+    } else if (name === 'allModels') {
+      const ids = new Set(csv(v.models));
+      const all = available.every((id) => ids.has(id));
+      for (const id of available) {
+        if (all) ids.delete(id);
+        else ids.add(id);
+      }
+      v.models = [...ids].join(', ');
     } else if (name === 'test') {
       const { endpoints, ...options } = source(v);
       const [protocol, baseUrl] = Object.entries(endpoints)[0];
-      const result = await app.call('channel-test', { ...options, protocol, baseUrl, model: csv(v.models)[0] });
-      if (!result.ok) throw Error([result.error, result.hint].filter(Boolean).join(' · ') || 'Test failed');
-      return { message: protocol + ' · Connected · ' + result.latencyMs + ' ms' };
+      const model = v.default?.trim() || csv(v.models)[0];
+      const result = await app.call('channel-test', { ...options, protocol, baseUrl, model, probe: model ? 'chat' : 'models' });
+      const target = model || protocol;
+      if (!result.ok) throw Error([target, result.error || 'Test failed', result.hint].filter(Boolean).join(' · '));
+      return { message: target + ' · Connected · ' + result.latencyMs + ' ms' };
     } else if (name.startsWith('pick:')) {
       const model = available[Number(name.slice(5))];
       const set = new Set(csv(v.models));
       if (v[name]) set.add(model);
       else set.delete(model);
       v.models = [...set].join(', ');
-    }
-    if (v.choose) {
-      const ids = new Set(csv(v.models));
-      available.forEach((m, i) => (v['pick:' + i] = ids.has(m)));
-      if (name === 'fetch')
-        return { message: 'Fetched ' + available.length + ' models · select the ones to keep', focus: 'choose' };
     }
   }
   const efforts = await form(app.ui, {

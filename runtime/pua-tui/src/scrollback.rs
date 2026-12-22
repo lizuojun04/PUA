@@ -18,7 +18,6 @@ pub fn align_emoji(buffer: &mut Buffer) {
 
 enum Entry {
     Text(usize, usize),
-    Call(usize),
     Tools { first: usize, count: usize },
     ToolGap(usize),
 }
@@ -68,7 +67,6 @@ impl Transcript {
     fn anchor(&self, index: usize) -> Option<(usize, usize, usize)> {
         let (row, offset) = match *self.lines.get(index)? {
             Entry::Text(row, offset) => (row, offset),
-            Entry::Call(i) => return Some((i, 0, 1)),
             Entry::Tools { first, .. } => return Some((first, 0, 2)),
             Entry::ToolGap(last) => return Some((last, 1, 2)),
         };
@@ -96,34 +94,48 @@ impl Transcript {
             self.expanded = expanded;
             self.lines.clear();
             self.prompts.clear();
-            let mut entries = rows.iter_mut().enumerate().peekable();
-            while let Some((i, row)) = entries.next() {
-                if !expanded && row.kind == "tool" {
-                    let mut count = 1;
-                    let mut running = !row.done;
-                    while let Some((_, tool)) = entries.next_if(|(_, row)| row.kind == "tool") {
-                        running |= !tool.done;
-                        count += 1;
+            let mut i = 0;
+            while i < rows.len() {
+                if !expanded && rows[i].kind == "tool" {
+                    let first = i;
+                    let mut running = false;
+                    while i < rows.len() && rows[i].kind == "tool" {
+                        running |= !rows[i].done;
+                        i += 1;
                     }
-                    // Consecutive calls can arrive one at a time. Keep the tail
-                    // open between results until the agent resumes its reply.
-                    let live = working && (running || entries.peek().is_none());
-                    if let Some((row, ..)) = top
-                        && (i..i + count).contains(&row)
-                    {
-                        *reading = Some(
-                            self.lines.len() + if live { row - i } else { 0 } + usize::from(on_gap),
-                        );
-                    }
+                    // Keep the tail open between results until the reply resumes.
+                    let live = working && (running || i == rows.len());
                     if live {
-                        self.lines.extend((i..i + count).map(Entry::Call));
+                        for (j, tool) in rows[first..i].iter_mut().enumerate() {
+                            let height = tool.height(width, false);
+                            if let Some((row, offset, _)) = top
+                                && row == first + j
+                                && !on_gap
+                            {
+                                *reading = Some(self.lines.len() + offset.min(height - 1));
+                            }
+                            self.lines
+                                .extend((0..height).map(|k| Entry::Text(first + j, k)));
+                        }
                     } else {
-                        self.lines.push(Entry::Tools { first: i, count });
+                        if let Some((row, ..)) = top
+                            && (first..i).contains(&row)
+                        {
+                            *reading = Some(self.lines.len() + usize::from(on_gap));
+                        }
+                        self.lines.push(Entry::Tools {
+                            first,
+                            count: i - first,
+                        });
                     }
-                    self.lines.push(Entry::ToolGap(i + count - 1));
+                    if on_gap && top.is_some_and(|(row, ..)| row == i - 1) {
+                        *reading = Some(self.lines.len());
+                    }
+                    self.lines.push(Entry::ToolGap(i - 1));
                     continue;
                 }
-                let height = row.lines(width, expanded).len();
+                let row = &mut rows[i];
+                let height = row.height(width, expanded);
                 if let Some((row, offset, old)) = top
                     && row == i
                 {
@@ -133,6 +145,7 @@ impl Transcript {
                     self.prompts.push(self.lines.len());
                 }
                 self.lines.extend((0..height).map(|j| Entry::Text(i, j)));
+                i += 1;
             }
         }
         self.lines.len()
@@ -140,8 +153,7 @@ impl Transcript {
 
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
-            Entry::Text(i, j) => rows[i].lines(self.width, self.expanded)[j].clone(),
-            Entry::Call(i) => rows[i].tool_line(),
+            Entry::Text(i, j) => rows[i].transcript_line(self.width, self.expanded, j),
             Entry::Tools { first, count } => Row::tool_summary(&rows[first..first + count]),
             Entry::ToolGap(_) => Line::default(),
         }

@@ -10,6 +10,7 @@ import '../settings/index/spot_anchor.dart' show anchorSpot;
 import '../settings/index/spots.dart' show SettingSpot;
 import '../theme/theme.dart';
 import 'app_sheet.dart' show groupTitleStyle;
+import 'option_grid.dart';
 import 'overview_card.dart' show OverviewChevron;
 
 /// 列表页的行:
@@ -35,6 +36,7 @@ class ListPageRow extends StatelessWidget {
     this.titleNote,
     this.titleMaxLines = 1,
     this.subtitle,
+    this.entries = const [],
     this.subtitleColor,
     this.subtitleMaxLines = 1,
     this.badge,
@@ -72,6 +74,7 @@ class ListPageRow extends StatelessWidget {
   final String? titleNote;
   final int titleMaxLines;
   final String? subtitle;
+  final List<String> entries;
   final Color? subtitleColor;
   final int subtitleMaxLines;
 
@@ -146,7 +149,7 @@ class ListPageRow extends StatelessWidget {
       onTap: feelTap(onTap),
       splashFactory: rowSplash(context),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: two ? 64 : 52),
+        constraints: BoxConstraints(minHeight: two || entries.isNotEmpty ? 64 : 52),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
@@ -187,6 +190,14 @@ class ListPageRow extends StatelessWidget {
                         style: theme.textTheme.bodySmall?.copyWith(color: subtitleColor ?? colors.textTertiary),
                       ),
                     ],
+                    if (entries.isNotEmpty)
+                      OptionGrid(
+                        minWidth: 116,
+                        children: [
+                          for (final entry in entries)
+                            Text(entry, style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary)),
+                        ],
+                      ),
                   ],
                 ),
               ),

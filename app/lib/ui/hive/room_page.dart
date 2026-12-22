@@ -31,6 +31,7 @@ import '../chat/empty_actions.dart' show quietCardRim;
 import '../chat/render/markdown_body.dart';
 import '../common/empty_view.dart';
 import '../common/expand_reveal.dart';
+import '../common/option_grid.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -931,9 +932,7 @@ class _QuestionState extends State<_Question> {
               if (task.options.isEmpty || _other)
                 HiveInput(hint: l10n.roomOther, onSend: _answer)
               else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                OptionGrid(
                   children: [
                     for (final option in task.options)
                       HiveKey(label: option, on: true, height: 36, onTap: () => unawaited(_answer(option))),

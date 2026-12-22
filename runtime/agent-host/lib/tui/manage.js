@@ -113,10 +113,7 @@ async function agentAction(app, b, list, choice) {
     case 'args':
       return launchArgs(app, backend);
     case 'use':
-      app.defaults = {};
-      app.agent = backend;
-      app.home();
-      return;
+      return app.newChat(backend, app.cwd);
     case 'default':
       update(app.prefs, { defaultAgent: backend });
       return;
@@ -226,13 +223,14 @@ export async function channels(app, backend = app.agent) {
   const cursor = {};
   for (;;) {
     const all = await app.call('channels');
-    const { channels, targets } = all;
-    const id = targets.find((t) => t.backend === backend)?.active;
+    const current = () => all.targets.find((t) => t.backend === backend)?.active;
     const refresh = await ui.menu(
       'Channels · ' + (backend || app.host),
-      [
-        option('Official login', null, id ? '' : '✓'),
-        ...channels.map((c) => option((c.id === id ? '✓ ' : '') + c.name, c, c.hasKey === false ? 'API key required' : c.uses.join(' · '))),
+      () => [
+        option('Official login', null, current() ? '' : '✓'),
+        ...all.channels.map((c) =>
+          option((c.id === current() ? '✓ ' : '') + c.name, c, c.hasKey === false ? 'API key required' : agentSummary(c.uses)),
+        ),
         option('+ Add channel', 'new'),
         option('Gateway status', 'gateway'),
       ],
@@ -243,6 +241,28 @@ export async function channels(app, backend = app.agent) {
     if (!refresh) return;
   }
 }
+function agentSummary(ids) {
+  return ids.length > 2 ? ids.length + ' agents' : ids.join(' · ');
+}
+
+async function assignChannel(app, all, channel) {
+  const cursor = {};
+  for (;;) {
+    const agents = app.agents.filter((a) => channel.fits.includes(a.id) || channel.uses.includes(a.id));
+    const backend = await app.ui.choose(
+      'Toggle agent',
+      agents.map((a) => option(a.label, a.id, channel.uses.includes(a.id) ? '✓' : '')),
+      'Enter toggles immediately · h or Esc back',
+      { cursor },
+    );
+    const result = await app.call('channel-use', { channelId: channel.id, backend, on: !channel.uses.includes(backend) });
+    all.channels = result.channels;
+    all.targets = result.targets;
+    channel = all.channels.find((c) => c.id === channel.id);
+    await app.refresh();
+  }
+}
+
 async function channelOptions(app, backend, c, all) {
   const { ui } = app;
   if (c === 'gateway') return ui.view('Gateway status', await app.call('gateway-status'), 'code:json');
@@ -256,20 +276,23 @@ async function channelOptions(app, backend, c, all) {
     await app.refresh();
     return;
   }
+  const model = c.modelSlots?.default || c.models[0];
   return ui.menu(
     c.name,
     items({
       use: 'Use for ' + backend,
       assign: 'Assign to agent',
-      test: 'Test connection',
+      test: model ? 'Test chat · ' + model : 'Test connection',
+      ...(c.models.length ? { saved: 'Saved models · ' + c.models.length } : {}),
       models: 'Discover models',
       edit: 'Edit',
       remove: 'Remove',
     }),
     async (op) => {
       const channelId = c.id;
+      const current = all.channels.find((row) => row.id === channelId);
       if (op === 'edit') {
-        await editChannel(app, all, c);
+        await editChannel(app, all, current);
         await app.refresh();
         return true;
       }
@@ -278,26 +301,25 @@ async function channelOptions(app, backend, c, all) {
         await app.call('channel-remove', { channelId });
         return true;
       }
-      if (op === 'models') return ui.view(c.name, await app.call('channel-models', { channelId }), 'code:json');
-      if (op === 'test') {
-        await ui.view(c.name, await app.call('channel-test', { channelId }));
-        return true;
+      if (op === 'models' || op === 'saved') {
+        const models = op === 'saved' ? c.models : (await app.call('channel-models', { channelId })).models;
+        await ui.view(c.name + ' · ' + models.length, models.join('\n'), 'grid');
+        throw cancel;
       }
-      const agent =
-        op === 'use'
-          ? backend
-          : await ui.choose(
-              'Toggle agent',
-              app.agents
-                .filter((a) => c.fits.includes(a.id) || c.uses.includes(a.id))
-                .map((a) => option((c.uses.includes(a.id) ? '✓ ' : '') + a.label, a.id)),
-            );
-      await app.call('channel-use', { channelId, backend: agent, on: op === 'use' || !c.uses.includes(agent) });
+      if (op === 'test') {
+        const result = await app.call('channel-test', { channelId, probe: model ? 'chat' : 'models' });
+        const status = result.ok ? 'Connected · ' + result.latencyMs + ' ms' : [result.error, result.hint].filter(Boolean).join(' · ');
+        await ui.view(c.name, [model, status].filter(Boolean).join(' · '));
+        throw cancel;
+      }
+      if (op === 'assign') return assignChannel(app, all, current);
+      await app.call('channel-use', { channelId, backend, on: true });
       await app.refresh();
       ui.notice('Updated for new sessions');
-      return op !== 'use';
     },
-    c.models.join(' · '),
+    '',
+    {},
+    { grid: c.models },
   );
 }
 
@@ -425,6 +447,6 @@ async function openMcp(app, choice) {
       (id) => connector(app, id),
     );
   const { servers } = await app.call('mcp-access');
-  const rows = servers.map((s) => option(s.name, s.name, s.agents.join(' · ')));
+  const rows = servers.map((s) => option(s.name, s.name, agentSummary(s.agents)));
   return app.ui.menu('Servers and agent access', rows, (name) => access(app, name));
 }

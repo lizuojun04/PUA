@@ -38,7 +38,7 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 
 ### 开始工作
 
-按 F2 选择 Agent，再选 Workspace 和 New chat。在 Recent 中选中已有对话，按 Enter 恢复。标题左边的青色图标旋转时，PUA 正在载入对话，待原来的状态图标重新出现后再输入。菜单也可以从 F2 的 Menu 进入。
+按 F2 选择 Agent，再选 Workspace 和 New chat。在同一窗口和主机上切回某个 Agent 时，会恢复它上次的对话和草稿。要新开对话，使用 `/new`。在 Recent 中选中已有对话，按 Enter 恢复。标题左边的青色图标旋转时，PUA 正在载入对话，待原来的状态图标重新出现后再输入。菜单也可以从 F2 的 Menu 进入。
 
 | 场景 | 操作 |
 | --- | --- |
@@ -47,8 +47,10 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 查看对话操作 | 在对话上按 l，可重命名、置顶、分支、交接或归档 |
 | 切换对话 | Ctrl+K 切换，Ctrl+R 查找当前主机的历史 |
 | 发送、换行、排队 | Enter 发送，Ctrl+J 换行，Ctrl+S 排到下一轮 |
+| 移动光标 | Ctrl+B/F 前后移动一个字符，Alt+B/F 前后移动一个词。Ctrl+A/E 跳到行首或行尾，再按一次跳到上一行行首或下一行行尾。使用 tmux 默认前缀时，连按两次 Ctrl+B 才能把它传给 PUA |
+| 查看快捷键 | 输入 `/help` 查看快捷键表和命令表。用 j/k 滚动，g/G 跳到首尾 |
 | 选择命令 | 输入 `/` 和部分命令名，按 Enter 执行高亮项。要补充参数，按 Tab 补全后继续输入 |
-| 调整思考强度 | 输入 `/effort` 或进入 F2 → Menu → Chat → Thinking effort。支持的档位由当前 Agent 和模型决定 |
+| 调整思考强度 | 输入 `/effort` 或进入 F2 → Menu → Chat → Thinking effort。当前档位前有勾号。支持的档位由当前 Agent 和模型决定 |
 | 检查进度和审批 | F3 查看 Info 和 Trajectory，Ctrl+T 展开工具并高亮 Shell 命令，Ctrl+Y 回答请求 |
 | 阅读历史 | F4 进入阅读模式，j/k 逐行，b/f 翻整页，u/d 翻半页，g/G 跳至首尾。用 F2、F3 开关侧栏，Tab 切换焦点。再按 F4 回到输入框，正文中也可按 q 或 Esc |
 | 定位提问 | 阅读时按 `[` 或 `]` 跳到上一条或下一条提问，提问框对齐正文顶部 |
@@ -63,6 +65,8 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 
 工具调用期间，每行显示工具名和运行、成功或失败状态。Agent 继续回复或结束本轮后，同一组调用折叠为汇总。按 Ctrl+T 查看参数与输出，再按一次收起。
 
+连接中断后，TUI 会自动尝试重连并打开原对话，不会重新发送输入。如果 Agent 无法恢复该对话，用 `/resume` 浏览已保存的对话。
+
 复制以当前提问后的最后一条模型回复为准。该提问还没有回复时，按 `c` 会保留剪贴板原有内容。通过 SSH 使用时，本机终端需要允许 OSC 52 写入剪贴板。使用 tmux 时也可以按 Ctrl+B 再按 `]` 粘贴缓冲区内容。
 
 在 tmux 里按 Ctrl+B 再按 c 可以新建窗口，运行另一个 `pua`。按 Ctrl+B 再按 d 分离并保留整个窗口。输入 `/exit` 只退出当前 TUI。服务器上的 PUA Host 会继续执行进行中的任务。执行 `pua server stop` 会停止 Host 管理的 Agent 进程。
@@ -75,7 +79,11 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 
 更新或重新登录前，先等该主机上的这个 Agent 完成任务，并处理审批和排队消息。若检测到同一安装的独立 Codex 客户端，请先退出它。维护期间其他 Agent 仍可使用。空闲对话会自动重连，已经运行的 Codex daemon 也会同步。在 PUA 外登录后，选 Reload runtime 让主机重新加载账号。
 
-在同一菜单打开 Model channels → + Add channel。用 `h/l` 或左右键切换预设，或选 Custom。按 Tab 和 Shift+Tab 在字段和按钮间移动，按 Enter 或 `l` 编辑或操作。输入文字时可以正常键入 `h` 和 `l`。按 Esc 结束编辑，再按 Esc 返回上页。目录字段按 Ctrl+F 补全路径。填写名称、需要的协议地址和 API Key，可用 Fetch models 获取模型，在 Choose models 下勾选，或直接输入模型 ID。Test connection 可在保存前测试连接。编辑已有渠道时留空 API Key 会保留原密钥。
+在同一菜单打开 Model channels → + Add channel。用 `h/l` 或左右键切换预设，或选 Custom。按 Tab 和 Shift+Tab 在字段和按钮间移动，按 Enter 或 `l` 编辑或操作。输入文字时可以正常键入 `h` 和 `l`。按 Esc 结束编辑，再按 Esc 返回上页。目录字段按 Ctrl+F 补全路径。填写名称、需要的协议地址和 API Key，可用 Fetch models 获取模型，在 Choose models 下勾选，或直接输入模型 ID。编辑已有渠道时留空 API Key 会保留原密钥。
+
+在 Choose models 表格里用方向键移动，按空格或 Enter 勾选。Select all 选中全部候选，Clear all 取消这些勾选。Default model 可更改渠道默认模型。模型列表可能含有嵌入和重排模型，请选对话模型并用 Test chat 发送一条简短的测试请求。未选模型时，Test connection 只检查模型列表。在 DSH 对话中也可以用 `/model` 单独切换模型。
+
+在渠道菜单中选择 Saved models 可滚动查看完整表格。进入 Assign to agent 后，按 Enter 逐个切换绑定，每次选择立即生效。按 `h` 或 Esc 返回。
 
 DSH 自定义渠道未声明思考档位时，状态栏显示 `effort n/a`。在该对话输入 `/effort`，或在渠道编辑页打开 Advanced settings → DSH thinking effort。选择模型，只勾选服务商明确支持的档位。为当前模型保存一个档位时会直接应用，保存多个时再选一个。PUA 会在需要时按原 ID 重新加载当前对话，状态栏显示 DSH 确认的档位。如果对话正在工作或还有其他窗口连接，先等工作结束并断开其他窗口，再用 `/effort` 应用已保存的档位。
 

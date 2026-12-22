@@ -84,6 +84,7 @@ class _Host {
   ModelChannels state = _state();
   bool hot = true;
   bool restart = false;
+  String? testedModel;
   final switches = <(String backend, String? channel)>[];
   final saves = <Map<String, Object?>>[];
   final listed = <String?>[];
@@ -155,7 +156,10 @@ class _FakeActions extends ModelChannelActions {
     String? model,
     String? authHeader,
     Map<String, String>? headers,
-  }) async => const ModelChannelTestResult(ok: true, latencyMs: 128, method: 'models', modelCount: 12);
+  }) async {
+    host.testedModel = model;
+    return const ModelChannelTestResult(ok: true, latencyMs: 128, method: 'chat');
+  }
 }
 
 List<Override> _overrides(_Host host, {List<AgentLiveSession> live = const []}) => [
@@ -336,7 +340,8 @@ void main() {
       expect(find.text('删除渠道'), findsOneWidget);
       await tester.tap(find.text('测速'));
       await _settle(tester);
-      expect(find.text('128 ms · /models 返回 12 个模型'), findsOneWidget);
+      expect(host.testedModel, 'deepseek-chat');
+      expect(find.text('128 ms · 对话探活'), findsOneWidget);
     });
   });
 
@@ -405,7 +410,8 @@ void main() {
       await _reveal(tester, find.byKey(const ValueKey('channel-probe')));
       await tester.tap(find.byKey(const ValueKey('channel-probe')));
       await _settle(tester);
-      expect(find.text('128 ms · /models 返回 12 个模型'), findsOneWidget);
+      expect(host.testedModel, 'claude-relay-1');
+      expect(find.text('128 ms · 对话探活'), findsOneWidget);
 
       await _reveal(tester, find.byKey(const ValueKey('channel-advanced')));
       await tester.tap(find.byKey(const ValueKey('channel-advanced')));

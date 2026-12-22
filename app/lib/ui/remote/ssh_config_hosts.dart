@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../remote/ssh/open_ssh_transport.dart';
+import '../common/option_grid.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 
@@ -25,9 +26,7 @@ class SshConfigHosts extends ConsumerWidget {
     final aliases = ref.watch(sshAliasesProvider).value;
     if (aliases == null || aliases.isEmpty) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
-    Widget choices(String? selected) => Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    Widget choices(String? selected) => OptionGrid(
       children: [
         for (final alias in aliases)
           TextButton.icon(

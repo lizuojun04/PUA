@@ -48,6 +48,8 @@ impl Form {
         let row = |y| Rect::new(area.x, y, area.width, 1);
         let tip = if self.pending {
             "Working…"
+        } else if self.fields[self.index].kind == "check" {
+            "Arrows move  Space toggle  Ctrl+S save  Esc back"
         } else if area.width < 88 {
             if self.edit.is_some() {
                 "Tab next  Esc finish  Ctrl+S save"
@@ -82,7 +84,7 @@ impl Form {
         let labels = self
             .fields
             .iter()
-            .filter(|r| r.kind != "section")
+            .filter(|r| !matches!(r.kind.as_str(), "section" | "check"))
             .map(|r| {
                 r.label.width()
                     + if matches!(r.kind.as_str(), "button" | "toggle") {
@@ -93,7 +95,12 @@ impl Form {
             })
             .max()
             .unwrap_or_default() as u16;
-        let column = (labels + 3).min((area.width * 2 / 3).max(area.width.saturating_sub(44)));
+        let cap = if self.fields.iter().any(|f| f.kind == "check") {
+            (area.width / 2).max(area.width.saturating_sub(46))
+        } else {
+            (area.width * 2 / 3).max(area.width.saturating_sub(44))
+        };
+        let column = (labels + 3).min(cap);
         let available = area.width - column;
         let visible = (bottom - area.y) as usize;
         let extra = self.edit.as_ref().map_or(0, |e| {
@@ -104,24 +111,16 @@ impl Form {
         // Keep scrolling and hit testing in terminal rows, including section
         // dividers, breathing room and a wrapped editor.
         let roomy = a.height >= 40 || a.height as usize >= self.fields.len() * 2 + 3;
-        let mut offsets = vec![0usize];
-        for field in &self.fields {
-            let lines = if field.kind == "section" {
-                3
-            } else if roomy {
-                2
-            } else {
-                1
-            };
-            offsets.push(offsets.last().unwrap() + lines);
-        }
-        let total = offsets[self.fields.len()] - usize::from(roomy);
+        let (cells, total) = crate::grid::layout(&self.fields, available.into(), roomy);
+        self.cells = cells;
+        let offset = |i: usize| self.cells[i].offset;
         self.first = self.first.min(self.index);
-        while offsets[self.index] - offsets[self.first] >= height {
+        while offset(self.index) - offset(self.first) >= height {
             self.first += 1;
         }
         while self.first > 0
-            && (total - offsets[self.first - 1] <= height
+            && (offset(self.first - 1) == offset(self.first)
+                || total - offset(self.first - 1) <= height
                 || (self.first == self.index
                     && self.fields[self.first - 1].kind == "section"
                     && height >= 4))
@@ -134,8 +133,7 @@ impl Form {
             let active = focused && !self.pending;
             let count = if focused { extra as u16 + 1 } else { 1 };
             let y = area.y
-                + (offsets[i] - offsets[self.first] + if i > self.index { extra } else { 0 })
-                    as u16;
+                + (offset(i) - offset(self.first) + if i > self.index { extra } else { 0 }) as u16;
             if y >= bottom {
                 break;
             }
@@ -153,13 +151,6 @@ impl Form {
                 );
                 continue;
             }
-            self.hits.push((
-                Rect {
-                    height: count,
-                    ..line
-                },
-                i,
-            ));
             let value = &self.values[&field.name];
             let style = if focused {
                 Style::default().fg(accent).bold()
@@ -167,6 +158,48 @@ impl Form {
                 Style::default()
             };
             let mark = if focused { "› " } else { "  " };
+            let cell = Rect::new(line.x + column, line.y, available, count);
+            let gap = roomy
+                && self.fields.get(i + 1).is_some_and(|next| {
+                    next.kind != "section" && (field.kind != "check" || next.kind != "check")
+                });
+            for row in y..(y + count + u16::from(gap)).min(bottom) {
+                f.render_widget("│".dark_gray(), Rect::new(cell.x, row, 1, 1));
+            }
+            let pos = self.cells[i];
+            if pos.cols > 0 {
+                let width = available / pos.cols as u16;
+                let r = Rect::new(cell.x + width * pos.col as u16, y, width, 1);
+                self.hits.push((r, i));
+                let name = clip(field.label.clone(), width.saturating_sub(8), false);
+                let check = if value == true {
+                    "[✓]".fg(accent)
+                } else {
+                    "[ ]".dark_gray()
+                };
+                f.render_widget(
+                    Line::from(vec![
+                        "│".dark_gray(),
+                        Span::styled(format!("{mark}{name}"), style),
+                    ]),
+                    r,
+                );
+                f.render_widget(
+                    Line::from(check).right_aligned(),
+                    Rect {
+                        width: width - 1,
+                        ..r
+                    },
+                );
+                continue;
+            }
+            self.hits.push((
+                Rect {
+                    height: count,
+                    ..line
+                },
+                i,
+            ));
             let label = match field.kind.as_str() {
                 "button" => format!("[ {} ]", field.label),
                 "toggle" => format!(
@@ -178,7 +211,6 @@ impl Form {
             };
             let label = clip(label, column - 3, false);
             f.render_widget(Span::styled(format!("{mark}{label}"), style), line);
-            let cell = Rect::new(line.x + column, line.y, available, count);
             match field.kind.as_str() {
                 "choice" => f.render_widget(options(field, value, available, accent), cell),
                 "" => {
@@ -188,6 +220,8 @@ impl Form {
                         let text = if field.secret && value.as_str().is_some_and(|s| !s.is_empty())
                         {
                             "••••••••".to_string()
+                        } else if !field.preview.is_empty() {
+                            field.preview.clone()
                         } else {
                             string(value)
                         };
@@ -200,14 +234,6 @@ impl Form {
                     }
                 }
                 _ => {}
-            }
-            let gap = roomy
-                && self
-                    .fields
-                    .get(i + 1)
-                    .is_some_and(|next| next.kind != "section");
-            for row in y..(y + count + u16::from(gap)).min(bottom) {
-                f.render_widget("│".dark_gray(), Rect::new(cell.x, row, 1, 1));
             }
         }
         if total > height {

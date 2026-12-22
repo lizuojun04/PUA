@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/model_channels_state.dart';
 import '../../common/capsule_chip.dart';
+import '../../common/option_grid.dart';
 import '../../common/expand_reveal.dart';
 import '../../providers/provider_widgets.dart';
 import '../../settings/settings_widgets.dart';
@@ -144,9 +145,7 @@ class _ChannelAdvancedSectionState extends State<ChannelAdvancedSection> {
               ),
               FormFieldBlock(
                 label: l10n.channelAuthHeader,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                child: OptionGrid(
                   children: [
                     for (final header in channelAuthHeaders)
                       CapsuleChoiceChip(
@@ -164,9 +163,7 @@ class _ChannelAdvancedSectionState extends State<ChannelAdvancedSection> {
                 FormFieldBlock(
                   label: l10n.channelFallback,
                   helper: l10n.channelFallbackHint(_fallbackLimit),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  child: OptionGrid(
                     children: [
                       for (final other in widget.others)
                         CapsuleChoiceChip(

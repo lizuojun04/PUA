@@ -12,6 +12,7 @@ import '../../common/app_sheet.dart';
 import '../../common/brief_notice.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../theme/app_icons.dart';
+import '../../common/option_grid.dart';
 import '../../theme/theme.dart';
 
 /// Probes [name] and shows what it found.
@@ -116,9 +117,7 @@ class McpProbeSheet extends StatelessWidget {
                     style: theme.textTheme.labelMedium!.copyWith(color: dsh.textTertiary),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  OptionGrid(
                     children: [
                       for (final tool in result.toolNames)
                         Container(

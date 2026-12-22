@@ -38,7 +38,7 @@ Use `pua host link` only with trusted hosts for Hive collaboration. On first use
 
 ### Start work
 
-Press F2 to choose an agent, then select Workspace and New chat. To resume an existing chat, select it in Recent and press Enter. A cyan spinner beside its title indicates that the chat is loading. Wait for its status icon to return before typing. You can also open Menu from F2.
+Press F2 to choose an agent, then select Workspace and New chat. Switching back to an agent in the same window and on the same host restores its last chat and draft. Use `/new` for a fresh chat. To resume an existing chat, select it in Recent and press Enter. A cyan spinner beside its title indicates that the chat is loading. Wait for its status icon to return before typing. You can also open Menu from F2.
 
 | Task | Action |
 | --- | --- |
@@ -47,8 +47,10 @@ Press F2 to choose an agent, then select Workspace and New chat. To resume an ex
 | Manage a chat | Press l on a chat to rename, pin, fork, hand off or archive it |
 | Switch chats | Ctrl+K switches chats. Ctrl+R browses history on this host |
 | Compose | Enter sends, Ctrl+J inserts a line break and Ctrl+S queues the next turn |
+| Move the cursor | Ctrl+B/F moves one character, Alt+B/F moves one word. Ctrl+A/E moves to the start/end of the line. Repeat to go to the previous line’s start or the next line’s end. With the default tmux prefix, press Ctrl+B twice to send it to PUA |
+| View shortcuts | Open `/help` for the shortcut and command tables. Use j/k to scroll or g/G to jump to the first or last row |
 | Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Tab completes it so you can add arguments |
-| Adjust thinking effort | Use `/effort` or F2 → Menu → Chat → Thinking effort. Available levels depend on the agent and model |
+| Adjust thinking effort | Use `/effort` or F2 → Menu → Chat → Thinking effort. A check mark precedes the current level. Available levels depend on the agent and model |
 | Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls with syntax highlighting for shell commands. Ctrl+Y answers requests |
 | Read history | Press F4, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. F2 and F3 toggle the sidebars. Tab switches focus. Press F4 again or use q or Esc in the chat to return to the input |
 | Jump to a prompt | While reading, press `[` or `]` to align the previous or next prompt with the top of the conversation |
@@ -65,6 +67,8 @@ Each tool call shows its name and whether it is running, finished or failed. Whe
 
 In reading mode, `c` copies the last assistant message for the current prompt. If the prompt has no reply, the clipboard stays unchanged. Over SSH, allow OSC 52 clipboard writes in your local terminal. In tmux you can also press Ctrl+B then `]` to paste from its buffer.
 
+If the connection drops, the TUI tries to reconnect and reopen the same chat without resending input. If the agent cannot restore it, use `/resume` to browse saved chats.
+
 In tmux, press Ctrl+B then c to create another window and run `pua` there. Ctrl+B then d detaches and preserves the window. Type `/exit` to leave the current TUI. PUA Host keeps active tasks running on the server. Running `pua server stop` terminates the agent processes managed by that host.
 
 ### Installing agents and configuring channels
@@ -75,7 +79,11 @@ An ↑ marks an available update. Choose Check for updates to refresh the list, 
 
 Before an update or sign-in, finish tasks, approvals and queued messages for that agent on the selected host. Close any separate Codex client detected for that installation. Other agents remain available. Idle chats reconnect automatically and PUA synchronizes the running Codex daemon. After signing in outside PUA, choose Reload runtime to apply the new account.
 
-In the same menu, choose Model channels → + Add channel. Use `h/l` or the arrow keys to select a preset or Custom. Tab and Shift+Tab move between fields and buttons. Press Enter or `l` to edit or activate a control. While editing, `h` and `l` enter text. Press Esc to finish editing and Esc again to go back. Ctrl+F completes directory paths. Enter a name, one or more protocol URLs and an API key. Use Fetch models and select entries under Choose models, or type the model IDs. Test connection works before saving. When editing a channel, leave the API key blank to retain the saved key.
+In the same menu, choose Model channels → + Add channel. Use `h/l` or the arrow keys to select a preset or Custom. Tab and Shift+Tab move between fields and buttons. Press Enter or `l` to edit or activate a control. While editing, `h` and `l` enter text. Press Esc to finish editing and Esc again to go back. Ctrl+F completes directory paths. Enter a name, one or more protocol URLs and an API key. Use Fetch models and select entries under Choose models, or type the model IDs. When editing a channel, leave the API key blank to retain the saved key.
+
+In Choose models, move with the arrow keys and press Space or Enter to toggle a cell. Select all and Clear all apply to the listed candidates. Use Default model to pick a chat model. Providers may also list embedding and reranking models. Test chat sends a short request to the default model. Without a model, Test connection only checks the model list. In a DSH session, use `/model` to change that session’s model.
+
+Open Saved models to scroll through the complete table. In Assign to agent, press Enter to toggle each binding. Changes take effect immediately. Press `h` or Esc to go back.
 
 If a custom DSH channel has no declared effort levels, the status bar shows `effort n/a`. Type `/effort` in that session or open Advanced settings → DSH thinking effort in the channel editor. Choose the model and enable only levels supported by your provider. Saving a single level for the current model applies it immediately. If you save several, choose one. PUA reloads the same chat if necessary and displays the level confirmed by DSH. If the chat is busy or shared, wait for it to finish, disconnect the other windows and use `/effort` to apply a saved level.
 

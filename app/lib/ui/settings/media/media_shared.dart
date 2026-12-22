@@ -31,13 +31,6 @@ Future<bool> mediaWriteService(
   return editor.set(field, mediaServiceRows(withMediaService(services, service)));
 }
 
-/// One service's models in the row's second line: catalogue names, ids for
-/// models the catalogue no longer lists.
-String mediaServiceModelsSummary(MediaServiceConfig service, MediaCatalog catalog) {
-  if (service.models.isEmpty) return appL10n.mediaSettingsNoModels;
-  return [for (final id in service.models) catalog.modelOf(id)?.label ?? id].join(' · ');
-}
-
 /// The pair [kind]'s default names when both halves are set.
 (String, String)? mediaDefaultPair(Object? defaults, GenerateKind kind) {
   if (defaults is! Map) return null;

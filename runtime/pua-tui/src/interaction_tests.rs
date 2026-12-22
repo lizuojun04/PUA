@@ -654,12 +654,12 @@ fn enter_runs_the_highlight_even_without_prior_navigation() {
 }
 
 #[test]
-fn live_tools_show_only_names_then_fold() {
+fn live_tools_show_summaries_then_fold() {
     let mut s = home();
     let head = json!({"session":true, "id":"a","status":"Working","agent":"DSH","model":"sample","effort":"high","context":{"used":12,"max":100}});
     s.transcript.tmux = true;
     s.receive(json!({"head":head,"commands":[],"rows":[
-        {"kind":"tool","name":"bash","text":"bash  unlisted argument","body":"unlisted result","done":true},
+        {"kind":"tool","name":"bash","text":"bash  unlisted argument","body":"unlisted result","done":true,"shell":true,"summary":["git status ; rg | cut","cargo test && cargo build"]},
         {"kind":"tool","name":"web_fetch","text":"web_fetch  unlisted url"},
         {"kind":"tool","name":"write","text":"write  unlisted path","done":true,"failed":true}
     ]})).unwrap();
@@ -667,7 +667,9 @@ fn live_tools_show_only_names_then_fold() {
     let page = rows(&buf);
     for expected in [
         "✓ bash · done",
-        "• web_fetch · running",
+        "├─ git status ; rg | cut",
+        "└─ cargo test && cargo build",
+        "web_fetch · running",
         "× write · failed",
         "sample high",
         "Context 88% left",
@@ -675,6 +677,13 @@ fn live_tools_show_only_names_then_fold() {
         assert!(page.contains(expected), "{page}");
     }
     assert!(!page.contains("unlisted"));
+    assert!(page.contains(|c| "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏".contains(c)));
+    let y = page
+        .lines()
+        .position(|line| line.contains("git status"))
+        .unwrap() as u16;
+    assert_ne!(buf[(7, y)].fg, buf[(11, y)].fg);
+    assert_ne!(buf[(7, y)].fg, buf[(18, y)].fg);
     assert_ne!(buf[(4, 22)].fg, buf[(12, 22)].fg);
     assert_ne!(buf[(12, 22)].fg, buf[(93, 22)].fg);
     screen(&mut s, 40, 6);
@@ -685,6 +694,7 @@ fn live_tools_show_only_names_then_fold() {
     let folded = rows(&screen(&mut s, 100, 24));
     assert!(folded.contains("3 tool calls · 1 failed"));
     assert!(!folded.contains("web_fetch"));
+    assert!(!folded.contains("git status"));
     s.receive(json!({"toggle":true})).unwrap();
     assert!(rows(&screen(&mut s, 100, 24)).contains("unlisted argument"));
 }
@@ -1006,4 +1016,91 @@ fn image_preview_grid_wraps_and_tracks_the_cursor_without_losing_attachments() {
         s.out.last().unwrap()["imageIds"],
         json!((1..=25).collect::<Vec<_>>())
     );
+}
+
+#[test]
+fn model_grid_navigates_rows_and_keeps_the_tick_to_the_right() {
+    let mut state = home();
+    let mut fields: Vec<_> = (0..7)
+        .map(|i| json!({"name":format!("id{i}"),"label":format!("model-{i}"),"kind":"check"}))
+        .collect();
+    fields.push(json!({"name":"save","label":"Save","kind":"button"}));
+    state
+        .receive(json!({"menu":{"id":9,"form":{"fields":fields,"values":{"id0":true}}}}))
+        .unwrap();
+    let wide = rows(&screen(&mut state, 62, 14));
+    let first = wide.lines().find(|s| s.contains("model-0")).unwrap();
+    assert!(
+        first.contains("│› model-0") && first.find("[✓]").unwrap() < first.find("model-1").unwrap()
+    );
+    assert!(first.contains("model-2") && !first.contains("model-3"));
+    press(&mut state, Right);
+    press(&mut state, Down);
+    press(&mut state, Char(' '));
+    press(&mut state, Down);
+    let narrow = rows(&screen(&mut state, 32, 10));
+    assert!(narrow.contains("› model-6"));
+    press(&mut state, Up);
+    let form = state.menu.as_ref().unwrap().form.as_ref().unwrap();
+    assert_eq!(form.index, 5);
+    assert_eq!(form.values["id4"], true);
+    let (r, _) = form.hits.iter().find(|(_, i)| *i == 3).unwrap();
+    state.event(Event::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(crossterm::event::MouseButton::Left),
+        column: r.right() - 2,
+        row: r.y,
+        modifiers: M::NONE,
+    }));
+    assert_eq!(state.menu.unwrap().form.unwrap().values["id3"], true);
+}
+
+#[test]
+fn model_tables_keep_menu_actions_visible_and_display_all_in_the_viewer() {
+    let mut state = home();
+    let names: Vec<_> = (0..35).map(|i| format!("provider-model-{i:02}")).collect();
+    state.receive(json!({"menu":{"id":10,"grid":names,"rows":[{"label":"Saved models"},{"label":"Edit"}]}})).unwrap();
+    let wide = rows(&screen(&mut state, 130, 28));
+    assert!(wide.contains("provider-model-00  │ provider-model-01"));
+    assert!(wide.contains("provider-model-34"));
+    let small = rows(&screen(&mut state, 42, 10));
+    assert!(small.contains("35 total") && small.contains("Saved models") && small.contains("Edit"));
+    state
+        .receive(json!({"menu":{"id":11,"view":{"kind":"grid","text":names.join("\n")}}}))
+        .unwrap();
+    let small = rows(&screen(&mut state, 32, 10));
+    assert!(small.contains("provider-model-00") && state.max_scroll > 0);
+    for _ in 0..4 {
+        press(&mut state, PageDown);
+    }
+    let end = rows(&screen(&mut state, 32, 10));
+    assert!(end.contains("provider-model-34"));
+}
+
+#[test]
+fn tool_tree_limits_branches_and_completion_has_no_meta_prefix() {
+    let mut s = home();
+    s.receive(json!({"head":{"session":true,"id":"chat","status":"Working"},"commands":[],"rows":[
+        {"kind":"completion","text":"Worked for 31s • 2:53 PM"},
+        {"kind":"tool","name":"apply_patch","summary":["M  commands.js","A  tool_tree.rs","D  third.js","A  fourth.js"],"done":true},
+        {"kind":"tool","name":"view_image","summary":["test.png"]},
+        {"kind":"tool","name":"shell","shell":true,"summary":["git status ; rg | cut ; cat ; cargo test && cargo build"],"done":true,"failed":true}
+    ]})).unwrap();
+    for w in [105, 42, 110] {
+        let page = rows(&screen(&mut s, w, 26));
+        assert!(
+            page.lines().any(|l| l.trim() == "Worked for 31s • 2:53 PM"),
+            "{page}"
+        );
+        for text in [
+            "├─ M  commands.js",
+            "├─ A  tool_tree.rs",
+            "└─ …",
+            "└─ test.png",
+            "× shell · failed",
+        ] {
+            assert!(page.contains(text), "{page}");
+        }
+        assert!(!page.contains("fourth.js"));
+        assert!(page.contains("git status ; rg | cut"));
+    }
 }

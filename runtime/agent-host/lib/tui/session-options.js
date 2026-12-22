@@ -24,9 +24,10 @@ export async function sessionOptions(app, target) {
   );
 }
 
-async function releaseIdle(app, { key, instanceId, title, sessionId }) {
+async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }) {
   await app.ui.confirm('Close idle session?', (title || sessionId) + ' · Disconnects all devices. Saved history is kept.');
   await app.call('release-idle', { key, instanceId });
+  if (app.link.lastChats?.get(backendId)?.key === key) app.link.lastChats.delete(backendId);
   app.live = app.link.live = app.live.filter(s => s.instanceId !== instanceId);
   app.link.scannedAt = 0;
   if (app.key === key) return app.home();
@@ -70,6 +71,7 @@ export async function changeSession(app, target, action, value) {
   const result = await app.call('organize', request);
   if (action === 'fork') return app.open({ session: result.id, agent: backend, cwd });
   const { link } = app;
+  if ((result.deleted || result.archived) && link.lastChats?.get(backend)?.key === key) link.lastChats.delete(backend);
   const catalog = (link.catalog ??= []);
   const index = catalog.findIndex((s) => s.backendId === backend && s.sessionId === sessionId);
   if (result.deleted) {

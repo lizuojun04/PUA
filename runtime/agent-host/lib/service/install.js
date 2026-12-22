@@ -25,6 +25,12 @@ export async function readInstalled() {
 
 /** What a version is: its paths and bytes. The App computes the same for the one it carries. */
 export async function contentHash(root = PACKAGE) {
+  return (await packageBuilds(root)).build;
+}
+
+// Keep the archive identity shared with Flutter. A new terminal client can use
+// the same running Host without invalidating its sessions.
+export async function packageBuilds(root = PACKAGE) {
   const listed = await Promise.all(PARTS.map(async part => {
     const full = join(root, part);
     if (part.includes('.')) return [full];
@@ -35,12 +41,15 @@ export async function contentHash(root = PACKAGE) {
   const named = files.map(file => [relative(root, file).replaceAll('\\', '/'), file]).sort(([a], [b]) => (a < b ? -1 : 1));
   const contents = await Promise.all(named.map(([, file]) => readFile(file)));
   const hash = createHash('sha256');
+  const host = createHash('sha256');
   for (let i = 0; i < named.length; i++) {
     const [name] = named[i];
     const bytes = contents[i];
-    hash.update(`${name}\0${bytes.length}\0`).update(bytes);
+    const header = `${name}\0${bytes.length}\0`;
+    hash.update(header).update(bytes);
+    if (name !== 'lib/cli.js' && !name.startsWith('lib/tui/')) host.update(header).update(bytes);
   }
-  return hash.digest('hex').slice(0, 16);
+  return { build: hash.digest('hex').slice(0, 16), hostBuild: host.digest('hex').slice(0, 16) };
 }
 
 export const SERVICE_PATH = '/pua/v1/agent-host';
@@ -58,7 +67,7 @@ function absent(failure) {
   throw failure;
 }
 
-/** Makes the package this file is in the version to run; a running host moves to it once no agent is working. */
+/** Publish the client immediately. The Host switches only when safe to detach. */
 export async function install({ id, dataRoot }) {
   await mkdir(versions, { recursive: true, mode: 0o700 });
   const release = await claimInstall(join(PROGRAM_ROOT, 'install.lock'));
@@ -67,7 +76,8 @@ export async function install({ id, dataRoot }) {
 }
 
 async function publish(id, dataRoot) {
-  const hash = await contentHash(), state = await readInstalled(), target = join(versions, hash);
+  const { build: hash, hostBuild } = await packageBuilds();
+  const state = await readInstalled(), target = join(versions, hash);
   const present = name => stat(join(target, name)).then(info => info.isFile(), absent);
   if (!await present('bin/pua.js') || !await present('lib/server.js') || !await present('package.json')) {
     const copy = join(versions, `.${randomUUID()}`);
@@ -92,7 +102,9 @@ async function publish(id, dataRoot) {
   // Best-effort refresh: a restricted registry/cron policy must not block installation.
   await refreshAutostart(RUNNER).catch(() => {});
   const running = await findHost(dataRoot);
-  if (running && running.build !== hash) await ask(running, 'restart-idle');
+  // Hosts without hostBuild can drop attached chats at the end of a turn.
+  // Leave the new package staged for their next normal start.
+  if (running?.hostBuild && running.hostBuild !== hostBuild) await ask(running, 'restart-idle');
   // Only published versions: a staging directory is not ours to remove.
   const kept = new Set([hash, previous?.hash, running?.build]);
   for (const name of await readdir(versions)) if (/^[0-9a-f]{16}$/.test(name) && !kept.has(name)) await rm(join(versions, name), { recursive: true, force: true }).catch(() => {});

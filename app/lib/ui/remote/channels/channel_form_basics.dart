@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/model_channels_state.dart';
 import '../../common/capsule_chip.dart';
+import '../../common/option_grid.dart';
 import '../../providers/provider_widgets.dart';
 import '../../settings/settings_widgets.dart';
 import '../../theme/app_icons.dart';
@@ -72,9 +73,7 @@ class ChannelBasicsSection extends StatelessWidget {
                 FormFieldBlock(
                   label: l10n.channelPreset,
                   helper: l10n.channelPresetHint,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  child: OptionGrid(
                     children: [
                       for (final preset in channelPresets)
                         CapsuleChoiceChip(
@@ -140,9 +139,7 @@ class ChannelBasicsSection extends StatelessWidget {
                         : null,
                     // One address: its protocol can still be changed in place.
                     below: draft.endpoints.length == 1
-                        ? Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                        ? OptionGrid(
                             children: [
                               for (final protocol in channelProtocols)
                                 CapsuleChoiceChip(
@@ -180,9 +177,7 @@ class ChannelBasicsSection extends StatelessWidget {
                   FormFieldBlock(
                     label: l10n.channelEndpointAdd,
                     helper: l10n.channelEndpointAddHint,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    child: OptionGrid(
                       children: [
                         for (final protocol in free)
                           CapsuleChoiceChip(

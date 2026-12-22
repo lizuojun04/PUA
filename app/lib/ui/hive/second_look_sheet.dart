@@ -6,6 +6,7 @@ import '../../state/agent_known_state.dart';
 import '../../state/hive_state.dart';
 import '../../state/connection_state.dart';
 import '../common/app_sheet.dart';
+import '../common/option_grid.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/theme.dart';
 import 'hive_bits.dart';
@@ -86,9 +87,7 @@ class _SecondLookSheetState extends ConsumerState<_SecondLookSheet> {
               SheetTitleBar(l10n.hiveLook),
               Padding(
                 padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset + 4, 4, SheetTitleBar.inset + 4, 14),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                child: OptionGrid(
                   children: [
                     for (final agent in agents)
                       HiveKey(

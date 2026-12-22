@@ -1,5 +1,19 @@
 import { Metrics, toolName } from './metrics.js';
 import { aboutOf } from '../agents/asks.js';
+import { toolSummary } from './tool-summary.js';
+
+const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+function completion(duration, time) {
+  const finish = Number.isFinite(time) ? ' • ' + clock.format(time) : '';
+  if (duration == null) return 'Completed' + finish;
+  const seconds = Math.floor(duration / 1000);
+  const elapsed = [
+    seconds >= 3600 && Math.floor(seconds / 3600) + 'h',
+    seconds >= 60 && Math.floor(seconds / 60) % 60 + 'm',
+    seconds % 60 + 's',
+  ].filter(Boolean).join(' ');
+  return 'Worked for ' + elapsed + finish;
+}
 
 export function textOf(e) {
   return (
@@ -91,9 +105,10 @@ export class Transcript {
         case 'tool.call': {
           const detail = e.presentation?.command || aboutOf(e.argsJson) || e.presentation?.title;
           const name = toolName(e);
-          const shell = e.presentation?.command || /^(?:bash|sh|shell|shell_command|exec_command|run_command|run_shell_command|terminal)$/i.test(name);
+          const shell = e.presentation?.command || /^(?:bash|sh|shell|user_shell|shell_command|exec_command|run_command|run_shell_command|terminal)$/i.test(name);
+          const summary = toolSummary(e, name, shell, detail);
           const index = put('tool', [e.name, detail].filter(Boolean).join('  '), this.tools.get(e.callId), {
-            name, ...(shell && detail && { shell: true }),
+            name, ...(shell && detail && { shell: true }), ...(summary.length && { summary }),
           });
           this.tools.set(e.callId, index);
           break;
@@ -105,7 +120,8 @@ export class Transcript {
           const prev = this.rows[i];
           const body =
             e.type === 'tool.output' ? (prev.body || '') + e.text : e.presentation?.output || textOf(e) || prev.body;
-          put('tool', prev.text, i, { ...prev, body, done: e.type === 'tool.result', failed: !!e.isError });
+          const summary = e.type === 'tool.result' && !prev.summary ? toolSummary(e, prev.name) : [];
+          put('tool', prev.text, i, { ...prev, ...(summary.length && { summary }), body, done: e.type === 'tool.result', failed: !!e.isError });
           break;
         }
         case 'permission.request':
@@ -183,7 +199,7 @@ export class Transcript {
               reason.message || reason.error?.message || reason.detail || reason.label || e.message || kind;
             put('error', (kind === 'blocked' ? 'Blocked · ' : 'Failed · ') + message);
           } else if (!reply) put('warning', 'Turn ended without an assistant reply');
-          else put('meta', 'Done');
+          else put('completion', completion(this.metrics.lastDuration, e.time));
           break;
         }
         case 'error':

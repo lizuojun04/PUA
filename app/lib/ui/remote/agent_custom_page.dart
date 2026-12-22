@@ -19,6 +19,7 @@ import '../chat/agent/agent_mark.dart';
 import '../common/app_sheet.dart';
 import '../common/capsule_chip.dart';
 import '../common/list_page_row.dart';
+import '../common/option_grid.dart';
 import '../common/sheet_title_bar.dart';
 import '../features/feature_widgets.dart';
 import '../providers/provider_widgets.dart' show FormFieldBlock, FormFieldLabel;
@@ -352,9 +353,7 @@ class _AddAgentSheetState extends State<_AddAgentSheet> {
                   children: [
                     FormFieldBlock(
                       label: l10n.agentCustomPresets,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                      child: OptionGrid(
                         children: [
                           for (final preset in _presets)
                             CapsuleChoiceChip(

@@ -276,6 +276,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       return path == null ? tile : Tooltip(message: path, child: tile);
     }
 
+    final channels = ref.watch(modelChannelsProvider);
+    final names = channels.value?.channels.map((channel) => channel.name).toList() ?? const <String>[];
     final page = AppPage.list(
       title: l10n.agentsTitle,
       subtitle: Text(
@@ -314,9 +316,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               key: const ValueKey('agents-channels'),
               leading: const AgentMark.icon(AppIcons.apiKey),
               title: l10n.modelChannelsTitle,
-              subtitle: switch (ref.watch(modelChannelsProvider)) {
-                AsyncData(value: final all?) when all.channels.isNotEmpty =>
-                  all.channels.map((channel) => channel.name).join('、'),
+              entries: names,
+              subtitle: switch (channels) {
+                AsyncData(value: final all?) when all.channels.isNotEmpty => null,
                 AsyncData(value: null) => l10n.modelChannelsUnsupported,
                 AsyncError() => l10n.modelChannelsLoadFailed,
                 _ => l10n.modelChannelsSubtitle,

@@ -137,6 +137,9 @@ export async function sessionTool(app, name, arg) {
           );
           if (key) await app.call('close', { key });
           else await app.call('close-all');
+          for (const [agent, chat] of app.link.lastChats || []) {
+            if (!key || key === chat.key) app.link.lastChats.delete(agent);
+          }
           if (!key || key === app.key) app.home();
           return app.refresh();
         },

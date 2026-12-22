@@ -2,6 +2,8 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
+mod tool_layout;
+mod tool_tree;
 use std::sync::LazyLock;
 use syntect::{
     easy::HighlightLines,
@@ -23,10 +25,13 @@ pub struct Row {
     tables: Vec<Vec<Vec<String>>>,
     pub name: String,
     pub shell: bool,
+    pub summary: Vec<String>,
     pub done: bool,
     pub failed: bool,
     #[serde(skip)]
     cache: Option<(usize, bool, Lines)>,
+    #[serde(skip)]
+    tool_layout: Option<Box<tool_layout::ToolLayout>>,
 }
 pub fn clean(s: &str) -> String {
     s.replace('\t', "    ")
@@ -434,16 +439,40 @@ pub fn half_blocks(thumb: &image::RgbImage) -> Lines {
         .collect()
 }
 impl Row {
-    fn expanded_tool(&self, text: &str) -> Lines {
-        let mark = if self.failed {
+    pub fn height(&mut self, width: usize, expanded: bool) -> usize {
+        if self.kind != "tool" || !expanded {
+            return self.lines(width, expanded).len();
+        }
+        let layout = self.tool_layout.get_or_insert_with(|| {
+            Box::new(tool_layout::ToolLayout::new(
+                &self.text,
+                self.shell,
+                self.body.as_deref(),
+            ))
+        });
+        layout.height(width)
+    }
+
+    pub fn transcript_line(&mut self, width: usize, expanded: bool, index: usize) -> Line<'static> {
+        if expanded && let Some(layout) = &mut self.tool_layout {
+            return layout.line(index, self.shell, self.done, self.failed);
+        }
+        if !expanded && self.kind == "tool" && index == 0 && !self.done {
+            return self.tool_line();
+        }
+        self.lines(width, expanded)[index].clone()
+    }
+
+    fn expanded_tool(text: &str, shell: bool, done: bool, failed: bool) -> Lines {
+        let mark = if failed {
             "× ".red()
-        } else if self.done {
+        } else if done {
             "✓ ".green()
         } else {
             "• ".yellow()
         };
         let (name, detail) = text.split_once("  ").unwrap_or((text, ""));
-        let mut lines = if self.shell && !detail.is_empty() {
+        let mut lines = if shell && !detail.is_empty() {
             let mut highlighted = code(detail, "sh");
             highlighted[0].spans.insert(0, format!("{name}  ").bold());
             highlighted
@@ -459,13 +488,19 @@ impl Row {
         lines
     }
 
-    pub fn tool_line(&self) -> Line<'static> {
+    fn tool_line(&self) -> Line<'static> {
         let (icon, status) = if self.failed {
             ("× ".red(), "failed".red())
         } else if self.done {
             ("✓ ".green(), "done".dark_gray())
         } else {
-            ("• ".yellow(), "running".yellow())
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default();
+            (
+                format!("{} ", crate::details::spinner(now.as_millis())).cyan(),
+                "running".cyan(),
+            )
         };
         let name = if self.name.is_empty() {
             "Tool".to_owned()
@@ -508,6 +543,10 @@ impl Row {
             .as_ref()
             .is_some_and(|(w, e, _)| *w == width && *e == expanded)
         {
+            if self.kind == "tool" && !expanded {
+                self.cache = Some((width, false, self.tool_tree(width)));
+                return &self.cache.as_ref().unwrap().2;
+            }
             let text = clean(&self.text);
             let mut raw = match self.kind.as_str() {
                 "user" => {
@@ -519,6 +558,8 @@ impl Row {
                 }
                 "assistant" => markdown(&text, width),
                 "shortcuts" => tables(&self.tables, width),
+                "completion" => vec![Line::from(text).dark_gray()],
+                "grid" => crate::grid::table(&text.lines().collect::<Vec<_>>(), width),
                 "warning" | "error" => text
                     .lines()
                     .map(|s| {
@@ -529,7 +570,7 @@ impl Row {
                         }
                     })
                     .collect(),
-                "tool" => self.expanded_tool(&text),
+                "tool" => Self::expanded_tool(&text, self.shell, self.done, self.failed),
                 "pairing" => pairing(&text, width),
                 "image" => picture(&text, width, width),
                 lang if lang.starts_with("code:") => code(&text, &lang[5..]),

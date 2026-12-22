@@ -19,6 +19,7 @@ import '../common/capsule_chip.dart';
 import '../common/discard_guard.dart';
 import '../common/field_paste.dart';
 import '../common/masked_text_controller.dart';
+import '../common/option_grid.dart';
 import '../common/smooth_size.dart';
 import '../providers/provider_widgets.dart';
 import '../settings/settings_widgets.dart';
@@ -239,9 +240,7 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
                       ),
                       FormFieldBlock(
                         label: l10n.agentEndpointProtocol,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        child: OptionGrid(
                           children: [
                             for (final choice in _endpointApis)
                               CapsuleChoiceChip(
@@ -255,32 +254,30 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
                         ),
                       ),
                     ] else
-                    FormFieldBlock(
-                      label: l10n.agentApiKeyProvider,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          CapsuleChoiceChip(
-                            label: _keyOnly ? _gemini.name : l10n.agentApiKeyOfficial,
-                            selected: _preset == _official,
-                            onSelected: () => _pick(_official),
-                          ),
-                          for (final vendor in _vendors)
+                      FormFieldBlock(
+                        label: l10n.agentApiKeyProvider,
+                        child: OptionGrid(
+                          children: [
                             CapsuleChoiceChip(
-                              label: vendor.name,
-                              selected: _preset == vendor,
-                              onSelected: () => _pick(vendor),
+                              label: _keyOnly ? _gemini.name : l10n.agentApiKeyOfficial,
+                              selected: _preset == _official,
+                              onSelected: () => _pick(_official),
                             ),
-                          if (!_keyOnly)
-                            CapsuleChoiceChip(
-                              label: l10n.agentApiKeyCustom,
-                              selected: custom,
-                              onSelected: () => _pick(null),
-                            ),
-                        ],
+                            for (final vendor in _vendors)
+                              CapsuleChoiceChip(
+                                label: vendor.name,
+                                selected: _preset == vendor,
+                                onSelected: () => _pick(vendor),
+                              ),
+                            if (!_keyOnly)
+                              CapsuleChoiceChip(
+                                label: l10n.agentApiKeyCustom,
+                                selected: custom,
+                                onSelected: () => _pick(null),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
                     if (!_keyOnly)
                       FormFieldBlock(
                         label: _endpoint ? l10n.agentEndpointModels : l10n.agentApiKeyModel,

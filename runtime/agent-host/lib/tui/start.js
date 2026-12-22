@@ -43,11 +43,12 @@ export async function terminal(bin, opts, version) {
     if (!app.link.closed && !app.sidebarVisible && Date.now() - lastRefresh < 10000) return;
     lastRefresh = Date.now();
     refreshing = true;
+    const link = app.link;
     try {
-      if (app.link.closed) await app.reconnect();
+      if (link.closed) await app.reconnect();
       else await app.refresh();
     } catch (e) {
-      app.ui.notice(e.message);
+      if (link === app.link) app.ui.notice(link.closed ? e.message + ' · retrying automatically' : e.message);
     } finally {
       refreshing = false;
     }

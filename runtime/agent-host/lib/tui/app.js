@@ -59,7 +59,9 @@ export class App {
   async connection(alias = '') {
     let link = this.links.get(alias);
     if (!link || link.closed) {
+      const lastChats = link?.lastChats;
       link = await connect(alias);
+      link.lastChats = lastChats;
       this.links.set(alias, link);
     }
     return link;
@@ -199,6 +201,28 @@ export class App {
     this.showRecent();
     this.refreshRecent().catch((e) => this.ui.notice(e.message));
   }
+  newChat(agent, cwd = read(this.prefs).base) {
+    this.link.lastChats?.delete(agent);
+    this.agent = agent;
+    this.cwd = cwd;
+    this.defaults = {};
+    this.home();
+  }
+  async switchAgent(agent) {
+    const previous = this.link.lastChats?.get(agent);
+    if (previous) {
+      if (previous.key === this.key && !this.link.closed) return;
+      try {
+        return await this.open(previous);
+      } catch (e) {
+        if (e.code !== 'not-live') throw e;
+        if (previous.session && this.agents.find(b => b.id === agent)?.resumable) {
+          return this.open({ ...previous, key: undefined });
+        }
+      }
+    }
+    this.newChat(agent);
+  }
   showRecent() {
     this.recent = mergeSessions(this.live, this.link.catalog || [], true);
     if (this.key && this.log.firstPrompt) {
@@ -224,12 +248,14 @@ export class App {
   async reconnect() {
     const old = this.link, generation = this.generation;
     const link = await this.connection(old.alias);
-    const { backends, live } = await this.snapshot(link);
-    if (old !== this.link || generation !== this.generation) return;
+    const { backends, live, maintenanceRevision } = await this.snapshot(link);
+    if (old !== this.link || generation !== this.generation || this.working) return;
     const target = this.target;
     this.link = link;
+    link.maintenanceRevision = maintenanceRevision;
     this.agents = link.agents = backends;
     this.live = link.live = live;
+    this.ui.notice('');
     if (!target.key) return this.home();
     if (!live.some(s => s.key === target.key)) {
       if (!target.session) {
@@ -239,12 +265,16 @@ export class App {
       }
       delete target.key;
     }
-    try { await this.open(target); }
-    catch (e) {
-      this.log.status = 'Disconnected';
-      this.header();
-      throw e;
-    }
+    // Serialize reattachment with navigation, but keep the UI usable during discovery.
+    await this.run(async () => {
+      try {
+        await this.open(target);
+      } catch (e) {
+        if (e === cancel) throw e;
+        this.log.status = link.closed ? 'Reconnecting' : 'Disconnected';
+        if (!link.closed) this.ui.notice(e.message + ' · /resume to reopen');
+      }
+    });
   }
   async refresh() {
     const link = this.link;
@@ -408,6 +438,7 @@ export class App {
         if (gen !== this.generation) return;
         if (frame.op === 'closed') {
           if (initial) return fail(Error('Session ended before attach'));
+          link.lastChats.delete(this.agent);
           this.log.outbox.clear();
           this.log.status = 'Closed';
           this.log.activeTurn = null;
@@ -437,6 +468,7 @@ export class App {
             ...this.live.filter((s) => s.key !== frame.key),
           ];
           this.cwd = frame.cwd;
+          (link.lastChats ??= new Map()).set(this.agent, this.target);
           this.caps = frame.capabilities;
           this.git = undefined;
           this.ui.send({ rows: [] });
@@ -464,9 +496,10 @@ export class App {
         else if (gen === this.generation) {
           this.log.outbox.clear();
           this.log.activeTurn = null;
-          this.log.status = 'Disconnected';
+          this.log.status = 'Reconnecting';
+          if (this.answering) this.ui.dismiss();
           this.header();
-          this.ui.notice(e.message + ' · /resume to reconnect');
+          this.ui.notice('Reconnecting to PUA Host…');
         }
       });
     try {

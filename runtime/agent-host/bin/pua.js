@@ -6,7 +6,7 @@ import { cleanAgentDiagnostic } from '../lib/agents/diagnostics.js';
 import { findHost } from '../lib/instance.js';
 import { startAgentHost, VERSION } from '../lib/server.js';
 import { setAutostart } from '../lib/service/autostart.js';
-import { contentHash, install, readInstalled, RUNNER, start, stop, uninstall } from '../lib/service/install.js';
+import { packageBuilds, install, readInstalled, RUNNER, start, stop, uninstall } from '../lib/service/install.js';
 
 const USAGE = `usage: pua <command> [--data <dir>]
   start              run in the background, unless it already is [--host 127.0.0.1] [--port 0]
@@ -26,7 +26,7 @@ const commands = {
     delete process.env.PUA_HOST_SUPERVISED; // not for the agents it starts
     const service = await startAgentHost({
       host, port, dataRoot, logger: { debug: log, warn: log },
-      ...supervised ? { build: await contentHash(), onRestart: () => process.exit(RESTART) } : {},
+      ...supervised ? { ...await packageBuilds(), onRestart: () => process.exit(RESTART) } : {},
     });
     const end = () => { service.close().catch(failure => { log(failure.message); process.exitCode = 1; }); };
     process.on('SIGTERM', end);

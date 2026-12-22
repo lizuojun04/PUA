@@ -6,6 +6,7 @@ export const field = (name, label, placeholder = '', options = {}) => ({ name, l
 export const secret = (name, label, placeholder = '') => field(name, label, placeholder, { secret: true });
 export const button = (name, label) => ({ name, label, kind: 'button' });
 export const toggle = (name, label, refresh = false) => ({ name, label, kind: 'toggle', refresh });
+export const check = (name, label, refresh = false) => ({ name, label, kind: 'check', refresh });
 export const choice = (name, label, options, refresh = false) => ({
   name,
   label,
@@ -54,6 +55,10 @@ export async function form(ui, { title, values = {}, fields, submit, action, foc
       if (reply.action === ':save') return await submit(values);
       const result = await action?.(reply.action, values);
       if (result?.focus) focus = result.focus;
+      if (result?.revealSection) {
+        const at = rows.findIndex((row) => row.name === reply.action);
+        first = Math.max(0, rows.slice(0, at).findLastIndex((row) => row.kind === 'section'));
+      }
       message = result?.message;
     } catch (e) {
       if (e === cancel) continue;

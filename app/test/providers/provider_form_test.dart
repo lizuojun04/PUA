@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:dsh_app/phone/operator/phone_operator_credentials.dart';
 import 'package:dsh_app/state/providers_state.dart';
+import 'package:dsh_app/ui/common/option_grid.dart';
 import 'package:dsh_app/ui/common/segmented_pill.dart';
 import 'package:dsh_app/ui/common/sheet_title_bar.dart';
 import 'package:dsh_app/ui/providers/provider_form_page.dart';
@@ -150,6 +151,35 @@ Future<void> _manualModel(WidgetTester tester) async {
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  testWidgets('model table keeps a partial final row aligned across widths', (tester) async {
+    for (final width in [750.0, 260.0]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SizedBox(
+                width: width,
+                child: OptionGrid(minWidth: 240, children: [for (var i = 0; i < 35; i++) Text('model-$i')]),
+              ),
+            ),
+          ),
+        ),
+      );
+      final first = tester.getRect(find.text('model-0'));
+      final next = tester.getRect(find.text('model-1'));
+      final last = tester.getRect(find.text('model-34'));
+      if (width == 750) {
+        expect(first.top, next.top);
+        expect(last.left, next.left);
+        expect(next.left - first.left, 250);
+      } else {
+        expect(first.left, next.left);
+        expect(last.left, first.left);
+        expect(next.top, greaterThan(first.top));
+      }
+    }
+  });
+
   testWidgets('late discovery preserves an endpoint edited while loading', (tester) async {
     final backend = _DelayedDiscovery();
     await _open(tester, backend);
@@ -926,7 +956,7 @@ void main() {
       expect(modelRow.height, moreOrLessEquals(SettingsMetrics.rowHeightTwoLine, epsilon: tol));
     });
 
-    testWidgets('picker: ticks, title and button on the sheet\'s 20 column', (tester) async {
+    testWidgets('picker: names align left and ticks align right with the search field', (tester) async {
       await _open(
         tester,
         FakeProviderBackend(
@@ -951,12 +981,13 @@ void main() {
       final search = tester.getRect(find.widgetWithText(TextField, '搜索模型'));
       final count = tester.getRect(find.text('共 11 个'));
       expect(count.left, moreOrLessEquals(search.left, epsilon: tol));
-      expect(count.left, moreOrLessEquals(firstTick.left, epsilon: tol));
+      final firstName = tester.getRect(find.text(discovered.first.id));
+      expect(count.left, moreOrLessEquals(firstName.left, epsilon: tol));
       final all = tester.getRect(find.text('全选'));
       final button = tester.getRect(find.widgetWithText(FilledButton, '添加'));
       const inset = SheetTitleBar.inset;
       expect(title.left - sheet.left, moreOrLessEquals(inset, epsilon: tol));
-      expect(firstTick.left - sheet.left, moreOrLessEquals(inset, epsilon: tol));
+      expect(sheet.right - firstTick.right, moreOrLessEquals(inset, epsilon: tol));
       expect(search.left - sheet.left, moreOrLessEquals(inset, epsilon: tol));
       expect(sheet.right - search.right, moreOrLessEquals(inset, epsilon: tol));
       expect(sheet.right - all.right, moreOrLessEquals(inset, epsilon: tol));

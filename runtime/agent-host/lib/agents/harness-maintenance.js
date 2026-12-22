@@ -1,11 +1,15 @@
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
+export function resting(live, peers) {
+  return live.session.status === 'idle' && !live.activeTurn && !live.cancellation && !live.claiming &&
+    !live.queue.length && !live.nativePending && !live.pendingPermissions.size && !live.autoApprovedIds.size &&
+    !peers?.expects(live.key) && ![...live.submissions.values()].some(s => s.receipt.state === 'received');
+}
+
 export function requireResting(lives, peers) {
   for (const live of lives) {
-    if (live.session.status !== 'idle' || live.activeTurn || live.cancellation || live.claiming ||
-        live.queue.length || live.nativePending || live.pendingPermissions.size || live.autoApprovedIds.size ||
-        peers?.expects(live.key) || [...live.submissions.values()].some(s => s.receipt.state === 'received'))
+    if (!resting(live, peers))
       throw new AgentError('agent-busy', 'Finish working turns, pending approvals and queued messages first.');
   }
 }

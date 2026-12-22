@@ -22,6 +22,7 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/model_channels_state.dart';
 import '../../common/capsule_chip.dart';
+import '../../common/option_grid.dart';
 import '../../providers/provider_form_page.dart' show showModelPicker;
 import '../../providers/provider_widgets.dart';
 import '../../settings/settings_widgets.dart';
@@ -171,7 +172,7 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
             protocol: endpoint.protocol,
             baseUrl: endpoint.url.text.trim(),
             key: key,
-            model: _draft.models.firstOrNull ?? _draft.slotMap['default'],
+            model: _draft.slotMap['default'] ?? _draft.models.firstOrNull,
             authHeader: _draft.authHeader,
             headers: _headers,
           );
@@ -197,6 +198,7 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final models = _draft.models;
+    final primary = _draft.slotMap['default'] ?? models.firstOrNull;
     final enabled = widget.enabled;
     final quiet = theme.textTheme.bodyMedium?.copyWith(color: colors.textTertiary);
     return SettingsSection(
@@ -258,18 +260,21 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
                             )
                           : Text(l10n.channelModelsEmpty, style: quiet),
                     )
-                  : Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                  : OptionGrid(
+                      minWidth: 200,
                       children: [
                         for (final id in models)
                           CapsuleChoiceChip(
                             key: ValueKey('channel-model-$id'),
                             label: id,
-                            selected: id == models.first,
+                            selected: id == primary,
                             onSelected: () {
-                              if (!enabled || id == models.first) return;
-                              _draft.edit(() => _draft.models = [id, ...models.where((each) => each != id)]);
+                              if (!enabled || id == primary) return;
+                              _draft.edit(() {
+                                _draft.models = [id, ...models.where((each) => each != id)];
+                                if (_draft.slotMap.containsKey('default')) _draft.slots['default']!.text = id;
+                              });
+                              widget.onModelsEdited();
                             },
                           ),
                       ],
@@ -277,6 +282,7 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
             ),
             FormFieldBlock(
               label: l10n.channelProbeTitle,
+              helper: primary == null ? null : '${l10n.channelProbeChat} · $primary',
               trailing: FormSmallButton(
                 key: const ValueKey('channel-probe'),
                 label: l10n.channelProbeRun,

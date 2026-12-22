@@ -416,8 +416,22 @@ impl State {
         let full = m.view.is_some();
         let a = f.area();
         let sessions = m.data["sessions"] == true;
+        let grid_width = a.width.min(132);
+        let grid = m.data["grid"]
+            .as_array()
+            .filter(|items| !items.is_empty())
+            .map(|items| {
+                let values: Vec<_> = items.iter().map(|s| rich::clean(&string(s))).collect();
+                let names: Vec<_> = values.iter().map(String::as_str).collect();
+                crate::grid::table(&names, usize::from(grid_width - 4))
+            });
         let (w, h) = if full || sessions {
             (a.width, a.height)
+        } else if let Some(lines) = &grid {
+            let actions = m.data["rows"].as_array().unwrap().len();
+            let detail = string(&m.data["detail"]).lines().count();
+            let height = (lines.len() + actions + detail + 6).min(32) as u16;
+            (grid_width, a.height.min(height))
         } else {
             let height = if m.data["detail"].as_str().unwrap_or("").is_empty() {
                 m.data["rows"]
@@ -489,7 +503,7 @@ impl State {
             return;
         }
         let detail = rich::clean(m.data["detail"].as_str().unwrap_or(""));
-        let info = detail
+        let mut info = detail
             .lines()
             .map(|s| s.width().div_ceil(r.width as usize).max(1))
             .sum::<usize>()
@@ -498,6 +512,38 @@ impl State {
             Paragraph::new(detail).wrap(Wrap { trim: false }),
             Rect { height: info, ..r },
         );
+        if let Some(lines) = grid {
+            let room = (r.height - info - 2)
+                .saturating_sub(m.data["rows"].as_array().unwrap().len() as u16);
+            if room > 1 {
+                let limit = usize::from(room - 1);
+                let more = lines.len() > limit;
+                for l in lines.into_iter().take(limit - usize::from(more)) {
+                    line(f, r, info, l);
+                    info += 1;
+                }
+                if more {
+                    line(
+                        f,
+                        r,
+                        info,
+                        Line::from(format!(
+                            "… {} total",
+                            m.data["grid"].as_array().unwrap().len()
+                        ))
+                        .dark_gray(),
+                    );
+                    info += 1;
+                }
+                line(
+                    f,
+                    r,
+                    info,
+                    Line::from("─".repeat(r.width as usize)).fg(accent),
+                );
+                info += 1;
+            }
+        }
         let input = m.data["input"] == true;
         let height = if input { r.height - info - 1 } else { 1 };
         editor(

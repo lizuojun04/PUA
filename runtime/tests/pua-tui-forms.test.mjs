@@ -391,10 +391,11 @@ test('effort picker shows English labels for shared sessions and sends the origi
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
   assert.deepEqual(current().rows.map(r => r.label), [
-    'Low', 'Medium', 'High', 'Extra high', 'Max', 'Ultra', 'Persistent', 'Custom level',
+    '  Low', '  Medium', '✓ High', '  Extra high', '  Max', '  Ultra', '  Persistent', '  Custom level',
   ]);
-  assert.match(current().rows[2].detail, /✓/);
-  await choose('Extra high');
+  assert.equal(current().selected, 2);
+  assert.equal(current().rows[2].detail, '');
+  await choose('  Extra high');
   await run;
   assert.equal(selected, 'xhigh');
 });
@@ -425,8 +426,9 @@ test('effort control uses Host ids, preserves provider default and updates the f
   app.log.metrics.effort = 'high';
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
-  assert.match(current().rows[1].detail, /✓/);
-  await choose('Provider default');
+  assert.equal(current().rows[1].label, '✓ High');
+  assert.equal(current().selected, 1);
+  await choose('  Provider default');
   await run;
   assert.equal(level, '');
   assert.equal(frames.at(-1).head.model, 'model-a');
@@ -492,4 +494,78 @@ test('a DSH channel with no published levels can opt in per model without changi
   assert.equal(level, 'high');
   assert.deepEqual(saved.dshEfforts, { one: ['low'], two: ['high'] });
   assert.equal(saved.key, undefined);
+});
+
+test('bulk model selection preserves custom IDs and the chosen default, and tests chat', async () => {
+  const calls = [];
+  const channel = { id: 'relay', name: 'Relay', models: ['manual'], uses: [], endpoints: { openai: 'https://example.org' } };
+  const { app, current, choose, change, back } = fixture(async (m) => {
+    calls.push(m);
+    if (m.op === 'channels') return { channels: [channel], targets: [] };
+    if (m.op === 'channel-models') return { models: ['one', 'two', 'three'] };
+    if (m.op === 'channel-test') return { ok: false, error: '404 Not Found' };
+    if (m.op === 'channel-save') return { channel };
+    throw Error(m.op);
+  });
+  const run = channels(app);
+  await tick();
+  await choose('Relay');
+  assert.deepEqual(current().grid, ['manual']);
+  await choose('Edit');
+  await change('fetch');
+  const page = () => current().form;
+  assert.equal(page().fields.find((r) => r.name === 'allModels').label, 'Select all');
+  assert.equal(page().fields.filter((r) => r.kind === 'check').length, 3);
+  await change('allModels');
+  assert.equal(page().values.models, 'manual, one, two, three');
+  assert.equal(page().fields.find((r) => r.name === 'allModels').label, 'Clear all');
+  await change('allModels');
+  assert.equal(page().values.models, 'manual');
+  await change('allModels');
+  const options = () => page().fields.find((r) => r.name === 'primary').choices;
+  const before = options();
+  await change('primary', { primary: 'two' });
+  assert.deepEqual(options(), before);
+  await change('test');
+  assert.equal(calls.at(-1).probe, 'chat');
+  assert.equal(calls.at(-1).model, 'two');
+  assert.match(page().error, /two.*404/);
+  await change(':save');
+  assert.deepEqual(calls.find((m) => m.op === 'channel-save').models, ['two', 'manual', 'one', 'three']);
+  await Promise.all([assert.rejects(run, (e) => e === cancel), back()]);
+});
+
+test('channel assignments stay open, preserve filter and refresh bindings after going back', async () => {
+  const uses = new Set();
+  const snapshot = () => ({
+    channels: [{ id: 'relay', name: 'Relay', models: ['one', 'two'], fits: ['codex', 'other'], uses: [...uses] }],
+    targets: [],
+  });
+  const { app, current, choose, back } = fixture(async (m) => {
+    if (m.op === 'channels') return snapshot();
+    assert.equal(m.op, 'channel-use');
+    if (m.on) uses.add(m.backend);
+    else uses.delete(m.backend);
+    return snapshot();
+  });
+  app.agents.push({ id: 'other', label: 'Other', installed: true });
+  const run = channels(app);
+  await tick();
+  await choose('Relay');
+  await choose('Assign to agent');
+  await choose('Other', 'o');
+  assert.equal(current().selected, 1);
+  assert.equal(current().value, 'o');
+  assert.equal(current().rows[1].detail, '✓');
+  await choose('Codex');
+  assert.deepEqual(current().rows.map((r) => r.detail), ['✓', '✓']);
+  await back();
+  assert.equal(current().rows[current().selected].label, 'Assign to agent');
+  await choose('Assign to agent');
+  await choose('Other');
+  assert.deepEqual([...uses], ['codex']);
+  await back();
+  await back();
+  assert.equal(current().rows[1].detail, 'codex');
+  await Promise.all([assert.rejects(run, (e) => e === cancel), back()]);
 });

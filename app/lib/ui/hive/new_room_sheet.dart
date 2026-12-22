@@ -14,6 +14,7 @@ import '../../state/hosts_state.dart' show activeHostProvider;
 import '../../state/settings_state.dart';
 import '../common/expand_reveal.dart';
 import '../common/app_sheet.dart';
+import '../common/option_grid.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -216,9 +217,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                         ),
                       Padding(
                         padding: EdgeInsets.only(bottom: device == devices.last ? 0 : 4),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        child: OptionGrid(
                           children: [
                             for (final pick in all.where((each) => each.device == device))
                               HiveKey(
@@ -298,10 +297,8 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                 open: !_each && picked.length > 1,
                 child: part(
                   l10n.hiveNewRoomFirst,
-                  Wrap(
+                  OptionGrid(
                     key: const ValueKey('new-room-first'),
-                    spacing: 8,
-                    runSpacing: 8,
                     children: [
                       for (final pick in picked)
                         HiveKey(

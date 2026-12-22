@@ -84,10 +84,12 @@ class MobileConnectorsCard extends ConsumerWidget {
                   leading: ConnectorMark(asset: c.mark),
                   leadingWidth: 40,
                   title: c.title(l10n),
+                  entries: [
+                    if (grant != null)
+                      for (final id in grant.agents) labels[id] ?? id,
+                  ],
                   subtitle: grant != null
-                      ? (grant.agents.isEmpty
-                            ? l10n.agentMcpNone
-                            : grant.agents.map((id) => labels[id] ?? id).join(' · '))
+                      ? (grant.agents.isEmpty ? l10n.agentMcpNone : null)
                       : account == null
                       ? c.blurb(l10n)
                       : connectorAccountStatus(account),

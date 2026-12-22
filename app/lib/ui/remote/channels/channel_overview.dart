@@ -63,7 +63,11 @@ class ChannelOverview extends ConsumerWidget {
                     ChannelTag(channelTransportLabel(l10n, channel.transport)),
                     if (channel.endpoints.length > 1) ChannelTag(l10n.channelProtocolCount(channel.endpoints.length)),
                   ]),
-                  subtitle: _about(l10n, channel),
+                  subtitle: [channelSummary(channel), if (channel.uses.isEmpty) l10n.modelChannelsUnused].join(' · '),
+                  entries: [
+                    for (final target in all.targets)
+                      if (channel.uses.contains(target.backend)) target.label,
+                  ],
                   subtitleMaxLines: 2,
                   chevron: true,
                   onTap: () => unawaited(openChannelForm(context, ref, all, channel: channel)),
@@ -104,15 +108,6 @@ class ChannelOverview extends ConsumerWidget {
         GatewayStatusCard(all: all),
       ],
     );
-  }
-
-  /// A channel's summary and who runs on it.
-  String _about(L10n l10n, ModelChannel channel) {
-    final users = [
-      for (final target in all.targets)
-        if (channel.uses.contains(target.backend)) target.label,
-    ];
-    return [channelSummary(channel), users.isEmpty ? l10n.modelChannelsUnused : users.join('、')].join(' · ');
   }
 
   ModelChannel? _active(ModelChannelTarget target) =>
