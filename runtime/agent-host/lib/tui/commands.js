@@ -1,3 +1,4 @@
+import { defaultKeys, help } from './help.js';
 import { effortLabel, permissionOption } from './labels.js';
 import { editChannel } from './channel-form.js';
 import { applyChannelEffort } from './dsh-effort.js';
@@ -176,20 +177,11 @@ async function preference(app, key) {
   if (key === 'theme')
     patch.theme = await ui.choose('Colors', items({ terminal: 'Terminal', night: 'Tokyo Night', plain: 'Monochrome' }));
   if (key === 'keys') {
-    const defaults = {
-      'ctrl+k': 'switch',
-      'ctrl+x': 'new',
-      'ctrl+o': 'open',
-      'ctrl+r': 'resume',
-      'ctrl+l': 'agent',
-      'ctrl+y': 'answer',
-      'ctrl+t': 'tools',
-    };
     const keys = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => c !== 'n' && c !== 'p').map((c) => 'ctrl+' + c);
     patch.keys = await form(ui, {
       title: 'Key bindings · enter command names without /',
-      values: { ...(settings.keys || defaults) },
-      fields: keys.map((combo) => field(combo, combo, defaults[combo] || 'Unassigned')),
+      values: { ...(settings.keys || defaultKeys) },
+      fields: keys.map((combo) => field(combo, combo, defaultKeys[combo] || 'Unassigned')),
       submit(v) {
         const custom = {};
         for (const combo of keys) {
@@ -264,14 +256,7 @@ export async function command(app, name, arg) {
     case 'details':
       return ui.send({ panel: name });
     case 'help':
-      return ui.view(
-        'PUA',
-        'F2 agents and sessions · Enter select · l options · F3 info and trajectory · Tab / Shift+Tab cycle panes\n\nj/k move · l or Enter open · h or Esc back · g/G first/last · Ctrl+O open in tmux\n\nEnter send or steer · Ctrl+S enqueue · Shift+Enter / Ctrl+J newline · Esc cancel / stop\n\nCtrl+N/P next / previous · Ctrl+L agent · Ctrl+X new chat · Ctrl+G editor · Ctrl+V clipboard · @ files · ! shell · F4 read chat · Shift+drag select\n\n' +
-          'Reading: j/k line · b/f page · u/d half page · [/] previous/next prompt · c copy reply · g/G first/last · Ctrl+T toggle tools · q/Esc/F4 return\n\n' +
-          Object.entries(commands)
-            .map(([cmd, label]) => '- /' + cmd + '  ' + label)
-            .join('\n'),
-      );
+      return ui.ask({ title: 'Commands and shortcuts', view: { kind: 'shortcuts', tables: help(commands, app.settings.keys) } });
     case 'settings':
     case 'theme':
     case 'keys':

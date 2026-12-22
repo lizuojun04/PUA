@@ -20,6 +20,7 @@ pub struct Row {
     pub kind: String,
     pub text: String,
     pub body: Option<String>,
+    tables: Vec<Vec<Vec<String>>>,
     pub name: String,
     pub shell: bool,
     pub done: bool,
@@ -171,14 +172,15 @@ fn framed_block(mut body: Lines, label: &str, width: usize) -> Lines {
     lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(CODE_RULE));
     lines
 }
-fn table(rows: Vec<Vec<String>>, width: usize) -> Lines {
-    let n = rows.iter().map(Vec::len).max().unwrap_or(0);
+fn tables(groups: &[Vec<Vec<String>>], width: usize) -> Lines {
+    let rows = groups.iter().flatten();
+    let n = rows.clone().map(Vec::len).max().unwrap_or(0);
     if n == 0 {
         return vec![];
     }
     let mut sizes = (0..n)
         .map(|i| {
-            rows.iter()
+            rows.clone()
                 .filter_map(|r| r.get(i))
                 .map(|s| s.width())
                 .max()
@@ -195,6 +197,13 @@ fn table(rows: Vec<Vec<String>>, width: usize) -> Lines {
         budget = budget.saturating_sub(sizes[i]);
     }
     let mut out = vec![];
+    for rows in groups {
+        gap(&mut out);
+        draw_table(rows, &sizes, &mut out);
+    }
+    out
+}
+fn draw_table(rows: &[Vec<String>], sizes: &[usize], out: &mut Lines) {
     for (i, r) in rows.iter().enumerate() {
         let cells = sizes
             .iter()
@@ -203,7 +212,7 @@ fn table(rows: Vec<Vec<String>>, width: usize) -> Lines {
             .collect::<Vec<_>>();
         for y in 0..cells.iter().map(Vec::len).max().unwrap_or(0) {
             let mut line = Line::default();
-            for (k, (cell, &size)) in cells.iter().zip(&sizes).enumerate() {
+            for (k, (cell, &size)) in cells.iter().zip(sizes).enumerate() {
                 if k > 0 {
                     line.push_span(" │ ".fg(TABLE_RULE));
                 }
@@ -226,7 +235,6 @@ fn table(rows: Vec<Vec<String>>, width: usize) -> Lines {
             );
         }
     }
-    out
 }
 fn flush(out: &mut Lines, line: &mut Line<'static>) {
     if !line.spans.is_empty() {
@@ -259,8 +267,9 @@ fn markdown(s: &str, width: usize) -> Lines {
             Event::End(TagEnd::TableCell) => rows.last_mut().unwrap().push(cell.take().unwrap()),
             Event::End(TagEnd::Table) => {
                 flush(&mut out, &mut line);
-                out.extend(table(std::mem::take(&mut rows), width));
-                out.push(Line::default());
+                gap(&mut out);
+                out.extend(tables(&[std::mem::take(&mut rows)], width));
+                gap(&mut out);
             }
             Event::Start(Tag::Heading { .. }) => {
                 flush(&mut out, &mut line);
@@ -313,6 +322,7 @@ fn markdown(s: &str, width: usize) -> Lines {
             Event::Start(Tag::BlockQuote(_)) => line.push_span("│ ".dark_gray()),
             Event::Start(Tag::CodeBlock(block)) => {
                 flush(&mut out, &mut line);
+                gap(&mut out);
                 let lang = match block {
                     CodeBlockKind::Fenced(n) => {
                         n.split_whitespace().next().unwrap_or("").to_owned()
@@ -323,7 +333,7 @@ fn markdown(s: &str, width: usize) -> Lines {
             }
             Event::End(TagEnd::CodeBlock) => {
                 out.extend(code_block(&body, &fence.take().unwrap_or_default(), width));
-                out.push(Line::default());
+                gap(&mut out);
                 body.clear();
             }
             Event::Text(t) if fence.is_some() => body.push_str(&t),
@@ -508,6 +518,7 @@ impl Row {
                     framed_block(body, "User", width)
                 }
                 "assistant" => markdown(&text, width),
+                "shortcuts" => tables(&self.tables, width),
                 "warning" | "error" => text
                     .lines()
                     .map(|s| {
@@ -633,6 +644,51 @@ mod tests {
                 .unwrap();
             assert_eq!(rendered[i - 1].width(), 0);
             assert_ne!(rendered[i - 2].width(), 0);
+        }
+    }
+
+    #[test]
+    fn list_blocks_have_one_gap_on_each_side() {
+        let input = "2. **在终端中直接启动**\n   ```bash\n   qq\n   ```\n   或者：\n   ```bash\n   /opt/QQ/qq\n   ```\n   后台运行\n\n- 表格\n\n  |名称|值|\n  |---|---|\n  |a|b|\n\n  说明";
+        let lines = markdown(input, 60);
+        let text: Vec<_> = lines.iter().map(Line::to_string).collect();
+        for label in ["2. 在终端中直接启动", "或者：", "• 表格"] {
+            let i = text.iter().position(|s| s == label).unwrap();
+            assert!(
+                text[i + 1].is_empty() && !text[i + 2].is_empty(),
+                "{text:?}"
+            );
+        }
+        for label in ["或者：", "后台运行", "说明"] {
+            let i = text.iter().position(|s| s == label).unwrap();
+            assert!(
+                text[i - 1].is_empty() && !text[i - 2].is_empty(),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn shortcut_tables_share_columns_but_keep_separate_headers() {
+        let mut row: Row = serde_json::from_value(serde_json::json!({
+            "kind":"shortcuts", "tables":[
+                [["Area","Keys","Action"],["Prompt","Shift+Enter or Ctrl+J","Newline"]],
+                [["Command","Shortcut","Action"],["/permissions","F2","Set permission mode"]]
+            ]
+        }))
+        .unwrap();
+        for width in [100, 36, 80] {
+            let lines: Vec<_> = row
+                .lines(width, false)
+                .iter()
+                .map(Line::to_string)
+                .collect();
+            let rules: Vec<_> = lines.iter().filter(|s| s.contains('┼')).collect();
+            assert_eq!(rules.len(), 2);
+            assert_eq!(rules[0], rules[1]);
+            assert!(lines.iter().any(|s| s.starts_with("Area")));
+            let header = lines.iter().position(|s| s.starts_with("Command")).unwrap();
+            assert!(lines[header - 1].is_empty() && !lines[header - 2].is_empty());
         }
     }
 

@@ -154,6 +154,21 @@ fn menu_refresh_keeps_the_selected_filtered_row_and_vim_keys() {
 }
 
 #[test]
+fn menu_keys_cycle_through_visible_items_only() {
+    let mut state = home();
+    let entries = json!([{"label":"Codex"},{"label":"Agent 1"},{"label":"Agent 2"}]);
+    for (id, filter, last) in [(1, "", 2), (2, "agent", 1), (3, "codex", 0), (4, "zzz", 0)] {
+        state
+            .receive(json!({"menu":{"id":id,"rows":entries,"value":filter}}))
+            .unwrap();
+        press(&mut state, Char('k'));
+        assert_eq!(state.menu.as_ref().unwrap().select, last);
+        press(&mut state, Char('j'));
+        assert_eq!(state.menu.as_ref().unwrap().select, 0);
+    }
+}
+
+#[test]
 fn popup_borders_survive_wide_text_and_menu_selection() {
     let mut state = State::default();
     state

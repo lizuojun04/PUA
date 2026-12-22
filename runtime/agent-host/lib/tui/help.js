@@ -1,0 +1,54 @@
+export const defaultKeys = {
+  'ctrl+k': 'switch',
+  'ctrl+x': 'new',
+  'ctrl+o': 'open',
+  'ctrl+r': 'resume',
+  'ctrl+l': 'agent',
+  'ctrl+y': 'answer',
+  'ctrl+t': 'tools',
+};
+
+const shortcuts = [
+  ['Area', 'Keys', 'Action'],
+  ['Panels', 'F2 / F3', 'Agents and sessions / details'],
+  ['', 'F4', 'Read conversation'],
+  ['', 'Tab / Shift+Tab', 'Next / previous panel'],
+  ['', 'Enter / l', 'Select / open options'],
+  ['', 'Ctrl+O', 'Open in tmux'],
+  ['Menus', 'j / k', 'Down / up'],
+  ['', 'Ctrl+N / Ctrl+P', 'Next / previous'],
+  ['', 'Enter or l', 'Open'],
+  ['', 'Esc or h', 'Back'],
+  ['', '/', 'Filter'],
+  ['Views', 'g / G', 'First / last line'],
+  ['Prompt', 'Enter', 'Send or steer'],
+  ['', 'Ctrl+S', 'Queue next turn'],
+  ['', 'Shift+Enter or Ctrl+J', 'Insert newline'],
+  ['', 'Ctrl+B / Ctrl+F', 'Back / forward one character'],
+  ['', 'Alt+B / Alt+F', 'Back / forward one word'],
+  ['', 'Ctrl+A / Ctrl+E', 'Line start / end, repeat to cross lines'],
+  ['', 'Ctrl+G', 'Open editor'],
+  ['', 'Ctrl+V', 'Paste clipboard'],
+  ['', '@ / !', 'Reference a file / run shell command'],
+  ['', 'Esc', 'Cancel or stop'],
+  ['Reading', 'j / k', 'Down / up one line'],
+  ['', 'b / f', 'Previous / next page'],
+  ['', 'u / d', 'Up / down half a page'],
+  ['', '[ / ]', 'Previous / next user prompt'],
+  ['', 'c', 'Copy the reply to this prompt'],
+  ['', 'g / G', 'First / last line'],
+  ['', 'Ctrl+T', 'Toggle tool calls'],
+  ['', 'Shift+drag', 'Select text'],
+  ['', 'q, Esc or F4', 'Return to prompt'],
+];
+
+export function help(commands, keys = defaultKeys) {
+  const bindings = Object.entries(keys);
+  const rows = Object.entries(commands).map(([name, label]) => {
+    const shortcuts = bindings.filter(([, cmd]) => cmd === name).map(([key]) => 'Ctrl+' + key.at(-1).toUpperCase());
+    if (name === 'sessions') shortcuts.push('F2');
+    if (name === 'details') shortcuts.push('F3');
+    return [`/${name}`, shortcuts.join(', '), label.split(' · ')[0]];
+  });
+  return [shortcuts, [['Command', 'Shortcut', 'Action'], ...rows]];
+}

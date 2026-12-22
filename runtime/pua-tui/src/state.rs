@@ -292,10 +292,14 @@ impl State {
             if m.view.is_some() || m.progress.is_some() {
                 m.scroll = m.scroll.saturating_add_signed(dy).min(self.max_scroll);
             } else if m.data["input"] != true {
-                m.select = m
-                    .select
-                    .saturating_add_signed(step)
-                    .min(m.matches.len().saturating_sub(1));
+                let count = m.matches.len();
+                m.select = if !wheel && step.abs() == 1 && count > 0 {
+                    (m.select as isize + step).rem_euclid(count as isize) as usize
+                } else {
+                    m.select
+                        .saturating_add_signed(step)
+                        .min(count.saturating_sub(1))
+                };
             }
             return;
         }
@@ -451,6 +455,14 @@ impl State {
             && !ctrl
         {
             k.code = match k.code {
+                Char('g' | 'G') if m.view.is_some() => {
+                    m.scroll = if k.code == Char('g') {
+                        0
+                    } else {
+                        self.max_scroll
+                    };
+                    return;
+                }
                 Char('j') => Down,
                 Char('k') => Up,
                 Char('h') => Esc,
