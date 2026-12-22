@@ -5,7 +5,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { checkAlias, ensureRemote, ssh, withControl, remote, peer } from './ssh.js';
+import { checkAlias, diagnostic, ensureRemote, ssh, withControl, remote, peer } from './ssh.js';
 import { multiplex } from './multiplex.js';
 
 export class Connections {
@@ -60,8 +60,9 @@ export async function openSsh(alias) {
   const dir = await mkdtemp(join(tmpdir(), 'pua-'));
   const controlPath = join(dir, 's');
   const master = spawn('ssh', [...ssh, '-oControlPersist=no', '-M', '-S', controlPath, '-N', '--', alias], {
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
+  const reason = diagnostic(master);
   const done = new Promise((resolve) => {
     master.on('error', resolve);
     master.on('close', resolve);
@@ -84,13 +85,14 @@ export async function openSsh(alias) {
   while (!(await stat(controlPath).catch(() => null))?.isSocket()) {
     if (closed || Date.now() > until) {
       close();
-      throw Error('OpenSSH could not connect to ' + alias);
+      const detail = reason() || (closed ? 'SSH exited before opening the control socket' : 'Connection timed out');
+      throw Error(`OpenSSH could not connect to ${alias}. ${detail}`);
     }
     await delay(40);
   }
   let pending, preparing;
-  function prepare() {
-    return (preparing ??= withControl(controlPath, () => ensureRemote(alias, { client: true })).finally(() => {
+  function prepare(step) {
+    return (preparing ??= withControl(controlPath, () => ensureRemote(alias, { client: true, step })).finally(() => {
       preparing = undefined;
     }));
   }

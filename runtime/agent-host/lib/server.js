@@ -152,6 +152,16 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
           res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
           return write(snapshot);
         }
+        if (message.op === 'hosts' && message.progress === true) {
+          res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+          res.flushHeaders();
+          try {
+            const result = await operations.hosts(message, step => res.write(JSON.stringify({ step }) + '\n'));
+            return res.end(JSON.stringify(result) + '\n');
+          } catch (e) {
+            return res.end(JSON.stringify({ error: { code: e.code || 'failed', message: e.message } }) + '\n');
+          }
+        }
         if (!Object.hasOwn(operations, message.op)) return error(res, 400, 'unknown-op', 'unknown command');
         return send(res, 200, await operations[message.op](message) ?? {});
       } catch (e) { return error(res, 400, e.code || 'failed', e.message); }

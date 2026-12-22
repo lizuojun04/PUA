@@ -28,8 +28,13 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 本机已装 CLI，接入服务器的 tmux 控制台 | `pua connect qh01` |
 | 在电脑上新开独立界面，使用服务器上的 Agent | `pua --host qh01` |
 | 新开界面并指定远程工作区 | `pua --host qh01 --agent codex --cwd '~/project'` |
+| 在前台连接两台主机的 Hive，按 Ctrl+C 断开 | `pua host link qh01` |
+| 让本机 PUA Host 保持 Hive 连接，连接后返回终端 | `pua host link qh01 --background` |
+| 断开后台 Hive 连接 | `pua host unlink qh01` |
 
-后面三种方式使用本机 OpenSSH 配置。先在终端确认 `ssh qh01` 能登录，PUA 使用已验证的主机密钥和非交互式认证。给远程路径加单引号可保留服务器上的 `~`。
+先在终端确认 `ssh qh01` 能登录。PUA 使用本机 OpenSSH 配置、已验证的主机密钥和非交互式认证。给远程路径加单引号可保留服务器上的 `~`。
+
+`pua host link` 只为可信主机建立 Hive 协作连接。首次使用时会按需上传运行时、安装并启动 PUA。终端用旋转图标标出当前步骤，完成后保留勾号和用时。看到 `Hive connected` 后，前台命令会持续运行。若连接中断，重新执行连接命令即可。要进入服务器的对话界面，请用 `pua --host qh01`。
 
 ### 开始工作
 
@@ -44,11 +49,12 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 发送、换行、排队 | Enter 发送，Ctrl+J 换行，Ctrl+S 排到下一轮 |
 | 选择命令 | 输入 `/` 和部分命令名，按 Enter 执行高亮项。要补充参数，按 Tab 补全后继续输入 |
 | 调整思考强度 | 输入 `/effort` 或进入 F2 → Menu → Chat → Thinking effort。支持的档位由当前 Agent 和模型决定 |
-| 检查进度和审批 | F3 查看 Info 和 Trajectory，Ctrl+T 展开工具，Ctrl+Y 回答请求 |
-| 阅读历史 | F4 进入阅读模式，j/k 逐行，b/f 翻整页，u/d 翻半页，g/G 跳至首尾。按 q、Esc 或 F4 回到输入框 |
+| 检查进度和审批 | F3 查看 Info 和 Trajectory，Ctrl+T 展开工具并高亮 Shell 命令，Ctrl+Y 回答请求 |
+| 阅读历史 | F4 进入阅读模式，j/k 逐行，b/f 翻整页，u/d 翻半页，g/G 跳至首尾。用 F2、F3 开关侧栏，Tab 切换焦点。再按 F4 回到输入框，正文中也可按 q 或 Esc |
 | 定位提问 | 阅读时按 `[` 或 `]` 跳到上一条或下一条提问，提问框对齐正文顶部 |
+| 复制模型回复 | 输入 `/copy` 复制最新一条回复。要复制之前的回复，按 F4，用 `[` 或 `]` 定位提问，再按 `c`。保留原始 Markdown，跳过工具输出 |
 | 复制文字 | 先翻到目标位置。在 tmux 中按 Ctrl+B 再按 `[` 进入原生复制模式。在 kitty 中可用 Shift 拖选 |
-| 添加图片 | Ctrl+V 粘贴剪贴板图片。删除高亮的 `[Image #1]` 会同时移除对应的附件和预览 |
+| 添加图片 | Ctrl+V 粘贴剪贴板图片。删除高亮的 `[Image #1]` 会同时移除对应的附件和预览。多图预览自动换行，放不下时跟随光标滚动。发送前按当前对话的尺寸和字节限制调整图片 |
 | 查看周额度 | Agent 提供周额度时，状态栏和 F3 → Info 显示剩余百分比 |
 | 释放空闲对话 | F2 选中已打开且空闲的对话，按 `l` → Close idle session。确认后所有设备断开该对话，已保存的历史仍可重新打开 |
 | 配置工具 | Menu → Agents & connections → Connectors and MCP，选择服务，勾选 Agent 后选 Save |
@@ -56,6 +62,8 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 多 Agent 协作或长任务 | Menu → Jobs & collaboration，选 Multi-agent collaboration 或 Run and manage jobs |
 
 工具调用期间，每行显示工具名和运行、成功或失败状态。Agent 继续回复或结束本轮后，同一组调用折叠为汇总。按 Ctrl+T 查看参数与输出，再按一次收起。
+
+复制以当前提问后的最后一条模型回复为准。该提问还没有回复时，按 `c` 会保留剪贴板原有内容。通过 SSH 使用时，本机终端需要允许 OSC 52 写入剪贴板。使用 tmux 时也可以按 Ctrl+B 再按 `]` 粘贴缓冲区内容。
 
 在 tmux 里按 Ctrl+B 再按 c 可以新建窗口，运行另一个 `pua`。按 Ctrl+B 再按 d 分离并保留整个窗口。输入 `/exit` 只退出当前 TUI。服务器上的 PUA Host 会继续执行进行中的任务。执行 `pua server stop` 会停止 Host 管理的 Agent 进程。
 

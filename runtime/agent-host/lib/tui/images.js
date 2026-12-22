@@ -1,0 +1,48 @@
+import { dimensions } from '../agents/image-input.js';
+import { exec } from './config.js';
+
+async function fit(bin, original, limits, budget) {
+  const { mediaTypes, maxImageDimension, maxImagePixels } = limits;
+  const png = mediaTypes.includes('image/png');
+  const jpeg = mediaTypes.includes('image/jpeg');
+  if (!png && !jpeg) throw Error('This agent does not accept PNG or JPEG images');
+  const format = !jpeg ? 'png' : !png || original.mediaType === 'image/jpeg' ? 'jpeg' : 'auto';
+  const task = exec(bin, ['--fit-image', String(maxImageDimension), String(maxImagePixels), String(budget), format], {
+    encoding: 'buffer',
+    maxBuffer: budget,
+  });
+  task.child.stdin.on('error', () => {}); // exec reports a failed child below.
+  task.child.stdin.end(original.base64, 'base64');
+  const { stdout } = await task.catch(() => {
+    throw Error(`Cannot fit ${original.name} into the agent's image budget. Remove an image or use a smaller file.`);
+  });
+  const { mediaType } = dimensions(stdout);
+  const name = original.name.replace(/\.[^.]+$/, '') + (mediaType === 'image/png' ? '.png' : '.jpg');
+  return { mediaType, name, base64: stdout.toString('base64'), size: stdout.length };
+}
+
+export async function prepareImages(images, limits, bin) {
+  if (limits === null) throw Error('This session does not accept images');
+  // Reserve small originals first, then share the remaining bytes among
+  // larger pictures. Keep the original draft intact for retries and edits.
+  const result = new Array(images.length);
+  const order = images.map((_, i) => i).sort((a, b) => images[a].size - images[b].size);
+  let remaining = limits?.maxMessageImageBytes;
+  for (const [n, index] of order.entries()) {
+    let img = images[index];
+    if (limits) {
+      const budget = Math.min(limits.maxImageBytes, Math.floor(remaining / (images.length - n)));
+      if (
+        img.size > budget ||
+        Math.max(img.width, img.height) > limits.maxImageDimension ||
+        img.width * img.height > limits.maxImagePixels ||
+        !limits.mediaTypes.includes(img.mediaType)
+      ) {
+        img = await fit(bin, img, limits, budget);
+      }
+      remaining -= img.size;
+    }
+    result[index] = { mediaType: img.mediaType, base64: img.base64, name: img.name };
+  }
+  return result;
+}

@@ -2,6 +2,8 @@ import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
+import { prepareImages } from './images.js';
+import { copyReply } from './clipboard.js';
 import { connect } from './link.js';
 import { UI, cancel, option } from './ui.js';
 import { read, save, update, pane, paneFile, exec } from './config.js';
@@ -22,9 +24,10 @@ export class App {
   imageId = 0;
   settings = read('settings');
   generation = 0;
-  constructor(send, version) {
+  constructor(send, version, renderer) {
     this.ui = new UI(send);
     this.version = version;
+    this.renderer = renderer;
   }
   get host() {
     return this.link.alias || this.link.info.hostname;
@@ -102,12 +105,11 @@ export class App {
   addImage(name, bytes) {
     const info = dimensions(bytes);
     if (!info) throw Error('Choose PNG, JPEG, GIF or WebP');
-    if (bytes.length > 2 * 1024 * 1024) throw Error('Image exceeds the 2 MiB host limit');
     const imgs = this.images.get(this.id) || [];
     const id = ++this.imageId;
     const number = (imgs.at(-1)?.number || 0) + 1;
     const base64 = bytes.toString('base64');
-    imgs.push({ id, number, mediaType: info.mediaType, base64, name });
+    imgs.push({ id, number, ...info, size: bytes.length, base64, name });
     this.images.set(this.id, imgs);
     this.ui.send({ attachImage: { id, number, base64 } });
   }
@@ -498,14 +500,13 @@ export class App {
     const pending = this.images.get(draft);
     const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
     if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
-    const images = selected?.length ? selected.map(({ mediaType, base64, name }) => ({ mediaType, base64, name })) : undefined;
     // The adapter can start long after the Host accepts an input. Keep an
     // ephemeral echo until the matching user.message owns its transcript row.
     const clientMessageId = randomUUID();
     const { outbox } = this.log;
     outbox.set(clientMessageId, {
       kind: 'user',
-      text: text + (images?.length ? '  [' + images.length + ' images]' : ''),
+      text: text + (selected?.length ? '  [' + selected.length + ' images]' : ''),
     });
     this.header();
     let placement;
@@ -514,11 +515,12 @@ export class App {
         if (!this.agent) this.agent = await this.pickAgent();
         const cwd = this.cwd || (await pickWorkspace(this));
         await this.open({ agent: this.agent, cwd }, outbox);
-        if (images) {
+        if (selected?.length) {
           this.images.set(this.id, pending);
           this.images.delete(draft);
         }
       }
+      const images = selected?.length ? await prepareImages(selected, this.caps?.images, this.renderer) : undefined;
       placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
@@ -568,6 +570,10 @@ export class App {
       return this.ui.answer(event);
     }
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
+    if (event.action === 'copy') {
+      if (event.draft === this.id) await copyReply(this, event.prompt);
+      return;
+    }
     if (event.action === 'stop') return this.stop().catch((e) => this.ui.notice(e.message));
     if (event.action === 'refreshRecent') {
       this.sidebarVisible = event.visible;

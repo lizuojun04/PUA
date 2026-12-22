@@ -4,7 +4,9 @@ import { Readable } from 'node:stream';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { DEFAULT_DATA_ROOT, findHost } from './instance.js';
 import { install, start, readInstalled } from './service/install.js';
-import { checkAlias, sshClient } from './service/ssh.js';
+import { checkAlias } from './service/ssh.js';
+import { sshClient } from './service/ssh-client.js';
+import { deployment } from './service/deploy-progress.js';
 
 export const help = `PUA
   pua [tui] [--agent ID] [--cwd PATH] [--profile NAME] [--host SSH_ALIAS]
@@ -14,6 +16,7 @@ export const help = `PUA
   pua job run [--name NAME] [--cwd PATH] [--slurm] -- PROGRAM ARGS...
   pua job list | logs ID | stop ID
   pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background] | unlink SSH_ALIAS
+    link keeps Hive connected until Ctrl+C. Use --background to return to the shell.
   pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
   pua native codex|agy|opencode [SESSION]
   pua server start|status|stop|autostart on|off`;
@@ -26,6 +29,21 @@ async function request(message, signal) {
   return res;
 }
 async function call(op, data) { return (await request({op,...data})).json(); }
+
+async function deployHost(action, alias) {
+  await deployment(alias, async step => {
+    step('Connect SSH');
+    const res = await request({ op: 'hosts', action, alias, progress: true });
+    for await (const line of createInterface({ input: Readable.fromWeb(res.body) })) {
+      const frame = JSON.parse(line);
+      if (frame.error) throw Error(safe(frame.error.message));
+      if (!frame.step) return;
+      step(frame.step);
+    }
+    throw Error('PUA Host disconnected during deployment');
+  });
+  if (action === 'link') console.log(`Hive connected to ${alias} in the background · pua host unlink ${alias} to disconnect`);
+}
 
 async function agents() {
   const {backends,live} = await call('list');
@@ -145,8 +163,17 @@ export async function client(args,version) {
   if (args[0] === 'native') return (await import('./agents/native-agent.js')).nativeAgent(DEFAULT_DATA_ROOT, args.slice(1));
   if (args[0]==='restore') return (await import('./tui/config.js')).restore(args[1]);
   if (!await findHost()) {
-    if (!await readInstalled()) await install({id:version});
-    await start();
+    const boot = async step => {
+      if (!await readInstalled()) {
+        step?.('Install local PUA Host');
+        await install({id:version});
+      }
+      step?.('Start local PUA Host');
+      await start();
+    };
+    if (args[0] === 'connect' || (args[0] === 'host' && ['add','link'].includes(args[1]))) {
+      await deployment('localhost', boot);
+    } else await boot();
   }
   if (args[0] === 'host') {
     const [, action, alias, flag] = args;
@@ -160,8 +187,9 @@ export async function client(args,version) {
     if (!['add','remove','link','unlink'].includes(action) || (flag && !(action === 'link' && flag === '--background'))) {
       throw Error('host add|list|remove|link|unlink');
     }
+    if (action === 'add' || action === 'link') return deployHost(action, alias);
     await call('hosts', { action, alias });
-    if (action === 'link' || action === 'unlink') console.log(action === 'link' ? 'Hive connected' : 'Hive disconnected');
+    if (action === 'unlink') console.log('Hive disconnected');
     return;
   }
   const tty=process.stdin.isTTY&&process.stdout.isTTY;

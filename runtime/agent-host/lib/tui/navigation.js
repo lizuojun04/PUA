@@ -56,6 +56,7 @@ const groups = {
     'rename',
     'fork',
     'compact',
+    'copy',
     'export',
     'handoff',
     'skills',

@@ -21,6 +21,7 @@ pub struct Row {
     pub text: String,
     pub body: Option<String>,
     pub name: String,
+    pub shell: bool,
     pub done: bool,
     pub failed: bool,
     #[serde(skip)]
@@ -87,6 +88,11 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
             (42, 195, 222),
         ),
         ("keyword.operator", (137, 221, 255)),
+        (
+            "variable.other.shell, variable.other.readwrite.shell",
+            (247, 118, 142),
+        ),
+        ("punctuation.definition.string.shell", (158, 206, 106)),
     ] {
         theme.scopes.push(ThemeItem {
             scope: scope.parse().unwrap(),
@@ -418,6 +424,31 @@ pub fn half_blocks(thumb: &image::RgbImage) -> Lines {
         .collect()
 }
 impl Row {
+    fn expanded_tool(&self, text: &str) -> Lines {
+        let mark = if self.failed {
+            "× ".red()
+        } else if self.done {
+            "✓ ".green()
+        } else {
+            "• ".yellow()
+        };
+        let (name, detail) = text.split_once("  ").unwrap_or((text, ""));
+        let mut lines = if self.shell && !detail.is_empty() {
+            let mut highlighted = code(detail, "sh");
+            highlighted[0].spans.insert(0, format!("{name}  ").bold());
+            highlighted
+        } else {
+            text.split('\n')
+                .map(|s| Line::from(s.to_owned()).dark_gray())
+                .collect()
+        };
+        for (i, line) in lines.iter_mut().enumerate() {
+            line.spans
+                .insert(0, if i == 0 { mark.clone() } else { "  ".into() });
+        }
+        lines
+    }
+
     pub fn tool_line(&self) -> Line<'static> {
         let (icon, status) = if self.failed {
             ("× ".red(), "failed".red())
@@ -487,22 +518,7 @@ impl Row {
                         }
                     })
                     .collect(),
-                "tool" => text
-                    .split('\n')
-                    .enumerate()
-                    .map(|(i, s)| {
-                        let mark = if i > 0 {
-                            "  ".into()
-                        } else if self.failed {
-                            "× ".red()
-                        } else if self.done {
-                            "✓ ".green()
-                        } else {
-                            "• ".yellow()
-                        };
-                        Line::from(vec![mark, s.to_owned().dark_gray()])
-                    })
-                    .collect(),
+                "tool" => self.expanded_tool(&text),
                 "pairing" => pairing(&text, width),
                 "image" => picture(&text, width, width),
                 lang if lang.starts_with("code:") => code(&text, &lang[5..]),
@@ -628,5 +644,39 @@ mod tests {
         assert!(lines[4].to_string().contains("diff"));
         assert!(lines[5].to_string().contains("+ok"));
         assert_eq!(wrap("测试AB".into(), 4).len(), 2);
+    }
+
+    #[test]
+    fn expanded_command_highlights_shell_tokens_even_after_wrapping() {
+        let mut tool = Row {
+            kind: "tool".into(),
+            shell: true,
+            done: true,
+            name: "shell".into(),
+            text:
+                "shell  export PATH=\"$HOME/.local/bin:$PATH\"; echo '中文'\nprintf '%s' \"$PATH\""
+                    .into(),
+            body: Some("output".into()),
+            ..Default::default()
+        };
+        let lines = tool.lines(30, true);
+        let colors: std::collections::HashSet<_> = lines
+            .iter()
+            .flat_map(|l| &l.spans)
+            .filter_map(|s| s.style.fg)
+            .filter(|c| matches!(c, Color::Rgb(..)))
+            .collect();
+        assert!(colors.len() >= 3, "{colors:?}");
+        assert!(lines.iter().all(|l| l.width() <= 30));
+        assert_eq!(lines[0].spans[0].style.fg, Some(Color::Green));
+        assert_eq!(
+            lines
+                .iter()
+                .find(|l| l.to_string().contains("output"))
+                .unwrap()
+                .style
+                .fg,
+            Some(Color::DarkGray)
+        );
     }
 }

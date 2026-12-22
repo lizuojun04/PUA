@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
+import { deployment } from '../agent-host/lib/service/deploy-progress.js';
 
 const cli = fileURLToPath(new URL('../agent-host/bin/pua.js', import.meta.url));
 const exec = promisify(execFile);
@@ -134,7 +135,25 @@ test('PUA TUI submits a chat and reattaches through the same Hub as the owner AP
   await run('task','stop',room);
 });
 
-test('host add and connect reuse a running SSH host without uploading it again', linux, async t => {
+test('SSH progress animates only the current line and stops on failure', async t => {
+  const writes = [];
+  const output = { isTTY: true, columns: 70, write: text => writes.push(stripVTControlCharacters(text)) };
+  const term = process.env.TERM;
+  process.env.TERM = 'xterm';
+  t.after(() => { if (term === undefined) delete process.env.TERM; else process.env.TERM = term; });
+  await assert.rejects(deployment('lab', async step => {
+    step('Connect SSH');
+    await delay(100);
+    step('Install PUA');
+    throw Error('offline');
+  }, output), /offline/);
+  assert.match(writes.join(''), /⠋ Connect SSH.*⠙ Connect SSH.*✓ Connect SSH · \d+\.\ds\n.*✗ Install PUA/s);
+  const count = writes.length;
+  await delay(75);
+  assert.equal(writes.length, count);
+});
+
+async function sshLab(t) {
   const home = await mkdtemp(join(tmpdir(), 'pua ssh '));
   const server = join(home, 'server');
   const env = {HOME: home, PATH: home + ':' + process.env.PATH, PUA_NO_HOST_ENV_PROBE: '1'};
@@ -157,7 +176,22 @@ while [ "$1" != "--" ]; do
 done
 if [ "$master" = yes ]; then exec node -e 'require("node:net").createServer().listen(process.argv[1])' "$control"; fi
 test -S "$control" || exit 3
-[ "$2" = lab ] || exit 2
+case "$2" in
+  lab) ;;
+  broken) echo 'Connection reset by peer' >&2; exit 255 ;;
+  dropped|invalid|silent)
+    case "$3" in
+      *"status --json"*) echo PUA:running; exit 0 ;;
+      *" peer")
+        read -r hello || exit 2
+        if [ "$2" = dropped ]; then
+          printf '{"no'; sleep 0.1; echo 'de":"remote"}'
+          sleep 0.2
+        elif [ "$2" = invalid ]; then echo 'invalid greeting'; sleep 0.1; fi
+        echo 'Remote connection closed' >&2; exit 255 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
 export HOME="$HOME/server"
 cd "$HOME" || exit 1
 case "$3" in *"tar -x"*) echo upload >> transfers;; esac
@@ -165,11 +199,19 @@ exec sh -c "$3"
 `, {mode:0o700});
   await writeFile(join(home, 'tmux'), '#!/bin/sh\nexit 0\n', {mode:0o700});
   const run = (...args) => exec(process.execPath, [cli, ...args], {env, cwd:home});
+  return {home, server, run, env};
+}
+
+test('host add and connect reuse a running SSH host without uploading it again', linux, async t => {
+  const {home, server, run} = await sshLab(t);
   await mkdir(join(home,'.ssh','aliases'), {recursive:true});
   await writeFile(join(home,'.ssh/config'), 'Include aliases/*\nHost "*" !blocked\n');
   await writeFile(join(home,'.ssh/aliases/test'), 'Host="lab" second # comment\nInclude config\n');
   assert.deepEqual((await run('host','list')).stdout.trim().split(/\s+/), ['lab','second']);
-  await run('host', 'add', 'lab');
+  const added = await run('host', 'add', 'lab');
+  assert.equal(added.stdout, '');
+  assert.match(added.stderr, /✓ Connect SSH.*✓ Check remote PUA Host.*✓ Upload PUA package.*✓ Install PUA.*✓ Start PUA Host.*✓ Set up remote console/s);
+  assert.doesNotMatch(added.stderr, /\x1b|running at/);
   const before = await findHost(join(server, '.pua/agents'));
   assert.ok(before);
   const transfers = await readFile(join(server, 'transfers'), 'utf8');
@@ -178,4 +220,35 @@ exec sh -c "$3"
   assert.equal((await findHost(join(server, '.pua/agents'))).pid, before.pid);
   assert.equal(await readFile(join(server, 'transfers'), 'utf8'), transfers);
   assert.equal(await readFile(join(home, '.pua/hosts/lab'), 'utf8'), 'lab');
+  const link = await run('host','link','lab','--background');
+  assert.match(link.stderr, /✓ Handshake with Hive/);
+  assert.match(link.stdout, /Hive connected to lab in the background/);
+  assert.match((await run('host','list')).stdout, /lab Hive/);
+  await run('host','unlink','lab');
+  await run('--host','lab','stop');
+  const stopped = await run('--host','lab','status','--json');
+  assert.equal(JSON.parse(stopped.stdout).running, true);
+  assert.match(stopped.stderr, /✓ Start PUA Host/);
+  assert.doesNotMatch(stopped.stderr, /Upload/);
+  assert.equal(await readFile(join(server, 'transfers'), 'utf8'), transfers);
+});
+
+test('foreground Hive distinguishes failed SSH, bad greetings and a lost established link', linux, async t => {
+  const {run} = await sshLab(t);
+  const failed = async (alias, ...args) => {
+    const error = await run('host','link',alias,...args).catch(e => e);
+    assert.equal(error.code, 1, error.stderr);
+    assert.equal(error.stdout, '');
+    return error.stderr;
+  };
+  const broken = await failed('broken');
+  assert.match(broken, /✗ Check remote PUA Host.*exit 255.*Connection reset by peer/s);
+  assert.doesNotMatch(broken, /Hive connected/);
+  const invalid = await failed('invalid');
+  assert.match(invalid, /✗ Handshake with Hive.*Invalid Hive greeting/s);
+  assert.doesNotMatch(await failed('invalid','--background'), /Hive connected/);
+  assert.match(await failed('silent'), /✗ Handshake with Hive.*exit 255/s);
+  const dropped = await failed('dropped');
+  assert.match(dropped, /✓ Handshake with Hive.*Hive connected to dropped · Ctrl\+C.*disconnected.*exit 255.*to reconnect/s);
+  assert.doesNotMatch(dropped, /deployment failed|\x1b/);
 });

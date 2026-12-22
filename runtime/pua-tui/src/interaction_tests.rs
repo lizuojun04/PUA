@@ -816,6 +816,11 @@ fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
         let text = rows(&screen(&mut s, 110, 20));
         assert!(text.lines().nth(1).unwrap().contains("User"));
         assert!(text.lines().nth(2).unwrap().contains(&format!("ask-{i}")));
+        press(&mut s, Char('c'));
+        assert_eq!(
+            s.out.pop(),
+            Some(json!({"action":"copy","draft":"chat","prompt":i * 2}))
+        );
     }
     press(&mut s, Char('['));
     s.receive(json!({"edits":[[20,{"kind":"assistant","text":"more output\n".repeat(30)}]]}))
@@ -827,6 +832,11 @@ fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
             .unwrap()
             .contains("ask-8")
     );
+    press(&mut s, Char('j'));
+    press(&mut s, Char('c'));
+    assert_eq!(s.out.pop().unwrap()["prompt"], 16);
+    key(&mut s, 'c');
+    assert!(s.out.is_empty() && s.reading);
     press(&mut s, F(4));
     assert!(!s.reading && s.draft.scroll.is_none());
     s.event(Event::Paste("[]bufd".into()));
@@ -911,4 +921,74 @@ fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     key(&mut s, 'u');
     assert_eq!(s.out.pop().unwrap()["ids"], json!([4]));
     assert!(s.draft.edit.images.is_empty());
+}
+
+#[test]
+fn reader_can_toggle_and_navigate_both_panels_without_losing_its_place() {
+    use crate::panels::Side;
+    let mut s = home();
+    let chat = (0..15).map(|i|json!({"kind":"user","text":format!("ask-{i} with a long prompt that wraps when both panels are open")})).collect::<Vec<_>>();
+    s.receive(json!({"head":{"session":true,"id":"home"},"commands":[],"rows":chat}))
+        .unwrap();
+    s.event(Event::Paste("saved draft".into()));
+    screen(&mut s, 134, 24);
+    press(&mut s, F(4));
+    press(&mut s, Char('g'));
+    press(&mut s, Char(']'));
+    press(&mut s, F(2));
+    assert_eq!(s.panels.focus, Some(Side::Sessions));
+    assert!(rows(&screen(&mut s, 134, 24)).contains("F2 Agents"));
+    press(&mut s, F(3));
+    assert_eq!(s.panels.focus, Some(Side::Details));
+    let both = rows(&screen(&mut s, 134, 24));
+    assert!(both.contains("F2 Agents") && both.contains("F3 Details") && both.contains("b/f page"));
+    assert!(both.lines().nth(2).unwrap().contains("ask-1 "));
+    press(&mut s, Tab);
+    assert_eq!(s.panels.focus, Some(Side::Sessions));
+    press(&mut s, Tab);
+    assert_eq!(s.panels.focus, None);
+    press(&mut s, Char(']'));
+    assert!(
+        rows(&screen(&mut s, 134, 24))
+            .lines()
+            .nth(2)
+            .unwrap()
+            .contains("ask-2 ")
+    );
+    press(&mut s, F(2));
+    press(&mut s, F(3));
+    let chat = rows(&screen(&mut s, 134, 24));
+    assert!(!chat.contains("F2 Agents") && !chat.contains("F3 Details"));
+    assert!(chat.lines().nth(2).unwrap().contains("ask-2 "));
+    assert!(s.reading);
+    press(&mut s, Char('q'));
+    assert_eq!(s.draft.edit.text, "saved draft");
+}
+
+#[test]
+fn image_preview_grid_wraps_and_tracks_the_cursor_without_losing_attachments() {
+    let mut s = home();
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    for i in 1..=25 {
+        s.receive(json!({"attachImage":{"id":i,"number":i,"base64":png}}))
+            .unwrap();
+        if i == 6 {
+            let text = rows(&screen(&mut s, 60, 30));
+            assert_eq!(text.matches('┌').count(), 6, "{text}");
+            assert!(text.lines().filter(|l| l.contains('┌')).count() > 1);
+        }
+    }
+    let last = rows(&screen(&mut s, 60, 30));
+    assert!(last.contains("–25 of 25"), "{last}");
+    press(&mut s, Home);
+    let first = rows(&screen(&mut s, 60, 30));
+    assert!(first.contains("Images 1–"), "{first}");
+    for (w, h) in [(21, 14), (64, 19), (130, 38), (203, 57)] {
+        screen(&mut s, w, h);
+    }
+    press(&mut s, Enter);
+    assert_eq!(
+        s.out.last().unwrap()["imageIds"],
+        json!((1..=25).collect::<Vec<_>>())
+    );
 }

@@ -28,8 +28,13 @@ Choose one of these commands in your local terminal.
 | Attach to the server's tmux console using the local CLI | `pua connect qh01` |
 | Open an independent local view of the server's agents | `pua --host qh01` |
 | Open a new view with a specific remote workspace | `pua --host qh01 --agent codex --cwd '~/project'` |
+| Link two hosts through Hive until you press Ctrl+C | `pua host link qh01` |
+| Leave the Hive link with the local PUA Host and return to the shell | `pua host link qh01 --background` |
+| Disconnect a background Hive link | `pua host unlink qh01` |
 
-The last three commands use local OpenSSH settings. Check that `ssh qh01` works first. PUA uses verified host keys and non-interactive authentication. Single quotes preserve the remote `~` for the server to expand.
+Check that `ssh qh01` works first. PUA uses local OpenSSH settings, verified host keys and non-interactive authentication. Single quotes preserve the remote `~` for the server to expand.
+
+Use `pua host link` only with trusted hosts for Hive collaboration. On first use, PUA uploads the runtime, installs the package and starts the remote Host as needed. A spinner marks the current step. Completed steps keep their check marks and elapsed times. The foreground command stays open after `Hive connected` appears. Run it again if the connection drops. To open the server's chat interface, use `pua --host qh01`.
 
 ### Start work
 
@@ -44,11 +49,12 @@ Press F2 to choose an agent, then select Workspace and New chat. To resume an ex
 | Compose | Enter sends, Ctrl+J inserts a line break and Ctrl+S queues the next turn |
 | Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Tab completes it so you can add arguments |
 | Adjust thinking effort | Use `/effort` or F2 → Menu → Chat → Thinking effort. Available levels depend on the agent and model |
-| Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls. Ctrl+Y answers requests |
-| Read history | Press F4, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. Return to the input with q, Esc or F4 |
+| Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls with syntax highlighting for shell commands. Ctrl+Y answers requests |
+| Read history | Press F4, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. F2 and F3 toggle the sidebars. Tab switches focus. Press F4 again or use q or Esc in the chat to return to the input |
 | Jump to a prompt | While reading, press `[` or `]` to align the previous or next prompt with the top of the conversation |
+| Copy an assistant reply | Enter `/copy` for the latest reply. For an earlier reply, press F4, choose the prompt with `[` or `]`, then press `c`. Copying preserves the original Markdown and skips tool output |
 | Copy text | Scroll to the text first. In tmux use Ctrl+B then `[` for native copy mode. In kitty use Shift and drag |
-| Attach images | Paste a clipboard image with Ctrl+V. Deleting its highlighted `[Image #1]` marker removes the attachment and preview |
+| Attach images | Paste a clipboard image with Ctrl+V. Delete its highlighted `[Image #1]` marker to remove it. Previews wrap and follow the cursor. The TUI fits images to the session’s dimension and byte limits before sending |
 | Check weekly limits | The status bar and F3 → Info show the percentage remaining when the agent supplies weekly usage |
 | Close an idle session | In F2, select an open idle chat and press `l` → Close idle session. Confirming disconnects all clients from that chat. Saved history can be reopened |
 | Grant tool access | Menu → Agents & connections → Connectors and MCP. Choose a server, check the agents and select Save |
@@ -56,6 +62,8 @@ Press F2 to choose an agent, then select Workspace and New chat. To resume an ex
 | Coordinate agents or run long jobs | Menu → Jobs & collaboration → Multi-agent collaboration or Run and manage jobs |
 
 Each tool call shows its name and whether it is running, finished or failed. When the agent resumes its reply or ends the turn, the group collapses into a summary. Press Ctrl+T to view arguments and output or to collapse them again.
+
+In reading mode, `c` copies the last assistant message for the current prompt. If the prompt has no reply, the clipboard stays unchanged. Over SSH, allow OSC 52 clipboard writes in your local terminal. In tmux you can also press Ctrl+B then `]` to paste from its buffer.
 
 In tmux, press Ctrl+B then c to create another window and run `pua` there. Ctrl+B then d detaches and preserves the window. Type `/exit` to leave the current TUI. PUA Host keeps active tasks running on the server. Running `pua server stop` terminates the agent processes managed by that host.
 

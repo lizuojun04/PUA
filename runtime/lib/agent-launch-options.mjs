@@ -3,6 +3,12 @@
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   for (const [from, to] of [
+    // Built-in adapters used a local picture count in addition to their byte
+    // budgets. Keep a numeric capability for clients without imposing a count.
+    ...[[5, 20], [20, 20], [5, 8]].map(([mb, count]) => {
+      const field = `maxImageBytes: ${mb} * 1024 * 1024,\n  maxImagesPerMessage: `;
+      return [field + count + ',', field + 'Number.MAX_SAFE_INTEGER,'];
+    }),
     ['args: ["app-server", ...launch.args]', 'args: [...host.launchArgs ?? [], "app-server", ...launch.args]'],
     ['const rejoinNativeDaemon = target.kind !== "resume"', 'const rejoinNativeDaemon = host.sharedCodex || host.launchArgs?.length || target.kind !== "resume"'],
     ['let hub = acquireCodexHub(settings, deps);\n  let release = hub.retain();',

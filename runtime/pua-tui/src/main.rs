@@ -3,6 +3,7 @@ mod details;
 mod editor;
 mod form;
 mod form_draw;
+mod image_input;
 mod panel_rows;
 mod panels;
 mod previews;
@@ -14,6 +15,7 @@ mod scrollback;
 mod sessions;
 mod state;
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use crossterm::{
     cursor::Show,
     event::{self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste},
@@ -87,6 +89,9 @@ fn edit(text: &str) -> io::Result<String> {
 const FRAME: Duration = Duration::from_millis(50);
 
 fn main() -> Result<()> {
+    if env::args().nth(1).as_deref() == Some("--fit-image") {
+        return image_input::run();
+    }
     // The launcher reserves descriptor 3 for a private, bidirectional socket.
     let mut socket = unsafe { UnixStream::from_raw_fd(3) };
     let tty = stdin();
@@ -189,7 +194,15 @@ fn main() -> Result<()> {
             for part in chunk[..n].split_inclusive(|&b| b == b'\n') {
                 pending.extend_from_slice(part);
                 if part.ends_with(b"\n") {
-                    state.receive(serde_json::from_slice(&pending)?)?;
+                    let message: serde_json::Value = serde_json::from_slice(&pending)?;
+                    if let Some(text) = message["terminalCopy"].as_str() {
+                        let data = STANDARD.encode(text);
+                        execute!(
+                            stdout(),
+                            crossterm::style::Print(format!("\x1b]52;c;{data}\x07"))
+                        )?;
+                    }
+                    state.receive(message)?;
                     pending.clear();
                     dirty = true;
                 }

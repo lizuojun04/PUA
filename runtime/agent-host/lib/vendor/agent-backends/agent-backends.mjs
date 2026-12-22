@@ -11853,7 +11853,7 @@ function probeImageSize(bytes) {
 var CLAUDE_IMAGE_LIMITS = Object.freeze({
   mediaTypes: Object.freeze(["image/png", "image/jpeg", "image/gif", "image/webp"]),
   maxImageBytes: 5 * 1024 * 1024,
-  maxImagesPerMessage: 20,
+  maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
   maxMessageImageBytes: 20 * 1024 * 1024,
   maxImageDimension: 2e3,
   maxImagePixels: 4e6
@@ -21115,7 +21115,7 @@ import { basename as basename3, extname, resolve } from "node:path";
 var CODEX_IMAGE_LIMITS = Object.freeze({
   mediaTypes: Object.freeze(["image/png", "image/jpeg", "image/gif", "image/webp"]),
   maxImageBytes: 20 * 1024 * 1024,
-  maxImagesPerMessage: 20,
+  maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
   maxMessageImageBytes: 50 * 1024 * 1024,
   maxImageDimension: 2048,
   maxImagePixels: 2048 * 2048
@@ -28662,7 +28662,7 @@ var DEFAULT_FORCE_SETTLE_MS2 = 15e3;
 var IMAGE_LIMITS = {
   mediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
   maxImageBytes: 5 * 1024 * 1024,
-  maxImagesPerMessage: 8,
+  maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
   maxMessageImageBytes: 20 * 1024 * 1024,
   maxImageDimension: 8e3,
   maxImagePixels: 8e3 * 8e3

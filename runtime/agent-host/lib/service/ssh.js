@@ -5,20 +5,30 @@ import { glob, mkdir, realpath, readdir, readFile, symlink, unlink, writeFile } 
 import { request } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { pipeline } from 'node:stream/promises';
+import { stripVTControlCharacters } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { findHost } from '../instance.js';
 import { managedPrefix } from '../agents/managed-prefix.js';
+import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 
 const folder = join(homedir(), '.pua', 'hosts');
-const quote = s => "'" + s.replaceAll("'", "'\\''") + "'";
 export const ssh = ['-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oServerAliveInterval=15','-oServerAliveCountMax=3','-oConnectTimeout=12'];
 export function checkAlias(alias) {
   if (typeof alias !== 'string' || !/^[a-zA-Z0-9_][\w.-]*$/.test(alias)) throw Error('provide an SSH alias from ~/.ssh/config');
 }
-async function success(p) {
-  const [code] = await once(p, 'exit');
-  if (code !== 0) throw Error('SSH or deployment failed (' + code + ')');
+export function diagnostic(child) {
+  let tail = '';
+  child.stderr.on('data', chunk => { tail = (tail + chunk).slice(-2048); });
+  return () => cleanAgentDiagnostic(stripVTControlCharacters(tail)).trim().split(/\r?\n/).at(-1);
+}
+export async function success(p, name = 'SSH') {
+  const reason = p.stderr && diagnostic(p);
+  const [code, signal] = await once(p, 'close');
+  if (code === 0) return;
+  const detail = reason?.() || (code === 255 ? 'Check the SSH connection and host availability.' : '');
+  throw Error(`${name} failed (${signal || 'exit ' + code}) ${detail}`.trim());
 }
 const activeControl = new AsyncLocalStorage();
 export const withControl = (path, run) => activeControl.run(path, run);
@@ -26,41 +36,60 @@ function options() {
   const path = activeControl.getStore();
   return path ? [...ssh, '-S', path, '-oProxyCommand=false'] : ssh;
 }
-export function remote(alias, script, stdio = 'inherit') {
+export function remote(alias, script, stdio = 'inherit', tty = false) {
   checkAlias(alias);
-  return spawn('ssh', [...options(), '-T','--',alias, script], { stdio });
+  return spawn('ssh', [...options(), tty ? '-t' : '-T','--',alias, script], { stdio });
 }
-async function transfer(alias, root, paths, script, dereference = false) {
-  const tar = spawn('tar', [dereference ? '-czhf' : '-czf', '-', '-C', root, ...paths], { stdio:['ignore','pipe','inherit'] });
-  const child = remote(alias, 'set -eu; umask 077; cd "$HOME/.pua"; ' + script, ['pipe','inherit','inherit']);
-  await Promise.all([success(tar), success(child), pipeline(tar.stdout, child.stdin)]);
+async function transfer(alias, root, paths, script, step, dereference = false) {
+  const tar = spawn('tar', [dereference ? '-czhf' : '-czf', '-', '-C', root, ...paths], { stdio:['ignore','pipe','pipe'] });
+  const child = remote(alias, 'set -eu; umask 077; cd "$HOME/.pua"; ' + script, 'pipe');
+  createInterface({ input: child.stdout }).on('line', line => {
+    if (line === 'PUA:install') step('Install PUA');
+    if (line === 'PUA:start') step('Start PUA Host');
+  });
+  // A dropped SSH session can also break tar's pipe. Preserve the SSH diagnostic.
+  const results = await Promise.allSettled([success(child), success(tar, 'tar'), pipeline(tar.stdout, child.stdin)]);
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
 }
 
-export async function ensureRemote(alias, { client = false } = {}) {
+export async function ensureRemote(alias, { client = false, step = () => {} } = {}) {
+  step('Check remote PUA Host');
   const probe = remote(alias, `set -eu; umask 077; mkdir -p "$HOME/.pua"; cd "$HOME/.pua"
 if [ -x bin/pua ] && current=$(bin/pua status --json); then
   if [ "${client ? 'yes' : 'no'}" = no ] || echo "$current" | grep -q '"client":1'; then echo PUA:running; else echo PUA:upgrade; fi
+elif [ -x bin/pua ] && [ "${client ? 'yes' : 'no'}" = no ] && echo "$current" | grep -q '"running":false'; then echo PUA:stopped
 elif [ -x runtime/bin/node ]; then echo PUA:ready
 elif [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then echo PUA:x64
-else echo PUA:system; fi`, ['ignore','pipe','inherit']);
+else echo PUA:system; fi`, ['ignore','pipe','pipe']);
   let state = '';
   probe.stdout.on('data', b => state += b);
   await success(probe);
   if (state.includes('PUA:running')) return;
+  if (state.includes('PUA:stopped')) {
+    step('Start PUA Host');
+    return success(remote(alias, '"$HOME/.pua/bin/pua" server start', ['ignore','ignore','pipe']));
+  }
   if (state.includes('PUA:x64') && managedPrefix && process.arch === 'x64') {
+    step('Upload and verify Node runtime');
     await transfer(alias, managedPrefix, ['bin/node','lib/node_modules/npm','pua-tools'],
       `t=$(mktemp -d runtime.XXXXXXXX); trap 'rm -rf "$t"' EXIT
        tar -xzf - -C "$t"; ln -s ../lib/node_modules/npm/bin/npm-cli.js "$t/bin/npm"
        ln -s ../lib/node_modules/npm/bin/npx-cli.js "$t/bin/npx"
-       "$t/bin/node" --version; mv -T "$t" runtime`, true);
+       "$t/bin/node" --version >/dev/null; mv -T "$t" runtime`, step, true);
   }
+  step('Upload PUA package');
   await transfer(alias, fileURLToPath(new URL('../../', import.meta.url)), ['bin','lib','package.json'],
     `t=$(mktemp -d package.XXXXXXXX); trap 'rm -rf "$t"' EXIT
      tar -xzf - -C "$t"
+     echo PUA:install
      PATH="$HOME/.pua/runtime/bin:$HOME/.local/bin:$PATH"
      node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || { echo "PUA needs Node 22+ in ~/.local/bin or the Linux desktop bundle" >&2; exit 1; }
-     node "$t/bin/pua.js" update; bin/pua server start`);
+     node "$t/bin/pua.js" update >/dev/null
+     echo PUA:start
+     bin/pua server start >/dev/null`, step);
   if (state.includes('PUA:upgrade')) {
+    step('Wait for PUA Host upgrade');
     // Installation schedules an idle handover. Never force-stop an active agent.
     const wait = remote(alias, `for n in 1 2 3 4 5; do
       "$HOME/.pua/bin/pua" status --json | grep -q '"client":1' && exit 0
@@ -100,7 +129,7 @@ export async function hostList() {
 export const removeHost = alias => unlink(join(folder, alias));
 
 export async function addHost(alias) {
-  await success(remote(alias, '"$HOME/.pua/bin/pua" console'));
+  await success(remote(alias, '"$HOME/.pua/bin/pua" console', ['ignore', 'ignore', 'pipe']));
   await mkdir(folder, {recursive:true, mode:0o700});
   await writeFile(join(folder,alias), alias, {mode:0o600});
 }
@@ -136,57 +165,4 @@ export async function peer(path, host) {
   const [,socket,head] = await upgraded;
   if (head.length) socket.unshift(head);
   return socket;
-}
-
-export async function sshClient(argv) {
-  const [cmd, action] = argv;
-  const alias = cmd === 'host' ? argv[2] : ['--host','connect'].includes(cmd) && action;
-  if (!alias) return execute(argv);
-  checkAlias(alias);
-  const host = await findHost();
-  if (!host) throw Error('PUA Host is offline');
-  const controller = new AbortController();
-  try {
-    const res = await fetch(new URL('/pua/connections', host.url), {
-      method: 'POST', signal: controller.signal, headers: { authorization: 'Bearer ' + host.token },
-      body: JSON.stringify({ kind: 'ssh', alias }),
-    });
-    if (!res.ok) throw Error((await res.json()).error.message);
-    const reader = res.body.getReader();
-    let data = '';
-    while (!data.includes('\n')) {
-      const part = await reader.read();
-      if (part.done) throw Error('SSH disconnected');
-      data += Buffer.from(part.value).toString();
-    }
-    return await withControl(JSON.parse(data).controlPath, () => execute(argv));
-  } finally { controller.abort(); }
-}
-
-async function execute([cmd, alias, ...args]) {
-  if (cmd === 'console') return consoleSession();
-  if (cmd === 'peer' || cmd === 'relay') {
-    const socket = await peer('/pua/' + cmd);
-    socket.on('error', () => process.stdin.destroy());
-    process.stdin.pipe(socket).pipe(process.stdout);
-    socket.once('close', () => process.stdin.destroy());
-    return;
-  }
-  if (cmd === 'host') {
-    alias = args.shift();
-    await ensureRemote(alias);
-    // Explicit consent per link. Disconnecting this process withdraws the route.
-    const socket = await peer('/pua/peer');
-    const sshPeer = remote(alias,'"$HOME/.pua/bin/pua" start >/dev/null && exec "$HOME/.pua/bin/pua" peer',['pipe','pipe','inherit']);
-    sshPeer.stdout.pipe(socket).pipe(sshPeer.stdin);
-    socket.on('close', () => sshPeer.kill());
-    sshPeer.stdin.on('error', () => socket.destroy());
-    sshPeer.once('exit', () => socket.destroy());
-    return success(sshPeer);
-  }
-  checkAlias(alias);
-  await ensureRemote(alias);
-  const interactive = cmd === 'connect' || !args.length || ['tui','chat','attach'].includes(args[0]);
-  const command = cmd === 'connect' ? '"$HOME/.pua/bin/pua" console && { tmux attach -t "=pua" || "$HOME/.pua/bin/pua" tui; }' : 'exec "$HOME/.pua/bin/pua" ' + args.map(quote).join(' ');
-  return success(spawn('ssh',[...options(),interactive && process.stdin.isTTY ? '-t':'-T','--',alias,command],{stdio:'inherit'}));
 }

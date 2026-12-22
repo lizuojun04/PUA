@@ -213,8 +213,8 @@ rl.on('line', line => {
   if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: true } } } });
   if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 'picture' } });
   if (m.method === 'session/prompt') {
-    const image = m.params.prompt.find(block => block.type === 'image');
-    if (image?.data !== ${JSON.stringify(PNG)} || image?.mimeType !== 'image/png') return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
+    const images = m.params.prompt.filter(block => block.type === 'image');
+    if (images.length !== 25 || images.some(image => image.data !== ${JSON.stringify(PNG)} || image.mimeType !== 'image/png')) return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
     send({ method: 'session/update', params: { sessionId: 'picture', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'image received' } } } });
     return send({ id: m.id, result: { stopReason: 'end_turn' } });
   }
@@ -234,13 +234,13 @@ rl.on('line', line => {
   hub.attach(key, message => {
     if (message.events?.some(event => event.type === 'turn.end')) settle(true);
   });
-  const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: [wireImage()] });
+  const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: Array.from({ length: 25 }, () => wireImage()) });
   assert.equal(receipt.accepted, true);
   try { assert.equal(await ended, true); } finally { clearTimeout(timer); }
   const events = hub.attach(key, () => {}).events;
   const user = events.find(event => event.type === 'user.message');
   assert.equal(user.id, 'image-1');
-  assert.equal(user.images?.length, 1);
+  assert.equal(user.images?.length, 25);
   assert.deepEqual(Buffer.from(await hub.image(key, user.images[0].id).read()), pngBytes);
   assert.equal(JSON.stringify(events).includes(PNG), false);
   assert.ok(events.some(event => event.type === 'assistant.message' && event.blocks.some(block => block.text === 'image received')));

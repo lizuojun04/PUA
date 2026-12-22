@@ -49,6 +49,16 @@ impl Transcript {
             .copied()
     }
 
+    // Resolve the viewport to a transcript row, independent of wrapping and tools.
+    pub fn prompt_row(&self, top: usize) -> Option<usize> {
+        let end = self.prompts.partition_point(|&line| line <= top);
+        let line = *self.prompts[..end].last()?;
+        match self.lines[line] {
+            Entry::Text(row, _) => Some(row),
+            _ => None,
+        }
+    }
+
     pub fn invalidate(&mut self) {
         self.width = 0;
     }

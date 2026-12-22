@@ -1,5 +1,6 @@
 use crate::state::State;
 use crossterm::event::{Event, KeyCode::*, KeyEventKind, KeyModifiers as M, MouseEventKind};
+use serde_json::json;
 
 impl State {
     pub fn reading_event(&mut self, event: &Event) -> bool {
@@ -11,6 +12,8 @@ impl State {
             && k.code == F(4)
         {
             self.reading = !self.reading;
+            self.notice.clear();
+            self.panels.focus = None;
             self.draft.scroll = self
                 .reading
                 .then_some(self.draft.scroll.unwrap_or(self.max_scroll));
@@ -18,6 +21,16 @@ impl State {
         }
         if !self.reading {
             return false;
+        }
+        if matches!(event, Event::Key(k) if k.kind != KeyEventKind::Release) {
+            self.notice.clear();
+        }
+        // Sidebars keep their normal focus, navigation and mouse bindings.
+        // Unhandled input stays in the reader, away from the draft.
+        match event {
+            Event::Key(k) if k.kind != KeyEventKind::Release && self.panel_key(*k) => return true,
+            Event::Mouse(m) if self.panel_mouse(*m) => return true,
+            _ => {}
         }
         let page = self.page.max(1) as isize;
         let top = self.draft.scroll.unwrap_or(self.max_scroll);
@@ -37,6 +50,16 @@ impl State {
                 Char('[' | ']') => {
                     if let Some(row) = self.transcript.prompt(top, k.code == Char(']')) {
                         self.draft.scroll = Some(row);
+                    }
+                    return true;
+                }
+                Char('c') if k.modifiers.is_empty() => {
+                    if let Some(prompt) = self.transcript.prompt_row(top) {
+                        self.out.push(json!({
+                            "action":"copy", "draft":self.head["id"], "prompt":prompt
+                        }));
+                    } else {
+                        self.notice = "No prompt at this position".into();
                     }
                     return true;
                 }

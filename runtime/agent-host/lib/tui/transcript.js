@@ -90,8 +90,10 @@ export class Transcript {
           break;
         case 'tool.call': {
           const detail = e.presentation?.command || aboutOf(e.argsJson) || e.presentation?.title;
+          const name = toolName(e);
+          const shell = e.presentation?.command || /^(?:bash|sh|shell|shell_command|exec_command|run_command|run_shell_command|terminal)$/i.test(name);
           const index = put('tool', [e.name, detail].filter(Boolean).join('  '), this.tools.get(e.callId), {
-            name: toolName(e),
+            name, ...(shell && detail && { shell: true }),
           });
           this.tools.set(e.callId, index);
           break;
@@ -103,7 +105,7 @@ export class Transcript {
           const prev = this.rows[i];
           const body =
             e.type === 'tool.output' ? (prev.body || '') + e.text : e.presentation?.output || textOf(e) || prev.body;
-          put('tool', prev.text, i, { name: prev.name, body, done: e.type === 'tool.result', failed: !!e.isError });
+          put('tool', prev.text, i, { ...prev, body, done: e.type === 'tool.result', failed: !!e.isError });
           break;
         }
         case 'permission.request':
@@ -198,6 +200,16 @@ export class Transcript {
     if (frame.model) this.model = frame.model;
     if (frame.title) this.title = frame.title;
     return [...edits];
+  }
+  reply(prompt) {
+    const answer = row => row.kind === 'assistant' && row.text.trim();
+    if (prompt === undefined) return this.rows.findLast(answer)?.text;
+    if (this.rows[prompt]?.kind !== 'user') return;
+    let text;
+    for (let i = prompt + 1; i < this.rows.length && this.rows[i].kind !== 'user'; i++) {
+      if (answer(this.rows[i])) text = this.rows[i].text;
+    }
+    return text;
   }
   messages() {
     return this.rows

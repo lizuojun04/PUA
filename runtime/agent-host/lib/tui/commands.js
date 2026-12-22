@@ -5,6 +5,7 @@ import { form, choice, field } from './form.js';
 import { sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
+import { copyReply } from './clipboard.js';
 import { cancel, option, items } from './ui.js';
 import { read, update, openPane, saveLayout, restore, pane } from './config.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
@@ -36,6 +37,7 @@ export const commands = {
   fork: 'Branch this conversation',
   rename: 'Rename session',
   compact: 'Compact context',
+  copy: 'Copy the last assistant reply',
   export: 'Export Markdown',
   handoff: 'Hand off to another agent',
   agents: 'Manage agents',
@@ -254,6 +256,8 @@ export async function command(app, name, arg) {
   const { ui, log } = app;
   if (!Object.hasOwn(commands, name)) return false;
   switch (name) {
+    case 'copy':
+      return copyReply(app);
     case 'exit':
       return ui.send({ quit: true });
     case 'sessions':
@@ -263,7 +267,7 @@ export async function command(app, name, arg) {
       return ui.view(
         'PUA',
         'F2 agents and sessions · Enter select · l options · F3 info and trajectory · Tab / Shift+Tab cycle panes\n\nj/k move · l or Enter open · h or Esc back · g/G first/last · Ctrl+O open in tmux\n\nEnter send or steer · Ctrl+S enqueue · Shift+Enter / Ctrl+J newline · Esc cancel / stop\n\nCtrl+N/P next / previous · Ctrl+L agent · Ctrl+X new chat · Ctrl+G editor · Ctrl+V clipboard · @ files · ! shell · F4 read chat · Shift+drag select\n\n' +
-          'Reading: j/k line · b/f page · u/d half page · [/] previous/next prompt · g/G first/last · Ctrl+T toggle tools · q/Esc/F4 return\n\n' +
+          'Reading: j/k line · b/f page · u/d half page · [/] previous/next prompt · c copy reply · g/G first/last · Ctrl+T toggle tools · q/Esc/F4 return\n\n' +
           Object.entries(commands)
             .map(([cmd, label]) => '- /' + cmd + '  ' + label)
             .join('\n'),

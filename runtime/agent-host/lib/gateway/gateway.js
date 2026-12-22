@@ -629,15 +629,20 @@ export class Gateway extends EventEmitter {
   }
 }
 
-export function linkHive(node, stream) {
+export function isHiveGreeting(value) {
+  return typeof value?.node === 'string' && value.node.length > 0 && value.node.length <= 100;
+}
+
+export function linkHive(node, stream, onReady) {
   let link, buffer = '';
   const write = value => { if (!stream.destroyed) stream.write(`${JSON.stringify(value)}\n`); };
   const line = raw => {
     let value;
     try { value = JSON.parse(raw); } catch { return stream.destroy(); }
     if (!link) {
-      if (typeof value?.node !== 'string' || !value.node || value.node.length > 100 || value.node === node.id) return stream.destroy();
+      if (!isHiveGreeting(value) || value.node === node.id) return stream.destroy();
       link = node.link(value.node, write);
+      onReady?.();
       return;
     }
     if (!Array.isArray(value) || typeof value[0] !== 'string') return stream.destroy();

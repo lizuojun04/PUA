@@ -232,8 +232,7 @@ impl State {
             line(f, r, bottom, Line::from(self.notice.as_str()).yellow());
         }
         if !self.reading {
-            bottom =
-                crate::previews::draw(f, r, bottom, &self.draft.edit.images, &mut self.placements);
+            bottom = crate::previews::draw(f, r, bottom, &self.draft.edit, &mut self.placements);
         }
         let choices = self.suggestions();
         let count = choices.len().min(7).min(bottom.saturating_sub(1) as usize);
@@ -311,11 +310,11 @@ impl State {
                 self.draft.scroll = Some(start);
                 let progress = format!("{}/{}", (start + 1).min(len), len);
                 let keys = if r.width >= 83 {
-                    "j/k line · b/f page · u/d half · [/] prompt · g/G ends · q exit"
+                    "j/k line · b/f page · u/d half · [/] prompt · c copy · g/G ends · q exit"
                 } else if r.width >= 53 {
-                    "b/f page · u/d half · [/] prompt · q exit"
+                    "b/f page · u/d half · [/] · c copy · q"
                 } else {
-                    "b/f · u/d · [/] · q"
+                    "[/] · c copy · b/f · u/d · q"
                 };
                 line(
                     f,

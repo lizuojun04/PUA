@@ -1,41 +1,44 @@
 import { Duplex, PassThrough } from 'node:stream';
 import { linkHive } from '../gateway/gateway.js';
-import { addHost, checkAlias, hostList, removeHost, remote, withControl } from './ssh.js';
+import { addHost, checkAlias, diagnostic, hostList, removeHost, remote, withControl } from './ssh.js';
 
 // A Hive route belongs to this Host. Closing its initiating terminal does not
 // revoke it. An explicit unlink, a dropped transport or shutdown does.
 export function hosts(pool, node) {
   const links = new Map();
-  async function attach(alias, owner) {
+  async function attach(alias, owner, step) {
     const ssh = await pool.acquire({ kind: 'ssh', alias }, owner);
-    await ssh.prepare();
+    await ssh.prepare(step);
     if (owner.destroyed) throw Error('Host disconnected');
+    step?.('Handshake with Hive');
     const child = withControl(ssh.address.controlPath, () =>
-      remote(alias, 'exec "$HOME/.pua/bin/pua" peer', ['pipe', 'pipe', 'ignore']),
+      remote(alias, 'exec "$HOME/.pua/bin/pua" peer', 'pipe'),
     );
+    const reason = diagnostic(child);
     const stream = Duplex.from({ readable: child.stdout, writable: child.stdin });
-    const ready = new Promise((resolve, reject) => {
-      stream.once('data', resolve);
-      stream.once('close', () => reject(Error('Hive link disconnected')));
-    });
+    const ready = Promise.withResolvers();
+    const timeout = setTimeout(() => ready.reject(Error('Hive handshake timed out')), 20000);
     owner.once('close', () => {
       stream.destroy();
       child.kill();
     });
-    child.on('error', () => stream.destroy());
+    child.on('error', error => stream.destroy(error));
     child.on('close', () => stream.destroy());
-    stream.once('close', () => owner.destroy());
-    linkHive(node, stream);
-    await ready;
+    stream.once('close', () => {
+      ready.reject(Error(reason() || 'Peer closed before the Hive handshake'));
+      owner.destroy();
+    });
+    linkHive(node, stream, ready.resolve);
+    try { await ready.promise; } finally { clearTimeout(timeout); }
     return { linked: true };
   }
-  return async ({ action, alias }) => {
+  return async ({ action, alias }, step) => {
     if (action === 'list') {
       const rows = await hostList();
       for (const alias of links.keys()) {
         if (!rows.some((row) => row.alias === alias)) rows.push({ alias, saved: false });
       }
-      return { hosts: rows.map((row) => ({ ...row, linked: links.has(row.alias) })) };
+      return { hosts: rows.map((row) => ({ ...row, linked: !!links.get(row.alias)?.linked })) };
     }
     checkAlias(alias);
     if (action === 'unlink' || action === 'remove') {
@@ -48,7 +51,8 @@ export function hosts(pool, node) {
       const client = new PassThrough();
       try {
         const ssh = await pool.acquire({ kind: 'ssh', alias }, client);
-        await ssh.prepare();
+        await ssh.prepare(step);
+        step?.('Set up remote console');
         await withControl(ssh.address.controlPath, () => addHost(alias));
       } finally {
         client.destroy();
@@ -61,11 +65,15 @@ export function hosts(pool, node) {
     owner.once('close', () => {
       if (links.get(alias)?.owner === owner) links.delete(alias);
     });
-    const ready = attach(alias, owner).catch((error) => {
+    const entry = { owner, linked: false };
+    entry.ready = attach(alias, owner, step).then(result => {
+      entry.linked = true;
+      return result;
+    }, error => {
       owner.destroy();
       throw error;
     });
-    links.set(alias, { owner, ready });
-    return ready;
+    links.set(alias, entry);
+    return entry.ready;
   };
 }

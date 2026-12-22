@@ -25,7 +25,7 @@ export async function terminal(bin, opts, version) {
   const exited = once(child, 'exit');
   const app = new App((data) => {
     if (ipc.writable) ipc.write(JSON.stringify(data) + '\n');
-  }, version);
+  }, version, bin);
   if (pane) app.windowTitle = new WindowTitle(pane);
   const lines = createInterface({ input: ipc });
   lines.on('line', (line) => app.input(JSON.parse(line)).catch((e) => app.ui.notice(e.message)));

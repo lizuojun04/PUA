@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
 import { App } from '../agent-host/lib/tui/app.js';
+import { decodeImages } from '../agent-host/lib/agents/image-input.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
 import { history, respond } from '../agent-host/lib/tui/sessions.js';
 import { launchArgs } from '../agent-host/lib/tui/config.js';
@@ -185,6 +186,44 @@ test('streamed and committed assistant text share a row even across interruption
   assert.match(log.markdown(), /## You\n\n插话/);
 });
 
+test('copy uses original Markdown and stays within the requested prompt', async () => {
+  const log = new Transcript();
+  const markdown = '  **完整**\n\n```js\n\tconst x = 1;\n```\n';
+  log.apply({ events: [
+    { type: 'user.message', text: 'first' },
+    { type: 'assistant.message', text: 'checking' },
+    { type: 'tool.call', callId: 'x', name: 'shell' },
+    { type: 'tool.result', callId: 'x', text: 'not an answer' },
+    { type: 'assistant.delta', attemptId: 'a', delta: { kind: 'text', text: 'partial' } },
+    { type: 'assistant.message', attemptId: 'a', blocks: [
+      { type: 'reasoning', text: 'private' }, { type: 'text', text: markdown },
+    ] },
+    { type: 'turn.end' },
+    { type: 'user.message', text: 'interrupted' },
+    { type: 'assistant.delta', attemptId: 'b', delta: { kind: 'text', text: 'discard' } },
+    { type: 'assistant.attempt.end', attemptId: 'b', outcome: 'aborted' },
+    { type: 'user.message', text: 'last' },
+    { type: 'assistant.message', text: 'final' },
+    { type: 'assistant.message', parentCallId: 'nested', text: 'worker' },
+    { type: 'user.message', text: 'unanswered' },
+  ] });
+  assert.equal(log.reply(0), markdown);
+  assert.equal(log.reply(5), undefined);
+  assert.equal(log.reply(7), 'final');
+  assert.equal(log.reply(9), undefined);
+  assert.equal(log.reply(), 'final');
+  const frames = [];
+  const app = new App(msg => frames.push(msg));
+  await app.input({ ticket: 1, text: '/copy' });
+  assert.deepEqual(frames, [{ accepted: 1 }, { notice: 'No reply to copy' }]);
+  app.log = log;
+  app.link = { alias: 'lab' };
+  await app.input({ action: 'copy', draft: app.id, prompt: 5 });
+  assert.deepEqual(frames.at(-1), { notice: 'No reply for this prompt' });
+  await app.input({ action: 'copy', draft: 'another chat', prompt: 0 });
+  assert.equal(frames.length, 3);
+});
+
 test('failed commands remain foldable tools, independent of session errors', () => {
   const log = new Transcript();
   log.apply({
@@ -196,7 +235,7 @@ test('failed commands remain foldable tools, independent of session errors', () 
     ],
   });
   assert.deepEqual(log.rows, [
-    { kind: 'tool', name: 'sh', text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
+    { kind: 'tool', name: 'sh', shell: true, text: 'sh  run\ncheck.lua', body: 'stderr', done: true, failed: true },
     { kind: 'error', text: 'Connection lost' },
   ]);
   assert.match(trajectory(log), /× sh  run\ncheck.lua[\s\S]*stderr/);
@@ -507,6 +546,10 @@ test(
     assert.doesNotMatch(await tm('capture-pane', '-p', '-t', '%1', '-S', '-'), /scrollback-row-0\b/);
     await tm('resize-window', '-t', '%1', '-x', '155', '-y', '35');
     await expect('%1', 'scrollback-row-79');
+    const fullReply = Array.from({ length: 80 }, (_, i) => 'scrollback-row-' + i).join('\n');
+    await send('%1', '/copy', 'Enter');
+    await expect('%1', 'Copied reply via tmux');
+    assert.equal(await tm('save-buffer', '-'), fullReply);
     await send('%1', 'F2');
     await expect('%1', 'F2 Agents');
     await tm('resize-window', '-t', '%1', '-x', '196', '-y', '50');
@@ -529,6 +572,14 @@ test(
     const reading = await screen('%1');
     assert.ok(reading.includes('F2 Agents') && reading.includes('F3 Details'));
     assert.ok(!reading.includes('scrollback-row-79'));
+    await send('%1', 'G', '[', '[', 'c');
+    await expect('%1', 'Copied reply via tmux');
+    assert.equal(await tm('save-buffer', '-'), 'echo slow-turn');
+    await send('%1', ']');
+    await expect('%1', 'scroll-test');
+    await send('%1', 'c');
+    await expect('%1', 'Copied reply via tmux');
+    assert.equal(await tm('save-buffer', '-'), fullReply);
     await send('%1', 'q');
     await expect('%1', 'scrollback-row-79');
     await send('%1', 'F3', 'F2', '/exit', 'Enter');
@@ -868,6 +919,7 @@ test('generic ACP tool titles contribute only identifiers to the activity and li
   assert.equal(log.metrics.summary().tool, 'bash');
   log.apply({ events: [{ type: 'tool.output', callId: 'a', text: 'line' }] });
   assert.equal(log.rows[0].name, 'bash');
+  assert.equal(log.rows[0].shell, true);
   log.apply({ events: [{ type: 'tool.result', callId: 'a' }] });
   assert.equal(log.rows[0].name, 'bash');
   assert.equal(log.rows[0].done, true);
@@ -979,4 +1031,30 @@ test('deleting or reordering image marks changes the actual submit payload', asy
   );
   assert.equal(payload.images[0].id, undefined);
   assert.equal(app.images.has(app.id), false);
+});
+
+test('TUI fits images before submit and retains originals on rejection', { skip: !renderer }, async () => {
+  const app = new App(() => {}, 'test', renderer);
+  app.link = { alias: 'box' };
+  app.key = 'codex/test';
+  app.agent = 'codex';
+  const limits = {
+    mediaTypes: ['image/png', 'image/jpeg'],
+    maxImageBytes: 1024,
+    maxMessageImageBytes: 2048,
+    maxImageDimension: 2,
+    maxImagePixels: 4,
+    maxImagesPerMessage: 25,
+  };
+  app.caps = { images: limits };
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQrgDAAxOwIE7x6DkQAAAABJRU5ErkJggg==', 'base64');
+  app.addImage('wide.png', png);
+  let delivery;
+  app.call = async (_, { input }) => {
+    delivery = decodeImages(input.images, limits);
+    return { accepted: false, reason: 'Retry' };
+  };
+  await assert.rejects(app.send('look', false, [1]), /Retry/);
+  assert.equal(delivery[0].height, 2);
+  assert.equal(app.images.get(app.id)[0].base64, png.toString('base64'));
 });
