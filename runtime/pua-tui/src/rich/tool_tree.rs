@@ -1,10 +1,10 @@
 use super::{Line, Lines, Row, Stylize, clean};
-use crate::sessions::clip;
+use crate::{palette, sessions::clip};
 use ratatui::prelude::*;
 use unicode_width::UnicodeWidthStr;
 
-const COMMAND: Color = Color::Rgb(122, 162, 247);
-const VERB: Color = Color::Rgb(187, 154, 247);
+const COMMAND: Color = palette::SAPPHIRE;
+const VERB: Color = palette::MINT;
 
 fn shell_lines(text: &str, width: usize, lines: &mut Lines) {
     let mut line = Line::default();
@@ -12,7 +12,7 @@ fn shell_lines(text: &str, width: usize, lines: &mut Lines) {
     for token in text.split_whitespace() {
         let operator = matches!(token, ";" | "|" | "&&" | "||" | "&" | "|&");
         let color = if operator {
-            Color::DarkGray
+            palette::SKY
         } else if command {
             COMMAND
         } else {
@@ -51,12 +51,12 @@ impl Row {
                         let color = match mark {
                             "A" => Color::Green,
                             "D" => Color::Red,
-                            _ => Color::Yellow,
+                            _ => palette::SKY,
                         };
                         line.push_span(format!("{mark}  ").fg(color));
-                        line.push_span(path.to_owned().fg(COMMAND));
+                        line.push_span(path.to_owned().fg(palette::MINT));
                     } else {
-                        line.push_span(text.fg(COMMAND));
+                        line.push_span(text.fg(palette::MINT));
                     }
                     lines.push(line);
                 }

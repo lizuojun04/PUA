@@ -1,3 +1,4 @@
+use crate::palette;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
@@ -15,12 +16,12 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 pub type Lines = Vec<Line<'static>>;
-const USER_RULE: Color = Color::from_u32(0x0781e5);
-const CODE_RULE: Color = Color::from_u32(0x27a1b9);
-const HEADING: Color = Color::from_u32(0x0bb0e3);
-const INLINE_CODE: Color = Color::from_u32(0x2ab6c6);
-const LINK: Color = Color::from_u32(0x2ac3de);
-const TABLE_RULE: Color = Color::Rgb(77, 193, 186);
+const USER_RULE: Color = palette::SAPPHIRE;
+const CODE_RULE: Color = palette::AQUA;
+const HEADING: Color = palette::SAPPHIRE;
+const INLINE_CODE: Color = palette::AQUA;
+const LINK: Color = palette::SAPPHIRE;
+const TABLE_RULE: Color = palette::AQUA;
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct Row {
@@ -83,31 +84,31 @@ static SYNTAX: LazyLock<SyntaxSet> = LazyLock::new(SyntaxSet::load_defaults_newl
 static THEME: LazyLock<Theme> = LazyLock::new(|| {
     let mut theme = Theme::default();
     theme.settings.foreground = Some(syntect::highlighting::Color {
-        r: 192,
-        g: 202,
-        b: 245,
+        r: 245,
+        g: 249,
+        b: 252,
         a: 255,
     });
     for (scope, (r, g, b)) in [
-        ("source, text", (192, 202, 245)),
-        ("comment", (113, 124, 160)),
-        ("string", (32, 192, 128)),
-        ("keyword, storage", (125, 207, 255)),
-        ("constant, variable.parameter", (255, 158, 100)),
+        ("source, text", (245, 249, 252)),
+        ("comment", (96, 133, 156)),
+        ("string", (55, 221, 177)),
+        ("keyword, storage", (82, 189, 255)),
+        ("constant, variable.parameter", (255, 148, 82)),
         (
             "entity.name.function, support.function, variable.function",
-            (122, 162, 247),
+            (0, 229, 255),
         ),
         (
             "entity.name.type, support.class, support.type",
-            (42, 195, 222),
+            (36, 220, 212),
         ),
-        ("keyword.operator", (137, 221, 255)),
+        ("keyword.operator", (0, 229, 255)),
         (
             "variable.other.shell, variable.other.readwrite.shell",
-            (247, 118, 142),
+            (36, 220, 212),
         ),
-        ("punctuation.definition.string.shell", (32, 192, 128)),
+        ("punctuation.definition.string.shell", (55, 221, 177)),
     ] {
         theme.scopes.push(ThemeItem {
             scope: scope.parse().unwrap(),
@@ -329,9 +330,9 @@ fn markdown(s: &str, width: usize) -> Lines {
                 } else {
                     "• ".to_string()
                 };
-                line.push_span((pad + &marker).dark_gray());
+                line.push_span((pad + &marker).fg(palette::AQUA));
             }
-            Event::Start(Tag::BlockQuote(_)) => line.push_span("│ ".dark_gray()),
+            Event::Start(Tag::BlockQuote(_)) => line.push_span("│ ".fg(palette::TEAL)),
             Event::Start(Tag::CodeBlock(block)) => {
                 flush(&mut out, &mut line);
                 gap(&mut out);
@@ -356,7 +357,11 @@ fn markdown(s: &str, width: usize) -> Lines {
                 line.push_span(Span::styled(t.into_string(), style))
             }
             Event::Code(t) => line.push_span(t.into_string().fg(INLINE_CODE)),
-            Event::TaskListMarker(checked) => line.push_span(if checked { "[x] " } else { "[ ] " }),
+            Event::TaskListMarker(checked) => line.push_span(if checked {
+                "[x] ".fg(palette::MINT)
+            } else {
+                "[ ] ".dark_gray()
+            }),
             Event::SoftBreak
             | Event::HardBreak
             | Event::End(TagEnd::Item | TagEnd::BlockQuote(_)) => flush(&mut out, &mut line),
@@ -503,7 +508,7 @@ impl Row {
         let (icon, status) = if self.failed {
             ("× ".red(), "failed".red())
         } else if self.done {
-            ("✓ ".green(), "done".gray())
+            ("✓ ".green(), "done".fg(palette::MINT))
         } else {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -543,7 +548,7 @@ impl Row {
         };
         let mut line = Line::from(mark);
         if count < tools.len() {
-            line.push_span("Thinking".fg(Color::from_u32(0x96b4fa)).bold());
+            line.push_span("Thinking".fg(palette::SAPPHIRE).bold());
             let elapsed: Option<u64> = tools
                 .iter()
                 .filter(|r| r.kind == "thinking")
@@ -551,7 +556,7 @@ impl Row {
                 .sum();
             if let Some(ms) = elapsed {
                 line.push_span(" · ".dark_gray());
-                line.push_span(crate::details::duration(ms).light_yellow());
+                line.push_span(crate::details::duration(ms).fg(palette::AQUA));
             }
             if count > 0 {
                 line.push_span(" · ".dark_gray());
@@ -566,7 +571,9 @@ impl Row {
         if running > 0 {
             line.push_span(format!(" · {running} running").yellow());
         }
-        line.push_span("  ·  Ctrl+T expand".gray());
+        line.push_span("  ·  ".dark_gray());
+        line.push_span("Ctrl+T".fg(palette::SKY));
+        line.push_span(" expand".gray());
         line
     }
 

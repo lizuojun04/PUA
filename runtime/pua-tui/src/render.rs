@@ -1,6 +1,6 @@
 use crate::{
     editor::Edit,
-    rich, sessions,
+    palette, rich, sessions,
     state::{State, string},
 };
 use ratatui::{prelude::*, widgets::Block};
@@ -39,6 +39,46 @@ pub(crate) fn editor(
         f.set_cursor_position((area.x + 2 + x as u16, area.y + (y - offset) as u16));
     }
 }
+fn styled_choice_label(label: &str) -> Vec<Span<'static>> {
+    if let Some(rest) = label.strip_prefix("✓ ") {
+        return vec![
+            "✓ ".fg(palette::MINT).bold(),
+            rest.to_owned().fg(palette::SKY).bold(),
+        ];
+    }
+    if label.starts_with("  ") || label.starts_with("  ") {
+        return vec![label.to_owned().fg(palette::SAPPHIRE).bold()];
+    }
+    if label.starts_with("  ") {
+        return vec![label.to_owned().fg(palette::AQUA)];
+    }
+    if let Some(rest) = label.strip_prefix("★ ") {
+        return vec!["★ ".fg(palette::AQUA), rest.to_owned().fg(palette::TEAL)];
+    }
+    if label.starts_with('/') && !label[1..].contains('/') {
+        return vec![label.to_owned().fg(palette::SKY)];
+    }
+    if label.starts_with("~/") || label.starts_with('/') {
+        return vec![label.to_owned().fg(palette::TEAL)];
+    }
+    if label.starts_with("+ ") {
+        return vec![label.to_owned().fg(palette::AQUA)];
+    }
+    if let Some(first) = label.chars().next()
+        && (('\u{e000}'..='\u{f8ff}').contains(&first)
+            || ('\u{f0000}'..='\u{ffffd}').contains(&first))
+        && let Some((icon, rest)) = label.split_once("  ")
+    {
+        let color = if icon == "" {
+            palette::TEAL
+        } else {
+            palette::SAPPHIRE
+        };
+        return vec![format!("{icon}  ").fg(color), rest.to_owned().into()];
+    }
+    vec![label.to_owned().into()]
+}
+
 fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accent: Color) {
     let right = if detail.is_empty() {
         0
@@ -47,13 +87,15 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
         detail.width().min(available.max(usize::from(r.width / 2))) as u16
     };
     let left = r.width.saturating_sub(right);
-    let mut l = Line::from(vec![
-        if active { "› ".into() } else { "  ".into() },
-        label.into(),
-    ]);
-    if active {
-        l = l.fg(accent).bold();
-    }
+    let l = if active {
+        Line::from(vec!["› ".into(), label.to_owned().into()])
+            .fg(accent)
+            .bold()
+    } else {
+        let mut spans = vec!["  ".into()];
+        spans.extend(styled_choice_label(label));
+        Line::from(spans)
+    };
     f.render_widget(
         l,
         Rect {
@@ -62,9 +104,14 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
         },
     );
     if right > 0 {
+        let detail_color = if active {
+            palette::SUBTEXT1
+        } else {
+            Color::Gray
+        };
         f.render_widget(
             Line::from(sessions::clip(detail.to_owned(), right, false))
-                .gray()
+                .fg(detail_color)
                 .right_aligned(),
             Rect {
                 x: r.x + left,
@@ -73,18 +120,23 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
             },
         );
     }
+    if active {
+        palette::select_row(f, r);
+    }
 }
 pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
     if matches!(theme, "" | "terminal") {
         for cell in &mut buffer.content {
             cell.fg = match cell.fg {
-                Color::DarkGray => Color::from_u32(0x5a6e96),
-                Color::Gray => Color::from_u32(0x91a5c4),
-                Color::Cyan => Color::from_u32(0x2ad2dd),
-                Color::LightBlue => Color::from_u32(0x63c7ff),
-                Color::LightGreen => Color::from_u32(0x37ddb1),
-                Color::LightYellow => Color::from_u32(0xff9e64),
-                Color::Green => Color::from_u32(0x15c292),
+                Color::Reset => palette::TEXT,
+                Color::DarkGray => palette::OVERLAY1,
+                Color::Gray => palette::SUBTEXT0,
+                Color::Cyan => palette::AQUA,
+                Color::LightBlue | Color::Blue => palette::SAPPHIRE,
+                Color::LightGreen => palette::MINT,
+                Color::Green => palette::GREEN,
+                Color::LightYellow | Color::Yellow => palette::PEACH,
+                Color::LightRed | Color::Red => palette::CORAL,
                 other => other,
             };
         }
@@ -115,7 +167,7 @@ impl State {
         let accent = if self.head["theme"] == "night" {
             Color::Rgb(122, 162, 247)
         } else {
-            Color::from_u32(0x19e1eb)
+            palette::SKY
         };
         if self.menu.is_some() {
             self.overlay(f, accent);
@@ -164,29 +216,78 @@ impl State {
         let sr = Rect::new(r.x, end, r.width, 1);
         self.status_line(f, sr, accent);
         if multi {
-            let extra = if self.head["pending"].as_u64().unwrap_or(0) > 0 {
-                "Ctrl+Y answer · Esc stop".to_string()
+            let running = self.head["running"].as_u64().unwrap_or(0);
+            let waiting = self.head["waiting"].as_u64().unwrap_or(0);
+            let (extra, home_counts) = if self.head["pending"].as_u64().unwrap_or(0) > 0 {
+                ("Ctrl+Y answer · Esc stop".to_string(), false)
             } else if busy && self.head["steer"] == true {
-                "Enter steer · Ctrl+S queue · Esc stop".into()
+                ("Enter steer · Ctrl+S queue · Esc stop".into(), false)
             } else if busy {
-                "Enter queue · Esc stop".into()
+                ("Enter queue · Esc stop".into(), false)
             } else if self.head["session"] == true {
-                "F2 sessions · F3 details · F4 read".into()
+                ("F2 sessions · F3 details · F4 read".into(), false)
             } else {
-                format!(
-                    "{} running · {} waiting",
-                    self.head["running"].as_u64().unwrap_or(0),
-                    self.head["waiting"].as_u64().unwrap_or(0)
-                )
+                (format!("{running} running · {waiting} waiting"), true)
             };
-            choice(
-                f,
-                Rect { y: end + 1, ..sr },
-                &location,
-                &extra,
-                false,
-                accent,
+            let right = if extra.is_empty() {
+                0
+            } else {
+                let available = usize::from(sr.width).saturating_sub(location.width() + 4);
+                extra.width().min(available.max(usize::from(sr.width / 2))) as u16
+            };
+            let left = sr.width.saturating_sub(right);
+            let mut loc = Line::from("  ");
+            let mut first = true;
+            for (part, color) in [
+                (h("host"), palette::SAPPHIRE),
+                (h("cwd"), palette::MINT),
+                (h("git"), palette::AQUA),
+            ] {
+                if !part.is_empty() {
+                    if !first {
+                        loc.push_span(" · ".dark_gray());
+                    }
+                    first = false;
+                    loc.push_span(part.fg(color));
+                }
+            }
+            f.render_widget(
+                loc,
+                Rect {
+                    y: end + 1,
+                    width: left.saturating_sub(1),
+                    ..sr
+                },
             );
+            if right > 0 {
+                let clipped = sessions::clip(extra.clone(), right, false);
+                let right_line = if home_counts && clipped == extra {
+                    Line::from(vec![
+                        format!("{running} running").fg(if running > 0 {
+                            palette::MINT
+                        } else {
+                            Color::Gray
+                        }),
+                        " · ".dark_gray(),
+                        format!("{waiting} waiting").fg(if waiting > 0 {
+                            palette::PEACH
+                        } else {
+                            Color::Gray
+                        }),
+                    ])
+                } else {
+                    palette::hint_line(&clipped)
+                };
+                f.render_widget(
+                    right_line.right_aligned(),
+                    Rect {
+                        x: sr.x + left,
+                        y: end + 1,
+                        width: right,
+                        ..sr
+                    },
+                );
+            }
         }
         let input_height = if self.reading {
             1
@@ -218,7 +319,15 @@ impl State {
                     f,
                     r,
                     input.y,
-                    Line::from("  Ask anything, @ file, ! shell or / commands").gray(),
+                    Line::from(vec![
+                        "  Ask anything, ".gray(),
+                        "@".fg(palette::AQUA).bold(),
+                        " file, ".gray(),
+                        "!".fg(palette::SAPPHIRE).bold(),
+                        " shell or ".gray(),
+                        "/".fg(palette::SKY).bold(),
+                        " commands".gray(),
+                    ]),
                 );
             }
             editor(
@@ -325,12 +434,9 @@ impl State {
                 } else {
                     "[/] · c copy · b/f · u/d · q"
                 };
-                line(
-                    f,
-                    r,
-                    input.y,
-                    Line::from(vec![progress.fg(accent).bold(), format!("  {keys}").into()]),
-                );
+                let mut read_bar = vec![progress.fg(accent).bold(), "  ".into()];
+                read_bar.extend(palette::hint_spans(keys));
+                line(f, r, input.y, Line::from(read_bar));
             }
             for (i, index) in (start..len).take(height).enumerate() {
                 line(
@@ -348,14 +454,26 @@ impl State {
                 f.render_widget(
                     Block::bordered()
                         .border_type(ratatui::widgets::BorderType::Rounded)
-                        .border_style(Style::new().dark_gray()),
+                        .border_style(Style::new().fg(accent)),
                     card,
                 );
-                let label = [h("agent"), h("model"), h("effort"), h("channel")]
-                    .into_iter()
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" · ");
+                let mut agent_line = vec!["Agent       ".gray()];
+                let mut first = true;
+                for (part, color, bold) in [
+                    (h("agent"), accent, true),
+                    (h("model"), palette::SAPPHIRE, false),
+                    (h("effort"), palette::MINT, false),
+                    (h("channel"), palette::AQUA, false),
+                ] {
+                    if !part.is_empty() {
+                        if !first {
+                            agent_line.push(" · ".dark_gray());
+                        }
+                        first = false;
+                        let span = part.fg(color);
+                        agent_line.push(if bold { span.bold() } else { span });
+                    }
+                }
                 let inner = card.inner(Margin::new(2, 1));
                 line(
                     f,
@@ -365,15 +483,10 @@ impl State {
                         ">_ PUA  ".fg(accent).bold(),
                         env!("CARGO_PKG_VERSION").dark_gray(),
                         "    ".into(),
-                        h("host").bold(),
+                        h("host").fg(palette::SAPPHIRE).bold(),
                     ]),
                 );
-                line(
-                    f,
-                    inner,
-                    1,
-                    Line::from(vec!["Agent       ".gray(), label.into()]),
-                );
+                line(f, inner, 1, Line::from(agent_line));
                 let cwd = h("cwd");
                 line(
                     f,
@@ -386,7 +499,7 @@ impl State {
                         } else if cwd.is_empty() {
                             "Select before sending".gray()
                         } else {
-                            cwd.into()
+                            cwd.fg(palette::MINT)
                         },
                     ]),
                 );
@@ -400,7 +513,7 @@ impl State {
                 } else {
                     "F2 Agents & Sessions   F3 Details   Ctrl+L Agent"
                 };
-                line(f, r, y, Line::from(text).gray());
+                line(f, r, y, palette::hint_line(text));
             }
         }
     }
@@ -464,10 +577,18 @@ impl State {
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
 
         let title = string(&m.data["title"]);
+        let border = if self.head["theme"] == "night" {
+            accent
+        } else {
+            palette::SAPPHIRE
+        };
         let block = Block::bordered()
             .border_type(ratatui::widgets::BorderType::Rounded)
-            .title(format!(" {title} "))
-            .border_style(Style::new().fg(accent));
+            .title(Span::styled(
+                format!(" {title} "),
+                Style::new().fg(accent).bold(),
+            ))
+            .border_style(Style::new().fg(border));
         f.render_widget(block, rect);
         let r = rect.inner(Margin::new(2, 1));
         self.page = (r.height - 1) as usize;
@@ -515,7 +636,7 @@ impl State {
                 .unwrap_or_default();
             hint.push_span(format!("{} ", crate::details::spinner(now.as_millis())).fg(accent));
         }
-        hint.push_span(rich::clean(tip).gray());
+        hint.spans.extend(palette::hint_spans(&rich::clean(tip)));
         line(f, r, r.height - 1, hint);
         if let Some(view) = &mut m.view {
             let lines = view.lines(r.width as usize, false);

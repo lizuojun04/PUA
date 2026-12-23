@@ -1,4 +1,5 @@
 use crate::{
+    palette,
     rich::clean,
     sessions::clip,
     state::{State, string},
@@ -53,15 +54,29 @@ impl State {
 
     pub fn status_line(&self, f: &mut Frame, area: Rect, accent: Color) {
         let h = |name: &str| string(&self.head[name]);
-        let mut right = Line::from(self.activity_label().fg(Color::Rgb(226, 137, 169)));
+        let status_name = h("status");
+        let status_color = match status_name.as_str() {
+            "Working" => palette::MINT,
+            "Waiting" => palette::PEACH,
+            "Sending" => palette::SKY,
+            "Closed" | "Disconnected" => Color::Gray,
+            _ => palette::MINT,
+        };
+        let mut right = Line::from(self.activity_label().fg(status_color).bold());
         if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
-            right.push_span(format!(" · {q} queued").yellow());
+            right.push_span(format!(" · {q} queued").fg(palette::AQUA));
         }
         let weekly = self.head["weekly"]["left"].as_u64();
-        let pink = Color::Rgb(226, 137, 169);
+        let quota_color = |left: u64| {
+            if left <= 15 {
+                palette::PEACH
+            } else {
+                palette::MINT
+            }
+        };
         if let Some(left) = weekly {
             right.push_span(" · ".dark_gray());
-            right.push_span(format!("Weekly {left}% left").fg(pink));
+            right.push_span(format!("Weekly {left}% left").fg(quota_color(left)));
         } else if let Some(status) = self.head["weekly"]["status"].as_str() {
             right.push_span(format!(" · Usage {status}").gray());
         }
@@ -70,18 +85,24 @@ impl State {
             self.head["context"]["max"].as_u64().filter(|n| *n > 0),
         ) {
             let left = 100u64.saturating_sub(used * 100 / max);
+            let ctx_color = if left <= 15 {
+                palette::PEACH
+            } else {
+                palette::SKY
+            };
             right.push_span(" · ".dark_gray());
-            right.push_span(format!("Context {left}% left").fg(Color::Rgb(229, 162, 119)));
+            right.push_span(format!("Context {left}% left").fg(ctx_color));
         }
         if right.width() + 28 > area.width as usize {
-            right = Line::from(h("status").fg(pink));
+            right = Line::from(status_name.fg(status_color).bold());
             if let Some(left) = weekly {
                 let quota = format!("Weekly {left}%");
+                let qc = quota_color(left);
                 if area.width as usize >= right.width() + quota.len() + 16 {
                     right.push_span(" · ".dark_gray());
-                    right.push_span(quota.fg(pink));
+                    right.push_span(quota.fg(qc));
                 } else {
-                    right = Line::from(quota.fg(pink));
+                    right = Line::from(quota.fg(qc));
                 }
             }
         }
@@ -89,7 +110,6 @@ impl State {
         let left = area.width.saturating_sub(width + 2);
         let mut label = Line::default();
         let mut effort = h("effort");
-        let gold = Color::Rgb(224, 196, 145);
         let mut model = h("model");
         let agent = h("agent");
         let channel = h("channel");
@@ -119,10 +139,10 @@ impl State {
             model = clip(model, limit as u16, false);
         }
         for (part, color, separator) in [
-            (model, gold, " · "),
-            (effort, gold, " "),
-            (active, accent, " · "),
-            (channel, Color::Rgb(143, 188, 184), " · "),
+            (model, palette::SAPPHIRE, " · "),
+            (effort, palette::MINT, " "),
+            (active, palette::MINT, " · "),
+            (channel, palette::AQUA, " · "),
         ] {
             if !part.is_empty() {
                 if label.width() > 0 {
@@ -152,19 +172,23 @@ impl State {
     pub fn activity(&self, width: u16, accent: Color) -> Option<Line<'static>> {
         let start = self.head["since"].as_u64()?;
         let age = elapsed(start);
-        let stop = if self.head["canStop"] == true && width >= 38 {
-            " · esc to interrupt"
-        } else {
-            ""
-        };
-        let time = format!(" ({}{stop})", duration(age));
-        let limit = width.saturating_sub(time.width() as u16 + 2);
+        let can_stop = self.head["canStop"] == true && width >= 38;
+        let dur = duration(age);
+        let time_width = 3 + dur.width() + if can_stop { 19 } else { 0 };
+        let limit = width.saturating_sub(time_width as u16 + 2);
         let label = self.activity_label();
-        Some(Line::from(vec![
+        let mut spans = vec![
             format!("{} ", spinner(age.into())).fg(accent),
-            clip(label, limit, false).bold(),
-            time.gray(),
-        ]))
+            clip(label, limit, false).fg(palette::SAPPHIRE).bold(),
+            format!(" ({dur}").gray(),
+        ];
+        if can_stop {
+            spans.push(" · ".gray());
+            spans.push("esc".fg(palette::SKY));
+            spans.push(" to interrupt".gray());
+        }
+        spans.push(")".gray());
+        Some(Line::from(spans))
     }
 
     pub fn details(&self, f: &mut Frame, area: Rect, trajectory: bool, accent: Color) {
@@ -221,6 +245,23 @@ impl State {
         let stat = |k: &str| stats[k].as_u64().unwrap_or(0);
         let pair = |label: &str, value: String| {
             let tail = label == "Workspace" || label == "Host";
+            let value_color = if value.is_empty() {
+                Color::DarkGray
+            } else if value == "On" {
+                palette::MINT
+            } else {
+                match label {
+                    "Weekly limit" | "Workspace" | "Effort" => palette::MINT,
+                    "Resets in" | "Channel" | "Cached" => palette::AQUA,
+                    "Files changed" if value != "0" => palette::MINT,
+                    "Tokens/sec" | "Context" => palette::SKY,
+                    "Host" | "Model" => palette::SAPPHIRE,
+                    "Agent" => accent,
+                    "Diagnostics" => palette::PEACH,
+                    "Version" => Color::Gray,
+                    _ => Color::Reset,
+                }
+            };
             let label = clip(label.to_owned(), w.saturating_sub(5), false);
             let value = clip(
                 if value.is_empty() {
@@ -232,7 +273,11 @@ impl State {
                 tail,
             );
             let gap = w as usize - label.width() - value.width();
-            Line::from(vec![label.gray(), " ".repeat(gap).into(), value.into()])
+            Line::from(vec![
+                label.gray(),
+                " ".repeat(gap).into(),
+                value.fg(value_color),
+            ])
         };
         let title = string(&head["title"]);
         let title = if title.is_empty() {
@@ -240,7 +285,7 @@ impl State {
         } else {
             title
         };
-        line(clip(title, w, false).bold().into());
+        line(clip(title, w, false).fg(palette::SAPPHIRE).bold().into());
         for (name, active) in self.command_states() {
             line(pair(name, if active { "On" } else { "Off" }.into()));
         }
@@ -287,7 +332,7 @@ impl State {
                 ));
                 let len = (pct.min(100) * w as u64 / 100) as usize;
                 line(Line::from(vec![
-                    "━".repeat(len).fg(accent),
+                    "━".repeat(len).fg(palette::SAPPHIRE),
                     "─".repeat(w as usize - len).dark_gray(),
                 ]));
             }

@@ -1,4 +1,4 @@
-use crate::state::string;
+use crate::{palette, state::string};
 use ratatui::prelude::*;
 use serde_json::Value;
 use std::time::Instant;
@@ -109,19 +109,25 @@ pub fn draw<'a>(
         for (j, (cell, w)) in cells.into_iter().zip(widths).enumerate() {
             let mut line = Line::from(clip(cell, w, j == 1));
             if status.is_none() {
-                line = line.gray().bold();
+                line = line.fg(palette::SKY).bold();
             } else if active {
                 line = line.fg(accent).bold();
+            } else if j == 0 {
+                line = line.fg(palette::SAPPHIRE);
             } else if j == 1 {
-                line = line.gray();
+                line = line.fg(palette::MINT);
             }
             if j == 2
                 && let Some(color) = status
+                && (!active || color != Color::Reset)
             {
                 line = line.fg(color);
             }
             f.render_widget(line, Rect::new(x, y, w, 1));
             x += w + 1;
+        }
+        if active {
+            palette::select_row(f, rect);
         }
         rect
     };

@@ -1,4 +1,5 @@
 use super::{Lines, clip, host_color, string};
+use crate::palette;
 use ratatui::prelude::*;
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
@@ -48,7 +49,7 @@ pub(super) fn status(agent: &Value) -> (&'static str, &'static str, Color) {
     match agent["state"].as_str() {
         Some("Waiting") => ("", "Waiting", Color::LightYellow),
         Some("Working") => ("", "Working", Color::LightGreen),
-        _ => ("", "Ready", Color::Gray),
+        _ => ("", "Ready", palette::TEAL),
     }
 }
 
@@ -99,7 +100,7 @@ impl Board<'_> {
                 }
             }
             let (name, color) = self.badge(a);
-            let edge = if color == Color::Gray {
+            let edge = if color == palette::TEAL {
                 Color::DarkGray
             } else {
                 color
@@ -359,7 +360,7 @@ impl Board<'_> {
             lines.push(header);
             lines.push(rule.clone().dark_gray().into());
             for (key, label) in &labels {
-                let mut row = Line::from(centered(label, key_width).fg(Color::Rgb(192, 202, 245)));
+                let mut row = Line::from(centered(label, key_width).fg(palette::SUBTEXT1));
                 for d in group {
                     row.push_span("│".dark_gray());
                     if let Some(a) = agents(d).iter().find(|a| backend(a) == *key) {
