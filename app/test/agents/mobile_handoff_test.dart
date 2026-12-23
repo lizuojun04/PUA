@@ -1,6 +1,7 @@
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
+import 'package:dsh_app/state/sessions_state.dart' show currentSessionProvider;
 import 'package:dsh_app/ui/chat/agent/agent_handoff_sheet.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,30 @@ void main() {
     container.read(agentBackendChoiceProvider);
     await Future<void>.delayed(Duration.zero);
     expect(container.read(agentBackendChoiceProvider), 'codex');
+  });
+
+  test('switching hosts remembers the selected agent and native chat separately', () async {
+    SharedPreferences.setMockInitialValues({'primary_agent.ssh.lab': 'codex'});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final hosts = container.read(activeHostProvider.notifier);
+    await hosts.ready;
+    const lab = HostRef.ssh('lab');
+    const other = HostRef.ssh('other');
+    hosts.select(lab);
+    container.read(agentBackendChoiceProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(agentBackendChoiceProvider), 'codex');
+    await container.read(agentBackendChoiceProvider.notifier).select('acp:agy');
+    hosts.select(other);
+    await container.read(agentBackendChoiceProvider.notifier).select(null);
+    container.read(currentSessionProvider.notifier).select('other-chat');
+    hosts.select(lab);
+    expect(container.read(currentSessionProvider), isNull);
+    expect(container.read(agentBackendChoiceProvider), 'acp:agy');
+    hosts.select(other);
+    expect(container.read(currentSessionProvider), 'other-chat');
+    expect(container.read(agentBackendChoiceProvider), isNull);
   });
 
   test('local primary starts on a cold launch even after a native DSH session', () async {

@@ -521,8 +521,12 @@ impl Row {
         Line::from(vec![icon, name.bold(), " · ".dark_gray(), status])
     }
 
+    pub fn is_activity(&self) -> bool {
+        self.kind == "tool" || (self.kind == "thinking" && self.done)
+    }
+
     pub fn tool_summary(tools: &[Self]) -> Line<'static> {
-        let count = tools.len();
+        let count = tools.iter().filter(|r| r.kind == "tool").count();
         let failed = tools.iter().filter(|r| r.failed).count();
         let running = tools.iter().filter(|r| !r.done).count();
         let mark = if failed > 0 {
@@ -537,7 +541,25 @@ impl Row {
         } else {
             "tool calls"
         };
-        let mut line = Line::from(vec![mark, format!("{count} {label}").gray()]);
+        let mut line = Line::from(mark);
+        if count < tools.len() {
+            line.push_span("Thinking".fg(Color::from_u32(0x96b4fa)).bold());
+            let elapsed: Option<u64> = tools
+                .iter()
+                .filter(|r| r.kind == "thinking")
+                .map(|r| r.duration)
+                .sum();
+            if let Some(ms) = elapsed {
+                line.push_span(" · ".dark_gray());
+                line.push_span(crate::details::duration(ms).light_yellow());
+            }
+            if count > 0 {
+                line.push_span(" · ".dark_gray());
+            }
+        }
+        if count > 0 {
+            line.push_span(format!("{count} {label}").gray());
+        }
         if failed > 0 {
             line.push_span(format!(" · {failed} failed").red());
         }

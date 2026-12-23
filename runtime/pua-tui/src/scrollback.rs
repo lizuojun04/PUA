@@ -91,36 +91,46 @@ impl Transcript {
             self.prompts.clear();
             let mut i = 0;
             while i < rows.len() {
-                if !expanded && rows[i].kind == "tool" {
+                if !expanded && rows[i].is_activity() {
                     let first = i;
-                    let mut running = false;
-                    while i < rows.len() && rows[i].kind == "tool" {
-                        running |= !rows[i].done;
+                    let mut live = None;
+                    let mut tail = first;
+                    while i < rows.len() && rows[i].is_activity() {
+                        if rows[i].kind == "thinking" {
+                            tail = i + 1;
+                        } else if !rows[i].done && live.is_none() {
+                            live = Some(tail);
+                        }
                         i += 1;
                     }
-                    let live = working && (running || i == rows.len());
-                    if live {
-                        for (j, tool) in rows[first..i].iter_mut().enumerate() {
-                            let height = tool.height(width, false);
-                            if let Some((row, offset, _)) = top
-                                && row == first + j
-                                && !on_gap
-                            {
-                                *reading = Some(self.lines.len() + offset.min(height - 1));
-                            }
-                            self.lines
-                                .extend((0..height).map(|k| Entry::Text(first + j, k)));
-                        }
+                    let fold_end = if working {
+                        live.unwrap_or(if i == rows.len() { tail } else { i })
                     } else {
+                        i
+                    };
+                    if fold_end > first {
                         if let Some((row, ..)) = top
-                            && (first..i).contains(&row)
+                            && (first..fold_end).contains(&row)
                         {
                             *reading = Some(self.lines.len() + usize::from(on_gap));
                         }
                         self.lines.push(Entry::Tools {
                             first,
-                            count: i - first,
+                            count: fold_end - first,
                         });
+                    }
+                    if fold_end < i {
+                        for (j, tool) in rows[fold_end..i].iter_mut().enumerate() {
+                            let height = tool.height(width, false);
+                            if let Some((row, offset, _)) = top
+                                && row == fold_end + j
+                                && !on_gap
+                            {
+                                *reading = Some(self.lines.len() + offset.min(height - 1));
+                            }
+                            self.lines
+                                .extend((0..height).map(|k| Entry::Text(fold_end + j, k)));
+                        }
                     }
                     if on_gap && top.is_some_and(|(row, ..)| row == i - 1) {
                         *reading = Some(self.lines.len());

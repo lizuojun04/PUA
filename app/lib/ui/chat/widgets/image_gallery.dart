@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../feel/feel.dart';
+import '../../../l10n/l10n.dart';
+import '../../theme/app_icons.dart';
 
 @immutable
 class ViewerImage {
@@ -84,6 +86,7 @@ class ZoomableImage extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onZoomChanged,
+    this.controls = false,
     this.tapWhenZoomed = false,
   });
 
@@ -94,6 +97,7 @@ class ZoomableImage extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final ValueChanged<bool>? onZoomChanged;
+  final bool controls;
   final bool tapWhenZoomed;
 
   @override
@@ -110,8 +114,11 @@ class _ZoomableImageState extends State<ZoomableImage> {
 
   bool get _zoomed => _scale > 1.01;
 
-  Offset _bounded(Offset offset, double scale) =>
-      Offset(offset.dx.clamp(-_size.width * (scale - 1), 0.0), offset.dy.clamp(-_size.height * (scale - 1), 0.0));
+  double get _minimum => widget.controls ? 0.25 : 1;
+
+  Offset _bounded(Offset offset, double scale) => scale < 1
+      ? _size.center(Offset.zero) * (1 - scale)
+      : Offset(offset.dx.clamp(-_size.width * (scale - 1), 0.0), offset.dy.clamp(-_size.height * (scale - 1), 0.0));
 
   void _setTransform(double scale, Offset offset) {
     final wasZoomed = _zoomed;
@@ -128,7 +135,7 @@ class _ZoomableImageState extends State<ZoomableImage> {
   }
 
   void _update(ScaleUpdateDetails details) {
-    final scale = (_startScale * details.scale).clamp(1.0, ZoomableImage.maxScale);
+    final scale = (_startScale * details.scale).clamp(_minimum, ZoomableImage.maxScale);
     _setTransform(scale, details.localFocalPoint - _sceneFocalPoint * scale);
   }
 
@@ -137,8 +144,56 @@ class _ZoomableImageState extends State<ZoomableImage> {
     _setTransform(scale, _zoomed ? Offset.zero : _doubleTap * (1 - scale));
   }
 
+  void _zoom(double value, [Offset? center]) {
+    final scale = value.clamp(_minimum, ZoomableImage.maxScale);
+    final point = center ?? _size.center(Offset.zero);
+    _setTransform(scale, point - (point - _offset) * (scale / _scale));
+  }
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) {
+    if (!widget.controls) return _viewer();
+    final l = context.l10n;
+    return Column(
+      children: [
+        Expanded(
+          child: Listener(
+            onPointerSignal: (event) {
+              if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+              GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+                _zoom(_scale * (event.scrollDelta.dy < 0 ? 1.25 : .8), event.localPosition);
+              });
+            },
+            child: _viewer(),
+          ),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: l.workspacePdfZoomOut,
+                icon: const Icon(AppIcons.decrement, size: 18),
+                onPressed: _scale > _minimum ? () => _zoom(_scale - .25) : null,
+              ),
+              Tooltip(
+                message: l.launchFit,
+                child: TextButton(onPressed: () => _zoom(1), child: Text('${(_scale * 100).round()}%')),
+              ),
+              IconButton(
+                tooltip: l.workspacePdfZoomIn,
+                icon: const Icon(AppIcons.increment, size: 18),
+                onPressed: _scale < ZoomableImage.maxScale ? () => _zoom(_scale + .25) : null,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _viewer() => LayoutBuilder(
     builder: (context, constraints) {
       _size = constraints.biggest;
       _offset = _bounded(_offset, _scale);

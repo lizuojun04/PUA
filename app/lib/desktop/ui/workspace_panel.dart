@@ -42,22 +42,36 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
   GlobalKey _panel = GlobalKey();
   final _tabs = <String, Artifact>{};
   String? _active;
+  String? _previewTab;
   bool _full = false;
   bool? _tree;
   bool _fullTree = false;
   double _width = 240;
   final _expanded = <String>{};
+  final _previewFocus = FocusNode(debugLabel: 'Workspace preview');
 
-  void _open(String session, Artifact file) {
+  @override
+  void dispose() {
+    _previewFocus.dispose();
+    super.dispose();
+  }
+
+  void _focusPreview() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _active != null) _previewFocus.requestFocus();
+    });
+  }
+
+  void _open(String session, Artifact file, {bool browse = false}) {
     final root = ref.read(workspaceRootProvider(session));
     final path = file.path.startsWith('/') ? file.path : workspaceHostPath(root, file.path);
     setState(() {
+      if (browse && _previewTab != null) _tabs.remove(_previewTab);
+      _previewTab = browse && !_tabs.containsKey(path) ? path : null;
       _tabs[path] = file;
       _active = path;
       if (!widget.available) _full = true;
-      if (_full) {
-        _fullTree = false;
-      } else if (_tree == true) {
+      if (!_full && _tree == true) {
         _tree = null;
       }
       if (root != null && path.startsWith('$root/')) {
@@ -68,6 +82,7 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
         }
       }
     });
+    _focusPreview();
     ref.read(agentPaneProvider.notifier).select(AgentConversationPanel.workspace);
     ref.read(layoutPrefsProvider.notifier).setPanelOpen(true);
   }
@@ -96,9 +111,11 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
     ref.listen(agentSessionIdProvider, (_, _) {
       _panel = GlobalKey();
       _tabs.clear();
+      _previewTab = null;
       _expanded.clear();
       _active = null;
       _full = false;
+      _fullTree = false;
       _tree = null;
     });
     final view = session == null
@@ -180,6 +197,8 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
                               file: entry.value,
                               selected: entry.key == current,
                               onSelect: () => setState(() {
+                                _focusPreview();
+                                _previewTab = null;
                                 _active = entry.key;
                                 if (!split) {
                                   if (_full) {
@@ -216,7 +235,7 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
               _full ? l.workspaceRestore : l.workspaceExpand,
               () => setState(() {
                 _full = !_full;
-                _fullTree = false;
+                if (current != null) _focusPreview();
               }),
             ),
           ],
@@ -233,7 +252,10 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
                     sessionId: session,
                     expanded: _expanded,
                     selected: current,
-                    onOpen: (file) => _open(session, file),
+                    onOpen: (file) {
+                      if (_full) _fullTree = split;
+                      _open(session, file);
+                    },
                   ),
                 ),
               ),
@@ -251,28 +273,34 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
                 Expanded(
                   child: Offstage(
                     offstage: !showPreview,
-                    child: IndexedStack(
-                      index: _tabs.keys.toList().indexOf(current),
-                      sizing: StackFit.expand,
-                      children: [
-                        for (final entry in _tabs.entries)
-                          if ((entry.value.kind == ArtifactKind.video || entry.value.kind == ArtifactKind.audio) &&
-                              (!showPreview || entry.key != current))
-                            const SizedBox.shrink()
-                          else
-                            TickerMode(
-                              key: ValueKey(entry.key),
-                              enabled: showPreview && entry.key == current,
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: !_full && entry.value.kind == ArtifactKind.markdown
-                                      ? AppSpace.chatGutter(AppSpace.gutter)
-                                      : 0,
+                    child: _PreviewKeys(
+                      session: session,
+                      path: current,
+                      focus: _previewFocus,
+                      onOpen: (file) => _open(session, file, browse: true),
+                      child: IndexedStack(
+                        index: _tabs.keys.toList().indexOf(current),
+                        sizing: StackFit.expand,
+                        children: [
+                          for (final entry in _tabs.entries)
+                            if ((entry.value.kind == ArtifactKind.video || entry.value.kind == ArtifactKind.audio) &&
+                                (!showPreview || entry.key != current))
+                              const SizedBox.shrink()
+                            else
+                              TickerMode(
+                                key: ValueKey(entry.key),
+                                enabled: showPreview && entry.key == current,
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: !_full && entry.value.kind == ArtifactKind.markdown
+                                        ? AppSpace.chatGutter(AppSpace.gutter)
+                                        : 0,
+                                  ),
+                                  child: ArtifactPreviewPage(sessionId: session, artifact: entry.value, embedded: true),
                                 ),
-                                child: ArtifactPreviewPage(sessionId: session, artifact: entry.value, embedded: true),
                               ),
-                            ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -280,6 +308,68 @@ class _DesktopWorkspaceHostState extends ConsumerState<DesktopWorkspaceHost> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PreviewKeys extends ConsumerWidget {
+  const _PreviewKeys({
+    required this.session,
+    required this.path,
+    required this.focus,
+    required this.onOpen,
+    required this.child,
+  });
+
+  final String session;
+  final String path;
+  final FocusNode focus;
+  final ValueChanged<Artifact> onOpen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final root = ref.watch(workspaceRootProvider(session));
+    final base = root == null
+        ? ''
+        : root == '/'
+        ? '/'
+        : '$root/';
+    final relative = path.startsWith(base) ? path.substring(base.length) : path;
+    final dir = workspaceParent(relative);
+    final entries = relative.startsWith('/') ? null : ref.watch(workspaceDirProvider((session, dir))).entries;
+    return Focus(
+      focusNode: focus,
+      onKeyEvent: (_, event) {
+        final key = event.logicalKey;
+        final keyboard = HardwareKeyboard.instance;
+        if (entries == null ||
+            event is KeyUpEvent ||
+            (key != LogicalKeyboardKey.arrowLeft && key != LogicalKeyboardKey.arrowRight) ||
+            keyboard.isControlPressed ||
+            keyboard.isAltPressed ||
+            keyboard.isMetaPressed ||
+            keyboard.isShiftPressed ||
+            FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
+          return KeyEventResult.ignored;
+        }
+        final files = entries.where((entry) => entry.isFile).toList();
+        final index = files.indexWhere((entry) => workspaceChild(dir, entry.name) == relative);
+        final next = index + (key == LogicalKeyboardKey.arrowRight ? 1 : -1);
+        if (index >= 0 && next >= 0 && next < files.length) {
+          final file = files[next];
+          onOpen(
+            Artifact(
+              path: workspaceHostPath(root, workspaceChild(dir, file.name)),
+              origin: ArtifactOrigin.linked,
+              turn: 0,
+              bytes: file.size,
+            ),
+          );
+        }
+        return KeyEventResult.handled;
+      },
+      child: Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => focus.requestFocus(), child: child),
     );
   }
 }

@@ -14,6 +14,7 @@ import '../../../state/workspace_state.dart';
 import '../../theme/app_icons.dart';
 import '../artifact_preview.dart';
 import '../render/markdown_image.dart';
+import '../widgets/image_gallery.dart';
 
 class _DocumentFactory extends html.WidgetFactory {
   @override
@@ -78,8 +79,8 @@ class _DesktopDocumentState extends ConsumerState<DesktopDocument> {
       final data = snapshot.data;
       if (data == null) return const Center(child: CircularProgressIndicator());
       if (widget.svg) {
-        return InteractiveViewer(
-          maxScale: 8,
+        return ZoomableImage(
+          controls: true,
           child: SvgPicture.memory(data, errorBuilder: (_, _, _) => const Center(child: Icon(AppIcons.imageBroken))),
         );
       }

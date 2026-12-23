@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../companion/companion_state.dart';
 import '../runtime/runtime_state.dart';
+import 'agent_backend_state.dart' show agentBackendChoiceProvider;
 import 'connection_state.dart';
 import 'hosts_state.dart';
 import '../runtime/local_paths.dart';
@@ -839,6 +840,7 @@ class CurrentSessionController extends Notifier<String?> {
 
   int _selectionRevision = 0;
   int get selectionRevision => _selectionRevision;
+  String? get foregroundSession => state != null && ref.read(agentBackendChoiceProvider) == null ? state : null;
 
   bool _touched = false;
 

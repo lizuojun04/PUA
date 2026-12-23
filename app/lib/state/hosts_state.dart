@@ -323,6 +323,7 @@ final defaultHostProvider = Provider<HostRef>((ref) => HostRef.local);
 
 class ActiveHostController extends Notifier<HostRef> {
   static const prefsKey = 'active_host';
+  final _nativeSessions = <HostRef, String>{};
   bool _touched = false;
   late Future<void> _loaded;
 
@@ -350,8 +351,12 @@ class ActiveHostController extends Notifier<HostRef> {
     _touched = true;
     if (host == state && host.name == state.name) return;
     final changed = host != state;
+    if (changed) {
+      final id = ref.read(currentSessionProvider.notifier).foregroundSession;
+      if (id != null) _nativeSessions[state] = id;
+    }
     state = host;
-    if (changed) ref.read(currentSessionProvider.notifier).select(null);
+    if (changed) ref.read(currentSessionProvider.notifier).select(_nativeSessions.remove(host));
     unawaited(
       SharedPreferences.getInstance()
           .then((prefs) => prefs.setString(prefsKey, host.encode()))
@@ -361,10 +366,10 @@ class ActiveHostController extends Notifier<HostRef> {
 
   Future<void> forget(bool Function(HostRef host) gone) async {
     final fallback = ref.read(defaultHostProvider);
-    if (gone(state)) {
-      select(fallback);
-      return;
-    }
+    final active = gone(state);
+    if (active) select(fallback);
+    _nativeSessions.removeWhere((host, _) => gone(host));
+    if (active) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       if (gone(HostRef.decode(prefs.getString(prefsKey), fallback))) await prefs.setString(prefsKey, fallback.encode());

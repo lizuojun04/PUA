@@ -1478,3 +1478,46 @@ fn thinking_preview_tracks_visual_lines_and_folds_before_the_reply() {
     key(&mut state, 't');
     assert!(!rows(&screen(&mut state, 92, 24)).contains("first"));
 }
+
+#[test]
+fn mixed_activity_folds_per_reply_and_keeps_live_thinking_visible() {
+    let mut s = home();
+    s.receive(
+        json!({"head":{"session":true,"id":"a","status":"Working"},"commands":[],"rows":[
+            {"kind":"user","text":"check"},
+            {"kind":"thinking","text":"phase A","duration":61000,"done":true},
+            {"kind":"tool","name":"bash","text":"bash  one","done":true},
+            {"kind":"thinking","text":"phase B","duration":3100,"done":true},
+            {"kind":"tool","name":"read","text":"read  two","done":true,"failed":true},
+            {"kind":"assistant","text":"update"},
+            {"kind":"tool","name":"read","text":"read  three","done":true},
+            {"kind":"thinking","text":"phase C"}
+        ]}),
+    )
+    .unwrap();
+    let page = rows(&screen(&mut s, 110, 35));
+    assert!(
+        page.contains("Thinking · 1m 04s · 2 tool calls · 1 failed"),
+        "{page}"
+    );
+    assert!(page.contains("1 tool call  ·  Ctrl+T expand") && page.contains("╰ phase C"));
+    assert!(!page.contains("phase A") && !page.contains("phase B"));
+    s.receive(json!({"edits":[[7,{"kind":"thinking","text":"phase C","done":true}],[8,{"kind":"assistant","text":"final"}]]})).unwrap();
+    let folded = rows(&screen(&mut s, 110, 35));
+    assert_eq!(folded.matches("Ctrl+T expand").count(), 2);
+    assert!(folded.contains("Thinking · 1 tool call"));
+    s.receive(json!({"toggle":true})).unwrap();
+    let expanded = rows(&screen(&mut s, 110, 35));
+    for text in [
+        "phase A",
+        "bash  one",
+        "phase B",
+        "read  two",
+        "update",
+        "read  three",
+        "phase C",
+        "final",
+    ] {
+        assert!(expanded.contains(text), "{expanded}");
+    }
+}

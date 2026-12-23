@@ -454,6 +454,7 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
               revision: _revision,
               onOpen: _openElsewhere,
               zoomable: zoomable,
+              controls: widget.embedded,
             );
       if (widget.embedded) return currentImage();
       return _ImageViewerFrame(
@@ -1452,6 +1453,7 @@ class _ImagePreview extends ConsumerStatefulWidget {
     required this.revision,
     this.onOpen,
     this.zoomable = true,
+    required this.controls,
   });
 
   final String sessionId;
@@ -1459,6 +1461,7 @@ class _ImagePreview extends ConsumerStatefulWidget {
   final int revision;
   final VoidCallback? onOpen;
   final bool zoomable;
+  final bool controls;
 
   @override
   ConsumerState<_ImagePreview> createState() => _ImagePreviewState();
@@ -1521,7 +1524,7 @@ class _ImagePreviewState extends ConsumerState<_ImagePreview> {
     final file = _file;
     if (file != null) {
       final image = _viewerImage(context, FileImage(file), widget.artifact.description ?? widget.artifact.name);
-      return widget.zoomable ? ZoomableImage(key: ValueKey(_shown), child: image) : image;
+      return widget.zoomable ? ZoomableImage(key: ValueKey(_shown), controls: widget.controls, child: image) : image;
     }
     if (_error case final error?) {
       final problem = _problemOf(error);

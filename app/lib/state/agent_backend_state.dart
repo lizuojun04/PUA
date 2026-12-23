@@ -32,6 +32,7 @@ String get _lang => appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
 class AgentBackendChoiceController extends Notifier<String?> {
   static String keyFor(HostRef host) => 'agent_backend.${host.kind.name}.${host.id}';
   String _key = '';
+  final _choices = <String, String?>{};
   int _seq = 0;
 
   @override
@@ -40,7 +41,9 @@ class AgentBackendChoiceController extends Notifier<String?> {
     final key = keyFor(host);
     _key = key;
     final hub = key == keyFor(HostRef.local) && ref.watch(mobileRuntimeProvider.select((s) => s != null));
-    unawaited(_load(host, key, ++_seq, hub));
+    ++_seq;
+    if (_choices.containsKey(key)) return _choices[key];
+    unawaited(_load(host, key, _seq, hub));
     return null;
   }
 
@@ -60,6 +63,7 @@ class AgentBackendChoiceController extends Notifier<String?> {
   Future<void> replaceSelection(String? backendId) async {
     ++_seq;
     final key = _key;
+    _choices[key] = backendId;
     state = backendId;
     if (backendId != null && key == keyFor(HostRef.local)) {
       final service = ref.read(mobileRuntimeProvider);

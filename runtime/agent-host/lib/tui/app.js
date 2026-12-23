@@ -105,9 +105,9 @@ export class App extends SessionContext {
   async connection(alias = '') {
     let link = this.links.get(alias);
     if (!link || link.closed) {
-      const lastChats = link?.lastChats;
+      const { lastChats, lastAgent } = link || {};
       link = await connect(alias);
-      link.lastChats = lastChats;
+      Object.assign(link, { lastChats, lastAgent });
       this.links.set(alias, link);
     }
     return link;
@@ -192,7 +192,11 @@ export class App extends SessionContext {
     const { backends, live, maintenanceRevision } = await this.snapshot(next);
     next.maintenanceRevision = maintenanceRevision;
     Object.assign(next, { agents: backends, live });
-    if (this.link) this.detach();
+    if (this.link) {
+      const leaving = this.link.alias === alias ? next : this.link;
+      leaving.lastAgent = this.key ? this.agent : undefined;
+      this.detach();
+    }
     this.link = next;
     this.agents = backends;
     this.live = live;
@@ -225,6 +229,13 @@ export class App extends SessionContext {
     this.cwd = cwd;
     this.defaults = {};
     this.home();
+  }
+  async switchHost(alias) {
+    if (alias === this.link.alias && !this.link.closed) return;
+    await this.selectHost(alias);
+    this.home();
+    const { lastAgent, lastChats } = this.link;
+    if (lastChats?.has(lastAgent)) await this.switchAgent(lastAgent);
   }
   async switchAgent(agent) {
     const previous = this.link.lastChats?.get(agent);

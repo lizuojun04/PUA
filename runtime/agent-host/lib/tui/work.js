@@ -101,7 +101,7 @@ async function hostOptions(app, local, known, devices, manage, alias) {
     if (current) Object.assign(actions, { limits: 'Session limits', release: 'Close live sessions' });
     if (host?.saved) actions.remove = 'Remove saved alias';
     return ui.menu(name, items(actions), async (op) => {
-      if (op === 'use') return connect();
+      if (op === 'use') return app.switchHost(alias);
       if (op === 'release') return app.command('release');
       if (op === 'limits') return sessionLimits(app);
       if (op === 'remove') {
@@ -115,12 +115,7 @@ async function hostOptions(app, local, known, devices, manage, alias) {
       ui.notice(status[op] + ' · ' + alias);
     });
   }
-  return connect();
-  async function connect() {
-    if (alias === app.link.alias && !app.link.closed) return;
-    await app.selectHost(alias);
-    app.home();
-  }
+  return app.switchHost(alias);
 }
 
 async function sessionLimits(app) {

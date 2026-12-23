@@ -604,3 +604,27 @@ test('replayed thoughts are folded without invented timings and aborted streams 
   assert.equal(log.rows.at(-2).duration, 4000);
   assert.equal(log.rows.at(-1).text, 'Stopped');
 });
+
+test('Connect returns to the last foreground session on each host, including evicted sessions', async () => {
+  const { app, connection, calls } = switchingWindow();
+  app.links.set('lab', app.link);
+  app.links.set('other', connection('other'));
+  await app.open({ key: 'codex/two' });
+  await app.open({ key: 'acp:agy/b' });
+  await app.switchHost('other');
+  assert.equal(app.key, undefined);
+  await app.open({ key: 'codex/one' });
+  await app.switchHost('lab');
+  assert.equal(app.key, 'acp:agy/b');
+  assert.equal(app.agent, 'acp:agy');
+  assert.equal(app.log.firstPrompt, 'chat acp:agy/b');
+  assert.ok(!calls.some(m => m.op === 'open'));
+  app.live = app.live.filter(s => s.key !== 'codex/one');
+  await app.switchHost('other');
+  assert.equal(app.key, 'codex/one');
+  assert.equal(calls.find(m => m.op === 'open').target.kind, 'resume');
+  app.newChat('codex');
+  await app.switchHost('lab');
+  await app.switchHost('other');
+  assert.equal(app.key, undefined);
+});

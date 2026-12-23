@@ -10,6 +10,7 @@ import 'package:dsh_app/state/session_hub.dart';
 import 'package:dsh_app/ui/chat/agent_chat_list.dart';
 import 'package:dsh_app/ui/chat/artifact_preview.dart';
 import 'package:dsh_app/ui/chat/render/code_block.dart';
+import 'package:dsh_app/ui/chat/widgets/image_gallery.dart';
 import 'package:dsh_app/ui/chat/widgets/message_actions.dart';
 import 'package:dsh_app/ui/session/workspace_files.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -29,7 +30,13 @@ void main() {
   setUpAll(loadTestFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<void> mount(WidgetTester tester, MemoryWorkspace ws, {double width = 840, _PdfChannel? pdf}) async {
+  Future<void> mount(
+    WidgetTester tester,
+    MemoryWorkspace ws, {
+    double width = 840,
+    Brightness brightness = Brightness.light,
+    _PdfChannel? pdf,
+  }) async {
     useDesktop(tester, const Size(1500, 860));
     await tester.pumpWidget(
       filesApp(
@@ -61,6 +68,7 @@ void main() {
           ),
         ),
         ws,
+        brightness: brightness,
         overrides: [
           agentSessionIdProvider.overrideWithValue('s1'),
           if (pdf != null) ...[
@@ -73,6 +81,75 @@ void main() {
     );
     await pumpFrames(tester, 8);
   }
+
+  testWidgets('fullscreen keeps the tree and arrow keys browse files in the current folder', (tester) async {
+    await mount(tester, sampleWorkspace());
+    await tester.tap(find.text('from chat'));
+    await pumpFrames(tester, 6);
+    await tester.tap(find.byIcon(AppIcons.fullscreen));
+    await pumpFrames(tester, 6);
+    await tester.tap(find.byIcon(AppIcons.sidebar));
+    await pumpFrames(tester, 3);
+    await tester.tap(find.text('lib'));
+    await pumpFrames(tester, 5);
+    await tester.tap(find.text('login_page.dart'));
+    await pumpFrames(tester, 5);
+    String current() => tester.widget<ArtifactPreviewPage>(find.byType(ArtifactPreviewPage)).artifact.name;
+    expect(find.byType(WorkspaceTree), findsOneWidget);
+    expect(current(), 'login_page.dart');
+    for (final key in [LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft]) {
+      await tester.sendKeyEvent(key);
+      await pumpFrames(tester, 4);
+      expect(current(), key == LogicalKeyboardKey.arrowRight ? 'main.dart' : 'login_page.dart');
+      expect(find.byType(WorkspaceTree), findsOneWidget);
+    }
+    expect(find.text('main.dart'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(WorkspaceTree), matching: find.byType(TextField)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await pumpFrames(tester, 3);
+    expect(current(), 'login_page.dart');
+  });
+
+  testWidgets('file tab hover uses the dark surface in dark mode', (tester) async {
+    await mount(tester, sampleWorkspace(), brightness: Brightness.dark);
+    await tester.tap(find.text('from chat'));
+    await pumpFrames(tester, 6);
+    final tab = find.byTooltip('README.md');
+    final decoration = Theme.of(tester.element(tab)).tooltipTheme.decoration! as BoxDecoration;
+    expect(decoration.color!.computeLuminance(), lessThan(.3));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    await mouse.moveTo(tester.getCenter(tab));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byWidgetPredicate((w) => w is DecoratedBox && w.decoration == decoration), findsOneWidget);
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('desktop image zoom supports buttons, wheel and reset', (tester) async {
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(
+          body: ZoomableImage(controls: true, child: ColoredBox(color: Colors.blue)),
+        ),
+      ),
+    );
+    await tester.tap(find.byIcon(AppIcons.decrement));
+    await tester.pump();
+    expect(find.text('75%'), findsOneWidget);
+    await tester.tap(find.byIcon(AppIcons.increment));
+    await tester.pump();
+    expect(find.text('100%'), findsOneWidget);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: tester.getCenter(find.byType(ZoomableImage)), scrollDelta: const Offset(0, -120)),
+    );
+    await tester.pump();
+    expect(find.text('125%'), findsOneWidget);
+    await tester.tap(find.text('125%'));
+    await tester.pump();
+    expect(find.text('100%'), findsOneWidget);
+  });
 
   testWidgets('tree, chat links, nested files, tabs and full width keep a single renderer', (tester) async {
     final ws = sampleWorkspace();
